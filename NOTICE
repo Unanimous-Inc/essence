@@ -1,0 +1,62 @@
+Essence
+=======
+
+Essence is a modified derivative work of EssentialsX
+(https://github.com/EssentialsX/Essentials), which is itself a fork of the
+original Essentials plugin (https://github.com/Essentials/Essentials).
+
+EssentialsX and Essence are free software distributed under the terms of the
+GNU General Public License, version 3 only (GPL-3.0-only). See the LICENSE
+file in this repository for the full license text. The copyright and license
+headers in the original source files have been preserved deliberately.
+
+Original Essentials / EssentialsX copyright and authors
+-------------------------------------------------------
+
+Copyright (C) 2011 Essentials Team and the EssentialsX contributors.
+
+EssentialsX authors as recorded in the upstream plugin descriptors:
+Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology,
+KHobbits, md_5, Iaccidentally, drtshock, vemacs, SupaHam, mdcfe, JRoy,
+pop4959, DoNotSpamPls, Okamosy, triagonal, Glare, kjiang and the
+EssentialsX translation contributors on Crowdin.
+
+Changes made in Essence
+-----------------------
+
+Copyright (C) 2026 Essence contributors.
+
+- Complete rebrand: plugin, modules, Java packages, permissions, message keys,
+  commands, configuration strings and build coordinates were renamed from
+  EssentialsX/Essentials to Essence.
+- Native target selectors (@a, @p, @r, @s with filters) implemented in Essence
+  without copying third-party code.
+- Built-in configurable inventory menus covering every Essence command, with
+  permission-aware categories, chat prompts for command arguments and a
+  per-player moderation/economy detail screen, part of the core plugin (no
+  separate GUI plugin).
+- New /warn command with persistent warning storage (warn.yml).
+- Extended /sudo with a silent flag, multiple commands separated by |, forced
+  chat via c:, self-sudo protection and a bypass permission for exemptions.
+- Menu argument input uses Paper virtual sign editors with a chat fallback on
+  legacy servers.
+- Bug fixes ported from the upstream EssentialsX issue tracker: #6242,
+  #2604, #3043 and #3760, plus Minecraft 26.3 compatibility work.
+
+Licensing of contributed changes: all modifications are licensed under
+GPL-3.0-only, as required by section 5 of the GNU GPL v3. Essence is not
+affiliated with, endorsed by, or connected to the EssentialsX project or its
+contributors. The name "Essence" is used as an independent product identity;
+all references to EssentialsX are for attribution and compatibility only.
+
+Third-party acknowledgements
+----------------------------
+
+- The concept of adding target selectors to EssentialsX commands was inspired
+  by the unofficial "EssentialsX-Target-Selectors" plugin by DogLoverPink and
+  "EssentialsX-Fixes" by YONN2222. No source code from those plugins was copied.
+- The concept of GUI menus for homes, kits and warps was inspired by the
+  unofficial "EssentialsX-GUI" plugin by Sniper_TVmc (GPL-3.0). Essence's GUI
+  implementation is original work.
+- Runtime dependencies (Paper/Spigot API, Vault, LuckPerms, PlaceholderAPI,
+  bStats, HikariCP, Configurate, Adventure) remain under their own licenses.
