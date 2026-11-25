@@ -1,5 +1,94 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="64" height="64" alt="Essence icon">
 
 # Essence
 
-Created in [T3 Code](https://t3.codes).
+Essence is a rebranded, extended fork of the EssentialsX plugin suite for
+Paper and Spigot servers. It keeps the familiar EssentialsX feature set —
+160+ commands, homes, warps, kits, economy, moderation, chat and spawn
+control — under an independent identity and adds features of its own.
+
+> **Attribution:** Essence is a derivative of
+> [EssentialsX](https://github.com/EssentialsX/Essentials), licensed
+> GPL-3.0-only. See [NOTICE](NOTICE) for the full credits and the list of
+> changes. Essence is not affiliated with the EssentialsX project.
+
+## Features
+
+- Full Essence rebrand: plugin name, modules, packages, commands, permissions
+  (`essence.*`), configuration and messages.
+- All upstream modules: core, AntiBuild, Chat, Discord, Discord Link, GeoIP,
+  Protect, Spawn and XMPP.
+- **Native target selectors** — `@a`, `@p`, `@r` and `@s`, implemented in
+  Essence itself. Selector filters (`[distance=..8,tag=...]`) require Minecraft
+  1.13 or newer and are refused on older servers rather than silently ignored.
+  Selector permission nodes default to op, and multi-target commands recheck
+  the command's own `*.multiple` permission.
+- **Built-in GUI for every command** — `/essence menu` opens configurable
+  inventories covering all 150+ commands, grouped into Economy, Moderation,
+  Teleport, Items, Chat, Utilities, World, Fun and Admin categories. Entries
+  are permission-aware: a player only sees commands they are allowed to run.
+  Commands that need arguments open a virtual sign editor on Paper (Donut SMP
+  style) — type the value on the sign, or `cancel` to abort; older servers fall
+  back to a chat prompt (30s timeout). The temporary sign is locked to the
+  player who opened it (others cannot click, edit or break it) and is removed
+  on submit, cancel, timeout, quit or reload. Destructive actions need a second
+  confirming click. The player
+  list opens a per-player detail menu where staff can warn, mute, jail, kick,
+  ban, inspect inventory, teleport and manage economy for that target.
+  `/warn <player> [reason]`, `/warn list <player>` and `/warn clear <player>`
+  provide persistent warnings in `warn.yml`. No separate GUI plugin is needed.
+- **Upgraded sudo** — `/sudo [-s] <player> <command [args]>` forces a target to
+  run a command (or several, separated by `|`), while `c:<message>` makes them
+  send a chat message. `-s` suppresses the staff confirmation. Exempt players
+  can only be overridden with `essence.sudo.bypass`.
+- Bug fixes taken from the upstream issue tracker and compatibility work for
+  Minecraft 26.3.
+
+## Supported servers
+
+- Paper is recommended; Spigot and CraftBukkit are supported where the API
+  allows. Folia is **not** supported.
+- Minecraft 1.8.8, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2,
+  1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.6, 1.21.11, 26.1.2, 26.2 and **26.3**.
+- Java 8 or newer at runtime.
+- Vault is recommended for prefixes, suffixes and group support; LuckPerms is
+  the recommended permissions plugin.
+
+## Building
+
+The build uses the Gradle wrapper and a JDK 25 toolchain (auto-downloaded by
+the foojay resolver); the produced jars target Java 8.
+
+```sh
+./gradlew build          # jars are written to jars/
+./gradlew test           # unit tests
+./gradlew :runServer     # development test server (use the leading colon)
+```
+
+## Upgrading from EssentialsX
+
+The plugin data folder is now `plugins/Essence/`, and permissions use the
+`essence.*` namespace. Existing EssentialsX configuration and user data are
+**not** migrated automatically. Stop the server and copy each data folder:
+
+- `plugins/Essentials/` → `plugins/Essence/`
+- `plugins/EssentialsChat/` → `plugins/EssenceChat/`
+- `plugins/EssentialsSpawn/` → `plugins/EssenceSpawn/`
+- `plugins/EssentialsDiscord/` → `plugins/EssenceDiscord/`
+- `plugins/EssentialsGeoIP/` → `plugins/EssenceGeoIP/`
+- `plugins/EssentialsXMPP/` → `plugins/EssenceXMPP/`
+
+Then replace `essentials.` permission nodes with `essence.` in your permissions
+plugin. Back up your data before upgrading.
+
+`NickChangeEvent` and `VanishStatusChangeEvent` now report affected and
+controller consistently: `getAffected()` is the player changed and
+`getController()` is the command sender (null for console). Listeners ported
+mechanically from EssentialsX must swap their reads.
+
+## License
+
+GPL-3.0-only. You may use, modify and redistribute Essence under the same
+license, including commercially, provided the license and source-access
+obligations are met. It cannot be relicensed under MIT while it contains
+GPL-3.0-only upstream code. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
