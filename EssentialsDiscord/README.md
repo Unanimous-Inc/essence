@@ -281,7 +281,7 @@ message to.
 #### Using a built-in message channel
 EssentialsX Discord defines a few built in `message-types` which you may fit your use case
 already (such as sending a message to the MC->Discord chat relay channel). The list of 
-built-in message types can be found at [`MessageType.DefaultTypes`](https://github.com/EssentialsX/Essentials/blob/2.x/EssentialsDiscord/src/main/java/net/essentialsx/api/v2/services/discord/MessageType.java#L47-L67).
+built-in message types can be found at [`MessageType.DefaultTypes`](https://github.com/EssentialsX/Essentials/blob/2.x/EssentialsDiscord/src/main/java/dev/essence/api/v2/services/discord/MessageType.java#L47-L67).
 
 Here is an example of what sending a message to the built-in chat channel would look like:
 ```java
@@ -298,13 +298,13 @@ api.sendMessage(channel, "My Epic Message", allowGroupMentions);
 #### Using your own message channel
 If you want to create your own message type to allow your users to explicitly separate your
 messages from our other built-in ones, you can do that also by creating a new
-[`MessageType`](https://github.com/EssentialsX/Essentials/blob/2.x/EssentialsDiscord/src/main/java/net/essentialsx/api/v2/services/discord/MessageType.java).
+[`MessageType`](https://github.com/EssentialsX/Essentials/blob/2.x/EssentialsDiscord/src/main/java/dev/essence/api/v2/services/discord/MessageType.java).
 The key provided in the constructor should be the key you'd like your users to use in the
 `message-types` section of our config. This key should also be all lowercase and may contain
 numbers or dashes. You *can* also put a Discord channel ID as the key if you'd like to
 have your users define the channel id in your config rather than ours. Once you create the
 `MessageType`, you will also need to register it with Essentialsx Discord by calling
-[`DiscordService#registerMessageType`](https://github.com/EssentialsX/Essentials/blob/2.x/EssentialsDiscord/src/main/java/net/essentialsx/api/v2/services/discord/DiscordService.java#L24-L30).
+[`DiscordService#registerMessageType`](https://github.com/EssentialsX/Essentials/blob/2.x/EssentialsDiscord/src/main/java/dev/essence/api/v2/services/discord/DiscordService.java#L24-L30).
 
 Here is an example of what sending a message using your own message type:
 ```java
@@ -451,7 +451,7 @@ initial batch of commands sent to Discord.
 You can register your command with EssentialsX Discord by doing the following:
 ```java
 ...
-import net.essentialsx.api.v2.services.discord.DiscordService;
+import dev.essence.api.v2.services.discord.DiscordService;
 ...
 
 public class MyEconomyPlugin {

@@ -7,7 +7,7 @@ description: Update EssentialsX for a new Minecraft version. Use when the user a
 
 This checklist comes from every Minecraft update PR from 1.14 to 26.3, and from the fix PRs that followed them.
 
-Paths are relative to the repository root. `ESS` means `Essentials/src/main/java/com/earth2me/essentials`.
+Paths are relative to the repository root. `ESS` means `Essentials/src/main/java/dev/essence/core`.
 
 ## Procedure
 
@@ -164,7 +164,7 @@ Enchantment, PotionEffectType, Sound, PatternType, Villager.Profession, Cat.Type
 1. Replace `EnumUtil.valueOf` with `RegistryUtil.valueOf(Class, names...)`. Replace `.values()` with `RegistryUtil.values(Class)`.
 2. If a static method moved from an enum to an interface, code compiled against the new API throws `IncompatibleClassChangeError` on old servers. `catch (Exception)` does not catch it. `PatternType.getByIdentifier` did this (#6553).
 3. For such a case, add a provider pair:
-   - Interface in `providers/BaseProviders/src/main/java/net/ess3/provider/`.
+   - Interface in `providers/BaseProviders/src/main/java/dev/essence/legacy/provider/`.
    - `Modern*Provider` in BaseProviders with `@ProviderData(weight = 1)` and a `@ProviderTest`.
    - `Legacy*Provider` in `providers/1_12Provider` or `providers/1_8Provider`. These compile against the old API.
    - Register with `providerFactory.registerProvider(Legacy.class, Modern.class)` in `Essentials.java`.

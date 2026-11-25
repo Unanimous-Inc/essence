@@ -76,12 +76,12 @@ To add EssentialsX to your build system, you should use the following artifacts:
 
 | Type           | Group ID          | Artifact ID   | Version           |
 |:---------------|:------------------|:--------------|:------------------|
-| Latest release | `net.essentialsx` | `EssentialsX` | `2.22.0`          |
-| Snapshots      | `net.essentialsx` | `EssentialsX` | `2.22.1-SNAPSHOT` |
-| Older releases | `net.ess3`        | `EssentialsX` | `2.18.2`          |
+| Latest release | `dev.essence` | `EssentialsX` | `2.22.0`          |
+| Snapshots      | `dev.essence` | `EssentialsX` | `2.22.1-SNAPSHOT` |
+| Older releases | `dev.essence.legacy`        | `EssentialsX` | `2.18.2`          |
 
-Note: until version `2.18.2`, EssentialsX used the `net.ess3` group ID.  
-From `2.19.0` onwards, EssentialsX uses the `net.essentialsx` group ID.  
+Note: until version `2.18.2`, EssentialsX used the `dev.essence.legacy` group ID.  
+From `2.19.0` onwards, EssentialsX uses the `dev.essence` group ID.  
 When updating your plugin, make sure you use the correct group ID.
 
 You can find more information, including Maven and Gradle examples, at the

@@ -1,5 +1,5 @@
 name: EssentialsSpawn
-main: com.earth2me.essentials.spawn.EssentialsSpawn
+main: dev.essence.core.spawn.EssentialsSpawn
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
 website: https://essentialsx.net/

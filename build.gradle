@@ -2,7 +2,7 @@ plugins {
     id("essentials.parent-build-logic")
 }
 
-group = "net.essentialsx"
+group = "dev.essence"
 version = "2.22.1-SNAPSHOT"
 
 project.ext {

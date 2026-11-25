@@ -11,7 +11,7 @@ abstract class VersionDataTask : DefaultTask() {
     @TaskAction
     fun generateVersionData() {
         val versionUtilFile =
-            project.rootProject.file("Essentials/src/main/java/com/earth2me/essentials/utils/VersionUtil.java")
+            project.rootProject.file("Essentials/src/main/java/dev/essence/core/utils/VersionUtil.java")
         if (!versionUtilFile.exists()) {
             logger.warn("VersionUtil not found")
             return

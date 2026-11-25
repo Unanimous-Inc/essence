@@ -1,5 +1,5 @@
 name: EssentialsDiscordLink
-main: net.essentialsx.discordlink.EssentialsDiscordLink
+main: dev.essence.discordlink.EssentialsDiscordLink
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
 website: https://essentialsx.net/

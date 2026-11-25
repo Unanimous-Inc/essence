@@ -88,14 +88,14 @@ shadowJar {
         include (dependency('io.papermc.adventure:adventure-text-serializer-legacy'))
         include (dependency('io.papermc.adventure:adventure-text-minimessage'))
     }
-    relocate 'io.papermc.lib', 'com.earth2me.essentials.paperlib'
-    relocate 'org.bstats', 'com.earth2me.essentials.libs.bstats'
-    relocate 'org.spongepowered.configurate', 'com.earth2me.essentials.libs.configurate'
-    relocate 'org.yaml.snakeyaml', 'com.earth2me.essentials.libs.snakeyaml'
-    relocate 'io.leangen.geantyref', 'com.earth2me.essentials.libs.geantyref'
-    relocate 'org.checkerframework', 'com.earth2me.essentials.libs.checkerframework'
-    relocate 'net.kyori', 'com.earth2me.essentials.libs.kyori'
-    relocate 'net.essentialsx.temp.adventure', 'net.kyori.adventure' // Undo temporary relocation for Paper Provider
+    relocate 'io.papermc.lib', 'dev.essence.core.paperlib'
+    relocate 'org.bstats', 'dev.essence.core.libs.bstats'
+    relocate 'org.spongepowered.configurate', 'dev.essence.core.libs.configurate'
+    relocate 'org.yaml.snakeyaml', 'dev.essence.core.libs.snakeyaml'
+    relocate 'io.leangen.geantyref', 'dev.essence.core.libs.geantyref'
+    relocate 'org.checkerframework', 'dev.essence.core.libs.checkerframework'
+    relocate 'net.kyori', 'dev.essence.core.libs.kyori'
+    relocate 'dev.essence.temp.adventure', 'net.kyori.adventure' // Undo temporary relocation for Paper Provider
 
     minimize {
         include(dependency('org.checkerframework:checker-qual'))

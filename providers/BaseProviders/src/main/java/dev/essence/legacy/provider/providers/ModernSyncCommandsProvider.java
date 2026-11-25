@@ -1,0 +1,28 @@
+package dev.essence.legacy.provider.providers;
+
+import dev.essence.legacy.provider.SyncCommandsProvider;
+import dev.essence.providers.ProviderData;
+import dev.essence.providers.ProviderTest;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+@ProviderData(description = "1.21.4+ Sync Commands Provider", weight = 1)
+public class ModernSyncCommandsProvider implements SyncCommandsProvider {
+    @Override
+    public void syncCommands() {
+        for (final Player player : Bukkit.getOnlinePlayers()) {
+            player.updateCommands();
+        }
+    }
+
+    @ProviderTest
+    public static boolean test() {
+        try {
+            // There isn't a real good way to test this, but we can check if the Creaking class exists.
+            Class.forName("org.bukkit.entity.Creaking");
+            return true;
+        } catch (final Throwable ignored) {
+            return false;
+        }
+    }
+}

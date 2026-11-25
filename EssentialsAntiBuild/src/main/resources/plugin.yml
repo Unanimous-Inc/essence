@@ -1,5 +1,5 @@
 name: EssentialsAntiBuild
-main: com.earth2me.essentials.antibuild.EssentialsAntiBuild
+main: dev.essence.core.antibuild.EssentialsAntiBuild
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
 website: https://essentialsx.net/

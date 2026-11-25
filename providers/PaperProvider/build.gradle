@@ -20,5 +20,5 @@ essentials {
 }
 
 shadowJar {
-    relocate 'net.kyori.adventure', 'net.essentialsx.temp.adventure'
+    relocate 'net.kyori.adventure', 'dev.essence.temp.adventure'
 }

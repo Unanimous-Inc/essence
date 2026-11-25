@@ -18,7 +18,7 @@ shadowJar {
         include (dependency('com.fasterxml.jackson.core:jackson-databind'))
     }
 
-    relocate 'com.maxmind', 'com.earth2me.essentials.geoip.libs.maxmind'
-    relocate 'com.ice.tar', 'com.earth2me.essentials.geoip.libs.javatar'
-    relocate 'com.fasterxml.jackson', 'com.earth2me.essentials.geoip.libs.jackson'
+    relocate 'com.maxmind', 'dev.essence.core.geoip.libs.maxmind'
+    relocate 'com.ice.tar', 'dev.essence.core.geoip.libs.javatar'
+    relocate 'com.fasterxml.jackson', 'dev.essence.core.geoip.libs.jackson'
 }
