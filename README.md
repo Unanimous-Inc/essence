@@ -1,94 +1,123 @@
-<img src="assets/icon.svg" width="64" height="64" alt="Essence icon">
+[![EssentialsX](https://i.imgur.com/CP4SZpB.png)](https://essentialsx.net)
 
-# Essence
+[<img alt="Dev Builds" src="https://img.shields.io/badge/-Download_dev_builds-D24939.svg?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAdVBMVEVHcEz////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////qLaloAAAAJnRSTlMA/go0+C4DzJ2IHr/rlvBznq9cGClUqdEiQuR74RHcPbdqw15Ykw3WSecAAAENSURBVFjD7ZdJFoIwEERpEgUBRXCe577/EV2ahBi6dKUvf1//BbpoIEn+lsvI4QIKFuywQI9Q2vkrfA0DMvM0wO/C1RSUH9zGqSmYfiDITUEeBVEQBVHw04Jvd+J8Ygom8Fqf7e0Xy7bA8unKfbWtDkh+eOYO5RAQjNkDMIkde9lJ83fyC+gmy580v0Fv8ALYSOrgFgCtQ5pxkCztKUDDPZzDdXj05ZmCdahZQB34tiOJgFq8ALI6rCsWUs19+cORxRxnngGWDOB5tmuG6Iyi0FCedCFZISHGjqBCBZUzQoaxr0HhAmX/HeACe7ekGoyTdhZDgx6gcaagwCPoznZsIYP2PNJqmYlZqiTy4gka59N5SBiJlAAAAABJRU5ErkJggg==&style=flat-square&logoColor=white" height=32>](https://essentialsx.net/downloads.html)
 
-Essence is a rebranded, extended fork of the EssentialsX plugin suite for
-Paper and Spigot servers. It keeps the familiar EssentialsX feature set —
-160+ commands, homes, warps, kits, economy, moderation, chat and spawn
-control — under an independent identity and adds features of its own.
+[<img alt="Discord" src="https://img.shields.io/badge/-Get_help_on_Discord-7289DA.svg?logo=discord&style=flat-square&logoColor=white" height=32>](https://discord.gg/casfFyh)
 
-> **Attribution:** Essence is a derivative of
-> [EssentialsX](https://github.com/EssentialsX/Essentials), licensed
-> GPL-3.0-only. See [NOTICE](NOTICE) for the full credits and the list of
-> changes. Essence is not affiliated with the EssentialsX project.
+[<img alt="Patreon" src="https://img.shields.io/badge/-Support_on_Patreon-F96854.svg?logo=patreon&style=flat-square&logoColor=white" height=32>](https://www.patreon.com/essentialsx)
 
-## Features
+This is a fork of Essentials called EssentialsX.
 
-- Full Essence rebrand: plugin name, modules, packages, commands, permissions
-  (`essence.*`), configuration and messages.
-- All upstream modules: core, AntiBuild, Chat, Discord, Discord Link, GeoIP,
-  Protect, Spawn and XMPP.
-- **Native target selectors** — `@a`, `@p`, `@r` and `@s`, implemented in
-  Essence itself. Selector filters (`[distance=..8,tag=...]`) require Minecraft
-  1.13 or newer and are refused on older servers rather than silently ignored.
-  Selector permission nodes default to op, and multi-target commands recheck
-  the command's own `*.multiple` permission.
-- **Built-in GUI for every command** — `/essence menu` opens configurable
-  inventories covering all 150+ commands, grouped into Economy, Moderation,
-  Teleport, Items, Chat, Utilities, World, Fun and Admin categories. Entries
-  are permission-aware: a player only sees commands they are allowed to run.
-  Commands that need arguments open a virtual sign editor on Paper (Donut SMP
-  style) — type the value on the sign, or `cancel` to abort; older servers fall
-  back to a chat prompt (30s timeout). The temporary sign is locked to the
-  player who opened it (others cannot click, edit or break it) and is removed
-  on submit, cancel, timeout, quit or reload. Destructive actions need a second
-  confirming click. The player
-  list opens a per-player detail menu where staff can warn, mute, jail, kick,
-  ban, inspect inventory, teleport and manage economy for that target.
-  `/warn <player> [reason]`, `/warn list <player>` and `/warn clear <player>`
-  provide persistent warnings in `warn.yml`. No separate GUI plugin is needed.
-- **Upgraded sudo** — `/sudo [-s] <player> <command [args]>` forces a target to
-  run a command (or several, separated by `|`), while `c:<message>` makes them
-  send a chat message. `-s` suppresses the staff confirmation. Exempt players
-  can only be overridden with `essence.sudo.bypass`.
-- Bug fixes taken from the upstream issue tracker and compatibility work for
-  Minecraft 26.3.
+If you are using this, do **NOT** ask Essentials for support.
 
-## Supported servers
+The official upstream repository for the original Essentials project is at https://github.com/Essentials/Essentials.
 
-- Paper is recommended; Spigot and CraftBukkit are supported where the API
-  allows. Folia is **not** supported.
-- Minecraft 1.8.8, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2,
-  1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.6, 1.21.11, 26.1.2, 26.2 and **26.3**.
-- Java 8 or newer at runtime.
-- Vault is recommended for prefixes, suffixes and group support; LuckPerms is
-  the recommended permissions plugin.
+
+## Why use EssentialsX?
+
+EssentialsX is a continuation of the Essentials plugin suite, updated to support modern Minecraft and Spigot versions.
+
+It provides countless new features, performance enhancements and fixes that are not available in the original
+Essentials or Spigot-Essentials. [For more details, see the wiki.](https://essentialsx.net/wiki/Improvements.html)
+
+If you're coming from the original Essentials plugin, EssentialsX is a drop-in replacement for Essentials. It does,
+however, have some new requirements:
+
+* **EssentialsX requires CraftBukkit, Spigot or Paper to run.** Other server software may work, but these are not tested
+  by the team and we may not be able to help with any issues that occur.
+* **EssentialsX currently supports Minecraft versions 1.8.8, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2, 
+  1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.6, 1.21.11, 26.1.2, 26.2, and 26.3.**
+* **EssentialsX currently requires Java 8 or higher.** We recommend using the latest Java version supported by your
+  server software.
+* **EssentialsX requires [Vault](http://dev.bukkit.org/bukkit-plugins/vault/) to enable using chat prefix/suffixes and
+  group support from supported permissions plugins.**
+  - **We recommend using [LuckPerms](https://luckperms.net) for permissions and groups.**
+  - If you have an unsupported permissions plugin but still want to use wildcards, **enable `use-bukkit-permissions` in
+    the configuration.** Otherwise, the plugin will fall back to config-based permissions.
+
+
+## Support
+
+Need help with using EssentialsX? Join the [MOSS Discord community](https://discord.gg/casfFyh) to ask for help and discuss EssentialsX.
+
+If you need to report a bug or want to suggest a new feature, you can [open an issue on GitHub](https://github.com/EssentialsX/Essentials/issues/new/choose).
+
 
 ## Building
 
-The build uses the Gradle wrapper and a JDK 25 toolchain (auto-downloaded by
-the foojay resolver); the produced jars target Java 8.
+To build EssentialsX, you need JDK 8 or higher installed on your system.
 
-```sh
-./gradlew build          # jars are written to jars/
-./gradlew test           # unit tests
-./gradlew :runServer     # development test server (use the leading colon)
-```
+Clone this repository, then run the following command:
 
-## Upgrading from EssentialsX
+* On Linux or macOS: `./gradlew build`
+* On Windows: `gradlew build`
 
-The plugin data folder is now `plugins/Essence/`, and permissions use the
-`essence.*` namespace. Existing EssentialsX configuration and user data are
-**not** migrated automatically. Stop the server and copy each data folder:
+You can then find builds of EssentialsX modules in the `jars/` directory.
 
-- `plugins/Essentials/` → `plugins/Essence/`
-- `plugins/EssentialsChat/` → `plugins/EssenceChat/`
-- `plugins/EssentialsSpawn/` → `plugins/EssenceSpawn/`
-- `plugins/EssentialsDiscord/` → `plugins/EssenceDiscord/`
-- `plugins/EssentialsGeoIP/` → `plugins/EssenceGeoIP/`
-- `plugins/EssentialsXMPP/` → `plugins/EssenceXMPP/`
+### Running a test server
 
-Then replace `essentials.` permission nodes with `essence.` in your permissions
-plugin. Back up your data before upgrading.
+You can also run a test server from your development environment using the following command:
 
-`NickChangeEvent` and `VanishStatusChangeEvent` now report affected and
-controller consistently: `getAffected()` is the player changed and
-`getController()` is the command sender (null for console). Listeners ported
-mechanically from EssentialsX must swap their reads.
+* On Linux or macOS: `./gradlew build :runServer`
+* On Windows: `gradlew build :runServer`
 
-## License
+Note the `:` - without it, you will run several servers at once, which will likely crash Gradle.
 
-GPL-3.0-only. You may use, modify and redistribute Essence under the same
-license, including commercially, provided the license and source-access
-obligations are met. It cannot be relicensed under MIT while it contains
-GPL-3.0-only upstream code. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Using EssentialsX in your plugin
+
+Do you want to integrate with EssentialsX in your plugin? You can build your plugin against the **EssentialsX API**,
+available from the EssentialsX Maven repo.
+
+Releases are hosted on the Maven repo at `https://repo.essentialsx.net/releases/`, while snapshots (including dev
+builds) are hosted at `https://repo.essentialsx.net/snapshots/`.
+
+To add EssentialsX to your build system, you should use the following artifacts:
+
+| Type           | Group ID          | Artifact ID   | Version           |
+|:---------------|:------------------|:--------------|:------------------|
+| Latest release | `net.essentialsx` | `EssentialsX` | `2.22.0`          |
+| Snapshots      | `net.essentialsx` | `EssentialsX` | `2.22.1-SNAPSHOT` |
+| Older releases | `net.ess3`        | `EssentialsX` | `2.18.2`          |
+
+Note: until version `2.18.2`, EssentialsX used the `net.ess3` group ID.  
+From `2.19.0` onwards, EssentialsX uses the `net.essentialsx` group ID.  
+When updating your plugin, make sure you use the correct group ID.
+
+You can find more information, including Maven and Gradle examples, at the
+[wiki](https://essentialsx.net/wiki/Common-Issues.html#how-do-i-add-essentialsx-as-a-dependency).
+
+## Support the EssentialsX project
+
+Want to help improve EssentialsX? There are several ways you can support and contribute to the project.
+
+### Donate to EssentialsX
+
+Donations allow us to cover the costs of our infrastructure, and also enable us to keep updating EssentialsX with new
+features and for new Minecraft versions.
+
+You can support us with a one-off or monthly donation via [GitHub Sponsors](https://github.com/sponsors/EssentialsX),
+and you'll get a badge on GitHub for supporting the project through this.
+
+Alternatively, you can also donate monthly to the EssentialsX project on [Patreon](https://www.patreon.com/essentialsx/),
+or you can make a one-off donation on our [Ko-fi page](https://ko-fi.com/essentialsx).
+
+If you can't make a donation, don't worry! There are lots of other ways to contribute:
+
+### Contributing directly to EssentialsX
+
+* Are you a developer? We're always happy to receive bug fixes and feature additions as pull requests.
+* Do you speak multiple languages? If so, we always welcome contributions to our community translations.
+  [Crowdin project](https://crowdin.com/project/essentialsx-official).
+
+See [CONTRIBUTING.md](https://github.com/EssentialsX/Essentials/blob/2.x/CONTRIBUTING.md) to find out more.
+
+### Providing support to other users
+
+* Do you run a server? Take a look at our
+  ["help wanted"](https://github.com/EssentialsX/Essentials/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22help+wanted%22)
+  and ["bug: unconfirmed"](https://github.com/EssentialsX/Essentials/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22bug%3A+unconfirmed%22)
+  issues, where you can find issues that need extra testing and investigation.
+* Do you want to help others set up EssentialsX? You can contribute to the
+  [EssentialsX docs](https://github.com/EssentialsX/wiki). You can also join the
+  [MOSS Discord community](https://discord.gg/casfFyh) and provide direct community support to other EssentialsX users.
