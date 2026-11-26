@@ -636,6 +636,12 @@ permissions:
   essence.selectors.self:
     description: Allows the @s target selector
     default: op
+  essence.gui.use:
+    description: Allows opening the built-in Essence menus
+    default: true
+  essence.gui.reload:
+    description: Allows reloading the Essence menu configuration
+    default: op
   essence.*:
     default: op
     description: Give players with op everything by default

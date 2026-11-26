@@ -1,0 +1,819 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.gui;
+
+import dev.essence.core.Essence;
+import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.placeholders.PlaceholderSupport;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.permissions.Permission;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
+
+/** Builds and handles the built-in Essence menus. */
+public final class MenuManager {
+
+    private static final List<String> MAIN_ENTRIES = Arrays.asList(
+            "homes", "warps", "kits", "teleport", "economy", "moderation",
+            "info", "commands", "warnings");
+    private static final List<String> PLAYER_ACTION_IDS = Arrays.asList(
+            "whois", "seen", "playtime", "getpos", "balance", "pay", "eco give", "eco take",
+            "invsee", "enderchest", "clearinventory", "tphere", "tp", "gamemode", "heal", "feed",
+            "exp", "warn", "mute", "unmute", "togglejail", "setjail", "kick", "ban", "tempban",
+            "kill", "sudo", "sudo chat", "sudo silent", "mail send");
+    private static final Pattern SAFE_ENTRY = Pattern.compile("[A-Za-z0-9_.: -]{1,64}");
+    private static final long CONFIRM_WINDOW_MS = 5000L;
+    private static final long INPUT_TIMEOUT_MS = 30000L;
+
+    private final Essence ess;
+    private final Map<UUID, MenuHolder> openMenus = new HashMap<>();
+    private final Map<UUID, PendingDelete> pendingDeletes = new HashMap<>();
+    private final Map<UUID, PendingAction> pendingConfirms = new HashMap<>();
+    private final ConcurrentHashMap<UUID, PendingInput> pendingInputs = new ConcurrentHashMap<>();
+    private final Set<String> definedPermissions = new HashSet<>();
+
+    public MenuManager(final Essence ess) {
+        this.ess = ess;
+        for (final Permission permission : ess.getDescription().getPermissions()) {
+            definedPermissions.add(permission.getName().toLowerCase(Locale.ENGLISH));
+        }
+        Bukkit.getScheduler().runTaskTimer(ess, new Runnable() {
+            @Override
+            public void run() {
+                expireInputs();
+            }
+        }, 20L, 20L);
+        Bukkit.getPluginManager().registerEvents(new GuiSignListener(this, ess), ess);
+    }
+
+    public void openMain(final Player player) {
+        open(player, MenuHolder.Type.MAIN, 0);
+    }
+
+    public void open(final Player player, final MenuHolder.Type type, final int page) {
+        open(player, type, page, null, null, MenuHolder.Type.MAIN);
+    }
+
+    public void open(final Player player, final MenuHolder.Type type, final int page, final String target,
+                     final String category, final MenuHolder.Type parent) {
+        final List<String> entries = getEntries(player, type, target, category);
+        final int safePage = Math.max(0, Math.min(page, Math.max(0, (entries.size() - 1) / MenuHolder.PAGE_SIZE)));
+        final MenuHolder holder = new MenuHolder(type, safePage, entries, title(player, type, safePage, target, category),
+                target, category, parent);
+        render(holder, player);
+        openMenus.put(player.getUniqueId(), holder);
+        player.openInventory(holder.getInventory());
+    }
+
+    public void openCategory(final Player player, final String category) {
+        if (GuiCommandRegistry.isCategory(category)) {
+            open(player, MenuHolder.Type.COMMANDS, 0, null, category, MenuHolder.Type.CATEGORIES);
+        } else {
+            openMain(player);
+        }
+    }
+
+    public void openPlayerDetail(final Player player, final String target, final MenuHolder.Type parent) {
+        open(player, MenuHolder.Type.PLAYER_DETAIL, 0, target, null, parent);
+    }
+
+    /** Closes every menu and discards pending GUI state (used on reload/disable). */
+    public void closeAll() {
+        SignInputSupport.restoreAll();
+        for (final MenuHolder holder : openMenus.values()) {
+            final Inventory inventory = holder.getInventory();
+            for (final HumanEntity viewer : new ArrayList<>(inventory.getViewers())) {
+                viewer.closeInventory();
+            }
+            inventory.clear();
+        }
+        openMenus.clear();
+        pendingDeletes.clear();
+        pendingConfirms.clear();
+        pendingInputs.clear();
+    }
+
+    public void reload() {
+        closeAll();
+    }
+
+    public void onQuit(final Player player) {
+        final UUID uuid = player.getUniqueId();
+        SignInputSupport.onQuit(player);
+        openMenus.remove(uuid);
+        pendingDeletes.remove(uuid);
+        pendingConfirms.remove(uuid);
+        pendingInputs.remove(uuid);
+    }
+
+    public void handleClick(final Player player, final MenuHolder holder, final int slot, final ClickType click) {
+        if (slot == MenuHolder.SLOT_BACK) {
+            goBack(player, holder);
+            return;
+        }
+        if (slot == MenuHolder.SLOT_CLOSE) {
+            player.closeInventory();
+            return;
+        }
+        final boolean hasPrevious = holder.getPage() > 0;
+        final boolean hasNext = (holder.getPage() + 1) * MenuHolder.PAGE_SIZE < holder.getEntries().size();
+        if (slot == MenuHolder.SLOT_PREVIOUS && hasPrevious) {
+            open(player, holder.getType(), holder.getPage() - 1, holder.getTarget(), holder.getCategory(), holder.getParent());
+            return;
+        }
+        if (slot == MenuHolder.SLOT_NEXT && hasNext) {
+            open(player, holder.getType(), holder.getPage() + 1, holder.getTarget(), holder.getCategory(), holder.getParent());
+            return;
+        }
+        if (slot < 0 || slot >= MenuHolder.PAGE_SIZE) {
+            return;
+        }
+        final int index = holder.getPage() * MenuHolder.PAGE_SIZE + slot;
+        if (index >= holder.getEntries().size()) {
+            return;
+        }
+        final String entry = holder.getEntries().get(index);
+        if (!SAFE_ENTRY.matcher(entry).matches()) {
+            player.sendMessage(colorizeFor(player, message(player, "invalid-entry")));
+            return;
+        }
+        switch (holder.getType()) {
+            case MAIN:
+                openFromMain(player, entry);
+                break;
+            case CATEGORIES:
+                openCategory(player, entry);
+                break;
+            case COMMANDS:
+            case SEARCH: {
+                final GuiCommand command = GuiCommandRegistry.get(entry);
+                if (command != null) {
+                    startCommand(player, command, null, click);
+                }
+                break;
+            }
+            case INFO:
+                openPlayerDetail(player, entry, MenuHolder.Type.INFO);
+                break;
+            case PLAYER_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("player:" + entry);
+                if (action != null) {
+                    startCommand(player, action, holder.getTarget(), click);
+                }
+                break;
+            }
+            case WARNINGS:
+                openPlayerDetail(player, entry, MenuHolder.Type.WARNINGS);
+                break;
+            case HOMES:
+                if (click == ClickType.RIGHT) {
+                    confirmDelete(player, entry);
+                } else {
+                    player.performCommand("home " + entry);
+                    player.closeInventory();
+                }
+                break;
+            case WARPS:
+                player.performCommand("warp " + entry);
+                player.closeInventory();
+                break;
+            case KITS:
+                player.performCommand("kit " + entry);
+                player.closeInventory();
+                break;
+            case TELEPORT:
+                player.performCommand(click == ClickType.RIGHT ? "tp " + entry : "tpa " + entry);
+                player.closeInventory();
+                break;
+            case ECONOMY:
+                openCategory(player, GuiCommandRegistry.ECONOMY);
+                break;
+            case MODERATION:
+                openCategory(player, GuiCommandRegistry.MODERATION);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void goBack(final Player player, final MenuHolder holder) {
+        final MenuHolder.Type parent = holder.getParent();
+        if (parent == MenuHolder.Type.CATEGORIES) {
+            open(player, MenuHolder.Type.CATEGORIES, 0);
+        } else {
+            open(player, parent, 0);
+        }
+    }
+
+    private void openFromMain(final Player player, final String entry) {
+        if ("commands".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.CATEGORIES, 0);
+            return;
+        }
+        for (final MenuHolder.Type type : MenuHolder.Type.values()) {
+            if (type.name().equalsIgnoreCase(entry) && isPlayerListOrDynamic(type)) {
+                open(player, type, 0);
+                return;
+            }
+        }
+        openCategory(player, entry.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean isPlayerListOrDynamic(final MenuHolder.Type type) {
+        return type == MenuHolder.Type.HOMES || type == MenuHolder.Type.WARPS
+                || type == MenuHolder.Type.KITS || type == MenuHolder.Type.TELEPORT
+                || type == MenuHolder.Type.INFO || type == MenuHolder.Type.WARNINGS;
+    }
+
+    /** Two-step confirmation prevents a right-click misclick from deleting a home. */
+    private void confirmDelete(final Player player, final String home) {
+        final UUID uuid = player.getUniqueId();
+        final PendingDelete pending = pendingDeletes.get(uuid);
+        final long now = System.currentTimeMillis();
+        if (pending != null && pending.home.equals(home) && pending.at > 0 && now - pending.at <= CONFIRM_WINDOW_MS) {
+            pendingDeletes.remove(uuid);
+            player.performCommand("delhome " + home);
+            player.closeInventory();
+            return;
+        }
+        pendingDeletes.put(uuid, new PendingDelete(home, now));
+        notify(player, colorizeFor(player, message(player, "confirm-delete").replace("{home}", home)));
+    }
+
+    private void startCommand(final Player player, final GuiCommand command, final String target, final ClickType click) {
+        final User user = ess.getUser(player);
+        if (!canUse(user, command, target)) {
+            player.sendMessage(colorizeFor(player, message(player, "no-permission")));
+            return;
+        }
+        final UUID uuid = player.getUniqueId();
+        final String key = command.getId() + "|" + (target == null ? "" : target);
+        final PendingAction previous = pendingConfirms.get(uuid);
+        final long now = System.currentTimeMillis();
+        final boolean confirmed = previous != null && previous.key.equals(key)
+                && previous.at > 0 && now - previous.at <= CONFIRM_WINDOW_MS;
+        if (command.isConfirm() && !confirmed) {
+            pendingConfirms.put(uuid, new PendingAction(key, now));
+            notify(player, colorizeFor(player, message(player, "confirm-action")
+                    .replace("{command}", command.getId())
+                    .replace("{target}", target == null ? "" : target)));
+            return;
+        }
+        pendingConfirms.remove(uuid);
+
+        final List<String> prompts = new ArrayList<>();
+        for (final String token : command.getArguments()) {
+            if (GuiCommand.isPrompt(token)) {
+                prompts.add(token);
+            }
+        }
+        if (prompts.isEmpty()) {
+            runCommand(player, command, target, Collections.<String>emptyList());
+            return;
+        }
+        if (target == null && command.getArguments().contains("{player}")) {
+            player.sendMessage(colorizeFor(player, message(player, "invalid-entry")));
+            return;
+        }
+        final boolean useSign = SignInputSupport.isAvailable();
+        final Location signLocation = useSign ? signLocation(player, 0) : null;
+        final PendingInput input = new PendingInput(command, target, prompts, new ArrayList<String>(),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation);
+        pendingInputs.put(uuid, input);
+        prompt(player, input, prompts.get(0));
+    }
+
+    /**
+     * Consumes a chat message as the answer to a pending menu prompt.
+     * Called from the async chat event; all Bukkit API access is scheduled.
+     */
+    public boolean handleChat(final Player player, final String message) {
+        final UUID uuid = player.getUniqueId();
+        final PendingInput input = pendingInputs.get(uuid);
+        if (input == null) {
+            return false;
+        }
+        SignInputSupport.restore(player);
+        final String answer = message == null ? "" : message.trim();
+        if ("cancel".equalsIgnoreCase(answer)) {
+            pendingInputs.remove(uuid);
+            scheduleMessage(player, colorizeFor(player, configMessage("messages.input-cancelled", "&cInput cancelled.")));
+            return true;
+        }
+        final List<String> answers = new ArrayList<>(input.answers);
+        answers.add(answer);
+        if (answers.size() < input.prompts.size()) {
+            final Location nextLocation = input.useSign ? signLocation(player, answers.size()) : null;
+            final PendingInput next = new PendingInput(input.command, input.target, input.prompts, answers,
+                    System.currentTimeMillis() + INPUT_TIMEOUT_MS, input.useSign, nextLocation);
+            pendingInputs.put(uuid, next);
+            prompt(player, next, input.prompts.get(answers.size()));
+            return true;
+        }
+        pendingInputs.remove(uuid);
+        Bukkit.getScheduler().runTask(ess, new Runnable() {
+            @Override
+            public void run() {
+                runCommand(player, input.command, input.target, answers);
+            }
+        });
+        return true;
+    }
+
+    /** Each prompt step uses a different block so stale client text cannot leak. */
+    private static Location signLocation(final Player player, final int step) {
+        final Location location = player.getLocation().clone();
+        location.setY(location.getY() + 2);
+        location.add(0, 0, step);
+        return location;
+    }
+
+    /** Answers arrive from a virtual sign editor on Paper, or from chat as a fallback. */
+    public boolean handleSignInput(final Player player, final String text) {
+        return handleChat(player, text);
+    }
+
+    public boolean hasPendingSignInput(final Player player) {
+        final PendingInput input = pendingInputs.get(player.getUniqueId());
+        return input != null && input.useSign;
+    }
+
+    private void prompt(final Player player, final PendingInput input, final String token) {
+        final String name = GuiCommand.promptName(token);
+        final boolean useSign = input.useSign && SignInputSupport.isAvailable();
+        final String key = useSign ? "messages.sign-prompt" : "messages.input-prompt";
+        final String def = useSign ? "&eEnter {value} for &6{command} &eon the sign &8(&7type &ccancel &7to abort&8)"
+                : "&eType {value} &8(or &ccancel&8)&e:";
+        final String command = "/" + input.command.getId()
+                + (input.target == null ? "" : " " + input.target);
+        final String text = colorizeFor(player, configMessage(key, def).replace("{value}", name)
+                .replace("{command}", command));
+        Bukkit.getScheduler().runTask(ess, new Runnable() {
+            @Override
+            public void run() {
+                if (!player.isOnline()) {
+                    return;
+                }
+                if (useSign) {
+                    // The question is shown on the sign itself; no chat message.
+                    closeMenuIfOpen(player);
+                    if (ess.getSettings().isDebug()) {
+                        ess.getLogger().info("[Essence] Opening sign input for " + player.getName()
+                                + " (" + name + ")");
+                    }
+                    SignInputSupport.open(player, name, command, input.signLocation);
+                } else {
+                    player.sendMessage(text);
+                }
+            }
+        });
+    }
+
+    /** Confirmation hints go to the action bar so the chest GUI cannot cover them. */
+    private void notify(final Player player, final String message) {
+        try {
+            Player.class.getMethod("sendActionBar", Component.class).invoke(player, Component.text(message));
+        } catch (final Throwable ignored) {
+            player.sendMessage(message);
+        }
+    }
+
+    private void scheduleMessage(final Player player, final String message) {
+        Bukkit.getScheduler().runTask(ess, new Runnable() {
+            @Override
+            public void run() {
+                if (player.isOnline()) {
+                    player.sendMessage(message);
+                }
+            }
+        });
+    }
+
+    private void expireInputs() {
+        final long now = System.currentTimeMillis();
+        for (final Map.Entry<UUID, PendingInput> entry : pendingInputs.entrySet()) {
+            final PendingInput input = entry.getValue();
+            if (now <= input.expiresAt) {
+                continue;
+            }
+            if (pendingInputs.remove(entry.getKey(), input)) {
+                final Player player = Bukkit.getPlayer(entry.getKey());
+                if (player != null) {
+                    SignInputSupport.restore(player);
+                    player.sendMessage(colorizeFor(player, configMessage("messages.input-timeout", "&cInput timed out.")));
+                }
+            }
+        }
+    }
+
+    private void runCommand(final Player player, final GuiCommand command, final String target, final List<String> answers) {
+        final List<String> arguments = new ArrayList<>();
+        int answerIndex = 0;
+        for (final String token : command.getArguments()) {
+            if ("{player}".equals(token)) {
+                arguments.add(target);
+            } else if (GuiCommand.isPrompt(token)) {
+                final String answer = answerIndex < answers.size() ? answers.get(answerIndex++) : "";
+                if (answer != null && !answer.trim().isEmpty()) {
+                    arguments.add(GuiCommand.promptPrefix(token) + answer.trim());
+                }
+            } else {
+                arguments.add(token);
+            }
+        }
+        final StringBuilder builder = new StringBuilder(command.getCommand());
+        for (final String argument : arguments) {
+            if (argument != null && !argument.isEmpty()) {
+                builder.append(' ').append(argument);
+            }
+        }
+        if (ess.getSettings().isDebug()) {
+            ess.getLogger().info("[Essence] GUI running command: " + builder.toString());
+        }
+        player.performCommand(builder.toString());
+        closeMenuIfOpen(player);
+    }
+
+    /** Do not close an inventory opened by the command we just ran. */
+    private void closeMenuIfOpen(final Player player) {
+        if (player.getOpenInventory().getTopInventory().getHolder() instanceof MenuHolder) {
+            player.closeInventory();
+        }
+    }
+
+    private boolean canUse(final User user, final GuiCommand command, final String target) {
+        if (user == null) {
+            return false;
+        }
+        final String base = command.getCommand().split(" ")[0].toLowerCase(Locale.ENGLISH);
+        if (!user.isAuthorized("essence." + base)) {
+            return false;
+        }
+        if (target != null && definedPermissions.contains("essence." + base + ".others")
+                && !user.isAuthorized("essence." + base + ".others")) {
+            return false;
+        }
+        if (command.getId().indexOf(' ') >= 0) {
+            final String sub = command.getId().substring(command.getId().indexOf(' ') + 1).split(" ")[0];
+            final String node = "essence." + base + "." + sub;
+            if (definedPermissions.contains(node) && !user.isAuthorized(node)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private List<String> getEntries(final Player player, final MenuHolder.Type type, final String target, final String category) {
+        final User user = ess.getUser(player);
+        switch (type) {
+            case MAIN:
+                return new ArrayList<>(MAIN_ENTRIES);
+            case CATEGORIES: {
+                final List<String> categories = new ArrayList<>();
+                for (final String id : GuiCommandRegistry.CATEGORIES) {
+                    for (final GuiCommand command : GuiCommandRegistry.forCategory(id)) {
+                        if (canUse(user, command, null)) {
+                            categories.add(id);
+                            break;
+                        }
+                    }
+                }
+                return categories;
+            }
+            case COMMANDS: {
+                final List<String> commands = new ArrayList<>();
+                for (final GuiCommand command : GuiCommandRegistry.forCategory(category)) {
+                    if (canUse(user, command, null)) {
+                        commands.add(command.getId());
+                    }
+                }
+                return commands;
+            }
+            case PLAYER_DETAIL: {
+                final List<String> actions = new ArrayList<>();
+                for (final String id : PLAYER_ACTION_IDS) {
+                    final GuiCommand action = GuiCommandRegistry.get("player:" + id);
+                    if (action != null && canUse(user, action, target)) {
+                        actions.add(id);
+                    }
+                }
+                return actions;
+            }
+            case WARNINGS: {
+                final List<String> names = new ArrayList<>(ess.getWarnings().getPlayers());
+                Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+                return names;
+            }
+            case HOMES:
+                return user == null ? Collections.<String>emptyList() : new ArrayList<>(user.getHomes());
+            case WARPS:
+                return new ArrayList<>(ess.getWarps().getList());
+            case KITS:
+                return new ArrayList<>(ess.getKits().getKitKeys());
+            case TELEPORT:
+            case INFO: {
+                final List<String> names = new ArrayList<>();
+                for (final Player online : Bukkit.getOnlinePlayers()) {
+                    if (isVisible(player, online)) {
+                        names.add(online.getName());
+                    }
+                }
+                Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+                return names;
+            }
+            case ECONOMY:
+            case MODERATION: {
+                final String id = type == MenuHolder.Type.ECONOMY
+                        ? GuiCommandRegistry.ECONOMY : GuiCommandRegistry.MODERATION;
+                final List<String> commands = new ArrayList<>();
+                for (final GuiCommand command : GuiCommandRegistry.forCategory(id)) {
+                    if (canUse(user, command, null)) {
+                        commands.add(command.getId());
+                    }
+                }
+                return commands;
+            }
+            default:
+                return Collections.emptyList();
+        }
+    }
+
+    private void render(final MenuHolder holder, final Player player) {
+        final Inventory inventory = holder.getInventory();
+        final ItemStack filler = item("filler", " ", null);
+        for (int i = 0; i < inventory.getSize(); i++) {
+            inventory.setItem(i, filler);
+        }
+        final int start = holder.getPage() * MenuHolder.PAGE_SIZE;
+        final List<String> entries = holder.getEntries();
+        for (int i = 0; i < MenuHolder.PAGE_SIZE && start + i < entries.size(); i++) {
+            final String entry = entries.get(start + i);
+            inventory.setItem(i, entryItem(holder, player, entry));
+        }
+        if (holder.getPage() > 0) {
+            inventory.setItem(MenuHolder.SLOT_PREVIOUS, item("previous", colorize("&f&l« Previous"), null));
+        }
+        if ((holder.getPage() + 1) * MenuHolder.PAGE_SIZE < entries.size()) {
+            inventory.setItem(MenuHolder.SLOT_NEXT, item("next", colorize("&f&lNext »"), null));
+        }
+        inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
+        inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
+    }
+
+    private ItemStack entryItem(final MenuHolder holder, final Player player, final String entry) {
+        final MenuHolder.Type type = holder.getType();
+        final String display;
+        final String lore;
+        final String itemKey;
+        switch (type) {
+            case MAIN:
+                display = colorize("&6&l" + titleCase(entry));
+                lore = colorizeFor(player, message(player, "menu-" + entry));
+                itemKey = "main-" + entry;
+                break;
+            case CATEGORIES:
+                display = colorize("&6&l" + titleCase(entry));
+                lore = colorizeFor(player, message(player, "category-" + entry));
+                itemKey = "category-" + entry;
+                break;
+            case COMMANDS:
+            case SEARCH:
+            case ECONOMY:
+            case MODERATION: {
+                final GuiCommand command = GuiCommandRegistry.get(entry);
+                if (command == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&e&l/" + command.getId());
+                lore = commandLore(player, command);
+                itemKey = "cmd-" + command.getId();
+                break;
+            }
+            case PLAYER_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("player:" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&c&l" + titleCase(entry));
+                lore = colorizeFor(player, message(player, "action-hint").replace("{player}", holder.getTarget())
+                        .replace("{command}", "/" + action.getCommand()));
+                itemKey = "action-" + entry;
+                break;
+            }
+            case WARNINGS: {
+                final int count = ess.getWarnings().get(entry).size();
+                display = colorize("&b" + entry);
+                lore = colorizeFor(player, message(player, "warnings-hint").replace("{count}", String.valueOf(count)));
+                itemKey = "player";
+                break;
+            }
+            case HOMES:
+                display = colorize("&e&l" + entry);
+                lore = colorizeFor(player, message(player, "teleport-hint"));
+                itemKey = "home";
+                break;
+            case WARPS:
+                display = colorize("&e&l" + entry);
+                lore = colorizeFor(player, message(player, "warp-hint"));
+                itemKey = "warp";
+                break;
+            case KITS:
+                display = colorize("&e&l" + entry);
+                lore = colorizeFor(player, message(player, "kit-hint"));
+                itemKey = "kit";
+                break;
+            case TELEPORT:
+                display = colorize("&b" + entry);
+                lore = colorizeFor(player, message(player, "tpa-hint"));
+                itemKey = "player";
+                break;
+            case INFO:
+                display = colorize("&b" + entry);
+                lore = colorizeFor(player, message(player, "info-hint"));
+                itemKey = "player";
+                break;
+            default:
+                display = colorize("&e" + entry);
+                lore = null;
+                itemKey = "fallback";
+                break;
+        }
+        final String category = type == MenuHolder.Type.COMMANDS ? holder.getCategory()
+                : type == MenuHolder.Type.PLAYER_DETAIL ? "player" : null;
+        return item(itemKey, display, lore, category);
+    }
+
+    private String commandLore(final Player player, final GuiCommand command) {
+        final StringBuilder usage = new StringBuilder("/").append(command.getCommand());
+        for (final String token : command.getArguments()) {
+            usage.append(' ').append(token);
+        }
+        final String base = colorizeFor(player, message(player, "command-hint").replace("{usage}", usage.toString()));
+        if (command.isConfirm()) {
+            return base + colorizeFor(player, message(player, "confirm-hint"));
+        }
+        return base;
+    }
+
+    private static String titleCase(final String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        return value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1);
+    }
+
+    private boolean isVisible(final Player viewer, final Player target) {
+        if (viewer.equals(target)) {
+            return true;
+        }
+        final User user = ess.getUser(target);
+        return user != null && !user.isHidden() && !user.isHiddenFrom(viewer);
+    }
+
+    private ItemStack item(final String configKey, final String display, final String lore) {
+        return item(configKey, display, lore, null);
+    }
+
+    private ItemStack item(final String configKey, final String display, final String lore, final String fallbackKey) {
+        final EssenceConfiguration config = ess.getGuiConfig().getConfig();
+        String materialName = config.getString("items." + configKey, "");
+        if (materialName.isEmpty() && fallbackKey != null) {
+            materialName = config.getString("items.cmd-" + fallbackKey, "");
+        }
+        if (materialName.isEmpty() && fallbackKey != null) {
+            materialName = config.getString("items." + fallbackKey, "");
+        }
+        if (materialName.isEmpty()) {
+            materialName = config.getString("items.fallback", "STONE");
+        }
+        Material material = Material.matchMaterial(materialName);
+        if (material == null) {
+            materialName = config.getString("items.fallback", "STONE");
+            material = Material.matchMaterial(materialName);
+            if (material == null) {
+                material = Material.STONE;
+            }
+        }
+        final ItemStack stack = new ItemStack(material, 1);
+        final ItemMeta meta = stack.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(display);
+            if (lore != null && !lore.isEmpty()) {
+                final List<String> lines = new ArrayList<>();
+                for (final String line : lore.split("\n")) {
+                    lines.add(line);
+                }
+                meta.setLore(lines);
+            }
+            stack.setItemMeta(meta);
+        }
+        return stack;
+    }
+
+    private String title(final Player player, final MenuHolder.Type type, final int page, final String target, final String category) {
+        String configKey = "titles." + type.name().toLowerCase(Locale.ROOT);
+        if (type == MenuHolder.Type.COMMANDS) {
+            configKey = "titles.commands";
+        }
+        String raw = ess.getGuiConfig().getConfig().getString(configKey, "&6Essence");
+        raw = raw.replace("{page}", page > 0 ? "&8(&7" + (page + 1) + "&8)" : "");
+        raw = raw.replace("{category}", category == null ? "" : titleCase(category));
+        raw = raw.replace("{player}", target == null ? "" : target);
+        return colorizeFor(player, raw);
+    }
+
+    private String message(final Player player, final String key) {
+        return configMessage("messages." + key, "");
+    }
+
+    private String configMessage(final String path, final String def) {
+        return ess.getGuiConfig().getConfig().getString(path, def);
+    }
+
+    private String colorizeFor(final Player player, final String input) {
+        return colorize(PlaceholderSupport.setPlaceholders(player, input));
+    }
+
+    private static String colorize(final String input) {
+        return input == null ? "" : ChatColor.translateAlternateColorCodes('&', input);
+    }
+
+    private static final class PendingDelete {
+        private final String home;
+        private final long at;
+
+        private PendingDelete(final String home, final long at) {
+            this.home = home;
+            this.at = at;
+        }
+    }
+
+    private static final class PendingAction {
+        private final String key;
+        private final long at;
+
+        private PendingAction(final String key, final long at) {
+            this.key = key;
+            this.at = at;
+        }
+    }
+
+    private static final class PendingInput {
+        private final GuiCommand command;
+        private final String target;
+        private final List<String> prompts;
+        private final List<String> answers;
+        private final long expiresAt;
+        private final boolean useSign;
+        private final Location signLocation;
+
+        private PendingInput(final GuiCommand command, final String target, final List<String> prompts,
+                             final List<String> answers, final long expiresAt, final boolean useSign,
+                             final Location signLocation) {
+            this.command = command;
+            this.target = target;
+            this.prompts = prompts;
+            this.answers = answers;
+            this.expiresAt = expiresAt;
+            this.useSign = useSign;
+            this.signLocation = signLocation;
+        }
+    }
+}

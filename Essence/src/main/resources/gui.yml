@@ -1,0 +1,114 @@
+# Essence menu configuration.
+# Item names are Bukkit Material names and are resolved safely on old servers.
+
+titles:
+  main: '&6&lEssence &8- &7Menu {page}'
+  homes: '&6&lEssence &8- &7Homes {page}'
+  warps: '&6&lEssence &8- &7Warps {page}'
+  kits: '&6&lEssence &8- &7Kits {page}'
+  teleport: '&6&lEssence &8- &7Teleport {page}'
+  economy: '&6&lEssence &8- &7Economy {page}'
+  moderation: '&6&lEssence &8- &7Moderation {page}'
+  info: '&6&lEssence &8- &7Players {page}'
+  players: '&6&lEssence &8- &7Players {page}'
+  warnings: '&6&lEssence &8- &7Warnings {page}'
+  categories: '&6&lEssence &8- &7Command Categories {page}'
+  commands: '&6&lEssence &8- &7{category} Commands {page}'
+  player-detail: '&6&lEssence &8- &7{player} {page}'
+  search: '&6&lEssence &8- &7Search {page}'
+
+items:
+  main-homes: CHEST
+  main-warps: NETHER_STAR
+  main-kits: CHEST
+  main-teleport: ENDER_PEARL
+  main-economy: GOLD_INGOT
+  main-moderation: DIAMOND_SWORD
+  main-info: BOOK
+  main-commands: COMMAND_BLOCK
+  main-warnings: PAPER
+  category-economy: GOLD_INGOT
+  category-moderation: DIAMOND_SWORD
+  category-teleport: ENDER_PEARL
+  category-items: CHEST
+  category-chat: BOOK
+  category-utilities: BLAZE_ROD
+  category-world: CLOCK
+  category-fun: FIREWORK
+  category-admin: COMMAND_BLOCK
+  cmd-economy: GOLD_INGOT
+  cmd-moderation: DIAMOND_SWORD
+  cmd-teleport: ENDER_PEARL
+  cmd-items: CHEST
+  cmd-chat: BOOK
+  cmd-utilities: BLAZE_ROD
+  cmd-world: CLOCK
+  cmd-fun: FIREWORK
+  cmd-admin: COMMAND_BLOCK
+  cmd-player: STONE
+  action-warn: PAPER
+  action-ban: BEDROCK
+  action-kick: BEDROCK
+  action-tempban: BEDROCK
+  action-mute: NOTE_BLOCK
+  action-unmute: NOTE_BLOCK
+  action-kill: DIAMOND_SWORD
+  action-heal: GOLDEN_APPLE
+  action-feed: COOKED_BEEF
+  action-invsee: CHEST
+  action-enderchest: ENDER_CHEST
+  action-eco: GOLD_INGOT
+  action-balance: GOLD_INGOT
+  action-pay: GOLD_INGOT
+  moderation: DIAMOND_SWORD
+  home: BED
+  warp: EMERALD
+  kit: CHEST
+  player: STONE
+  balance: GOLD_INGOT
+  back: BARRIER
+  close: BARRIER
+  next: ARROW
+  previous: ARROW
+  filler: GRAY_STAINED_GLASS_PANE
+  fallback: STONE
+
+messages:
+  menu-homes: '&7Teleport to or delete your homes.'
+  menu-warps: '&7Travel to server warps.'
+  menu-kits: '&7Preview and claim kits.'
+  menu-teleport: '&7Send or accept teleport requests.'
+  menu-economy: '&7Check balances, payments and item worth.'
+  menu-moderation: '&7Ban, mute, jail and inspect players.'
+  menu-info: '&7Inspect online players and moderate them directly.'
+  menu-commands: '&7Browse every Essence command by category.'
+  menu-warnings: '&7Review players with active warnings.'
+  category-economy: '&7Money, payments and worth.'
+  category-moderation: '&7Bans, mutes, jails and player actions.'
+  category-teleport: '&7Homes, warps and teleport requests.'
+  category-items: '&7Kits, items, tools and workstations.'
+  category-chat: '&7Messages, info and player details.'
+  category-utilities: '&7Healing, experience and player effects.'
+  category-world: '&7Time and weather control.'
+  category-fun: '&7Easter eggs and party tricks.'
+  category-admin: '&7Plugin administration and modules.'
+  command-hint: '&aLeft-click &7to run &e{usage}'
+  confirm-hint: '&n&cRequires confirmation.'
+  action-hint: '&7Target: &e{player}&7  |  &aClick &7to run &e{command}'
+  warnings-hint: '&e{count} &7active warning(s)  |  &aClick &7to manage this player'
+  teleport-hint: '&aLeft-click &7to teleport  |  &cRight-click &7to delete'
+  warp-hint: '&aLeft-click &7to teleport'
+  kit-hint: '&aLeft-click &7to claim this kit'
+  tpa-hint: '&aLeft-click &7to request teleport  |  &cRight-click &7to teleport directly'
+  economy-hint: '&aLeft-click &7to see balance  |  &cRight-click &7to open the worth list'
+  moderation-hint: '&aLeft-click &7to list jailed players'
+  info-hint: '&aLeft-click &7to inspect and moderate this player'
+  confirm-delete: '&eRight-click {home} again within 5 seconds to delete it.'
+  confirm-action: '&eClick {command} again within 5 seconds to confirm {target}.'
+  input-prompt: '&eType {value} &8(or &ccancel&8)&e:'
+  sign-prompt: '&eEnter {value} for &6{command} &eon the sign &8(&7type &ccancel &7to abort&8)'
+  input-cancelled: '&cInput cancelled.'
+  input-timeout: '&cInput timed out.'
+  invalid-entry: '&cThat menu entry is not valid.'
+  no-permission: '&cYou do not have permission to use that menu action.'
+  reloaded: '&aEssence menu configuration reloaded.'

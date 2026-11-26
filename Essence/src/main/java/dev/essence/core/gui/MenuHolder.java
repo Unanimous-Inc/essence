@@ -1,0 +1,98 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.gui;
+
+import org.bukkit.Bukkit;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/** Holds the state of an open Essence menu inventory. */
+public final class MenuHolder implements InventoryHolder {
+
+    /** The available menu types. */
+    public enum Type {
+        MAIN, HOMES, WARPS, KITS, TELEPORT, ECONOMY, MODERATION, INFO,
+        PLAYERS, PLAYER_DETAIL, CATEGORIES, COMMANDS, WARNINGS, SEARCH
+    }
+
+    /** Slots reserved for the entries (6-row inventory). */
+    public static final int PAGE_SIZE = 45;
+    public static final int SLOT_BACK = 49;
+    public static final int SLOT_PREVIOUS = 45;
+    public static final int SLOT_NEXT = 53;
+    public static final int SLOT_CLOSE = 50;
+
+    private final Type type;
+    private final int page;
+    private final List<String> entries;
+    private final String target;
+    private final String category;
+    private final Type parent;
+    private final Inventory inventory;
+
+    public MenuHolder(final Type type, final int page, final List<String> entries, final String title) {
+        this(type, page, entries, title, null, null, Type.MAIN);
+    }
+
+    public MenuHolder(final Type type, final int page, final List<String> entries, final String title,
+                      final String target, final String category, final Type parent) {
+        this.type = type;
+        this.page = page;
+        this.entries = entries == null ? Collections.<String>emptyList() : new ArrayList<>(entries);
+        this.target = target;
+        this.category = category;
+        this.parent = parent == null ? Type.MAIN : parent;
+        this.inventory = Bukkit.createInventory(this, 54, title);
+    }
+
+    public Type getType() {
+        return type;
+    }
+
+    public int getPage() {
+        return page;
+    }
+
+    public List<String> getEntries() {
+        return Collections.unmodifiableList(entries);
+    }
+
+    /** Name of the player being inspected in a PLAYER_DETAIL menu, or null. */
+    public String getTarget() {
+        return target;
+    }
+
+    /** Command category id shown in a COMMANDS menu, or null. */
+    public String getCategory() {
+        return category;
+    }
+
+    /** Menu to return to with the Back button. */
+    public Type getParent() {
+        return parent;
+    }
+
+    @Override
+    public Inventory getInventory() {
+        return inventory;
+    }
+}

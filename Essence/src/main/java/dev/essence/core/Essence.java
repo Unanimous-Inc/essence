@@ -166,6 +166,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private final transient Map<String, IEssenceCommand> commandMap = new HashMap<>();
     private final transient ProviderFactory providerFactory = new ProviderFactory(this);
     private transient ISettings settings;
+    private transient dev.essence.core.config.GuiConfig guiConfig;
+    private transient dev.essence.core.gui.MenuManager menus;
     private transient Jails jails;
     private transient Warps warps;
     private transient Worth worth;
@@ -280,6 +282,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             confList = new ArrayList<>();
             settings = new Settings(this);
             confList.add(settings);
+            guiConfig = new dev.essence.core.config.GuiConfig(this);
+            confList.add(guiConfig);
             execTimer.mark("Settings");
 
             upgrade.preModules();
@@ -531,6 +535,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         pm.registerEvents(new NativeSelectors(this), this);
 
+        if (menus == null) {
+            menus = new dev.essence.core.gui.MenuManager(this);
+            pm.registerEvents(new dev.essence.core.gui.MenuListener(menus), this);
+        }
         pm.registerEvents(tntListener, this);
 
         if (recipeBookEventProvider != null) {
@@ -575,6 +583,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
                 user.stopTransaction();
             }
         }
+        if (menus != null) {
+            menus.closeAll();
+        }
         cleanupOpenInventories();
         if (!TESTING && getBackup().getTaskLock() != null && !getBackup().getTaskLock().isDone()) {
             LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("backupInProgress")));
@@ -606,6 +617,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     public void reload() {
         Trade.closeLog();
 
+        if (menus != null) {
+            menus.closeAll();
+        }
         for (final IConf iConf : confList) {
             iConf.reloadConfig();
             execTimer.mark("Reload(" + iConf.getClass().getSimpleName() + ")");
@@ -931,6 +945,14 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     @Override
     public IJails getJails() {
         return jails;
+    }
+
+    public dev.essence.core.config.GuiConfig getGuiConfig() {
+        return guiConfig;
+    }
+
+    public dev.essence.core.gui.MenuManager getMenus() {
+        return menus;
     }
 
     @Override

@@ -1,0 +1,342 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.gui;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Static catalogue of every Essence command exposed by the built-in menus.
+ * Entries are grouped by category so each command appears in one place.
+ */
+public final class GuiCommandRegistry {
+
+    public static final String ECONOMY = "economy";
+    public static final String MODERATION = "moderation";
+    public static final String TELEPORT = "teleport";
+    public static final String ITEMS = "items";
+    public static final String CHAT = "chat";
+    public static final String UTILITIES = "utilities";
+    public static final String WORLD = "world";
+    public static final String FUN = "fun";
+    public static final String ADMIN = "admin";
+
+    /** Display order of the command categories. */
+    public static final List<String> CATEGORIES = Collections.unmodifiableList(Arrays.asList(
+            ECONOMY, MODERATION, TELEPORT, ITEMS, CHAT, UTILITIES, WORLD, FUN, ADMIN));
+
+    /**
+     * Entry format: id|arguments|command|material|confirm|description.
+     * An empty command field falls back to the id; an empty material field
+     * falls back to the category.
+     * Lines beginning with @ start a new category.
+     */
+    private static final String[] TABLE = {"@economy",
+        "balance",
+        "balancetop",
+        "pay|<player> <amount>",
+        "paytoggle",
+        "payconfirmtoggle",
+        "sell",
+        "worth|[item] [amount]",
+        "setworth|<player> <amount>",
+        "eco show|show|eco",
+        "eco give|give <player> <amount>|eco",
+        "eco take|take <player> <amount>|eco",
+        "eco set|set <player> <amount>|eco",
+        "eco reset|reset <player>|eco||true",
+        "eco reload|reload|eco",
+        "@moderation",
+        "ban|<player> [reason]||true",
+        "banip|<player> [reason]||true",
+        "unban|<player>",
+        "unbanip|<player>",
+        "tempban|<player> <duration> [reason]||true",
+        "tempbanip|<player> <duration> [reason]||true",
+        "kick|<player> [reason]||true",
+        "kickall|[reason]||true",
+        "mute|<player> [duration] [reason]",
+        "unmute|<player>",
+        "jails",
+        "setjail",
+        "deljail",
+        "togglejail|<player>",
+        "jailedplayers",
+        "vanish|[player] [state]",
+        "god|[player]",
+        "fly|[player]",
+        "gamemode|<mode> [player]",
+        "invsee|<player>",
+        "enderchest|<player>",
+        "clearinventory|[player]||true",
+        "clearinventoryconfirmtoggle",
+        "backup",
+        "sudo|<player> <text>",
+        "sudo chat|<player> c:<text>",
+        "sudo silent|-s <player> <text>",
+        "helpop|<text>",
+        "socialspy",
+        "ignore|<player>",
+        "msgtoggle",
+        "rtoggle",
+        "tptoggle",
+        "customtext|<key> <text>",
+        "warn|<player> [reason]",
+        "warn list|list <player>|warn",
+        "warn clear|clear <player>|warn||true",
+        "@teleport",
+        "home",
+        "sethome",
+        "delhome|||true",
+        "renamehome|<old> <new>",
+        "warp|[warp]",
+        "setwarp",
+        "delwarp|||true",
+        "warpinfo|<warp>",
+        "tpa|<player>",
+        "tpahere|<player>",
+        "tpaccept",
+        "tpdeny",
+        "tpacancel",
+        "tpaall",
+        "tpauto",
+        "tp|<player>",
+        "tphere|<player>",
+        "tpo|<player> <target>",
+        "tpohere|<player>",
+        "tpall",
+        "tpoffline|<player>",
+        "tppos|<x> <y> <z> [world]",
+        "tpr",
+        "settpr",
+        "top",
+        "bottom",
+        "back",
+        "jump",
+        "world|[world]",
+        "@items",
+        "kit|[kit]",
+        "createkit|<name> [delay]",
+        "delkit|<kit>||true",
+        "kitreset|<kit>||true",
+        "showkit|<kit>",
+        "item|<item> [amount]",
+        "itemdb|<item>",
+        "itemname|<name>",
+        "itemlore|<text>",
+        "give|<player> <item> [amount]",
+        "more",
+        "repair",
+        "enchant|<enchantment> [level]",
+        "potion|<potion> [duration]",
+        "firework",
+        "skull|<player>",
+        "spawner|<entity>",
+        "recipe|<item>",
+        "powertool|[item]",
+        "powertoollist",
+        "powertooltoggle",
+        "unlimited",
+        "condense",
+        "hat",
+        "book",
+        "anvil",
+        "workbench",
+        "cartographytable",
+        "grindstone",
+        "loom",
+        "smithingtable",
+        "stonecutter",
+        "disposal",
+        "editsign",
+        "@chat",
+        "afk|[message]",
+        "broadcast|<text>",
+        "broadcastworld|<world> <text>",
+        "motd",
+        "rules",
+        "info",
+        "help|[page]",
+        "msg|<player> <text>",
+        "r|<text>",
+        "me|<text>",
+        "nick|[nickname] [player]",
+        "realname|<nickname>",
+        "mail|<action> [player] [text]",
+        "near|[radius]",
+        "list",
+        "ping|[player]",
+        "seen|<player>",
+        "whois|<player>",
+        "playtime|[player]",
+        "compass",
+        "getpos|[player]",
+        "depth",
+        "gc",
+        "toggleshout",
+        "@utilities",
+        "exp|<amount> [player]",
+        "feed|[player]",
+        "heal|[player]",
+        "rest",
+        "speed|<speed> [player]",
+        "break|<radius>",
+        "burn|<player> [duration]",
+        "ice|<radius>",
+        "ext|<radius>",
+        "remove|<radius>",
+        "kill|<player>||true",
+        "spawnmob|<mob> [amount]",
+        "tree",
+        "bigtree",
+        "@world",
+        "time|<time>",
+        "ptime|<time> [player]",
+        "weather|<state> [duration]",
+        "pweather|<state> [player]",
+        "thunder|[duration]",
+        "lightning|[player]",
+        "@fun",
+        "antioch|[message]",
+        "beezooka",
+        "fireball",
+        "kittycannon",
+        "nuke|||true",
+        "suicide|||true",
+        "nyan",
+        "moo",
+        "@admin",
+        "essence|[node]",
+        "spawn|[player]",
+        "setspawn",
+        "link",
+        "unlink",
+        "discord",
+        "discordbroadcast|<text>",
+        "xmpp",
+        "setxmpp",
+        "xmppspy"
+    };
+
+    /** Actions shown on the player-detail menu. {player} is filled in by the menu. */
+    public static final String[] PLAYER_ACTIONS = {"whois|{player}|whois",
+        "seen|{player}|seen",
+        "playtime|{player}|playtime",
+        "getpos|{player}|getpos",
+        "balance|{player}|balance",
+        "pay|{player} <amount>|pay",
+        "eco give|give {player} <amount>|eco",
+        "eco take|take {player} <amount>|eco",
+        "invsee|{player}|invsee",
+        "enderchest|{player}|enderchest",
+        "clearinventory|{player}|clearinventory||true",
+        "tphere|{player}|tphere",
+        "tp|{player}|tp",
+        "gamemode|<mode> {player}|gamemode",
+        "heal|{player}|heal",
+        "feed|{player}|feed",
+        "exp|<amount> {player}|exp",
+        "warn|{player} [reason]|warn",
+        "mute|{player} [duration] [reason]|mute",
+        "unmute|{player}|unmute",
+        "togglejail|{player}|togglejail",
+        "setjail|{player}|setjail",
+        "kick|{player} [reason]|kick||true",
+        "ban|{player} [reason]|ban||true",
+        "tempban|{player} <duration> [reason]|tempban||true",
+        "kill|{player}|kill||true",
+        "sudo|{player} <text>|sudo",
+        "sudo chat|{player} c:<text>|sudo",
+        "sudo silent|-s {player} <text>|sudo",
+        "mail send|send {player} <text>|mail"
+    };
+
+    private static final Map<String, GuiCommand> BY_ID = new LinkedHashMap<>();
+    private static final Map<String, List<GuiCommand>> BY_CATEGORY = new LinkedHashMap<>();
+    private static final Set<String> COMMANDS = new LinkedHashSet<>();
+
+    static {
+        String category = ECONOMY;
+        for (final String raw : TABLE) {
+            final String line = raw.trim();
+            if (line.isEmpty()) {
+                continue;
+            }
+            if (line.startsWith("@")) {
+                category = line.substring(1);
+                BY_CATEGORY.put(category, new ArrayList<GuiCommand>());
+                continue;
+            }
+            final String[] fields = line.split("\\|", -1);
+            final String id = field(fields, 0);
+            final String arguments = field(fields, 1);
+            final String command = field(fields, 2);
+            final String material = field(fields, 3);
+            final boolean confirm = "true".equalsIgnoreCase(field(fields, 4));
+            final String description = field(fields, 5);
+            final GuiCommand entry = new GuiCommand(id, command, category, arguments, material, confirm, description);
+            BY_ID.put(id, entry);
+            BY_CATEGORY.get(category).add(entry);
+            COMMANDS.add(entry.getCommand().toLowerCase(Locale.ENGLISH));
+        }
+        for (final String raw : PLAYER_ACTIONS) {
+            final String[] fields = raw.split("\\|", -1);
+            final String id = field(fields, 0);
+            final GuiCommand entry = new GuiCommand(id, field(fields, 2), "player", field(fields, 1),
+                    field(fields, 3), "true".equalsIgnoreCase(field(fields, 4)), field(fields, 5));
+            BY_ID.put("player:" + id, entry);
+            COMMANDS.add(entry.getCommand().toLowerCase(Locale.ENGLISH));
+        }
+    }
+
+    private static String field(final String[] fields, final int index) {
+        return index < fields.length ? fields[index] : "";
+    }
+
+    private GuiCommandRegistry() {
+    }
+
+    public static GuiCommand get(final String id) {
+        return BY_ID.get(id);
+    }
+
+    public static List<GuiCommand> forCategory(final String category) {
+        final List<GuiCommand> entries = BY_CATEGORY.get(category);
+        return entries == null ? Collections.<GuiCommand>emptyList() : Collections.unmodifiableList(entries);
+    }
+
+    public static List<GuiCommand> all() {
+        return Collections.unmodifiableList(new ArrayList<>(BY_ID.values()));
+    }
+
+    /** Every Bukkit command name reachable from the menus. */
+    public static Set<String> commands() {
+        return Collections.unmodifiableSet(COMMANDS);
+    }
+
+    public static boolean isCategory(final String category) {
+        return BY_CATEGORY.containsKey(category);
+    }
+}

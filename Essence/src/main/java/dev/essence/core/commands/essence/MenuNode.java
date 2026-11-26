@@ -1,0 +1,95 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.commands.essence;
+
+import dev.essence.core.Essence;
+import dev.essence.core.User;
+import dev.essence.core.commands.EssenceTreeNode;
+import dev.essence.core.gui.GuiCommandRegistry;
+import dev.essence.core.gui.MenuHolder;
+import org.bukkit.ChatColor;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+
+/** Opens the built-in menus with /essence menu. */
+public final class MenuNode extends EssenceTreeNode {
+
+    private static final List<String> TYPES = Arrays.asList(
+            "homes", "warps", "kits", "teleport", "economy", "moderation", "info",
+            "commands", "warnings");
+
+    public MenuNode() {
+        super("menu", "gui");
+    }
+
+    @Override
+    protected void run(final User user, final String commandLabel, final String[] args) {
+        if (!user.getSource().isPlayer()) {
+            user.sendTl("onlyPlayers", commandLabel);
+            return;
+        }
+        if (!user.isAuthorized("essence.gui.use")) {
+            user.sendMessage(ChatColor.RED + "You do not have permission to use the Essence menus.");
+            return;
+        }
+        final Essence plugin = (Essence) ess;
+        if (args.length > 0 && "reload".equalsIgnoreCase(args[0])) {
+            if (!user.isAuthorized("essence.gui.reload")) {
+                user.sendMessage(ChatColor.RED + "You do not have permission to reload the Essence menus.");
+                return;
+            }
+            plugin.getGuiConfig().reloadConfig();
+            plugin.getMenus().reload();
+            user.sendMessage(ChatColor.GREEN + "Essence menu configuration reloaded.");
+            return;
+        }
+        if (args.length == 0) {
+            plugin.getMenus().openMain(user.getBase());
+            return;
+        }
+        final String name = args[0].toLowerCase(Locale.ROOT);
+        for (final String type : TYPES) {
+            if (type.equals(name)) {
+                if ("commands".equals(name)) {
+                    plugin.getMenus().open(user.getBase(), MenuHolder.Type.CATEGORIES, 0);
+                } else {
+                    plugin.getMenus().open(user.getBase(), MenuHolder.Type.valueOf(type.toUpperCase(Locale.ROOT)), 0);
+                }
+                return;
+            }
+        }
+        if (GuiCommandRegistry.isCategory(name)) {
+            plugin.getMenus().openCategory(user.getBase(), name);
+            return;
+        }
+        plugin.getMenus().openMain(user.getBase());
+    }
+
+    @Override
+    protected List<String> tabComplete(final User user, final String commandLabel, final String[] args) {
+        final List<String> completions = new ArrayList<>(TYPES);
+        completions.addAll(GuiCommandRegistry.CATEGORIES);
+        if (user.isAuthorized("essence.gui.reload")) {
+            completions.add("reload");
+        }
+        return completions;
+    }
+}
