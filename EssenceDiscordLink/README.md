@@ -34,7 +34,7 @@ Vault group and how to give players with the `vip` Vault group the `VIP` Discord
 > Right Click on Role(s) -> `Copy ID` -> Paste into Notepad for later step
 
 2. Now that you have the IDs you need from Discord, you can begin configuring the plugin. First place the
-Essence Discord Link jar (you can download it [here](https://essentialsx.net/downloads.html) if you do not
+Essence Discord Link jar (you can download it [here](https://example.com/essence/downloads.html) if you do not
 already have it) in your plugins folder and then start your server.
 > ![Start Server](https://i.imgur.com/64IwqoO.gif)
 > Drag EssenceDiscordLink jar into plugins folder -> Start Server
@@ -76,7 +76,7 @@ Essence Discord Link has a simple API to provide very simple methods to check if
 link players, unlink players, and to get linked player data.
 
 Outside the specific examples below, you can also view javadocs for Essence Discord Link
-[here](https://jd-v2.essentialsx.net/EssenceDiscordLink).
+[here](https://jd-v2.example.com/essence/EssenceDiscordLink).
 
 ### Get a linked player's Discord tag
 

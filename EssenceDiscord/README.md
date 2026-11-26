@@ -64,11 +64,11 @@ click "Copy". Make sure to save it for a later step.
 > ![Copy Token](https://i.imgur.com/C8Sk0z6.gif)
 > `Reset Token` -> `Yes, do it!` -> `Copy` -> Paste into Notepad for later step
    
-7. Next up is adding your bot to your Discord server. First, go to [essentialsx.net/discord.html](https://essentialsx.net/discord.html)
+7. Next up is adding your bot to your Discord server. First, go to [example.com/essence/discord.html](https://example.com/essence/discord.html)
 and paste your Client ID you copied from step 2 into the text box on that page. Once you do that, click
 the "Authorize" button next to the text box. This will redirect you to Discord's authorization website 
 to chose which server to add the bot to.
-Note for advanced users: **Please use the `essentialsx.net` link above even if you already know how
+Note for advanced users: **Please use the `example.com/essence` link above even if you already know how
 to invite bots.** Essence Discord requires more than just the `bot` scope to work.
 > ![OAuth Link Gen](https://i.imgur.com/u6MFJgQ.gif)
 > Paste Client ID -> `Authorize`
@@ -102,7 +102,7 @@ messages as well as mute/kicks. To see how to further configure message types, s
 
 13. You've successfully copied all the necessary IDs needed for a basic setup. Next up is generating the
 default config for Essence Discord, so you can start setting it up! Do this by putting the
-Essence Discord jar (you can download it [here](https://essentialsx.net/downloads.html) if you do not
+Essence Discord jar (you can download it [here](https://example.com/essence/downloads.html) if you do not
 already have one) in your plugins folder, starting your server, and then stopping it as soon as it finishes
 starting up.
 > ![Start/Stop Server](https://i.imgur.com/JQX6hqM.gif)
@@ -270,7 +270,7 @@ from Minecraft chat.
 ## Developer API
 Essence Discord has a pretty extensive API which allows any third party plugin to build
 their own integrations into it. Outside the specific examples below, you can also view
-javadocs for Essence Discord [here](https://jd-v2.essentialsx.net/EssenceDiscord).
+javadocs for Essence Discord [here](https://jd-v2.example.com/essence/EssenceDiscord).
 
 ### Sending Messages to Discord
 Essence Discord organizes the types of messages that can be sent along with their 

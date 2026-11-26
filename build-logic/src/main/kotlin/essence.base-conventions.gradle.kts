@@ -146,12 +146,12 @@ indra {
     gpl3OnlyLicense()
 
     publishReleasesTo("essx", "https://repo.essentialsx.net/releases/")
-    publishSnapshotsTo("essx", "https://repo.essentialsx.net/snapshots/")
+    publishSnapshotsTo("essx", "https://repo.example.com/essence/snapshots/")
 
     configurePublications {
         pom {
             description.set("The essential plugin suite for Minecraft servers.")
-            url.set("https://essentialsx.net")
+            url.set("https://example.com/essence")
             developers {
                 developer {
                     id.set("mdcfe")

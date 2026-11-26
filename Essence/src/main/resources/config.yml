@@ -17,7 +17,7 @@
 
 # After editing the config, run '/essence reload' in-game to apply the changes.
 
-# If you need help, you can join the Essence community: https://essentialsx.net/community.html
+# If you need help, you can join the Essence community: https://example.com/essence/community.html
 
 ############################################################
 # +------------------------------------------------------+ #
@@ -467,7 +467,7 @@ debug: false
 # If you don't set this, the default locale of the server will be used.
 # For example, to set the language to English, set locale to 'en'. It will then use the file 'messages_en.properties'.
 # Don't forget to remove the # in front of the line.
-# For more information, visit https://essentialsx.net/wiki/Locale.html
+# For more information, visit https://example.com/essence/wiki/Locale.html
 #locale: en
 
 # Should Essence use the player's language instead of the server's when sending messages?
@@ -479,7 +479,7 @@ per-player-locale: false
 
 # Change the default primary and secondary colors used in Essence messages.
 # Some messages may use custom colors, which must be edited in the appropriate message files.
-# For more information on customizing messages, see https://essentialsx.net/wiki/Locale.html
+# For more information on customizing messages, see https://example.com/essence/wiki/Locale.html
 message-colors:
   primary: '#ffaa00'
   secondary: '#ff5555'
@@ -962,7 +962,7 @@ hide-permissionless-help: true
 ############################################################
 
 # You need to install the Essence Chat module for this section to work.
-# See https://essentialsx.net/wiki/Module-Breakdown.html for more information.
+# See https://example.com/essence/wiki/Module-Breakdown.html for more information.
 
 chat:
 
@@ -978,7 +978,7 @@ chat:
   #  - Group-specific chat formats for extra variation ('group-formats' section)
   #
   # You can use permissions to control whether players can use formatting codes in their chat messages.
-  # See https://essentialsx.net/wiki/Color-Permissions.html for more information.
+  # See https://example.com/essence/wiki/Color-Permissions.html for more information.
   #
   # You can also specify a sub-format for each chat type.
   # For more information on chat formatting, visit the wiki: https://wiki.ess3.net/wiki/Chat_Formatting#Chat_Formatting
@@ -1052,7 +1052,7 @@ chat:
 ############################################################
 
 # You need to install the Essence Protect module for this section to work.
-# See https://essentialsx.net/wiki/Module-Breakdown.html for more information.
+# See https://example.com/essence/wiki/Module-Breakdown.html for more information.
 
 protect:
 
@@ -1268,7 +1268,7 @@ protect:
 ############################################################
 
   # You need to install the Essence AntiBuild module for this section to work.
-  # See https://essentialsx.net/wiki/Module-Breakdown.html and https://wiki.ess3.net/wiki/AntiBuild for more information.
+  # See https://example.com/essence/wiki/Module-Breakdown.html and https://wiki.ess3.net/wiki/AntiBuild for more information.
 
     # Should building be disabled for those without the 'essence.build' permission?
     # Setting this to false means Essence AntiBuild will never prevent players from building.
@@ -1312,7 +1312,7 @@ protect:
 ############################################################
 
 # You need to install the Essence Spawn module for this section to work.
-# See https://essentialsx.net/wiki/Module-Breakdown.html for more information.
+# See https://example.com/essence/wiki/Module-Breakdown.html for more information.
 
 newbies:
   # Should Essence announce to the server when someone logs in for the first time?

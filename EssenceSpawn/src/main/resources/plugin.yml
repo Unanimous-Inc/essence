@@ -2,7 +2,7 @@ name: EssenceSpawn
 main: dev.essence.core.spawn.EssenceSpawn
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
-website: https://essentialsx.net/
+website: https://example.com/essence/
 description: Provides spawn control commands, utilizing Essence.
 authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, SupaHam, mdcfe, DoNotSpamPls, JRoy]
 depend: [Essence]

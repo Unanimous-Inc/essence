@@ -2,7 +2,7 @@ name: EssenceDiscordLink
 main: dev.essence.discordlink.EssenceDiscordLink
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
-website: https://essentialsx.net/
+website: https://example.com/essence/
 description: Essence Discord addon which allows you link your Minecraft and Discord accounts together.
 authors: [JRoy]
 depend: [EssenceDiscord]

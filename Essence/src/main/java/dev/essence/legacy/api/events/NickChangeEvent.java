@@ -23,10 +23,9 @@ public class NickChangeEvent extends StateChangeEvent implements Cancellable {
     }
 
     /**
-     * Get the user who CAUSED the state change.
-     * <b>WARNING: This method is inverted - this returns the user who <i>caused</i> the change.</b>
+     * Get the user whose nickname changed.
      *
-     * @return The user who <b>caused the state change</b>.
+     * @return The affected user.
      */
     @Override
     public IUser getAffected() {
@@ -34,10 +33,9 @@ public class NickChangeEvent extends StateChangeEvent implements Cancellable {
     }
 
     /**
-     * Get the user who is AFFECTED by the state change.
-     * <b>WARNING: This method is inverted - this returns the user who <i>was affected by</i> the change.</b>
+     * Get the user who caused the nickname change.
      *
-     * @return The user who <b>is affected by the state change</b>.
+     * @return The controller user, or null when changed by the console.
      */
     @Override
     public IUser getController() {

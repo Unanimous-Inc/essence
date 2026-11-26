@@ -24,10 +24,10 @@ public final class UpdateChecker {
     private static final String BRANCH = "2.x";
 
     private static final String LATEST_RELEASE_URL = "https://api.github.com/repos/" + REPO + "/releases/latest";
-    private static final String LATEST_RELEASE_PROXY_URL = "https://webapi.essentialsx.net/api/v1/github/essx-v2/releases/latest";
+    private static final String LATEST_RELEASE_PROXY_URL = "https://webapi.example.com/essence/api/v1/github/essx-v2/releases/latest";
     // 0 = base for comparison, 1 = head for comparison - *not* the same as what this class calls them
     private static final String DISTANCE_URL = "https://api.github.com/repos/Essence/Essence/compare/{0}...{1}";
-    private static final String DISTANCE_PROXY_URL = "https://webapi.essentialsx.net/api/v1/github/essx-v2/compare/{0}/{1}";
+    private static final String DISTANCE_PROXY_URL = "https://webapi.example.com/essence/api/v1/github/essx-v2/compare/{0}/{1}";
 
     private final Essence ess;
     private final String versionIdentifier;
@@ -219,7 +219,7 @@ public final class UpdateChecker {
                 }
                 case BEHIND: {
                     return new ComponentHolder[] {source.tlComponent("versionDevBehind", latestDev.getDistance()),
-                            source.tlComponent("versionReleaseNewLink", "https://essentialsx.net/downloads.html")};
+                            source.tlComponent("versionReleaseNewLink", "https://example.com/essence/downloads.html")};
                 }
                 case AHEAD:
                 case DIVERGED: {
@@ -244,7 +244,7 @@ public final class UpdateChecker {
                 }
                 case BEHIND: {
                     return new ComponentHolder[] {source.tlComponent("versionReleaseNew", this.getLatestRelease()),
-                            source.tlComponent("versionReleaseNewLink", "https://essentialsx.net/downloads.html?branch=stable")};
+                            source.tlComponent("versionReleaseNewLink", "https://example.com/essence/downloads.html?branch=stable")};
                 }
                 case DIVERGED: //WhatChamp
                 case AHEAD: //monkaW?

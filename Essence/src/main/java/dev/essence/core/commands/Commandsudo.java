@@ -4,9 +4,14 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import org.bukkit.Server;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
+/** Makes another player perform commands or send chat messages. */
 public class Commandsudo extends EssenceLoopCommand {
+
     public Commandsudo() {
         super("sudo");
     }
@@ -17,7 +22,8 @@ public class Commandsudo extends EssenceLoopCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        final String command = getFinalArg(args, 1);
+        final String target = args[index];
+        final String command = getFinalArg(args, index + 1);
         final boolean multiple = !sender.isPlayer() || ess.getUser(sender.getPlayer()).isAuthorized("essence.sudo.multiple");
 
         sender.sendTl("sudoRun", args[0], command, "");
@@ -51,6 +57,7 @@ public class Commandsudo extends EssenceLoopCommand {
                         sender.sendTl("errorCallingCommand", command);
                     }
                 }
+                continue;
             }
 
             ess.scheduleSyncDelayedTask(new SudoCommandTask());

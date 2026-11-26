@@ -2,7 +2,7 @@ name: EssenceProtect
 main: dev.essence.core.protect.EssenceProtect
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
-website: https://essentialsx.net/
+website: https://example.com/essence/
 description: Provides protection for various parts of the world.
 authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, drtshock]
 softdepend: [Essence]

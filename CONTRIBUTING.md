@@ -90,7 +90,7 @@ and you can push new changes using `git commit` and `git push`.
 ## Submitting community translations to Essence
 
 Essence relies on community translations for its messages in other languages. You can help translate Essence on
-[Crowdin](https://translate.essentialsx.net/). You'll need a Crowdin account to translate and improve messages.
+[Crowdin](https://translate.example.com/essence/). You'll need a Crowdin account to translate and improve messages.
 
 If your language isn't listed or doesn't have an active proofreader, please let us know on Discord (see below).
 

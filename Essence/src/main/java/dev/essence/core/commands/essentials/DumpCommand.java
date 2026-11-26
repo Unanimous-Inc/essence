@@ -254,7 +254,7 @@ public class DumpCommand extends EssenceTreeNode {
             final CompletableFuture<PasteUtil.PasteResult> future = PasteUtil.createPaste(files);
             future.thenAccept(result -> {
                 if (result != null) {
-                    final String dumpUrl = "https://essentialsx.net/dump?bytebin=" + result.getPasteId();
+                    final String dumpUrl = "https://example.com/essence/dump?bytebin=" + result.getPasteId();
                     sender.sendTl("dumpUrl", dumpUrl);
                     // pastes.dev doesn't support deletion keys
                     //sender.sendTl("dumpDeleteKey", result.getDeletionKey());
