@@ -599,6 +599,10 @@ commands:
     description: Finds location information for a specified warp.
     usage: /<command> <warp>
     aliases: [ewarpinfo]
+  warn:
+    description: Warns a player, or lists and clears previous warnings.
+    usage: /<command> <player> [reason] | /<command> <list|clear> <player>
+    aliases: [ewarn, warning, ewarning]
   weather:
     description: Sets the weather.
     usage: /<command> <storm/sun> [duration]
@@ -1416,6 +1420,17 @@ permissions:
     description: Allows access to the /warp command for other players
   essence.warpinfo:
     description: Allows access to the /warpinfo command
+  essence.warn:
+    description: Allows access to the /warn command
+  essence.warn.list:
+    description: Allows listing a player's warnings
+  essence.warn.clear:
+    description: Allows clearing a player's warnings
+  essence.warn.exempt:
+    description: Exempts a player from being warned
+    default: false
+  essence.warn.notify:
+    description: Receives notifications when a player is warned
   essence.weather:
     description: Allows access to the /weather command
   essence.whois:
@@ -1597,5 +1612,6 @@ permissions:
       essence.chat.ignoreexempt: true
       essence.sudo.exempt: true
       essence.tempban.exempt: true
+      essence.warn.exempt: true
       essence.exempt.protect: true
       essence.editsign.waxed.exempt: true

@@ -169,6 +169,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.config.GuiConfig guiConfig;
     private transient dev.essence.core.gui.MenuManager menus;
     private transient Jails jails;
+    private transient Warnings warnings;
     private transient Warps warps;
     private transient Worth worth;
     private transient List<IConf> confList;
@@ -336,6 +337,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             jails = new Jails(this);
             confList.add(jails);
             execTimer.mark("Init(Jails)");
+
+            warnings = new Warnings(this);
+            confList.add(warnings);
+            execTimer.mark("Init(Warnings)");
 
             EconomyLayers.onEnable(this);
             execTimer.mark("Init(EconomyLayers)");
@@ -955,6 +960,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     public dev.essence.core.gui.MenuManager getMenus() {
         return menus;
+    }
+
+    public Warnings getWarnings() {
+        return warnings;
     }
 
     @Override
