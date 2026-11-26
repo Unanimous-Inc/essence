@@ -39,6 +39,7 @@ import dev.essence.core.perm.PermissionsDefaults;
 import dev.essence.core.perm.PermissionsHandler;
 import dev.essence.core.signs.SignBlockListener;
 import dev.essence.core.signs.SignEntityListener;
+import dev.essence.core.selectors.NativeSelectors;
 import dev.essence.core.signs.SignPlayerListener;
 import dev.essence.core.textreader.IText;
 import dev.essence.core.textreader.KeywordReplacer;
@@ -527,6 +528,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         final EssenceServerListener serverListener = new EssenceServerListener(this);
         pm.registerEvents(serverListener, this);
+
+        pm.registerEvents(new NativeSelectors(this), this);
 
         pm.registerEvents(tntListener, this);
 

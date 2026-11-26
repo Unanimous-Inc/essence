@@ -621,6 +621,21 @@ commands:
     aliases: [eprice,price,eworth]
 
 permissions:
+  essence.selectors.use:
+    description: Allows the use of target selectors in Essence commands
+    default: op
+  essence.selectors.all:
+    description: Allows the @a target selector
+    default: op
+  essence.selectors.random:
+    description: Allows the @r target selector
+    default: op
+  essence.selectors.closest:
+    description: Allows the @p target selector
+    default: op
+  essence.selectors.self:
+    description: Allows the @s target selector
+    default: op
   essence.*:
     default: op
     description: Give players with op everything by default
