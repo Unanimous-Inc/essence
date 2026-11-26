@@ -538,7 +538,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (menus == null) {
             menus = new dev.essence.core.gui.MenuManager(this);
             pm.registerEvents(new dev.essence.core.gui.MenuListener(menus), this);
+            pm.registerEvents(new dev.essence.core.gui.MenuInputListener(menus), this);
         }
+
         pm.registerEvents(tntListener, this);
 
         if (recipeBookEventProvider != null) {
