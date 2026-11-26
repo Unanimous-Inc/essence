@@ -1,0 +1,114 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.placeholders;
+
+import dev.essence.core.Essence;
+import dev.essence.core.User;
+import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import org.bukkit.ChatColor;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.plugin.Plugin;
+
+import java.util.Locale;
+
+/** Provides %essence_*% placeholders through PlaceholderAPI. */
+public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
+
+    private final Essence plugin;
+
+    private EssencePlaceholderExpansion(final Essence plugin) {
+        this.plugin = plugin;
+    }
+
+    public static void register(final Plugin plugin) {
+        new EssencePlaceholderExpansion((Essence) plugin).register();
+    }
+
+    @Override
+    public String getIdentifier() {
+        return "essence";
+    }
+
+    @Override
+    public String getAuthor() {
+        return "Essence contributors";
+    }
+
+    @Override
+    public String getVersion() {
+        return plugin.getDescription().getVersion();
+    }
+
+    @Override
+    public boolean persist() {
+        return true;
+    }
+
+    @Override
+    public boolean canRegister() {
+        return true;
+    }
+
+    @Override
+    public String onRequest(final OfflinePlayer player, final String identifier) {
+        if (player == null) {
+            return "";
+        }
+        final User user = plugin.getUser(player.getUniqueId());
+        switch (identifier.toLowerCase(Locale.ENGLISH)) {
+            case "name":
+                return player.getName() == null ? "" : player.getName();
+            case "balance":
+            case "money":
+                return user == null ? "0" : user.getMoney().toPlainString();
+            case "balance_formatted":
+                return plugin.getSettings().getCurrencySymbol() + (user == null ? "0" : user.getMoney().toPlainString());
+            case "home_count":
+                return user == null ? "0" : String.valueOf(user.getHomes().size());
+            case "home_list":
+                return user == null ? "" : String.join(", ", user.getHomes());
+            case "warp_count":
+                return String.valueOf(plugin.getWarps().getCount());
+            case "warp_list":
+                return String.join(", ", plugin.getWarps().getList());
+            case "kit_count":
+                return String.valueOf(plugin.getKits().getKitKeys().size());
+            case "kit_list":
+                return String.join(", ", plugin.getKits().getKitKeys());
+            case "afk":
+                return bool(user != null && user.isAfk());
+            case "vanished":
+                return bool(user != null && user.isVanished());
+            case "jailed":
+                return bool(user != null && user.isJailed());
+            case "muted":
+                return bool(user != null && user.isMuted());
+            case "nickname":
+            case "display_name":
+                return user == null ? "" : ChatColor.stripColor(user.getDisplayName());
+            case "warn_count":
+                return String.valueOf(plugin.getWarnings().get(player.getName()).size());
+            default:
+                return null;
+        }
+    }
+
+    private static String bool(final boolean value) {
+        return value ? "true" : "false";
+    }
+}

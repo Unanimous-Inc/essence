@@ -454,6 +454,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             scheduleSyncRepeatingTask(timer, 1000, 50);
 
             Economy.setEss(this);
+            dev.essence.core.placeholders.PlaceholderSupport.register(this);
             execTimer.mark("RegHandler");
 
             // Register /hat and /back default permissions

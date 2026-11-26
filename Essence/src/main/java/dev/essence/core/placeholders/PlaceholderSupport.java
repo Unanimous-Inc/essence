@@ -1,0 +1,78 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.placeholders;
+
+import dev.essence.core.Essence;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.plugin.Plugin;
+
+import java.lang.reflect.Method;
+
+/**
+ * Optional PlaceholderAPI bridge. All PAPI classes are reached reflectively so
+ * the core plugin still loads on servers without PlaceholderAPI installed.
+ */
+public final class PlaceholderSupport {
+
+    private static final String API = "me.clip.placeholderapi.PlaceholderAPI";
+    private static final String EXPANSION = "dev.essence.core.placeholders.EssencePlaceholderExpansion";
+    private static Boolean available;
+
+    private PlaceholderSupport() {
+    }
+
+    public static boolean isAvailable() {
+        if (available == null) {
+            try {
+                Class.forName(API);
+                available = Boolean.TRUE;
+            } catch (final Throwable ignored) {
+                available = Boolean.FALSE;
+            }
+        }
+        return available.booleanValue();
+    }
+
+    /** Replaces %placeholders% in text for the given player, if PAPI is present. */
+    public static String setPlaceholders(final OfflinePlayer player, final String input) {
+        if (!isAvailable() || input == null || input.indexOf('%') < 0) {
+            return input;
+        }
+        try {
+            final Method method = Class.forName(API).getMethod("setPlaceholders", OfflinePlayer.class, String.class);
+            return (String) method.invoke(null, player, input);
+        } catch (final Throwable ignored) {
+            return input;
+        }
+    }
+
+    /** Registers the Essence expansion when PlaceholderAPI is installed. */
+    public static void register(final Essence ess) {
+        if (!isAvailable()) {
+            return;
+        }
+        try {
+            final Class<?> type = Class.forName(EXPANSION);
+            final Method method = type.getMethod("register", Plugin.class);
+            method.invoke(null, ess);
+            ess.getLogger().info("PlaceholderAPI support enabled.");
+        } catch (final Throwable e) {
+            ess.getLogger().warning("Unable to register Essence PlaceholderAPI expansion: " + e.getMessage());
+        }
+    }
+}
