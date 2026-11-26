@@ -1,0 +1,63 @@
+package dev.essence.core.protect;
+
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockBurnEvent;
+import org.bukkit.event.block.BlockFromToEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.server.PluginEnableEvent;
+
+public class EmergencyListener implements Listener {
+    private final EssenceProtect plugin;
+
+    EmergencyListener(final EssenceProtect essProtPlugin) {
+        plugin = essProtPlugin;
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onBlockBurn(final BlockBurnEvent event) {
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onBlockIgnite(final BlockIgniteEvent event) {
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onBlockFromTo(final BlockFromToEvent event) {
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onBlockBreak(final BlockBreakEvent event) {
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onPlayerJoin(final PlayerJoinEvent event) {
+        event.getPlayer().sendMessage("Essence Protect is in emergency mode. Check your log for errors.");
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onEntityExplode(final EntityExplodeEvent event) {
+        event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onEntityDamage(final EntityDamageEvent event) {
+        event.setCancelled(true);
+    }
+
+    @EventHandler
+    public void onPluginEnabled(final PluginEnableEvent event) {
+        if (event.getPlugin().getName().equals("Essence")) {
+            plugin.disableEmergencyMode();
+        }
+    }
+}

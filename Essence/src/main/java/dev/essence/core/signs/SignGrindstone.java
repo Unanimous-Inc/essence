@@ -1,0 +1,26 @@
+package dev.essence.core.signs;
+
+import dev.essence.core.User;
+import dev.essence.legacy.api.IEssence;
+import dev.essence.legacy.provider.ContainerProvider;
+
+public class SignGrindstone extends EssenceSign {
+    public SignGrindstone() {
+        super("Grindstone");
+    }
+
+    @Override
+    protected boolean onSignCreate(final ISign sign, final User player, final String username, final IEssence ess) {
+        if (ess.provider(ContainerProvider.class) == null) {
+            player.sendTl("unsupportedBrand");
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    protected boolean onSignInteract(final ISign sign, final User player, final String username, final IEssence ess) {
+        ess.provider(ContainerProvider.class).openGrindstone(player.getBase());
+        return true;
+    }
+}

@@ -1,5 +1,5 @@
 plugins {
-    id("essentials.base-conventions")
+    id("essence.base-conventions")
     id("com.gradleup.shadow")
 }
 
@@ -14,7 +14,7 @@ dependencies {
     compileOnly 'io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT'
 }
 
-essentials {
+essence {
     injectBukkitApi.set(false)
     injectBstats.set(false)
 }

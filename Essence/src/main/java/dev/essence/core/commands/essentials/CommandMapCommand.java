@@ -1,0 +1,25 @@
+package dev.essence.core.commands.essence;
+
+import dev.essence.core.CommandSource;
+import dev.essence.core.commands.EssenceTreeNode;
+
+import java.util.Map;
+
+public class CommandMapCommand extends EssenceTreeNode {
+    public CommandMapCommand() {
+        super("cmd", "commands");
+    }
+
+    @Override
+    protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
+        if (ess.getAlternativeCommandsHandler().disabledCommands().size() == 0) {
+            sender.sendTl("blockListEmpty");
+            return;
+        }
+
+        sender.sendTl("blockList");
+        for (final Map.Entry<String, String> entry : ess.getAlternativeCommandsHandler().disabledCommands().entrySet()) {
+            sender.sendMessage(entry.getKey() + " => " + entry.getValue());
+        }
+    }
+}

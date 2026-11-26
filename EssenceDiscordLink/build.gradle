@@ -1,0 +1,8 @@
+plugins {
+    id("essence.module-conventions")
+}
+
+dependencies {
+    compileOnly project(':Essence')
+    compileOnly project(':EssenceDiscord')
+}

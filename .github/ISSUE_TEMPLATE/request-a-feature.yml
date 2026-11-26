@@ -1,12 +1,12 @@
 name: Request a feature
-description: Suggest a feature you want to see in EssentialsX!
+description: Suggest a feature you want to see in Essence!
 labels: 'type: enhancement'
 type: Feature
 body:
 - type: markdown
   attributes:
     value: |
-      If you have a feature suggestion for EssentialsX, read the following tips:
+      If you have a feature suggestion for Essence, read the following tips:
       1.  Fill out the template.
             This will help us understand what you're requesting and why you want us
             to add it.
@@ -16,13 +16,13 @@ body:
             feature requests.
       3.  Check whether it has already been asked or added.
             You can search the issue tracker to see if your feature has already been
-            requested at https://github.com/EssentialsX/Essentials/issues. You can
+            requested at https://github.com/Essence/Essence/issues. You can
             also check the changelogs to see if the feature was recently added:
-            https://github.com/EssentialsX/Essentials/releases
-      4.  Ask yourself: "Does this belong in EssentialsX?"
+            https://github.com/Essence/Essence/releases
+      4.  Ask yourself: "Does this belong in Essence?"
             There are lots of features that we reject because most servers won't
             need or use them. If your feature is very specific or already exists in
-            another plugin, it might not be a good fit for EssentialsX.
+            another plugin, it might not be a good fit for Essence.
 - type: textarea
   attributes:
     label: Feature description

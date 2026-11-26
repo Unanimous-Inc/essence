@@ -1,0 +1,51 @@
+package dev.essence.core.commands;
+
+import dev.essence.core.CommandSource;
+import dev.essence.core.PlayerList;
+import dev.essence.core.User;
+import org.bukkit.Server;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+public class Commandlist extends EssenceCommand {
+    public Commandlist() {
+        super("list");
+    }
+
+    @Override
+    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+        boolean showHidden = true;
+        User user = null;
+        if (sender.isPlayer()) {
+            user = ess.getUser(sender.getPlayer());
+            showHidden = user.isAuthorized("essence.list.hidden") || user.canInteractVanished();
+        }
+        sender.sendComponent(ess.getAdventureFacet().deserializeMiniMessage(PlayerList.listSummary(ess, user, showHidden)));
+        final Map<String, List<User>> playerList = PlayerList.getPlayerLists(ess, user, showHidden);
+
+        if (args.length > 0) {
+            sender.sendComponent(ess.getAdventureFacet().deserializeMiniMessage(PlayerList.listGroupUsers(ess, playerList, args[0].toLowerCase())));
+        } else {
+            sendGroupedList(sender, commandLabel, playerList);
+        }
+    }
+
+    // Output the standard /list output, when no group is specified
+    private void sendGroupedList(final CommandSource sender, final String commandLabel, final Map<String, List<User>> playerList) {
+        for (final String str : PlayerList.prepareGroupedList(ess, sender, commandLabel, playerList)) {
+            sender.sendComponent(ess.getAdventureFacet().deserializeMiniMessage(str));
+        }
+    }
+
+    @Override
+    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+        if (args.length == 1) {
+            return new ArrayList<>(PlayerList.getPlayerLists(ess, sender.getUser(), false).keySet());
+        } else {
+            return Collections.emptyList();
+        }
+    }
+}

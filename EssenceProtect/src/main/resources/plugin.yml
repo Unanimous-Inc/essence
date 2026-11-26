@@ -1,0 +1,44 @@
+name: EssenceProtect
+main: dev.essence.core.protect.EssenceProtect
+# Note to developers: This next line cannot change, or the automatic versioning system will break.
+version: ${full.version}
+website: https://essentialsx.net/
+description: Provides protection for various parts of the world.
+authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, drtshock]
+softdepend: [Essence]
+api-version: 1.13
+permissions:
+  essence.protect.entitytarget.bypass:
+    description: Allows the bearer to be targeted by entities
+  essence.protect.pvp:
+    description: Allows the bearer to participate in PvP when prevent pvp is enabled
+  essence.protect.damage.disable:
+    description: Allows the bearer to not take damage
+  essence.protect.damage.contact:
+    description: Allows the bearer to take damage from cacti and other contact damage
+  essence.protect.damage.lava:
+    description: Allows the bearer to take damage from lava
+  essence.protect.damage.tnt:
+    description: Allows the bearer to take damage from TNT
+  essence.protect.damage.creeper:
+    description: Allows the bearer to take damage from creepers
+  essence.protect.damage.fireball:
+    description: Allows the bearer to take damage from fireballs
+  essence.protect.damage.witherskull:
+    description: Allows the bearer to take damage from wither skulls
+  essence.protect.damage.tnt-minecraft:
+    description: Allows the bearer to take damage from a tnt minecart
+  essence.protect.damage.projectiles:
+    description: Allows the bearer to take damage from projectiles
+  essence.protect.damage.fall:
+    description: Allows the bearer to take fall damage
+  essence.protect.damage.suffocation:
+    description: Allows the bearer to take suffocation damage
+  essence.protect.damage.fire:
+    description: Allows the bearer to take fire damage
+  essence.protect.damage.drowning:
+    description: Allows the bearer to take drowning damage
+  essence.protect.damage.lightning:
+    description: Allows the bearer to take lightning damage
+  essence.protect.damage.wither:
+    description: Allows the bearer to take wither damage

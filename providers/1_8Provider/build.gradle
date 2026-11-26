@@ -1,5 +1,5 @@
 plugins {
-    id("essentials.base-conventions")
+    id("essence.base-conventions")
 }
 
 dependencies {
@@ -9,7 +9,7 @@ dependencies {
     implementation 'org.spigotmc:spigot-api:1.8.8-R0.1-SNAPSHOT'
 }
 
-essentials {
+essence {
     injectBukkitApi.set(false)
     injectBstats.set(false)
 }

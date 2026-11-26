@@ -33,7 +33,7 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "EssentialsXParent"
+rootProject.name = "EssenceParent"
 
 // Modules
 sequenceOf(
@@ -47,8 +47,8 @@ sequenceOf(
     "Spawn",
     "XMPP",
 ).forEach {
-    include(":EssentialsX$it")
-    project(":EssentialsX$it").projectDir = file("Essentials$it")
+    include(":Essence$it")
+    project(":Essence$it").projectDir = file("Essence$it")
 }
 
 // Providers

@@ -21,7 +21,7 @@ abstract class CommandDataTask : DefaultTask() {
             return
         }
 
-        val messagesProps = project.rootProject.file("Essentials/src/main/resources/messages.properties")
+        val messagesProps = project.rootProject.file("Essence/src/main/resources/messages.properties")
         if (!messagesProps.exists()) {
             logger.warn("No messages.properties found to harvest")
             return

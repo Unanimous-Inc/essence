@@ -260,7 +260,7 @@ public final class ReflUtil {
             Preconditions.checkNotNull(string, "string cannot be null.");
             Matcher matcher = VERSION_PATTERN.matcher(string);
             if (!matcher.matches()) {
-                if (!Bukkit.getName().equals("Essentials Fake Server")) {
+                if (!Bukkit.getName().equals("Essence Fake Server")) {
                     throw new IllegalArgumentException(string + " is not in valid version format. e.g. v1_10_R1");
                 }
                 matcher = VERSION_PATTERN.matcher(V1_12_R1.toString());

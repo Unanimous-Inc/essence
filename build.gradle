@@ -1,5 +1,5 @@
 plugins {
-    id("essentials.parent-build-logic")
+    id("essence.parent-build-logic")
 }
 
 group = "dev.essence"

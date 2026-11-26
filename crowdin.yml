@@ -1,6 +1,6 @@
 files:
-  - source: /Essentials/src/main/resources/messages.properties
-    translation: /Essentials/src/main/resources/messages_%locale_with_underscore%.properties
+  - source: /Essence/src/main/resources/messages.properties
+    translation: /Essence/src/main/resources/messages_%locale_with_underscore%.properties
     languages_mapping:
       locale_with_underscore:
         bg: bg

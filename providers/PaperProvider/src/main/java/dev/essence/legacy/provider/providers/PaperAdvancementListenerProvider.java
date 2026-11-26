@@ -40,8 +40,8 @@ public class PaperAdvancementListenerProvider implements Listener {
         }
     }
 
-    // Provider modules don't depend on Essentials core, so we check vanish via Bukkit metadata
-    // rather than casting to IUser. Essentials sets this in User.setVanished().
+    // Provider modules don't depend on Essence core, so we check vanish via Bukkit metadata
+    // rather than casting to IUser. Essence sets this in User.setVanished().
     private boolean isVanished(final PlayerAdvancementDoneEvent event) {
         for (final MetadataValue val : event.getPlayer().getMetadata("vanished")) {
             if (val.asBoolean()) {

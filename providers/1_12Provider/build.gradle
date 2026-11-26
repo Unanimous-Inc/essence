@@ -1,5 +1,5 @@
 plugins {
-    id("essentials.base-conventions")
+    id("essence.base-conventions")
 }
 
 dependencies {
@@ -9,7 +9,7 @@ dependencies {
     api project(':providers:NMSReflectionProvider')
 }
 
-essentials {
+essence {
     injectBukkitApi.set(false)
     injectBstats.set(false)
 }

@@ -1,13 +1,13 @@
 name: Report bug
-description: Report a bug in EssentialsX.
+description: Report a bug in Essence.
 labels: 'bug: unconfirmed'
 type: Bug
 body:
 - type: markdown
   attributes:
     value: |
-      Thanks for taking the time to report an EssentialsX bug! Fill out the form below to provide us with info to help fix the bug.
-      Only use this if you're 100% sure you've found a bug and can reproduce it. If you're looking for general help with EssentialsX, try the Q&A forum or MOSS Discord server.
+      Thanks for taking the time to report an Essence bug! Fill out the form below to provide us with info to help fix the bug.
+      Only use this if you're 100% sure you've found a bug and can reproduce it. If you're looking for general help with Essence, try the Q&A forum or MOSS Discord server.
 - type: dropdown
   attributes:
     label: Type of bug
@@ -26,7 +26,7 @@ body:
 - type: input
   attributes:
     label: "`/ess dump all` output"
-    description: Run `/ess dump all` in the console, then copy and paste the link from the output of the command into this box. (If this command doesn't work, you should [update EssentialsX](https://essentialsx.net/downloads.html) and try again.)
+    description: Run `/ess dump all` in the console, then copy and paste the link from the output of the command into this box. (If this command doesn't work, you should [update Essence](https://essentialsx.net/downloads.html) and try again.)
   validations:
     required: true
 - type: input

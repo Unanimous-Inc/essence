@@ -1,17 +1,17 @@
 ---
 name: mc-update
-description: Update EssentialsX for a new Minecraft version. Use when the user asks to update to, bump, or support a new Minecraft or Paper version (for example "update to 26.4", "add 26.3 mobs", "bump supported version"), or asks what must be checked for new mobs, items, wood types, armor, enchantments, potions, or Bukkit API changes.
+description: Update Essence for a new Minecraft version. Use when the user asks to update to, bump, or support a new Minecraft or Paper version (for example "update to 26.4", "add 26.3 mobs", "bump supported version"), or asks what must be checked for new mobs, items, wood types, armor, enchantments, potions, or Bukkit API changes.
 ---
 
 # Minecraft update
 
 This checklist comes from every Minecraft update PR from 1.14 to 26.3, and from the fix PRs that followed them.
 
-Paths are relative to the repository root. `ESS` means `Essentials/src/main/java/dev/essence/core`.
+Paths are relative to the repository root. `ESS` means `Essence/src/main/java/dev/essence/core`.
 
 ## Procedure
 
-1. Find the old and new `paper-api` jars in `~/.gradle/caches/modules-2/files-2.1/io.papermc.paper/paper-api/`. If the new jar is not there, set `paperVersion` in `build-logic/src/main/kotlin/essentials.base-conventions.gradle.kts` and run `./gradlew :EssentialsX:compileJava` to download it.
+1. Find the old and new `paper-api` jars in `~/.gradle/caches/modules-2/files-2.1/io.papermc.paper/paper-api/`. If the new jar is not there, set `paperVersion` in `build-logic/src/main/kotlin/essence.base-conventions.gradle.kts` and run `./gradlew :Essence:compileJava` to download it.
 2. Diff the constants of these classes between the two jars: `org.bukkit.entity.EntityType`, `org.bukkit.Material`, `org.bukkit.enchantments.Enchantment`, `org.bukkit.potion.PotionEffectType`, `org.bukkit.potion.PotionType`, `org.bukkit.TreeType`, and each `*$Variant` class under `org.bukkit.entity`. Use this command for each class:
 
    ```sh
@@ -21,7 +21,7 @@ Paths are relative to the repository root. `ESS` means `Essentials/src/main/java
 3. Sort each added, removed, or renamed constant into a section of part 2 or part 3 below.
 4. Do part 1. Then do each section that applies.
 5. Apply part 4 to every line you write.
-6. Run `./gradlew :EssentialsX:compileJava`. Fix errors.
+6. Run `./gradlew :Essence:compileJava`. Fix errors.
 7. Do not commit unless the user asks.
 8. Report per section: what changed, and what you skipped and why.
 
@@ -55,7 +55,7 @@ Paths are relative to the repository root. `ESS` means `Essentials/src/main/java
    - The display name must not contain a space.
    - Boats and rafts are also `Mob` entries.
 2. Add `EntityType` constant to `ESS/MobCompat.java` only if `MobData` needs it.
-3. Add the mob to `protect.prevent.spawn` in `Essentials/src/main/resources/config.yml`.
+3. Add the mob to `protect.prevent.spawn` in `Essence/src/main/resources/config.yml`.
 4. Check `entityToDisplayName` in `providers/BaseProviders/.../SpawnerItemProvider.java` if the enum name does not title-case well.
 
 ### 2.2 New mob variant or data
@@ -80,7 +80,7 @@ Paths are relative to the repository root. `ESS` means `Essentials/src/main/java
 2. Check `ESS/utils/LocationUtil.java`:
    - Add a block that hurts a standing player to `DAMAGING_TYPES`. Magma, campfire, berry bush and wither rose were missed for 2 years (#3537).
    - `HOLLOW_MATERIALS` comes from `Material.isTransparent()`. Add a passable block that is not transparent. Example: `LIGHT` (#4601). Remove a transparent block that is solid. Examples: `BARRIER`, `DIRT_PATH`, `FARMLAND`.
-3. Check for a new event that reveals player position. Sculk sensor needed vanish handling in `EssentialsPlayerListener` (#5262).
+3. Check for a new event that reveals player position. Sculk sensor needed vanish handling in `EssencePlayerListener` (#5262).
 
 | `ESS/utils/MaterialUtil.java` set | Add when |
 |---|---|
@@ -167,7 +167,7 @@ Enchantment, PotionEffectType, Sound, PatternType, Villager.Profession, Cat.Type
    - Interface in `providers/BaseProviders/src/main/java/dev/essence/legacy/provider/`.
    - `Modern*Provider` in BaseProviders with `@ProviderData(weight = 1)` and a `@ProviderTest`.
    - `Legacy*Provider` in `providers/1_12Provider` or `providers/1_8Provider`. These compile against the old API.
-   - Register with `providerFactory.registerProvider(Legacy.class, Modern.class)` in `Essentials.java`.
+   - Register with `providerFactory.registerProvider(Legacy.class, Modern.class)` in `Essence.java`.
 4. In a `@ProviderTest`, use `getMethod`, not `getDeclaredMethod`. 1.21 moved spawner methods to a super-interface (80bdc5269).
 
 ### 3.2 Removed API class
@@ -180,7 +180,7 @@ Enchantment, PotionEffectType, Sound, PatternType, Villager.Profession, Cat.Type
 
 ### 3.3 Changed method signature
 
-1. Read the Bukkit diff for changed return types on methods EssentialsX calls.
+1. Read the Bukkit diff for changed return types on methods Essence calls.
 2. A changed return type changes the call descriptor. The call throws `NoSuchMethodError` on old servers. `PlayerPickupArrowEvent#getArrow` did this (#3175). `InventoryView` becoming an interface did this (#5851).
 3. Use a provider or reflection for the changed call.
 
@@ -220,7 +220,7 @@ Paper config classes move. `ReflOnlineModeProvider` broke on 1.19 when config mo
 
 ### 3.10 Vanilla messages
 
-Check the vanilla changelog for a new client message that duplicates an EssentialsX message. 1.15 added "Respawn point set". `EssentialsPlayerListener` now gates `bedSet` (#2943).
+Check the vanilla changelog for a new client message that duplicates an Essence message. 1.15 added "Respawn point set". `EssencePlayerListener` now gates `bedSet` (#2943).
 
 ### 3.11 Version string format
 
@@ -233,9 +233,9 @@ Check the vanilla changelog for a new client message that duplicates an Essentia
 ### 3.12 Adventure and Paper native paths
 
 Each Paper API shift produced a gate:
-- `Essentials.initAdventureFacet` gates the Paper facet at `v1_18_2_R01` (#6562).
-- `EssentialsSpawnPlayerListener` gates `getRespawnLocation` at `v1_20_4_R01` (#6460).
-- `EssentialsPlayerListener` gates configuration events at `v1_21_8_R01`.
+- `Essence.initAdventureFacet` gates the Paper facet at `v1_18_2_R01` (#6562).
+- `EssenceSpawnPlayerListener` gates `getRespawnLocation` at `v1_20_4_R01` (#6460).
+- `EssencePlayerListener` gates configuration events at `v1_21_8_R01`.
 
 Check each gate against the new version.
 
@@ -243,7 +243,7 @@ Check each gate against the new version.
 
 ## 4. Compatibility rules
 
-EssentialsX runs on 1.8.8 through the current version. Every update PR must keep that.
+Essence runs on 1.8.8 through the current version. Every update PR must keep that.
 
 1. Do not reference a new `Material`, `EntityType`, `Enchantment` or `PotionEffectType` constant in a static field or enum initializer. Use `EnumUtil.getMaterial`, `EnumUtil.getEntityType` or a name lookup.
 2. Catch `Throwable`, not `Exception`, around reflective lookups and provider selection. A swallowed `NoSuchFieldError` selected the wrong provider (7d6195375).
@@ -263,7 +263,7 @@ EssentialsX runs on 1.8.8 through the current version. Every update PR must keep
 4. Run `/spawnmob <newmob>`, `/spawnmob <mob>:<variant>`.
 5. Run `/give @s <newitem>`, `/give @s minecraft:<newitem>`.
 6. Run `/enchant <newenchant>`, `/potion <neweffect>`.
-7. Place an EssentialsX sign on each new sign type.
+7. Place an Essence sign on each new sign type.
 8. Run `/tree <newtree>` if Bukkit has the `TreeType`.
 9. Run `/kit` with the new armor. Confirm auto-equip.
 10. Teleport onto each new damaging block. Confirm `/tp` refuses.

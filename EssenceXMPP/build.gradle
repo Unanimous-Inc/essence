@@ -1,0 +1,15 @@
+plugins {
+    id("essence.shadow-module")
+}
+
+dependencies {
+    compileOnly project(':Essence')
+    implementation 'org.igniterealtime.smack:smack:3.2.1'
+}
+
+shadowJar {
+    dependencies {
+        include (dependency('org.igniterealtime.smack:smack'))
+    }
+    relocate 'org.bstats', 'dev.essence.core.libs.bstats'
+}

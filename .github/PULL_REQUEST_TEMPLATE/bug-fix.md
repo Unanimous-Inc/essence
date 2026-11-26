@@ -1,6 +1,6 @@
 <!--
 
-EssentialsX bug fix submission guide
+Essence bug fix submission guide
 ====================================
 
 NOTE: Failure to fill out this template properly may result in your PR being
@@ -10,16 +10,16 @@ NOTE: Don't type between any arrows in the template, as this text will be
       hidden. This includes this header block and any other explanation text
       blocks.
 
-Want to discuss your PR before submitting it? Join the EssentialsX Development
+Want to discuss your PR before submitting it? Join the Essence Development
 server: https://discord.gg/CUN7qVb
 
 
-EssentialsX is GPL
+Essence is GPL
 ------------------
 
-By contributing to EssentialsX, you agree to license your code under the
+By contributing to Essence, you agree to license your code under the
 GNU General Public License version 3, which can be found at the link below:
-https://github.com/EssentialsX/Essentials/blob/2.x/LICENSE
+https://github.com/Essence/Essence/blob/2.x/LICENSE
 
 
 Instructions
@@ -34,7 +34,7 @@ If you are submitting a bug fix, please follow the following steps:
       delayed or rejected without warning.
       
       You can open a new bug report by following this link:
-      https://github.com/EssentialsX/Essentials/issues/new/choose 
+      https://github.com/Essence/Essence/issues/new/choose 
 
 2.  When linking logs or config files, do not attach them to the post!
       Copy and paste any logs into https://gist.github.com/, then paste a

@@ -1,0 +1,35 @@
+package dev.essence.core.signs;
+
+import dev.essence.core.ChargeException;
+import dev.essence.core.Trade;
+import dev.essence.core.User;
+import dev.essence.legacy.api.IEssence;
+
+public class SignHeal extends EssenceSign {
+    public SignHeal() {
+        super("Heal");
+    }
+
+    @Override
+    protected boolean onSignCreate(final ISign sign, final User player, final String username, final IEssence ess) throws SignException {
+        validateTrade(sign, 1, ess);
+        return true;
+    }
+
+    @Override
+    protected boolean onSignInteract(final ISign sign, final User player, final String username, final IEssence ess) throws SignException, ChargeException {
+        if (player.getBase().getHealth() == 0) {
+            throw new SignException("healDead");
+        }
+        final double amount = player.getBase().getMaxHealth();
+        final Trade charge = getTrade(sign, 1, ess);
+        charge.isAffordableFor(player);
+        player.getBase().setHealth(amount);
+        player.getBase().setFoodLevel(20);
+        player.getBase().setFireTicks(0);
+        player.sendTl("youAreHealed");
+        charge.charge(player);
+        Trade.log("Sign", "Heal", "Interact", username, null, username, charge, sign.getBlock().getLocation(), player.getMoney(), ess);
+        return true;
+    }
+}

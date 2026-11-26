@@ -1,0 +1,14 @@
+name: EssenceGeoIP
+main: dev.essence.core.geoip.EssenceGeoIP
+# Note to developers: This next line cannot change, or the automatic versioning system will break.
+version: ${full.version}
+website: https://essentialsx.net/
+description: Shows the country or city of a user on login and /whois.
+authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, kjiang, pop4959]
+depend: [Essence]
+api-version: 1.13
+permissions:
+  essence.geoip.show:
+    description: Shows the country or city of a user on login and /whois.
+  essence.geoip.hide:
+    description: Hides the bearer of this permission from users with essence.geoip.show

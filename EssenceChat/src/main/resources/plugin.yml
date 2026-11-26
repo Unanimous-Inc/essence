@@ -1,0 +1,45 @@
+name: EssenceChat
+main: dev.essence.core.chat.EssenceChat
+# Note to developers: This next line cannot change, or the automatic versioning system will break.
+version: ${full.version}
+website: https://essentialsx.net/
+description: Provides chat control features for Essence.  Requires Permissions.
+authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, md_5, Okamosy, Iaccidentally, mdcfe, JRoy, triagonal]
+depend: [Essence]
+api-version: 1.13
+commands:
+  toggleshout:
+    description: Toggles whether you are talking in shout mode
+    usage: /<command> [player] [on|off]
+    aliases: [etoggleshout]
+permissions:
+  essence.chat.color:
+    description: Allows access to sending color codes in chat
+  essence.chat.format:
+    description: Allows access to sending format codes in chat
+  essence.chat.magic:
+    description: Allows access to sending magic codes in chat
+  essence.chat.rgb:
+    description: Allows access to sending RGB codes in chat
+  essence.chat.url:
+    description: Allows access to sending URLs in chat
+  essence.toggleshout:
+    description: Allows access to the /toggleshout command
+  essence.toggleshout.others:
+    description: Allows access to the /toggleshout command for other players
+  essence.chat.question:
+    description: Allows access to sending global questions in chat when chat radius is enabled
+  essence.chat.shout:
+    description: Allows access to sending shout messages
+  essence.chat.local:
+    default: true
+    description: Allows access to sending local chat messages
+  essence.chat.receive.local:
+    default: true
+    description: Allows access to receiving local chat messages
+  essence.chat.receive.shout:
+    default: true
+    description: Allows access to receiving shout chat messages
+  essence.chat.receive.question:
+    default: true
+    description: Allows access to receiving global question chat messages

@@ -1,8 +1,8 @@
 plugins {
-    id("essentials.base-conventions")
+    id("essence.base-conventions")
 }
 
-essentials {
+essence {
     injectBukkitApi.set(false)
     injectBstats.set(false)
 }

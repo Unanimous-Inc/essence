@@ -1,0 +1,43 @@
+name: EssenceAntiBuild
+main: dev.essence.core.antibuild.EssenceAntiBuild
+# Note to developers: This next line cannot change, or the automatic versioning system will break.
+version: ${full.version}
+website: https://essentialsx.net/
+description: Provides build protection.
+authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, Iaccidentally, drtshock, mdcfe]
+depend: [Essence]
+api-version: "1.13"
+
+permissions:
+  essence.build:
+    description: Allows the bearer to build
+  essence.build.place.<material>:
+    description: Allows the bearer to place the specified material
+  essence.build.break.<material>:
+    description: Allows the bearer to break the specified material
+  essence.build.interact.<material>:
+    description: Allows the bearer to interact with the specified material
+  essence.build.craft.<material>:
+    description: Allows the bearer to craft the specified material
+  essence.build.drop.<material>:
+    description: Allows the bearer to drop the specified material
+  essence.build.pickup.<material>:
+    description: Allows the bearer to pick up the specified material
+  essence.protect.alerts:
+    description: Allows the bearer to receive protect alerts
+  essence.protect.alerts.notrigger:
+    description: Allows the bearer to be exempt from triggering protect alerts
+  essence.protect.exemptbreak:
+    description: Allows the bearer to be exempt from the break blacklist
+  essence.protect.exemptplacement:
+    description: Allows the bearer to be exempt from the place blacklist
+  essence.protect.exemptusage:
+    description: Allows the bearer to be exempt from the usage blacklist
+  essence.exempt.protect:
+    default: false
+    description: Exempt from EssenceProtect/EssenceAntiBuild protections
+    children:
+      essence.protect.alerts.notrigger: true
+      essence.protect.exemptbreak: true
+      essence.protect.exemptplacement: true
+      essence.protect.exemptusage: true
