@@ -481,7 +481,7 @@ commands:
     aliases: [estonecutter]
   sudo:
     description: Make another user perform a command.
-    usage: /<command> <player> <command [args]>
+    usage: /<command> [-s] <player> <command [args]>
     aliases: [esudo]
   suicide:
     description: Causes you to perish.
@@ -1306,6 +1306,8 @@ permissions:
   essence.sudo.exempt:
     default: false
     description: Prevents the player from being sudo'ed by another user
+  essence.sudo.bypass:
+    description: Allows overriding another player's sudo exemption
   essence.sudo.multiple:
     description: Allows access to the /sudo command for multiple players
   essence.teleport.timer.bypass:
