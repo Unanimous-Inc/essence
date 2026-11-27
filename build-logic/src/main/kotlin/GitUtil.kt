@@ -15,16 +15,24 @@ object GitUtil {
         val tags = indraGit.tags()
         var depth = 0
         val walk = RevWalk(git.repository)
-        var commit = walk.parseCommit(indraGit.commit())
-        while (true) {
-            for (tag in tags) {
-                if (walk.parseCommit(tag.leaf.objectId) == commit) {
-                    walk.dispose()
+        try {
+            var commit = walk.parseCommit(indraGit.commit())
+            while (true) {
+                for (tag in tags) {
+                    if (walk.parseCommit(tag.leaf.objectId) == commit) {
+                        return depth
+                    }
+                }
+                // Shallow clones and unrelated tags can leave a root commit with
+                // no matching tag. Never walk past the root or leak the RevWalk.
+                if (commit.parents.isEmpty()) {
                     return depth
                 }
+                depth++
+                commit = walk.parseCommit(commit.parents[0])
             }
-            depth++
-            commit = walk.parseCommit(commit.parents[0])
+        } finally {
+            walk.dispose()
         }
     }
 
