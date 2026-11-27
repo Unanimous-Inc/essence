@@ -100,6 +100,17 @@ public class Commandcondense extends EssenceCommand {
                 final Trade add = new Trade(result, ess);
                 remove.charge(user);
                 add.pay(user, OverflowType.DROP);
+                // Essence fixes upstream #3760: condensing honey bottles into a
+                // honey block should return the empty glass bottles, as the
+                // vanilla crafting recipe does.
+                final Material honeyBottle = Material.matchMaterial("HONEY_BOTTLE");
+                final Material honeyBlock = Material.matchMaterial("HONEY_BLOCK");
+                final Material glassBottle = Material.matchMaterial("GLASS_BOTTLE");
+                if (honeyBottle != null && honeyBlock != null && glassBottle != null
+                        && input.getType() == honeyBottle && result.getType() == honeyBlock) {
+                    final ItemStack refund = new ItemStack(glassBottle, amount);
+                    new Trade(refund, ess).pay(user, OverflowType.DROP);
+                }
                 return true;
             }
         }
