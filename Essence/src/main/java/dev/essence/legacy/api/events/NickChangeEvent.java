@@ -7,7 +7,9 @@ import org.bukkit.event.HandlerList;
 /**
  * Fired when a player's nickname is changed.
  *
- * <b>WARNING: The values of {@link NickChangeEvent#getAffected()} and {@link NickChangeEvent#getController()} are inverted due to a long-standing implementation bug.</b>
+ * <p>Essence corrects the upstream #3043 parameter swap:
+ * {@link #getAffected()} returns the player whose nickname changed and
+ * {@link #getController()} returns the command sender.</p>
  */
 public class NickChangeEvent extends StateChangeEvent implements Cancellable {
     private static final HandlerList handlers = new HandlerList();

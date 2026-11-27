@@ -126,8 +126,9 @@ public class BukkitListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onVanishStatusChange(VanishStatusChangeEvent event) {
-        // Note: getController() returns the vanished player due to a long-standing parameter swap in Commandvanish.
-        final IUser vanished = event.getController();
+        // Essence corrected the upstream #2604 parameter swap: affected is the
+        // player whose vanish status changed, controller is the command sender.
+        final IUser vanished = event.getAffected();
         if (vanished == null || !jda.getSettings().isVanishFakeJoinLeave() || vanished.isLeavingHidden()) {
             return;
         }

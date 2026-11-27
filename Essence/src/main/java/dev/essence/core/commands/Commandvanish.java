@@ -27,7 +27,10 @@ public class Commandvanish extends EssenceToggleCommand {
             enabled = !user.isVanished();
         }
 
-        final VanishStatusChangeEvent vanishEvent = new VanishStatusChangeEvent(sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null, user, enabled);
+        // Essence fixes upstream #2604: affected is the player whose vanish
+        // status changes; controller is the command sender (null for console).
+        final VanishStatusChangeEvent vanishEvent = new VanishStatusChangeEvent(user,
+                sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null, enabled);
         ess.getServer().getPluginManager().callEvent(vanishEvent);
         if (vanishEvent.isCancelled()) {
             return;

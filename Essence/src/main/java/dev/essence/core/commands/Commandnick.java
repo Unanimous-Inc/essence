@@ -110,7 +110,9 @@ public class Commandnick extends EssenceLoopCommand {
     }
 
     private void setNickname(final Server server, final CommandSource sender, final User target, final String nickname) {
-        final NickChangeEvent nickEvent = new NickChangeEvent(sender.getUser(), target, nickname);
+        // Essence fixes upstream #3043: the affected user is the player whose
+        // nickname changes, and the controller is the command sender.
+        final NickChangeEvent nickEvent = new NickChangeEvent(target, sender.getUser(), nickname);
         server.getPluginManager().callEvent(nickEvent);
         if (!nickEvent.isCancelled()) {
             target.setNickname(nickname);
