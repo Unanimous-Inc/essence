@@ -714,6 +714,14 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             // Check for disabled commands
             if (getSettings().isCommandDisabled(commandLabel)) {
+                // Essence fixes upstream #6242: vanilla's completer rewrites a
+                // selector being typed (e.g. "@e[ty") into "type=" when passed
+                // a non-selector argument list. Let Bukkit handle that case.
+                for (final String arg : args) {
+                    if (arg.startsWith("@")) {
+                        return Collections.emptyList();
+                    }
+                }
                 final Command newCmd = provider(KnownCommandsProvider.class).getKnownCommands().get(commandLabel);
                 if (newCmd != null && (!(newCmd instanceof PluginIdentifiableCommand) || ((PluginIdentifiableCommand) newCmd).getPlugin() != this)) {
                     return newCmd.tabComplete(cSender, commandLabel, args);
