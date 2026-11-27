@@ -339,7 +339,8 @@ public class Settings implements dev.essence.legacy.api.ISettings {
 
     @Override
     public boolean isCommandDisabled(final String label) {
-        return disabledCommands.contains(label);
+        // Essence fixes upstream #6242: command labels are case-insensitive in Bukkit.
+        return disabledCommands.contains(label.toLowerCase(Locale.ENGLISH));
     }
 
     @Override
