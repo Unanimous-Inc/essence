@@ -153,7 +153,9 @@ public class EssenceUpgrade {
 
         ess.getLogger().info("Converted " + countFiles + "/" + countFiles + ".  Conversion complete.");
         ess.getLogger().info("Converted via cache: " + countEssCache + " :: Converted via lookup: " + countBukkit + " :: Failed to convert: " + countFails);
-        ess.getLogger().info("To rerun the conversion type /essence uuidconvert");
+        if (countFails > 0) {
+            ess.getLogger().info("Some files could not be converted. Restore the original userdata folder from backup and restart with a fresh conversion marker before trying again.");
+        }
     }
 
     private void updateRandomTeleport() {
