@@ -1,0 +1,108 @@
+name: Build Pull Request
+
+on:
+  push:
+    branches:
+    - mc/* # MC version updates
+    - pr/* # PR rebases
+  pull_request:
+    branches:
+    - 2.x
+    - mc/*
+    - dev/*
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  checks: write
+
+jobs:
+  build:
+    name: Build and upload
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout Git repo
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Set up JDK 25
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: 25
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+
+    - name: Build with Gradle
+      run: |
+        chmod +x gradlew
+        ./gradlew build --stacktrace
+
+    - name: Publish JUnit report
+      uses: mikepenz/action-junit-report@v4
+      if: success() || failure() # Run even if the previous step fails
+      with:
+        report_paths: '**/build/test-results/test*/TEST-*.xml'
+
+    - name: Archive plugin jars on GitHub
+      uses: actions/upload-artifact@v7
+      with:
+        name: Essence plugin jars
+        path: jars/
+
+    - name: Upload Essence jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/Essence-*.jar
+        archive: false
+
+    - name: Upload EssenceAntiBuild jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/EssenceAntiBuild-*.jar
+        archive: false
+
+    - name: Upload EssenceChat jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/EssenceChat-*.jar
+        archive: false
+
+    - name: Upload EssenceDiscord jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/EssenceDiscord-*.jar
+        archive: false
+
+    - name: Upload EssenceDiscordLink jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/EssenceDiscordLink-*.jar
+        archive: false
+
+    - name: Upload EssenceGeoIP jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/EssenceGeoIP-*.jar
+        archive: false
+
+    - name: Upload EssenceProtect jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/EssenceProtect-*.jar
+        archive: false
+
+    - name: Upload EssenceSpawn jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/EssenceSpawn-*.jar
+        archive: false
+
+    - name: Upload EssenceXMPP jar
+      uses: actions/upload-artifact@v7
+      with:
+        path: jars/EssenceXMPP-*.jar
+        archive: false
