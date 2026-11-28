@@ -33,3 +33,6 @@ test-tmp/
 
 # Run directory
 /run/
+
+# Local development server
+/dev-server/
