@@ -1,0 +1,131 @@
+name: Build and release jars
+
+# Builds every plugin jar and publishes them as GitHub release assets.
+#
+#  - push to main      -> refreshes the rolling "latest" prerelease
+#  - push of a v* tag  -> creates/updates the release for that tag
+#  - release published -> attaches the jars to that release
+#  - manual run        -> refreshes "latest", or a tag passed as input
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to attach the jars to (leave empty for the rolling "latest" build)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and publish jars
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Git repo
+        uses: actions/checkout@v4
+        with:
+          # Full history and tags: the build derives its version from the commit count since the last tag.
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: 25
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build with Gradle
+        run: |
+          chmod +x gradlew
+          ./gradlew build --stacktrace
+
+      - name: Publish JUnit report
+        uses: mikepenz/action-junit-report@v5
+        if: success() || failure()
+        with:
+          report_paths: '**/build/test-results/test*/TEST-*.xml'
+
+      - name: Archive plugin jars
+        uses: actions/upload-artifact@v7
+        with:
+          name: Essence plugin jars
+          path: jars/
+          if-no-files-found: error
+
+      - name: Resolve release target
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "release" ]; then
+            tag="$RELEASE_TAG"
+            rolling=false
+          elif [ "$EVENT_NAME" = "push" ] && [[ "$REF_NAME" == v* ]]; then
+            tag="$REF_NAME"
+            rolling=false
+          elif [ -n "${INPUT_TAG:-}" ]; then
+            tag="$INPUT_TAG"
+            rolling=false
+          else
+            tag="latest"
+            rolling=true
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "rolling=$rolling" >> "$GITHUB_OUTPUT"
+
+      - name: Publish jars to the GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.target.outputs.tag }}
+          ROLLING: ${{ steps.target.outputs.rolling }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          jars=(jars/*.jar)
+          if [ ${#jars[@]} -eq 0 ]; then
+            echo "No jars were produced in jars/" >&2
+            exit 1
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Updating existing release $TAG"
+            gh release upload "$TAG" "${jars[@]}" --clobber
+          else
+            echo "Creating release $TAG"
+            if [ "$ROLLING" = "true" ]; then
+              gh release create "$TAG" "${jars[@]}" \
+                --target "$COMMIT" \
+                --prerelease \
+                --title "Latest development build" \
+                --notes "Automated build of \`$COMMIT\` on \`main\`. These jars are development builds and may be unstable."
+            else
+              gh release create "$TAG" "${jars[@]}" \
+                --target "$COMMIT" \
+                --title "$TAG" \
+                --generate-notes
+            fi
+          fi
+
+          echo "Published ${#jars[@]} jar(s) to release $TAG:"
+          printf '  %s\n' "${jars[@]}"
