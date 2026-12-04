@@ -1,0 +1,139 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.commands;
+
+import dev.essence.core.CommandSource;
+import dev.essence.core.Trade;
+import dev.essence.core.User;
+import dev.essence.api.v2.events.UserTeleportSpawnEvent;
+import dev.essence.legacy.api.TranslatableException;
+import org.bukkit.Location;
+import org.bukkit.Server;
+import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+
+import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Teleports to the warp named {@code spawn}.
+ *
+ * <p>The spawn point is no longer owned by a separate module: it is an ordinary warp, so
+ * {@code /setwarp spawn} (or {@code /setspawn}) defines it and this command consumes it.
+ * {@link UserTeleportSpawnEvent} is still fired so plugins written against the old spawn
+ * module keep working.
+ */
+public class Commandspawn extends EssenceCommand {
+    static final String SPAWN_WARP = "spawn";
+
+    public Commandspawn() {
+        super("spawn");
+    }
+
+    @Override
+    public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+        requireSpawnWarp();
+
+        if (args.length > 0) {
+            if (!user.isAuthorized("essence.spawn.others")) {
+                throw new TranslatableException("noAccessCommand");
+            }
+            final User otherUser = getPlayer(server, user, args, 0);
+            if (!isSpawnTeleportCancelled(otherUser, user)) {
+                warpUser(user, otherUser, commandLabel);
+            }
+        } else if (!isSpawnTeleportCancelled(user, user)) {
+            warpUser(user, user, commandLabel);
+        }
+
+        throw new NoChargeException();
+    }
+
+    @Override
+    public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+        if (args.length == 0) {
+            throw new NotEnoughArgumentsException();
+        }
+
+        requireSpawnWarp();
+
+        final User otherUser = getPlayer(server, args, 0, true, false);
+        if (!isSpawnTeleportCancelled(otherUser, null)) {
+            otherUser.getAsyncTeleport().warp(otherUser, SPAWN_WARP, null, TeleportCause.COMMAND, getNewExceptionFuture(sender, commandLabel));
+        }
+        throw new NoChargeException();
+    }
+
+    @Override
+    protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
+        if (args.length == 1 && user.isAuthorized("essence.spawn.others")) {
+            return getPlayers(user);
+        }
+        return Collections.emptyList();
+    }
+
+    @Override
+    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+        if (args.length == 1) {
+            return getPlayers(sender);
+        }
+        return Collections.emptyList();
+    }
+
+    /**
+     * Fails before any teleport is attempted so the sender gets a spawn-specific message
+     * instead of the generic "that warp does not exist" from the teleport future.
+     */
+    private void requireSpawnWarp() throws TranslatableException {
+        if (!ess.getWarps().isWarp(SPAWN_WARP)) {
+            throw new TranslatableException("spawnNotSet");
+        }
+    }
+
+    /**
+     * Fires {@link UserTeleportSpawnEvent} for API compatibility with the removed spawn module.
+     *
+     * @param teleportee the user being teleported
+     * @param controller the user who caused the teleport, or null for the console
+     * @return true if a listener cancelled the teleport
+     */
+    private boolean isSpawnTeleportCancelled(final User teleportee, final User controller) throws TranslatableException {
+        final Location target;
+        try {
+            target = ess.getWarps().getWarp(SPAWN_WARP);
+        } catch (final WarpNotFoundException e) {
+            throw new TranslatableException("spawnNotSet");
+        }
+
+        final UserTeleportSpawnEvent event = new UserTeleportSpawnEvent(teleportee, controller, SPAWN_WARP, target);
+        ess.getServer().getPluginManager().callEvent(event);
+        return event.isCancelled();
+    }
+
+    private void warpUser(final User owner, final User user, final String commandLabel) throws Exception {
+        final Trade chargeWarp = new Trade("warp-" + SPAWN_WARP, ess);
+        final Trade chargeCmd = new Trade(this.getName(), ess);
+        final BigDecimal fullCharge = chargeWarp.getCommandCost(user).add(chargeCmd.getCommandCost(user));
+        final Trade charge = new Trade(fullCharge, ess);
+        charge.isAffordableFor(owner);
+        if (ess.getSettings().getPerWarpPermission() && !owner.isAuthorized("essence.warps." + SPAWN_WARP)) {
+            throw new TranslatableException("warpUsePermission");
+        }
+        owner.getAsyncTeleport().warp(user, SPAWN_WARP, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+    }
+}

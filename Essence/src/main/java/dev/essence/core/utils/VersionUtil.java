@@ -62,7 +62,6 @@ public final class VersionUtil {
             "EssenceDiscordLink",
             "EssenceGeoIP",
             "EssenceProtect",
-            "EssenceSpawn",
             "EssenceXMPP"
     );
     public static final List<String> warnPlugins = Arrays.asList(

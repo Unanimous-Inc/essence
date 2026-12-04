@@ -44,7 +44,6 @@ sequenceOf(
     "DiscordLink",
     "GeoIP",
     "Protect",
-    "Spawn",
     "XMPP",
 ).forEach {
     include(":Essence$it")

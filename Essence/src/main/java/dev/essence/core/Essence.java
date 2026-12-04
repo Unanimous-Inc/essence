@@ -128,6 +128,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.plugin.Plugin;
@@ -541,6 +542,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         pm.registerEvents(new NativeSelectors(this), this);
 
+        registerSpawnListeners(pm);
+
         if (menus == null) {
             menus = new dev.essence.core.gui.MenuManager(this);
             pm.registerEvents(new dev.essence.core.gui.MenuListener(menus), this);
@@ -554,6 +557,29 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
 
         jails.resetListener();
+    }
+
+    /**
+     * Registers the respawn and join spawn handling formerly provided by the EssenceSpawn module.
+     * Each listener honours its configured priority, and a priority of 'none' disables it.
+     */
+    private void registerSpawnListeners(final PluginManager pm) {
+        final dev.essence.core.spawn.SpawnListener spawnListener = new dev.essence.core.spawn.SpawnListener(this);
+
+        final EventPriority respawnPriority = getSettings().getRespawnPriority();
+        if (respawnPriority != null) {
+            pm.registerEvent(PlayerRespawnEvent.class, spawnListener, respawnPriority, (ll, event) ->
+                ((dev.essence.core.spawn.SpawnListener) ll).onPlayerRespawn((PlayerRespawnEvent) event), this);
+        }
+
+        final EventPriority joinPriority = getSettings().getSpawnJoinPriority();
+        if (joinPriority != null) {
+            // Listen on AsyncUserDataLoadEvent (fired after the core join flow) so we can reliably tell whether this is
+            // a player's first join, instead of using Player#hasPlayedBefore() which doesn't since data is persisted
+            // during the configuration phase.
+            pm.registerEvent(dev.essence.api.v2.events.AsyncUserDataLoadEvent.class, spawnListener, joinPriority, (ll, event) ->
+                ((dev.essence.core.spawn.SpawnListener) ll).onUserDataLoad((dev.essence.api.v2.events.AsyncUserDataLoadEvent) event), this);
+        }
     }
 
     @Override

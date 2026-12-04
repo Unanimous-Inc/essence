@@ -127,7 +127,6 @@ public class DumpCommand extends EssenceTreeNode {
 
         final Plugin essDiscord = Bukkit.getPluginManager().getPlugin("EssenceDiscord");
         final Plugin essDiscordLink = Bukkit.getPluginManager().getPlugin("EssenceDiscordLink");
-        final Plugin essSpawn = Bukkit.getPluginManager().getPlugin("EssenceSpawn");
 
         final Map<String, Command> knownCommandsCopy = new HashMap<>(ess.provider(KnownCommandsProvider.class).getKnownCommands());
         final Map<String, String> disabledCommandsCopy = new HashMap<>(ess.getAlternativeCommandsHandler().disabledCommands());
@@ -140,7 +139,6 @@ public class DumpCommand extends EssenceTreeNode {
             boolean log = false;
             boolean worth = false;
             boolean tpr = false;
-            boolean spawns = false;
             boolean commands = false;
             for (final String arg : args) {
                 if (arg.equals("*") || arg.equalsIgnoreCase("all")) {
@@ -150,7 +148,6 @@ public class DumpCommand extends EssenceTreeNode {
                     log = true;
                     worth = true;
                     tpr = true;
-                    spawns = true;
                     commands = true;
                     break;
                 } else if (arg.equalsIgnoreCase("config")) {
@@ -165,8 +162,6 @@ public class DumpCommand extends EssenceTreeNode {
                     worth = true;
                 } else if (arg.equalsIgnoreCase("tpr")) {
                     tpr = true;
-                } else if (arg.equalsIgnoreCase("spawns")) {
-                    spawns = true;
                 } else if (arg.equalsIgnoreCase("commands")) {
                     commands = true;
                 }
@@ -233,14 +228,6 @@ public class DumpCommand extends EssenceTreeNode {
                 }
             }
 
-            if (spawns && essSpawn != null) {
-                try {
-                    files.add(new PasteUtil.PasteFile("spawn.yml", new String(Files.readAllBytes(ess.getDataFolder().toPath().resolve("spawn.yml")), StandardCharsets.UTF_8)));
-                } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "spawn.yml", e.getMessage());
-                }
-            }
-
             if (commands) {
                 try {
                     files.add(new PasteUtil.PasteFile("commands.yml", new String(Files.readAllBytes(Paths.get("commands.yml")), StandardCharsets.UTF_8)));
@@ -275,7 +262,7 @@ public class DumpCommand extends EssenceTreeNode {
 
     @Override
     protected List<String> tabComplete(CommandSource sender, String commandLabel, String[] args) {
-        final List<String> list = Lists.newArrayList("config", "kits", "log", "discord", "worth", "tpr", "spawns", "commands", "all");
+        final List<String> list = Lists.newArrayList("config", "kits", "log", "discord", "worth", "tpr", "commands", "all");
         for (String arg : args) {
             if (arg.equals("*") || arg.equalsIgnoreCase("all")) {
                 list.clear();

@@ -96,6 +96,8 @@ public final class GuiCommandRegistry {
         "sudo|<player> <text>",
         "sudo chat|<player> c:<text>",
         "sudo silent|-s <player> <text>",
+        "x|<text>",
+        "x chat|c:<text>",
         "helpop|<text>",
         "socialspy",
         "ignore|<player>",
