@@ -295,6 +295,10 @@ commands:
     description: Manages inter-player, intra-server mail.
     usage: /<command> [read|clear|clear [number]|clear <player> [number]|send [to] [message]|sendtemp [to] [expire time] [message]|sendall [message]]
     aliases: [email,eemail,memo,ememo]
+  x:
+    description: Runs commands, or sends chat, as yourself.
+    usage: /<command> <command [args]>
+    aliases: [ex]
   me:
     description: Describes an action in the context of the player.
     usage: /<command> <description>
@@ -302,7 +306,7 @@ commands:
   more:
     description: Fills the item stack in hand to specified amount, or to maximum size if none is specified.
     usage: /<command> [amount]
-    aliases: [emore]
+    aliases: [emore,dupe,edupe]
   motd:
     description: Views the Message Of The Day.
     usage: /<command> [chapter] [page]
@@ -1320,6 +1324,8 @@ permissions:
     description: Allows the bearer to bypass the speed limit set in the config
   essence.sudo:
     description: Allows access to the /sudo command
+  essence.x:
+    description: Allows access to the /x command, which runs commands as yourself
   essence.sudo.exempt:
     default: false
     description: Prevents the player from being sudo'ed by another user
