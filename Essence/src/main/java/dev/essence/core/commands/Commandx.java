@@ -27,11 +27,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * {@code /sudo} aimed at yourself: runs commands, or sends chat, as the sender.
+ * {@code /sudo} aimed at yourself: sends chat, or runs commands, as the sender.
  *
- * <p>Same syntax as the command half of {@code /sudo}, minus the target: parts separated by
- * {@code |} run in order, a part starting with {@code c:} or {@code chat:} is sent as a chat
- * message, and anything else is dispatched as a command on the next tick. {@code /sudo}
+ * <p>Plain text is chat: {@code /x hii} says "hii". A part starting with {@code /} is dispatched
+ * as a command on the next tick: {@code /x /gamemode creative}. Parts separated by {@code |} run
+ * in order, and a part starting with {@code c:} or {@code chat:} is always sent as chat, which is
+ * the escape hatch for messages whose first word happens to be a command name. {@code /sudo}
  * deliberately refuses to target yourself, which is what this command is for.
  *
  * <p>Nothing is bypassed: the target is the sender, so their own permissions, mutes and chat
@@ -49,37 +50,70 @@ public class Commandx extends EssenceCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        final String commands = getFinalArg(args, 0).trim();
-        if (commands.isEmpty()) {
+        final String input = getFinalArg(args, 0).trim();
+        if (input.isEmpty()) {
             throw new NotEnoughArgumentsException();
         }
 
         final CommandSource source = user.getSource();
-        for (final String part : commands.split("\\|")) {
-            final String command = part.trim();
-            if (command.isEmpty()) {
+        for (final String part : input.split("\\|")) {
+            final String text = part.trim();
+            if (text.isEmpty()) {
                 continue;
             }
-            if (isChat(command)) {
-                final String message = command.substring(command.indexOf(':') + 1).trim();
-                if (!message.isEmpty()) {
-                    user.getBase().chat(message);
+            final String forcedChat = explicitChatMessage(text);
+            if (forcedChat != null) {
+                if (!forcedChat.isEmpty()) {
+                    user.getBase().chat(forcedChat);
                 }
                 continue;
             }
-            ess.scheduleSyncDelayedTask(new SelfCommandTask(source, user, command));
+            final String command = commandBody(text);
+            if (command != null) {
+                // A bare "/" is neither a command nor a message worth sending.
+                if (!command.isEmpty()) {
+                    ess.scheduleSyncDelayedTask(new SelfCommandTask(source, user, command));
+                }
+                continue;
+            }
+            user.getBase().chat(text);
         }
     }
 
-    private static boolean isChat(final String command) {
-        final String lower = command.toLowerCase(Locale.ENGLISH);
-        return lower.startsWith("c:") || lower.startsWith("chat:");
+    /**
+     * The message behind an explicit {@code c:} / {@code chat:} prefix, or null when the part
+     * carries no such prefix. Kept as an escape hatch so a message whose first word is a command
+     * name can still be sent as chat.
+     */
+    static String explicitChatMessage(final String part) {
+        final String lower = part.toLowerCase(Locale.ENGLISH);
+        if (lower.startsWith("c:")) {
+            return part.substring(2).trim();
+        }
+        if (lower.startsWith("chat:")) {
+            return part.substring(5).trim();
+        }
+        return null;
+    }
+
+    /**
+     * The command behind a leading slash, or null when the part is not a command. An empty string
+     * means the part was nothing but a slash.
+     */
+    static String commandBody(final String part) {
+        if (!part.startsWith("/")) {
+            return null;
+        }
+        return part.substring(1).trim();
     }
 
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            final List<String> options = new ArrayList<>(getCommands(server));
+            final List<String> options = new ArrayList<>();
+            for (final String command : getCommands(server)) {
+                options.add("/" + command);
+            }
             options.add("c:");
             return options;
         }
