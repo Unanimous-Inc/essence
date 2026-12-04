@@ -88,12 +88,6 @@ jobs:
         path: jars/EssenceProtect-*.jar
         archive: false
 
-    - name: Upload EssenceSpawn jar
-      uses: actions/upload-artifact@v7
-      with:
-        path: jars/EssenceSpawn-*.jar
-        archive: false
-
     - name: Upload EssenceXMPP jar
       uses: actions/upload-artifact@v7
       with:
@@ -117,7 +111,6 @@ jobs:
         cp -r EssenceDiscordLink/build/docs/javadoc/ javadocs/EssenceDiscordLink/
         cp -r EssenceGeoIP/build/docs/javadoc/ javadocs/EssenceGeoIP/
         cp -r EssenceProtect/build/docs/javadoc/ javadocs/EssenceProtect/
-        cp -r EssenceSpawn/build/docs/javadoc/ javadocs/EssenceSpawn/
         cp -r EssenceXMPP/build/docs/javadoc/ javadocs/EssenceXMPP/
 
     - name: Archive Javadocs

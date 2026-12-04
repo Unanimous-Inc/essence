@@ -12,7 +12,11 @@ import org.bukkit.Server;
 
 public class Commandsetwarp extends EssenceCommand {
     public Commandsetwarp() {
-        super("setwarp");
+        this("setwarp");
+    }
+
+    protected Commandsetwarp(final String name) {
+        super(name);
     }
 
     @Override
@@ -29,30 +33,41 @@ public class Commandsetwarp extends EssenceCommand {
             throw new TranslatableException("invalidWarpName");
         }
 
+        setWarp(user, args[0]);
+    }
+
+    /**
+     * Creates or updates the named warp at the user's location, firing {@link WarpModifyEvent}
+     * and honouring the per-warp overwrite permission.
+     *
+     * @param user the user whose location becomes the warp
+     * @param name the warp name
+     */
+    protected void setWarp(final User user, final String name) throws Exception {
         final IWarps warps = ess.getWarps();
         Location warpLoc = null;
 
         try {
-            warpLoc = warps.getWarp(args[0]);
+            warpLoc = warps.getWarp(name);
         } catch (final WarpNotFoundException ignored) {
         }
         if (warpLoc == null) {
-            final WarpModifyEvent event = new WarpModifyEvent(user, args[0], null, user.getLocation(), WarpModifyEvent.WarpModifyCause.CREATE);
+            final WarpModifyEvent event = new WarpModifyEvent(user, name, null, user.getLocation(), WarpModifyEvent.WarpModifyCause.CREATE);
             Bukkit.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 return;
             }
-            warps.setWarp(user, args[0], user.getLocation());
-        } else if (user.isAuthorized("essence.warp.overwrite." + StringUtil.safeString(args[0]))) {
-            final WarpModifyEvent event = new WarpModifyEvent(user, args[0], warpLoc, user.getLocation(), WarpModifyEvent.WarpModifyCause.UPDATE);
+            warps.setWarp(user, name, user.getLocation());
+        } else if (user.isAuthorized("essence.warp.overwrite." + StringUtil.safeString(name))) {
+            final WarpModifyEvent event = new WarpModifyEvent(user, name, warpLoc, user.getLocation(), WarpModifyEvent.WarpModifyCause.UPDATE);
             Bukkit.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 return;
             }
-            warps.setWarp(user, args[0], user.getLocation());
+            warps.setWarp(user, name, user.getLocation());
         } else {
             throw new TranslatableException("warpOverwrite");
         }
-        user.sendTl("warpSet", args[0]);
+        user.sendTl("warpSet", name);
     }
 }

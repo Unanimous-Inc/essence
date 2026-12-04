@@ -1307,12 +1307,13 @@ protect:
 
 ############################################################
 # +------------------------------------------------------+ #
-# |            Essence Spawn + New Players           | #
+# |              Spawn + New Players                  | #
 # +------------------------------------------------------+ #
 ############################################################
 
-# You need to install the Essence Spawn module for this section to work.
-# See https://example.com/essence/wiki/Module-Breakdown.html for more information.
+# Spawn handling is part of Essence core. Spawn points are warps: '/spawn' teleports to
+# the warp named 'spawn', and '/setspawn' is shorthand for '/setwarp spawn'. Group names
+# used below are resolved as warps of the same name, falling back to the 'spawn' warp.
 
 newbies:
   # Should Essence announce to the server when someone logs in for the first time?
@@ -1323,7 +1324,7 @@ newbies:
 
   # When players spawn for the first time, which spawnpoint should be used?
   # Set to 'none' to use the spawnpoint of the world.
-  # Different spawn names can be set using '/setspawn <group>'.
+  # The spawnpoint name is resolved as a warp of the same name, e.g. the warp 'newbies'.
   spawnpoint: newbies
 
   # Should players receive items on their first join?
@@ -1335,8 +1336,8 @@ newbies:
 # What priority should Essence use for handling respawns?
 # Set this to 'none' if you want vanilla respawning behavior.
 # Set this to 'lowest' if you want world plugins to handle the respawning.
-# Set this to 'high' if you want Essence Spawn to handle the respawning.
-# Set this to 'highest' if you want to force Essence Spawn to handle the respawning.
+# Set this to 'high' if you want Essence to handle the respawning.
+# Set this to 'highest' if you want to force Essence to handle the respawning.
 # Note: Changes will not apply until after the server is restarted.
 respawn-listener-priority: high
 

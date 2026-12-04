@@ -439,6 +439,10 @@ commands:
     description: Creates a new warp.
     usage: /<command> <warp>
     aliases: [createwarp,ecreatewarp,esetwarp]
+  setspawn:
+    description: Sets the spawn warp to your current position.
+    usage: /<command>
+    aliases: [esetspawn]
   setworth:
     description: Set the sell value of an item.
     usage: /<command> [itemname|id] <price>
@@ -463,6 +467,10 @@ commands:
     description: Toggles if you can see msg/mail commands in chat.
     usage: /<command> [player] [on|off]
     aliases: [esocialspy]
+  spawn:
+    description: Teleports to the spawn warp.
+    usage: /<command> [player]
+    aliases: [espawn]
   spawner:
     description: Change the mob type of a spawner.
     usage: /<command> <mob> [delay]
@@ -1236,6 +1244,8 @@ permissions:
     description: Allows access to the /setjail command
   essence.setwarp:
     description: Allows access to the /setwarp command
+  essence.setspawn:
+    description: Allows access to the /setspawn command
   essence.setworth:
     description: Allows access to the /setworth command
   essence.showkit:
@@ -1271,6 +1281,13 @@ permissions:
     description: Allows access to the /socialspy command
   essence.socialspy.others:
     description: Allows access to the /socialspy command for other players
+  essence.spawn:
+    description: Allows access to the /spawn command
+  essence.spawn.others:
+    description: Allows access to the /spawn command for other players
+  essence.spawn-on-join.exempt:
+    default: false
+    description: Bypass spawn teleportation on join when spawn-on-join is true
   essence.spawner:
     description: Allows access to the /spawner command
   essence.spawner.delay:

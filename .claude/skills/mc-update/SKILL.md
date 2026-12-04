@@ -234,7 +234,7 @@ Check the vanilla changelog for a new client message that duplicates an Essence 
 
 Each Paper API shift produced a gate:
 - `Essence.initAdventureFacet` gates the Paper facet at `v1_18_2_R01` (#6562).
-- `EssenceSpawnPlayerListener` gates `getRespawnLocation` at `v1_20_4_R01` (#6460).
+- The spawn module was removed, so there is no `getRespawnLocation` gate to check any more.
 - `EssencePlayerListener` gates configuration events at `v1_21_8_R01`.
 
 Check each gate against the new version.

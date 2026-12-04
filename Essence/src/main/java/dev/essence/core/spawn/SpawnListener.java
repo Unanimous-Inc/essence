@@ -1,3 +1,20 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 package dev.essence.core.spawn;
 
 import dev.essence.core.Kit;
@@ -19,22 +36,25 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
-import java.util.logging.Logger;
 
 import static dev.essence.core.I18n.tlLiteral;
 
-class EssenceSpawnPlayerListener implements Listener {
-    private static final Logger logger = EssenceSpawn.getWrappedLogger();
+/**
+ * Respawn, spawn-on-join and first-join handling, formerly provided by the EssenceSpawn module.
+ *
+ * <p>Registered from {@code Essence#registerListeners} at the priorities configured by
+ * {@code respawn-listener-priority} and {@code spawn-join-listener-priority}.
+ */
+public class SpawnListener implements Listener {
     private final transient IEssence ess;
-    private final transient SpawnStorage spawns;
+    private final transient SpawnLocations spawns;
 
-    EssenceSpawnPlayerListener(final IEssence ess, final SpawnStorage spawns) {
-        super();
+    public SpawnListener(final IEssence ess) {
         this.ess = ess;
-        this.spawns = spawns;
+        this.spawns = new SpawnLocations(ess);
     }
 
-    void onPlayerRespawn(final PlayerRespawnEvent event) {
+    public void onPlayerRespawn(final PlayerRespawnEvent event) {
         final User user = ess.getUser(event.getPlayer());
 
         if (user.isJailed() && user.getJail() != null && !user.getJail().isEmpty()) {
@@ -49,7 +69,7 @@ class EssenceSpawnPlayerListener implements Listener {
                     (!VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_1_R01) ||
                     (!event.isAnchorSpawn() || ess.getSettings().isRespawnAtAnchor()))) {
                 // cannot nuke this sync load due to the event being sync so it would hand either way
-                if(VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_20_4_R01)) {
+                if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_20_4_R01)) {
                     respawnLocation = user.getBase().getRespawnLocation();
                 } else { // For versions prior to 1.20.4.
                     respawnLocation = user.getBase().getBedSpawnLocation();
@@ -70,13 +90,10 @@ class EssenceSpawnPlayerListener implements Listener {
         if (tryRandomTeleport(user, ess.getSettings().getRandomRespawnLocation())) {
             return;
         }
-        final Location spawn = spawns.getSpawn(user.getGroup());
-        if (spawn != null) {
-            event.setRespawnLocation(spawn);
-        }
+        event.setRespawnLocation(spawns.getSpawn(user.getGroup()));
     }
 
-    void onUserDataLoad(final AsyncUserDataLoadEvent event) {
+    public void onUserDataLoad(final AsyncUserDataLoadEvent event) {
         // AsyncUserDataLoadEvent is already fired asynchronously, after Essence has determined whether this is a
         // first join, so we can jump straight into the join handling without racing the core join flow.
         delayedJoin(event.getUser().getBase(), event.isFirstJoin());
@@ -84,7 +101,7 @@ class EssenceSpawnPlayerListener implements Listener {
 
     private void delayedJoin(final Player player, final boolean firstJoin) {
         if (!firstJoin) {
-            logger.log(Level.FINE, "Old player join");
+            ess.getLogger().log(Level.FINE, "Old player join");
             final List<String> spawnOnJoinGroups = ess.getSettings().getSpawnOnJoinGroups();
             if (!spawnOnJoinGroups.isEmpty()) {
                 final User user = ess.getUser(player);
@@ -92,9 +109,6 @@ class EssenceSpawnPlayerListener implements Listener {
                 if (ess.getSettings().isUserInSpawnOnJoinGroup(user) && !user.isAuthorized("essence.spawn-on-join.exempt")) {
                     ess.scheduleSyncDelayedTask(() -> {
                         final Location spawn = spawns.getSpawn(user.getGroup());
-                        if (spawn == null) {
-                            return;
-                        }
                         final CompletableFuture<Boolean> future = new CompletableFuture<>();
                         future.exceptionally(e -> {
                             ess.showError(user.getSource(), e, "spawn-on-join");
@@ -136,11 +150,11 @@ class EssenceSpawnPlayerListener implements Listener {
                     final Kit kit = new Kit(kitName.toLowerCase(Locale.ENGLISH), ess);
                     kit.expandItems(user);
                 } catch (final Exception ex) {
-                    logger.log(Level.WARNING, ex.getMessage());
+                    ess.getLogger().log(Level.WARNING, ex.getMessage());
                 }
             }
 
-            logger.log(Level.FINE, "New player join");
+            ess.getLogger().log(Level.FINE, "New player join");
         }, 2L);
     }
 
@@ -158,14 +172,12 @@ class EssenceSpawnPlayerListener implements Listener {
             }
 
             final Location spawn = spawns.getSpawn(ess.getSettings().getNewbieSpawn());
-            if (spawn != null) {
-                final CompletableFuture<Boolean> future = new CompletableFuture<>();
-                future.exceptionally(e -> {
-                    logger.log(Level.WARNING, tlLiteral("teleportNewPlayerError"), e);
-                    return false;
-                });
-                user.getAsyncTeleport().now(spawn, false, TeleportCause.PLUGIN, future);
-            }
+            final CompletableFuture<Boolean> future = new CompletableFuture<>();
+            future.exceptionally(e -> {
+                ess.getLogger().log(Level.WARNING, tlLiteral("teleportNewPlayerError"), e);
+                return false;
+            });
+            user.getAsyncTeleport().now(spawn, false, TeleportCause.PLUGIN, future);
         }
     }
 
