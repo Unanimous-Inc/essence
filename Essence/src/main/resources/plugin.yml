@@ -296,8 +296,8 @@ commands:
     usage: /<command> [read|clear|clear [number]|clear <player> [number]|send [to] [message]|sendtemp [to] [expire time] [message]|sendall [message]]
     aliases: [email,eemail,memo,ememo]
   x:
-    description: Runs commands, or sends chat, as yourself.
-    usage: /<command> <command [args]>
+    description: Sends chat, or runs commands, as yourself.
+    usage: /<command> <text>
     aliases: [ex]
   me:
     description: Describes an action in the context of the player.
@@ -1325,7 +1325,7 @@ permissions:
   essence.sudo:
     description: Allows access to the /sudo command
   essence.x:
-    description: Allows access to the /x command, which runs commands as yourself
+    description: Allows access to the /x command, which sends chat or runs commands as yourself
   essence.sudo.exempt:
     default: false
     description: Prevents the player from being sudo'ed by another user
