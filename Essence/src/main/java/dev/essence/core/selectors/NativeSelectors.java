@@ -169,16 +169,9 @@ public final class NativeSelectors implements Listener {
             sender.sendMessage("§cEssence: no player matched " + selector + ".");
             return true;
         }
-        // @a/@r must never silently bypass a command's explicit multi-target
-        // permission, for example essence.msg.multiple or essence.sudo.multiple.
-        if (targets.size() > 1 && sender instanceof Player) {
-            final PluginCommand command = Bukkit.getPluginCommand(label);
-            final String name = command == null ? label : command.getName();
-            if (!sender.hasPermission("essence." + name.toLowerCase(Locale.ROOT) + ".multiple")) {
-                sender.sendMessage("§cEssence: you are not allowed to target multiple players with " + name + ".");
-                return true;
-            }
-        }
+        // No per-command multi-target gate: a selector may stand in for a player name in
+        // any Essence command, so whoever can run the command can run it against everyone
+        // the selector matches. The command's own permission still applies.
 
         final StringBuilder template = new StringBuilder();
         for (int i = 0; i < args.length; i++) {

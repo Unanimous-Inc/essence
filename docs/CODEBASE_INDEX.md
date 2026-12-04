@@ -112,10 +112,11 @@ first `@`-prefixed token, checks `essence.selectors.use` plus the per-kind node
 (`all` / `random` / `closest` / `self`), refuses an unbalanced `[`-filter and refuses
 filters entirely pre-1.13 (`VersionUtil.PRE_FLATTENING`). Plain `@p`/`@s` typed by a player
 is left to upstream. Resolution uses `Bukkit.selectEntities` on 1.13+ with a manual
-online-player fallback on 1.8.8–1.12.2; vanished/hidden players are filtered. Multi-target
-expansion re-checks `essence.<command>.multiple`, and each expanded command is re-dispatched
-through a fresh preprocess event so other plugins still see it. Tab-completion advertises
-selectors only while one is being typed.
+online-player fallback on 1.8.8–1.12.2; vanished/hidden players are filtered. There is no
+per-command multi-target gate: whoever can run the command can run it against every player
+the selector matches. Each expanded command is re-dispatched through a fresh preprocess event
+so other plugins still see it, with the leading slash stripped first. Tab-completion
+advertises selectors only while one is being typed.
 
 ### Built-in GUI — `core/gui/`
 
