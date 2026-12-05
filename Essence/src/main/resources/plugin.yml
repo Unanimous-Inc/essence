@@ -639,19 +639,19 @@ commands:
 permissions:
   essence.selectors.use:
     description: Allows the use of target selectors in Essence commands
-    default: op
+    default: true
   essence.selectors.all:
     description: Allows the @a target selector
-    default: op
+    default: true
   essence.selectors.random:
     description: Allows the @r target selector
-    default: op
+    default: true
   essence.selectors.closest:
     description: Allows the @p target selector
-    default: op
+    default: true
   essence.selectors.self:
     description: Allows the @s target selector
-    default: op
+    default: true
   essence.gui.use:
     description: Allows opening the built-in Essence menus
     default: true
