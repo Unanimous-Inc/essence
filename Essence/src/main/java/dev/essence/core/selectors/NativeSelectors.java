@@ -173,10 +173,27 @@ public final class NativeSelectors implements Listener {
         // any Essence command, so whoever can run the command can run it against everyone
         // the selector matches. The command's own permission still applies.
 
+        final String template = buildTemplate(args, selectorIndex);
+        for (final Player target : targets) {
+            dispatch(sender, template.replace("%ESSENCE_TARGET%", target.getName()));
+        }
+        if (targets.size() > 1) {
+            sender.sendMessage("§aEssence: command applied to " + targets.size() + " players.");
+        }
+        return true;
+    }
+
+    /** The command line with the selector token replaced by a placeholder. */
+    static String buildTemplate(final String[] args, final int selectorIndex) {
         final StringBuilder template = new StringBuilder();
         for (int i = 0; i < args.length; i++) {
             if (i == selectorIndex) {
                 template.append("%ESSENCE_TARGET%");
+            } else if (i == 0) {
+                // The rewritten line goes to Bukkit.dispatchCommand, which resolves args[0]
+                // against the command map. No label there carries a leading slash, but a
+                // player-typed message does, so it has to go or the dispatch finds nothing.
+                template.append(args[0].startsWith("/") ? args[0].substring(1) : args[0]);
             } else {
                 template.append(args[i]);
             }
@@ -184,14 +201,7 @@ public final class NativeSelectors implements Listener {
                 template.append(' ');
             }
         }
-        for (final Player target : targets) {
-            final String command = template.toString().replace("%ESSENCE_TARGET%", target.getName());
-            dispatch(sender, command);
-        }
-        if (targets.size() > 1) {
-            sender.sendMessage("§aEssence: command applied to " + targets.size() + " players.");
-        }
-        return true;
+        return template.toString();
     }
 
     /** Emit the preprocess event before dispatch so other plugins still see the real command. */
