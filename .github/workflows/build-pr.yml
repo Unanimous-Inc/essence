@@ -7,6 +7,7 @@ on:
     - pr/* # PR rebases
   pull_request:
     branches:
+    - main
     - 2.x
     - mc/*
     - dev/*

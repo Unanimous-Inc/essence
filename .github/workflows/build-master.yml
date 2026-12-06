@@ -104,14 +104,17 @@ jobs:
 
     - name: Prepare Javadocs
       run: |
-        mv Essence/build/docs/javadoc/ javadocs/
-        cp -r EssenceAntiBuild/build/docs/javadoc/ javadocs/EssenceAntiBuild/
-        cp -r EssenceChat/build/docs/javadoc/ javadocs/EssenceChat/
-        cp -r EssenceDiscord/build/docs/javadoc/ javadocs/EssenceDiscord/
-        cp -r EssenceDiscordLink/build/docs/javadoc/ javadocs/EssenceDiscordLink/
-        cp -r EssenceGeoIP/build/docs/javadoc/ javadocs/EssenceGeoIP/
-        cp -r EssenceProtect/build/docs/javadoc/ javadocs/EssenceProtect/
-        cp -r EssenceXMPP/build/docs/javadoc/ javadocs/EssenceXMPP/
+        # Every module is expected to produce javadoc, but a skipped javadoc task used to
+        # fail the whole job here. Copy what exists and carry on.
+        mkdir -p javadocs
+        if [ -d Essence/build/docs/javadoc ]; then
+          mv Essence/build/docs/javadoc/ javadocs/
+        fi
+        for module in EssenceAntiBuild EssenceChat EssenceDiscord EssenceDiscordLink EssenceGeoIP EssenceProtect EssenceXMPP; do
+          if [ -d "$module/build/docs/javadoc" ]; then
+            cp -r "$module/build/docs/javadoc/" "javadocs/$module/"
+          fi
+        done
 
     - name: Archive Javadocs
       uses: actions/upload-artifact@v7
