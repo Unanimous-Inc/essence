@@ -546,9 +546,14 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (menus == null) {
             menus = new dev.essence.core.gui.MenuManager(this);
-            pm.registerEvents(new dev.essence.core.gui.MenuListener(menus), this);
-            pm.registerEvents(new dev.essence.core.gui.MenuInputListener(menus), this);
         }
+        // HandlerList.unregisterAll(this) above drops every listener of this plugin on each
+        // reload, so the menu listeners have to be registered again even when the manager
+        // itself already exists. Registering them only while the manager was being created
+        // left the menus open but deaf after the first /essence reload.
+        pm.registerEvents(new dev.essence.core.gui.MenuListener(menus), this);
+        pm.registerEvents(new dev.essence.core.gui.MenuInputListener(menus), this);
+        pm.registerEvents(new dev.essence.core.gui.GuiSignListener(menus, this), this);
 
         pm.registerEvents(tntListener, this);
 
