@@ -2,7 +2,7 @@ name: Essence
 main: dev.essence.core.Essence
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
-website: https://example.com/essence/
+website: https://github.com/Unanimous-Inc/essence
 description: Provides an essential, core set of commands for Bukkit.
 softdepend: [Vault, LuckPerms, PlaceholderAPI]
 authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, md_5, Iaccidentally, drtshock, vemacs, SupaHam, mdcfe, JRoy, pop4959]

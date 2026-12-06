@@ -2,7 +2,7 @@ name: EssenceXMPP
 main: dev.essence.core.xmpp.EssenceXMPP
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
-website: http://ess.khhq.net/wiki/XMPP
+website: https://github.com/Unanimous-Inc/essence
 description: Provides XMPP communication.
 authors: [snowleo, SupaHam, mdcfe]
 depend: [Essence]

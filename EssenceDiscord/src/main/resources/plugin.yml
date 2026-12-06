@@ -2,7 +2,7 @@ name: EssenceDiscord
 main: dev.essence.discord.EssenceDiscord
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
-website: https://example.com/essence/
+website: https://github.com/Unanimous-Inc/essence
 description: Provides integration between Minecraft and Discord servers.
 authors: [mdcfe, JRoy, pop4959, Glare]
 depend: [Essence]

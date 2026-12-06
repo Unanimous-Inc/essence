@@ -2,7 +2,7 @@ name: EssenceAntiBuild
 main: dev.essence.core.antibuild.EssenceAntiBuild
 # Note to developers: This next line cannot change, or the automatic versioning system will break.
 version: ${full.version}
-website: https://example.com/essence/
+website: https://github.com/Unanimous-Inc/essence
 description: Provides build protection.
 authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, Iaccidentally, drtshock, mdcfe]
 depend: [Essence]

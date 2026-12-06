@@ -64,14 +64,11 @@ click "Copy". Make sure to save it for a later step.
 > ![Copy Token](https://i.imgur.com/C8Sk0z6.gif)
 > `Reset Token` -> `Yes, do it!` -> `Copy` -> Paste into Notepad for later step
    
-7. Next up is adding your bot to your Discord server. First, go to [example.com/essence/discord.html](https://example.com/essence/discord.html)
-and paste your Client ID you copied from step 2 into the text box on that page. Once you do that, click
-the "Authorize" button next to the text box. This will redirect you to Discord's authorization website 
-to chose which server to add the bot to.
-Note for advanced users: **Please use the `example.com/essence` link above even if you already know how
-to invite bots.** Essence Discord requires more than just the `bot` scope to work.
-> ![OAuth Link Gen](https://i.imgur.com/u6MFJgQ.gif)
-> Paste Client ID -> `Authorize`
+7. Next up is adding your bot to your Discord server. Open the [Discord Developer Portal](https://discord.com/developers/applications),
+pick your application and go to OAuth2 -> URL Generator. Tick the `bot` and `applications.commands` scopes — Essence
+Discord registers slash commands, so `bot` on its own is not enough — then open the generated URL and choose the
+server to add the bot to. Essence Discord also reads message content, so enable the Message Content intent under
+Bot -> Privileged Gateway Intents.
 
 8. Once on the Discord authorization website, select the server from the "Select a server" dropdown 
 that you want to add the bot to. Then click the "Authorize" button. You may be prompted to confirm
@@ -102,7 +99,7 @@ messages as well as mute/kicks. To see how to further configure message types, s
 
 13. You've successfully copied all the necessary IDs needed for a basic setup. Next up is generating the
 default config for Essence Discord, so you can start setting it up! Do this by putting the
-Essence Discord jar (you can download it [here](https://example.com/essence/downloads.html) if you do not
+Essence Discord jar (you can download it [here](https://github.com/Unanimous-Inc/essence/releases) if you do not
 already have one) in your plugins folder, starting your server, and then stopping it as soon as it finishes
 starting up.
 > ![Start/Stop Server](https://i.imgur.com/JQX6hqM.gif)
@@ -270,7 +267,7 @@ from Minecraft chat.
 ## Developer API
 Essence Discord has a pretty extensive API which allows any third party plugin to build
 their own integrations into it. Outside the specific examples below, you can also view
-javadocs for Essence Discord [here](https://jd-v2.example.com/essence/EssenceDiscord).
+javadocs for Essence Discord by running `./gradlew javadoc` locally.
 
 ### Sending Messages to Discord
 Essence Discord organizes the types of messages that can be sent along with their 
@@ -281,7 +278,7 @@ message to.
 #### Using a built-in message channel
 Essence Discord defines a few built in `message-types` which you may fit your use case
 already (such as sending a message to the MC->Discord chat relay channel). The list of 
-built-in message types can be found at [`MessageType.DefaultTypes`](https://github.com/Essence/Essence/blob/2.x/EssenceDiscord/src/main/java/dev/essence/api/v2/services/discord/MessageType.java#L47-L67).
+built-in message types can be found at [`MessageType.DefaultTypes`](https://github.com/Unanimous-Inc/essence/blob/main/EssenceDiscord/src/main/java/dev/essence/api/v2/services/discord/MessageType.java#L47-L67).
 
 Here is an example of what sending a message to the built-in chat channel would look like:
 ```java
@@ -298,13 +295,13 @@ api.sendMessage(channel, "My Epic Message", allowGroupMentions);
 #### Using your own message channel
 If you want to create your own message type to allow your users to explicitly separate your
 messages from our other built-in ones, you can do that also by creating a new
-[`MessageType`](https://github.com/Essence/Essence/blob/2.x/EssenceDiscord/src/main/java/dev/essence/api/v2/services/discord/MessageType.java).
+[`MessageType`](https://github.com/Unanimous-Inc/essence/blob/main/EssenceDiscord/src/main/java/dev/essence/api/v2/services/discord/MessageType.java).
 The key provided in the constructor should be the key you'd like your users to use in the
 `message-types` section of our config. This key should also be all lowercase and may contain
 numbers or dashes. You *can* also put a Discord channel ID as the key if you'd like to
 have your users define the channel id in your config rather than ours. Once you create the
 `MessageType`, you will also need to register it with Essencex Discord by calling
-[`DiscordService#registerMessageType`](https://github.com/Essence/Essence/blob/2.x/EssenceDiscord/src/main/java/dev/essence/api/v2/services/discord/DiscordService.java#L24-L30).
+[`DiscordService#registerMessageType`](https://github.com/Unanimous-Inc/essence/blob/main/EssenceDiscord/src/main/java/dev/essence/api/v2/services/discord/DiscordService.java#L24-L30).
 
 Here is an example of what sending a message using your own message type:
 ```java

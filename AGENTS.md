@@ -22,8 +22,8 @@ foojay resolver; produced jars target Java 8.
 
 ## Project layout
 
-- `Essence/` — core plugin. Main class `dev.essence.core.Essence`; ~427 Java files,
-  154 commands and 466 permissions declared in `Essence/src/main/resources/plugin.yml`.
+- `Essence/` — core plugin. Main class `dev.essence.core.Essence`; ~445 Java files,
+  160 commands and 477 permissions declared in `Essence/src/main/resources/plugin.yml`.
 - `EssenceAntiBuild/`, `EssenceChat/`, `EssenceDiscord/`, `EssenceDiscordLink/`,
   `EssenceGeoIP/`, `EssenceProtect/`, `EssenceXMPP/` — addon plugins, each
   `depend: [Essence]` (Protect is `softdepend`) and each `api-version: "1.13"`.
@@ -59,15 +59,19 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
 
 - JUnit 5 + Mockito + MockBukkit (`mockbukkit-v1.21`), configured in
   `build-logic/src/main/kotlin/essence.base-conventions.gradle.kts`.
-- 13 test classes / 46 tests, all in `Essence/src/test/java/dev/essence/core/`.
-  Add tests next to the existing ones in that tree.
+- 18 test classes / 95 tests, all under `Essence/src/test/java/dev/essence/core/`
+  (with `commands/`, `gui/`, `selectors/`, `trade/`, `bossbar/` and `utils/`
+  subpackages). Add tests next to the existing ones in that tree.
 - Tests run against paper-api `1.21.8-R0.1-SNAPSHOT` even though compilation targets
   `26.3-pre-2`; the substitution is deliberate.
-- There are **no** tests for the 8 addon modules or the 5 provider modules, and 151 of
-  154 commands are untested. Legacy servers (1.8.8 / 1.12.2) are untested — validate
-  there by hand when touching providers or version gates.
-- `StorageTest` asserts nothing (timing only); do not treat a green run as proof that
-  userdata persistence works.
+- There are **no** tests for the 8 addon modules or the 5 provider modules, and all but
+  a handful of the 160 commands are untested. Legacy servers (1.8.8 / 1.12.2) are
+  untested — validate there by hand when touching providers or version gates.
+- `User.isAuthorized` returns false whenever `Essence.TESTING` is set, so permission
+  gates (for example `essence.trade.exempt`, `essence.bounty.exempt`) cannot be
+  exercised from a test.
+- `StorageTest` asserts a real disk round-trip for homes and balance, but only for one
+  user file; it is not proof that every userdata field persists.
 - All tests must pass before opening a PR.
 
 ## PR & commit conventions
@@ -77,9 +81,9 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
 - Open PRs with `gh pr create` and fill the `bug-fix` / `new-feature` template
   (closes-#nnnn, OS, Java version, demo). Keep one feature per PR; features need a
   prior issue or discussion, bug fixes need a filed report (`CONTRIBUTING.md`).
-- **Known gap:** every workflow in `.github/workflows/` gates on `2.x` / `mc/*` /
-  `dev/*`, but only `main` exists — CI does not run on this repo's branches. Run
-  `./gradlew build` locally and do not assume a green PR check.
+- **CI coverage:** `build-pr.yml` runs on pull requests to `main`, and `release.yml`
+  runs on pushes to `main` and on `v*` tags. `build-master.yml` still gates on `2.x` /
+  `dev/*` and never runs on this repository. Run `./gradlew build` locally as well.
 
 ## Security & licensing
 
@@ -88,6 +92,7 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
 - Contributions are licensed GPL-3.0-only. Essence is a derivative of EssentialsX:
   keep upstream attribution intact and update `NOTICE` when adding upstream-derived
   code. It cannot be relicensed.
-- Placeholder domains are still present in shipped config
-  (`repo.example.com`, `example.com/essence`, `translate.example.com`) — do not
-  propagate them into new files; replace them if you touch those lines.
+- Shipped config, messages and docs link to `github.com/Unanimous-Inc/essence`. The
+  placeholders that remain are the Maven publish URLs in `build-logic` (the `publish`
+  task is gated off) and the `example.com` sentinel in the XMPP config — leave both,
+  and do not add new placeholder domains.
