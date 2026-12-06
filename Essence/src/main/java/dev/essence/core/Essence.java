@@ -171,6 +171,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.gui.MenuManager menus;
     private transient Jails jails;
     private transient Warnings warnings;
+    private transient Bounties bounties;
+    private transient dev.essence.core.trade.TradeManager trades;
+    private transient dev.essence.core.bossbar.BossBars bossBars;
     private transient Warps warps;
     private transient Worth worth;
     private transient List<IConf> confList;
@@ -342,6 +345,17 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             warnings = new Warnings(this);
             confList.add(warnings);
             execTimer.mark("Init(Warnings)");
+
+            bounties = new Bounties(this);
+            confList.add(bounties);
+            execTimer.mark("Init(Bounties)");
+
+            trades = new dev.essence.core.trade.TradeManager(this);
+            execTimer.mark("Init(Trades)");
+
+            bossBars = new dev.essence.core.bossbar.BossBars(this);
+            confList.add(bossBars);
+            execTimer.mark("Init(BossBars)");
 
             EconomyLayers.onEnable(this);
             execTimer.mark("Init(EconomyLayers)");
@@ -560,6 +574,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (recipeBookEventProvider != null) {
             pm.registerEvents(recipeBookEventProvider, this);
         }
+
+        pm.registerEvents(new BountyListener(this), this);
+        pm.registerEvents(new dev.essence.core.trade.TradeListener(trades), this);
+        pm.registerEvents(new dev.essence.core.bossbar.BossBarListener(bossBars), this);
 
         jails.resetListener();
     }
@@ -1004,6 +1022,18 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     public Warnings getWarnings() {
         return warnings;
+    }
+
+    public Bounties getBounties() {
+        return bounties;
+    }
+
+    public dev.essence.core.trade.TradeManager getTrades() {
+        return trades;
+    }
+
+    public dev.essence.core.bossbar.BossBars getBossBars() {
+        return bossBars;
     }
 
     @Override

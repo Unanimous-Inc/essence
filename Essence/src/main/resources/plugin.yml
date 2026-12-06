@@ -52,10 +52,18 @@ commands:
     description: Allows reopening and editing of sealed books.
     usage: /<command> [title|author [name]]
     aliases: [ebook]
+  bossbar:
+    description: Shows a persistent boss bar with gradient text to every player.
+    usage: /<command> set <id> <text> [-g <gradient>] [-c <colour>] [-s <style>] | /<command> remove <id> | /<command> list
+    aliases: [ebossbar]
   bottom:
     description: Teleport to the lowest block at your current position.
     usage: /<command>
     aliases: [ ebottom ]
+  bounty:
+    description: Places a bounty on a player, or lists the current bounties.
+    usage: /<command> <player> <amount> | /<command> list
+    aliases: [ebounty, bounties]
   break:
     description: Breaks the block you are looking at.
     usage: /<command>
@@ -578,11 +586,15 @@ commands:
   tpr:
     description: Teleport randomly.
     usage: /<command>
-    aliases: [etpr, tprandom, etprandom]
+    aliases: [etpr, tprandom, etprandom, rtp, wild]
   tptoggle:
     description: Blocks all forms of teleportation.
     usage: /<command> [player] [on|off]
     aliases: [etptoggle]
+  trade:
+    description: Trades items with another player.
+    usage: /<command> <player> | /<command> accept [player] | /<command> deny [player] | /<command> cancel
+    aliases: [etrade]
   tree:
     description: Spawn a tree where you are looking.
     usage: /<command> <tree|birch|redwood|redmushroom|brownmushroom|jungle|junglebush|swamp>
@@ -728,8 +740,18 @@ permissions:
     description: Allows access to edit other players books with the /book command
   essence.book.title:
     description: Allows access to edit book titles with the /book command
+  essence.bossbar:
+    description: Allows access to the /bossbar command
   essence.bottom:
     description: Allows access to the /bottom command
+  essence.bounty:
+    description: Allows access to the /bounty command
+    default: true
+  essence.bounty.exempt:
+    description: Exempts the player from having bounties placed on them
+    default: false
+  essence.bounty.notify:
+    description: Receives notifications when a bounty is placed or claimed
   essence.break:
     description: Allows access to the /break command
   essence.break.bedrock:
@@ -1404,6 +1426,12 @@ permissions:
     description: Allows access to the /tpr command
   essence.settpr:
     description: Allows access to the /settpr command
+  essence.trade:
+    description: Allows access to the /trade command
+    default: true
+  essence.trade.exempt:
+    description: Exempts the player from receiving trade requests
+    default: false
   essence.tree:
     description: Allows access to the /tree command
   essence.unlimited:

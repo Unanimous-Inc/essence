@@ -1,0 +1,267 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.trade;
+
+import dev.essence.core.Essence;
+import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.HumanEntity;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** Owns the trade requests and the open trade windows. */
+public final class TradeManager {
+
+    private static final long REQUEST_TIMEOUT_MS = 30000L;
+
+    private final Essence ess;
+    private final Map<UUID, TradeSession> sessions = new HashMap<>();
+    private final Map<UUID, Request> incoming = new LinkedHashMap<>();
+    private final Map<UUID, UUID> outgoing = new HashMap<>();
+
+    public TradeManager(final Essence ess) {
+        this.ess = ess;
+    }
+
+    public TradeSession sessionOf(final HumanEntity player) {
+        return player == null ? null : sessions.get(player.getUniqueId());
+    }
+
+    public boolean isTrading(final UUID id) {
+        return sessions.containsKey(id);
+    }
+
+    public boolean hasOutgoingRequest(final UUID id) {
+        return outgoing.containsKey(id);
+    }
+
+    public boolean hasIncomingRequest(final UUID id) {
+        return incoming.containsKey(id);
+    }
+
+    /** Sends a trade request. Throws a TranslatableException when the request cannot be sent. */
+    public void request(final Player from, final Player to) throws TranslatableException {
+        if (from.getUniqueId().equals(to.getUniqueId())) {
+            throw new TranslatableException("tradeSelf");
+        }
+        final User fromUser = ess.getUser(from);
+        final User toUser = ess.getUser(to);
+        if (toUser.isAuthorized("essence.trade.exempt")) {
+            throw new TranslatableException("tradeExempt");
+        }
+        if (toUser.isIgnoredPlayer(fromUser)) {
+            throw new TranslatableException("tradeIgnored");
+        }
+        if (sessions.containsKey(from.getUniqueId()) || sessions.containsKey(to.getUniqueId())) {
+            throw new TranslatableException("tradeBusy");
+        }
+
+        final UUID previous = outgoing.get(from.getUniqueId());
+        if (previous != null) {
+            if (previous.equals(to.getUniqueId())) {
+                throw new TranslatableException("tradeAlreadyPending");
+            }
+            // A new request replaces the one that was never answered.
+            incoming.remove(previous);
+            outgoing.remove(from.getUniqueId());
+        }
+        // Only one request waits on a player at a time; a newer one replaces the older.
+        final Request waiting = incoming.remove(to.getUniqueId());
+        if (waiting != null) {
+            outgoing.remove(waiting.requester);
+        }
+
+        incoming.put(to.getUniqueId(), new Request(from.getUniqueId(), from.getName(), to.getUniqueId(),
+                System.currentTimeMillis() + REQUEST_TIMEOUT_MS));
+        outgoing.put(from.getUniqueId(), to.getUniqueId());
+
+        fromUser.sendTl("tradeRequestSent", toUser.getDisplayName());
+        toUser.sendTl("tradeRequestReceived", fromUser.getDisplayName(), from.getName());
+    }
+
+    /** Opens a trade window for a request the player has received. */
+    public void accept(final Player target, final String requesterName) throws TranslatableException {
+        final Request request = incoming.get(target.getUniqueId());
+        if (request == null) {
+            throw new TranslatableException("tradeNoRequest");
+        }
+        if (requesterName != null && !request.requesterName.equalsIgnoreCase(requesterName)) {
+            throw new TranslatableException("tradeNoRequestFrom", requesterName);
+        }
+        final Player requester = Bukkit.getPlayer(request.requester);
+        if (requester == null || !requester.isOnline()) {
+            forget(request);
+            throw new TranslatableException("tradeNoRequest");
+        }
+        if (request.expiresAt < System.currentTimeMillis()) {
+            forget(request);
+            ess.getUser(requester).sendTl("tradeRequestExpired", ess.getUser(target).getDisplayName());
+            throw new TranslatableException("tradeRequestExpired", request.requesterName);
+        }
+        if (sessions.containsKey(target.getUniqueId()) || sessions.containsKey(requester.getUniqueId())) {
+            throw new TranslatableException("tradeBusy");
+        }
+
+        incoming.remove(target.getUniqueId());
+        outgoing.remove(request.requester);
+
+        final TradeSession session = new TradeSession(requester, target);
+        sessions.put(requester.getUniqueId(), session);
+        sessions.put(target.getUniqueId(), session);
+        session.open();
+
+        ess.getUser(requester).sendTl("tradeAccepted", ess.getUser(target).getDisplayName());
+        ess.getUser(target).sendTl("tradeAccepted", ess.getUser(requester).getDisplayName());
+    }
+
+    /** Declines a request the player has received. */
+    public void deny(final Player target, final String requesterName) throws TranslatableException {
+        final Request request = incoming.get(target.getUniqueId());
+        if (request == null) {
+            throw new TranslatableException("tradeNoRequest");
+        }
+        if (requesterName != null && !request.requesterName.equalsIgnoreCase(requesterName)) {
+            throw new TranslatableException("tradeNoRequestFrom", requesterName);
+        }
+        forget(request);
+
+        ess.getUser(target).sendTl("tradeDeniedOther", request.requesterName);
+        final Player requester = Bukkit.getPlayer(request.requester);
+        if (requester != null) {
+            ess.getUser(requester).sendTl("tradeDenied", ess.getUser(target).getDisplayName());
+        }
+    }
+
+    /** Withdraws the request the player sent. */
+    public void cancel(final Player requester) throws TranslatableException {
+        final UUID targetId = outgoing.remove(requester.getUniqueId());
+        if (targetId == null) {
+            throw new TranslatableException("tradeNoRequest");
+        }
+        incoming.remove(targetId);
+
+        ess.getUser(requester).sendTl("tradeCancelled");
+        final Player target = Bukkit.getPlayer(targetId);
+        if (target != null) {
+            ess.getUser(target).sendTl("tradeCancelledOther", ess.getUser(requester).getDisplayName());
+        }
+    }
+
+    /** Records a confirmation, and completes the trade once both sides have confirmed. */
+    public void confirm(final TradeSession session, final Player player) {
+        if (session.isFinished() || session.isConfirmed(player)) {
+            return;
+        }
+        session.setConfirmed(player, true);
+        session.refreshButtons();
+        if (session.bothConfirmed()) {
+            complete(session);
+        }
+    }
+
+    /** Any change to an offer invalidates both confirmations. */
+    public void touch(final TradeSession session) {
+        if (!session.isFinished() && session.resetConfirmations()) {
+            session.refreshButtons();
+        }
+    }
+
+    /** Ends a trade without exchanging anything and gives every item back to its owner. */
+    public void abort(final TradeSession session, final Player by) {
+        if (session.isFinished()) {
+            return;
+        }
+        end(session);
+        give(session.getFirst(), session.takeOffer(true));
+        give(session.getSecond(), session.takeOffer(false));
+        session.close();
+
+        if (by != null) {
+            ess.getUser(by).sendTl("tradeCancelled");
+            final Player other = session.other(by);
+            if (other != null && other.isOnline()) {
+                ess.getUser(other).sendTl("tradeCancelledOther", ess.getUser(by).getDisplayName());
+            }
+        }
+    }
+
+    /** Drops anything that still refers to a player who left. */
+    public void forget(final UUID id) {
+        final Request waiting = incoming.remove(id);
+        if (waiting != null) {
+            outgoing.remove(waiting.requester);
+        }
+        final UUID target = outgoing.remove(id);
+        if (target != null) {
+            incoming.remove(target);
+        }
+    }
+
+    private void complete(final TradeSession session) {
+        end(session);
+        final List<ItemStack> firstOffer = session.takeOffer(true);
+        final List<ItemStack> secondOffer = session.takeOffer(false);
+        give(session.getSecond(), firstOffer);
+        give(session.getFirst(), secondOffer);
+        session.close();
+
+        ess.getUser(session.getFirst()).sendTl("tradeCompleted", ess.getUser(session.getSecond()).getDisplayName());
+        ess.getUser(session.getSecond()).sendTl("tradeCompleted", ess.getUser(session.getFirst()).getDisplayName());
+    }
+
+    private void end(final TradeSession session) {
+        session.finish();
+        sessions.remove(session.getFirst().getUniqueId());
+        sessions.remove(session.getSecond().getUniqueId());
+    }
+
+    private void forget(final Request request) {
+        incoming.remove(request.target);
+        outgoing.remove(request.requester);
+    }
+
+    private void give(final Player player, final List<ItemStack> items) {
+        for (final ItemStack item : items) {
+            final Map<Integer, ItemStack> leftover = player.getInventory().addItem(item);
+            for (final ItemStack dropped : leftover.values()) {
+                player.getWorld().dropItemNaturally(player.getLocation(), dropped);
+            }
+        }
+    }
+
+    private static final class Request {
+        private final UUID requester;
+        private final String requesterName;
+        private final UUID target;
+        private final long expiresAt;
+
+        private Request(final UUID requester, final String requesterName, final UUID target, final long expiresAt) {
+            this.requester = requester;
+            this.requesterName = requesterName;
+            this.target = target;
+            this.expiresAt = expiresAt;
+        }
+    }
+}
