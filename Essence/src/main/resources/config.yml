@@ -1377,4 +1377,24 @@ spawn-on-join: false
 #  - guests
 #  - admin
 
+############################################################
+# +------------------------------------------------------+ #
+# |                   Target selectors                   | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Essence expands vanilla-style player selectors (@a, @p, @r, @s, with filters on 1.13+)
+# in its own commands. A selector may stand in for a player name wherever a command
+# takes one, and a line with two selectors runs once per combination of targets.
+
+selectors:
+  # Commands where a selector is never expanded. Use this for commands whose arguments
+  # are free text, so that a word like '@a' inside a message is left alone.
+  deny:
+    - bossbar
+  # Command labels owned by other plugins that should accept selectors as well.
+  other-plugins: []
+  # The most rewritten commands one line may dispatch.
+  max-dispatches: 100
+
 # End of file <-- No seriously, you're done with configuration.
