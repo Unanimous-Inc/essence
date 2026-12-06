@@ -110,6 +110,16 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             echo "Updating existing release $TAG"
+            # Keep only what this build produced: drop assets left behind by earlier builds.
+            current=$(printf '%s\n' "${jars[@]}" | xargs -n1 basename)
+            while read -r asset; do
+              [ -z "$asset" ] && continue
+              if ! grep -Fxq -- "$asset" <<<"$current"; then
+                echo "Removing stale asset $asset"
+                # A stale file is not worth failing the build over; the upload below is.
+                gh release delete-asset "$TAG" "$asset" --yes || echo "Could not remove $asset"
+              fi
+            done < <(gh release view "$TAG" --json assets --jq '.assets[].name')
             gh release upload "$TAG" "${jars[@]}" --clobber
           else
             echo "Creating release $TAG"
