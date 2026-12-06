@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 env:
-  DUMP_REGEX: 'https?://essence\.net/dump\?bytebin=([A-Za-z0-9_-]+)'
-  GIST_LINK_FMT: 'https://example.com/essence/dump?gist='
+  DUMP_REGEX: 'https?://pastes\.dev/([A-Za-z0-9_-]+)'
+  GIST_LINK_FMT: 'https://gist.github.com/'
 
 jobs:
   handle-dump:
@@ -79,7 +79,7 @@ jobs:
               { owner: context.repo.owner, repo: context.repo.repo, issue_number: issue.number, per_page: 100 }
             );
             
-            const re = /https?:\/\/essence\.net\/dump\?gist=([A-Za-z0-9]+)/;
+            const re = /https?:\/\/gist\.github\.com\/([A-Za-z0-9]+)/;
             const hit = comments.reverse().find(c => re.test(c.body || ''));
             
             if (!hit) {

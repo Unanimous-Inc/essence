@@ -19,7 +19,7 @@ Essence is GPL
 
 By contributing to Essence, you agree to license your code under the
 GNU General Public License version 3, which can be found at the link below:
-https://github.com/Essence/Essence/blob/2.x/LICENSE
+https://github.com/Unanimous-Inc/essence/blob/main/LICENSE
 
 
 Instructions

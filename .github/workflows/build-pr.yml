@@ -7,6 +7,7 @@ on:
     - pr/* # PR rebases
   pull_request:
     branches:
+    - main
     - 2.x
     - mc/*
     - dev/*
@@ -15,6 +16,9 @@ on:
 
 permissions:
   checks: write
+  # Without contents: read the checkout step cannot read the repository at all, and
+  # every other scope is set to none once permissions is declared.
+  contents: read
 
 jobs:
   build:

@@ -7,4 +7,4 @@ If you're fixing a bug, copy and paste the following parameter at the end of the
     ?template=bug-fix.md
 
 For more information about contributing to Essence, see CONTRIBUTING.md:
-    https://github.com/Essence/Essence/blob/2.x/CONTRIBUTING.md
+    https://github.com/Unanimous-Inc/essence/blob/main/CONTRIBUTING.md

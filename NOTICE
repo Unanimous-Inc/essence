@@ -8,7 +8,9 @@ original Essentials plugin (https://github.com/Essentials/Essentials).
 EssentialsX and Essence are free software distributed under the terms of the
 GNU General Public License, version 3 only (GPL-3.0-only). See the LICENSE
 file in this repository for the full license text. The copyright and license
-headers in the original source files have been preserved deliberately.
+headers that the upstream source files carried have been preserved; most files
+added or rewritten by Essence carry no per-file header and are covered by the
+project-level LICENSE and this NOTICE.
 
 Original Essentials / EssentialsX copyright and authors
 -------------------------------------------------------
@@ -36,6 +38,15 @@ Copyright (C) 2026 Essence contributors.
   per-player moderation/economy detail screen, part of the core plugin (no
   separate GUI plugin).
 - New /warn command with persistent warning storage (warn.yml).
+- /trade with a shared two-player offer window, per-player rows and a confirmation
+  from both sides before anything changes hands.
+- /bounty with the pool held by the plugin, persisted in bounties.yml and paid to
+  whoever kills the target.
+- /bossbar with persistent bars whose text can carry a preset gradient, a custom
+  #rrggbb gradient or an animated rainbow, persisted in bossbars.yml.
+- Target selectors can be denied per command, enabled for other plugins' commands and
+  expanded for every selector on a line, with a cap on how many commands one line may
+  dispatch.
 - Extended /sudo with a silent flag, multiple commands separated by |, forced
   chat via c:, self-sudo protection and a bypass permission for exemptions.
 - Menu argument input uses Paper virtual sign editors with a chat fallback on

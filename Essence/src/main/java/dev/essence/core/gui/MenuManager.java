@@ -80,7 +80,6 @@ public final class MenuManager {
                 expireInputs();
             }
         }, 20L, 20L);
-        Bukkit.getPluginManager().registerEvents(new GuiSignListener(this, ess), ess);
     }
 
     public void openMain(final Player player) {

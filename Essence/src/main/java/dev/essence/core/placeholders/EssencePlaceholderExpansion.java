@@ -19,6 +19,7 @@ package dev.essence.core.placeholders;
 
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.utils.DateUtil;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
@@ -103,6 +104,19 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return user == null ? "" : ChatColor.stripColor(user.getDisplayName());
             case "warn_count":
                 return String.valueOf(plugin.getWarnings().get(player.getName()).size());
+            case "last_seen":
+                if (player.isOnline()) {
+                    return "online";
+                }
+                return user == null ? "" : DateUtil.formatDateDiff(user.getLastOnlineActivity());
+            case "god":
+                return bool(user != null && user.isGodModeEnabled());
+            case "fly":
+                return bool(user != null && user.isFlyModeEnabled());
+            case "mail_count":
+                return user == null ? "0" : String.valueOf(user.getMails().size());
+            case "bounty":
+                return plugin.getBounties().get(player.getName()).toPlainString();
             default:
                 return null;
         }

@@ -2273,4 +2273,30 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     public long getBaltopMinPlaytime() {
         return config.getLong("baltop-requirements.minimum-playtime", 0);
     }
+
+    /** Commands where a target selector is never expanded, lower-cased. */
+    public List<String> getSelectorDenyList() {
+        return lowerCaseAll(config.getList("selectors.deny", String.class));
+    }
+
+    /** Command labels owned by other plugins that should accept target selectors, lower-cased. */
+    public List<String> getSelectorOtherPlugins() {
+        return lowerCaseAll(config.getList("selectors.other-plugins", String.class));
+    }
+
+    /** Upper bound on how many rewritten commands a single line may dispatch. */
+    public int getSelectorMaxDispatches() {
+        final int max = config.getInt("selectors.max-dispatches", 100);
+        return max < 1 ? 1 : max;
+    }
+
+    private static List<String> lowerCaseAll(final List<String> values) {
+        final List<String> result = new ArrayList<>(values.size());
+        for (final String value : values) {
+            if (value != null) {
+                result.add(value.toLowerCase(Locale.ENGLISH));
+            }
+        }
+        return result;
+    }
 }

@@ -18,8 +18,10 @@
 package dev.essence.core.selectors;
 
 import dev.essence.core.Essence;
+import dev.essence.core.Settings;
 import dev.essence.core.User;
 import dev.essence.core.utils.VersionUtil;
+import dev.essence.legacy.api.ISettings;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
@@ -33,11 +35,14 @@ import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.event.server.TabCompleteEvent;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Adds vanilla-style player target selectors to Essence commands.
@@ -53,6 +58,8 @@ public final class NativeSelectors implements Listener {
     private static final String PERM_CLOSEST = "essence.selectors.closest";
     private static final String PERM_SELF = "essence.selectors.self";
     private static final Random RANDOM = new Random();
+    private static final String TARGET_PLACEHOLDER = "%ESSENCE_TARGET%";
+    private static final int DEFAULT_MAX_DISPATCHES = 100;
 
     private final Essence essence;
 
@@ -78,7 +85,7 @@ public final class NativeSelectors implements Listener {
     public void onTabComplete(final TabCompleteEvent event) {
         final String buffer = event.getBuffer();
         final String label = getLabel(buffer);
-        if (label.isEmpty() || !isEssenceCommand(label) || !event.getSender().hasPermission(PERM_USE)) {
+        if (label.isEmpty() || !isSelectorCommand(label) || !event.getSender().hasPermission(PERM_USE)) {
             return;
         }
         final List<String> completions = new ArrayList<>(event.getCompletions());
@@ -126,69 +133,93 @@ public final class NativeSelectors implements Listener {
             return false;
         }
         final String label = getLabel(args[0]);
-        if (label.isEmpty() || !isEssenceCommand(label) || !sender.hasPermission(PERM_USE)) {
+        if (label.isEmpty() || !isSelectorCommand(label) || !sender.hasPermission(PERM_USE)) {
             return false;
         }
 
-        int selectorIndex = -1;
+        final List<Integer> indexes = new ArrayList<>();
+        final List<String> selectors = new ArrayList<>();
         for (int i = 1; i < args.length; i++) {
-            if (args[i].startsWith("@")) {
-                selectorIndex = i;
-                break;
+            final String token = args[i];
+            if (!token.startsWith("@")) {
+                continue;
             }
+            final String kind = getKind(token);
+            if (kind == null) {
+                // Not one of @a/@p/@r/@s, so it is not ours to expand.
+                continue;
+            }
+            if (!hasPermission(sender, kind)) {
+                return false;
+            }
+            // A selector split across two tokens (spaces inside brackets) is not a
+            // valid Minecraft selector. Refuse it instead of forwarding the tail as
+            // a command argument.
+            if (token.indexOf('[') >= 0 && token.indexOf(']') < 0) {
+                sender.sendMessage("§cEssence: invalid target selector.");
+                return true;
+            }
+            if (VersionUtil.PRE_FLATTENING && token.indexOf('[') >= 0) {
+                sender.sendMessage("§cEssence: selector filters require Minecraft 1.13 or newer.");
+                return true;
+            }
+            // Plain @p/@s are already resolved natively by Essence for players.
+            // Only expand them here for console/command blocks or when filtered.
+            if (("p".equals(kind) || "s".equals(kind)) && sender instanceof Player
+                    && token.indexOf('[') == -1) {
+                continue;
+            }
+            indexes.add(i);
+            selectors.add(token);
         }
-        if (selectorIndex == -1) {
+        if (indexes.isEmpty()) {
             return false;
         }
 
-        final String selector = args[selectorIndex];
-        final String kind = getKind(selector);
-        if (kind == null || !hasPermission(sender, kind)) {
-            return false;
-        }
-        // A selector split across two tokens (spaces inside brackets) is not a
-        // valid Minecraft selector. Refuse it instead of forwarding the tail as
-        // a command argument.
-        if (selector.indexOf('[') >= 0 && selector.indexOf(']') < 0) {
-            sender.sendMessage("§cEssence: invalid target selector.");
-            return true;
-        }
-        if (VersionUtil.PRE_FLATTENING && selector.indexOf('[') >= 0) {
-            sender.sendMessage("§cEssence: selector filters require Minecraft 1.13 or newer.");
-            return true;
-        }
-        // Plain @p/@s are already resolved natively by Essence for players.
-        // Only expand them here for console/command blocks or when filtered.
-        if (("p".equals(kind) || "s".equals(kind)) && sender instanceof Player
-                && selector.indexOf('[') == -1) {
-            return false;
+        final List<List<String>> groups = new ArrayList<>();
+        for (final String selector : selectors) {
+            final List<Player> targets = resolve(sender, selector, getKind(selector));
+            if (targets.isEmpty()) {
+                sender.sendMessage("§cEssence: no player matched " + selector + ".");
+                return true;
+            }
+            final List<String> names = new ArrayList<>(targets.size());
+            for (final Player target : targets) {
+                names.add(target.getName());
+            }
+            groups.add(names);
         }
 
-        final List<Player> targets = resolve(sender, selector, kind);
-        if (targets.isEmpty()) {
-            sender.sendMessage("§cEssence: no player matched " + selector + ".");
-            return true;
-        }
         // No per-command multi-target gate: a selector may stand in for a player name in
-        // any Essence command, so whoever can run the command can run it against everyone
-        // the selector matches. The command's own permission still applies.
-
-        final String template = buildTemplate(args, selectorIndex);
-        for (final Player target : targets) {
-            dispatch(sender, template.replace("%ESSENCE_TARGET%", target.getName()));
+        // any command this listener handles, so whoever can run the command can run it
+        // against everyone the selector matches. The command's own permission still applies.
+        final long total = countCombinations(groups);
+        final int max = maxDispatches();
+        if (total > max) {
+            sender.sendMessage("§cEssence: that would run the command " + total + " times; the limit is " + max + ".");
+            return true;
         }
-        if (targets.size() > 1) {
-            sender.sendMessage("§aEssence: command applied to " + targets.size() + " players.");
+
+        final String template = buildTemplate(args, indexes);
+        int applied = 0;
+        for (final List<String> combination : combine(groups)) {
+            dispatch(sender, applyTargets(template, combination));
+            applied++;
+        }
+        if (applied > 1) {
+            sender.sendMessage(selectors.size() > 1
+                    ? "§aEssence: command applied " + applied + " times."
+                    : "§aEssence: command applied to " + applied + " players.");
         }
         return true;
     }
 
-    /** The command line with the selector token replaced by a placeholder. */
-    static String buildTemplate(final String[] args, final int selectorIndex) {
+    /** The command line with every selector token replaced by a placeholder. */
+    static String buildTemplate(final String[] args, final List<Integer> selectorIndexes) {
         final StringBuilder template = new StringBuilder();
         for (int i = 0; i < args.length; i++) {
-            if (i == selectorIndex) {
-                template.append("%ESSENCE_TARGET%");
+            if (selectorIndexes.contains(i)) {
+                template.append(TARGET_PLACEHOLDER);
             } else if (i == 0) {
                 // The rewritten line goes to Bukkit.dispatchCommand, which resolves args[0]
                 // against the command map. No label there carries a leading slash, but a
@@ -202,6 +233,53 @@ public final class NativeSelectors implements Listener {
             }
         }
         return template.toString();
+    }
+
+    static String buildTemplate(final String[] args, final int selectorIndex) {
+        return buildTemplate(args, Collections.singletonList(selectorIndex));
+    }
+
+    /** Fill the placeholders left by buildTemplate, one per selector, in order. */
+    static String applyTargets(final String template, final List<String> names) {
+        // One left-to-right pass, so text that a name happens to contain is never
+        // looked at again by a later substitution.
+        final Matcher matcher = Pattern.compile(Pattern.quote(TARGET_PLACEHOLDER)).matcher(template);
+        final StringBuffer buffer = new StringBuffer();
+        int index = 0;
+        while (matcher.find()) {
+            final String name = index < names.size() ? names.get(index) : matcher.group();
+            matcher.appendReplacement(buffer, Matcher.quoteReplacement(name));
+            index++;
+        }
+        matcher.appendTail(buffer);
+        return buffer.toString();
+    }
+
+    /** Every combination that takes one name from each group, in order. */
+    static List<List<String>> combine(final List<List<String>> groups) {
+        List<List<String>> result = new ArrayList<>();
+        result.add(Collections.<String>emptyList());
+        for (final List<String> group : groups) {
+            final List<List<String>> next = new ArrayList<>(result.size() * group.size());
+            for (final List<String> prefix : result) {
+                for (final String name : group) {
+                    final List<String> combination = new ArrayList<>(prefix.size() + 1);
+                    combination.addAll(prefix);
+                    combination.add(name);
+                    next.add(combination);
+                }
+            }
+            result = next;
+        }
+        return result;
+    }
+
+    static long countCombinations(final List<List<String>> groups) {
+        long total = 1;
+        for (final List<String> group : groups) {
+            total *= group.size();
+        }
+        return total;
     }
 
     /** Emit the preprocess event before dispatch so other plugins still see the real command. */
@@ -311,5 +389,36 @@ public final class NativeSelectors implements Listener {
         final PluginCommand command = Bukkit.getPluginCommand(label);
         return command != null && command.getPlugin() != null
                 && command.getPlugin().getName().startsWith("Essence");
+    }
+
+    /** Essence commands, plus any other plugin's command the config opts in, minus the deny list. */
+    private boolean isSelectorCommand(final String label) {
+        final Settings settings = settings();
+        final String plain = stripNamespace(label);
+        if (settings != null && settings.getSelectorDenyList().contains(plain)) {
+            return false;
+        }
+        if (isEssenceCommand(label)) {
+            return true;
+        }
+        return settings != null && settings.getSelectorOtherPlugins().contains(plain);
+    }
+
+    private static String stripNamespace(final String label) {
+        final int colon = label.indexOf(':');
+        return colon < 0 ? label : label.substring(colon + 1);
+    }
+
+    private int maxDispatches() {
+        final Settings settings = settings();
+        return settings == null ? DEFAULT_MAX_DISPATCHES : settings.getSelectorMaxDispatches();
+    }
+
+    private Settings settings() {
+        if (essence == null) {
+            return null;
+        }
+        final ISettings current = essence.getSettings();
+        return current instanceof Settings ? (Settings) current : null;
     }
 }

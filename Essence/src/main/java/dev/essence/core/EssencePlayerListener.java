@@ -1050,6 +1050,10 @@ public class EssencePlayerListener implements Listener {
     public void onInventoryClickEvent(final InventoryClickEvent event) {
         Player refreshPlayer = null;
         final InventoryViewProvider provider = ess.provider(InventoryViewProvider.class);
+        if (provider == null) {
+            // No provider matched this server, so there is no view to inspect.
+            return;
+        }
         final Inventory top = provider.getTopInventory(event.getView());
         final InventoryType type = top.getType();
 
@@ -1116,6 +1120,10 @@ public class EssencePlayerListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onInventoryDragEvent(final InventoryDragEvent event) {
         final InventoryViewProvider provider = ess.provider(InventoryViewProvider.class);
+        if (provider == null) {
+            // No provider matched this server, so there is no view to inspect.
+            return;
+        }
         final Inventory top = provider.getTopInventory(event.getView());
         if (top.getType() != InventoryType.PLAYER) {
             return;
@@ -1137,6 +1145,10 @@ public class EssencePlayerListener implements Listener {
     public void onInventoryCloseEvent(final InventoryCloseEvent event) {
         Player refreshPlayer = null;
         final InventoryViewProvider provider = ess.provider(InventoryViewProvider.class);
+        if (provider == null) {
+            // No provider matched this server, so there is no view to inspect.
+            return;
+        }
         final Inventory top = provider.getTopInventory(event.getView());
         final InventoryType type = top.getType();
         if (type == InventoryType.PLAYER) {

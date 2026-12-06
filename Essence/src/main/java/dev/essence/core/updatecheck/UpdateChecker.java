@@ -20,14 +20,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 public final class UpdateChecker {
-    private static final String REPO = "Essence/Essence";
-    private static final String BRANCH = "2.x";
+    private static final String REPO = "Unanimous-Inc/essence";
+    private static final String BRANCH = "main";
 
     private static final String LATEST_RELEASE_URL = "https://api.github.com/repos/" + REPO + "/releases/latest";
-    private static final String LATEST_RELEASE_PROXY_URL = "https://webapi.example.com/essence/api/v1/github/essx-v2/releases/latest";
     // 0 = base for comparison, 1 = head for comparison - *not* the same as what this class calls them
-    private static final String DISTANCE_URL = "https://api.github.com/repos/Essence/Essence/compare/{0}...{1}";
-    private static final String DISTANCE_PROXY_URL = "https://webapi.example.com/essence/api/v1/github/essx-v2/compare/{0}/{1}";
+    private static final String DISTANCE_URL = "https://api.github.com/repos/" + REPO + "/compare/{0}...{1}";
+    private static final String RELEASES_URL = "https://github.com/" + REPO + "/releases";
 
     private final Essence ess;
     private final String versionIdentifier;
@@ -95,7 +94,7 @@ public final class UpdateChecker {
             ess.runTaskAsynchronously(() -> {
                 catchBlock:
                 try {
-                    final HttpURLConnection connection = tryRequestWithFallback(LATEST_RELEASE_URL, LATEST_RELEASE_PROXY_URL);
+                    final HttpURLConnection connection = openConnection(LATEST_RELEASE_URL);
 
                     if (connection.getResponseCode() == HttpURLConnection.HTTP_NOT_FOUND) {
                         // Locally built?
@@ -109,7 +108,7 @@ public final class UpdateChecker {
 
                     try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                         latestRelease = new Gson().fromJson(reader, JsonObject.class).get("tag_name").getAsString();
-                        pendingReleaseFuture.complete(cachedRelease = fetchDistance(latestRelease, getVersionIdentifier()));
+                        pendingReleaseFuture.complete(cachedRelease = fetchDistance(latestRelease, releaseRef()));
                     } catch (JsonSyntaxException | NumberFormatException e) {
                         e.printStackTrace();
                         pendingReleaseFuture.complete(new RemoteVersion(BranchStatus.ERROR));
@@ -142,23 +141,22 @@ public final class UpdateChecker {
         return latestRelease;
     }
 
-    private HttpURLConnection tryRequestWithFallback(final String githubUrl, final String fallbackUrl) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) new URL(githubUrl).openConnection();
-        try {
-            connection.connect();
-            if (connection.getResponseCode() != HttpURLConnection.HTTP_INTERNAL_ERROR && connection.getResponseCode() != HttpURLConnection.HTTP_FORBIDDEN) {
-                // Connection succeeded without any errors from GitHub's side.
-                return connection;
-            }
-        } catch (IOException ignored) {
-        }
-
-        // Connection failed, GitHub's down or we hit a ratelimit, so use the fallback URL
-        // If the fallback fails, let the exception or error status bubble up
-        connection = (HttpURLConnection) new URL(fallbackUrl).openConnection();
+    private HttpURLConnection openConnection(final String url) throws IOException {
+        final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.connect();
-
         return connection;
+    }
+
+    /**
+     * A release build identifies itself by its version, and this repository tags releases with a
+     * leading v, so the comparison has to ask for the tag rather than the bare version string.
+     */
+    private String releaseRef() {
+        final String identifier = getVersionIdentifier();
+        if (identifier.matches("\\d+\\.\\d+\\.\\d+.*")) {
+            return "v" + identifier;
+        }
+        return identifier;
     }
 
     private RemoteVersion tryProcessDistance(final HttpURLConnection connection) throws IOException {
@@ -189,7 +187,7 @@ public final class UpdateChecker {
 
     private RemoteVersion fetchDistance(final String head, final String hash) {
         try {
-            final HttpURLConnection connection = tryRequestWithFallback(MessageFormat.format(DISTANCE_URL, head, hash), MessageFormat.format(DISTANCE_PROXY_URL, head, hash));
+            final HttpURLConnection connection = openConnection(MessageFormat.format(DISTANCE_URL, head, hash));
 
             if (connection.getResponseCode() == HttpURLConnection.HTTP_NOT_FOUND) {
                 // Locally built?
@@ -219,7 +217,7 @@ public final class UpdateChecker {
                 }
                 case BEHIND: {
                     return new ComponentHolder[] {source.tlComponent("versionDevBehind", latestDev.getDistance()),
-                            source.tlComponent("versionReleaseNewLink", "https://example.com/essence/downloads.html")};
+                            source.tlComponent("versionReleaseNewLink", RELEASES_URL)};
                 }
                 case AHEAD:
                 case DIVERGED: {
@@ -244,7 +242,7 @@ public final class UpdateChecker {
                 }
                 case BEHIND: {
                     return new ComponentHolder[] {source.tlComponent("versionReleaseNew", this.getLatestRelease()),
-                            source.tlComponent("versionReleaseNewLink", "https://example.com/essence/downloads.html?branch=stable")};
+                            source.tlComponent("versionReleaseNewLink", RELEASES_URL + "/latest")};
                 }
                 case DIVERGED: //WhatChamp
                 case AHEAD: //monkaW?
