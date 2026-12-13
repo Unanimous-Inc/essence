@@ -2299,4 +2299,57 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         }
         return result;
     }
+
+    /**
+     * Whether anonymous aggregate metrics are enabled.
+     *
+     * @return true unless the operator opted out
+     */
+    public boolean isMetricsEnabled() {
+        return config.getBoolean("metrics.enabled", true);
+    }
+
+    /**
+     * Whether command-family usage may be counted.
+     *
+     * @return the configured value
+     */
+    public boolean isMetricsIncludeCommandUsage() {
+        return config.getBoolean("metrics.include-command-usage", true);
+    }
+
+    /**
+     * Whether scale gauges (players, homes, warps, kits, balances) may be sampled.
+     *
+     * @return the configured value
+     */
+    public boolean isMetricsIncludeScaleMetrics() {
+        return config.getBoolean("metrics.include-scale-metrics", true);
+    }
+
+    /**
+     * Persists the metrics opt-in state.
+     *
+     * @param enabled the new state
+     */
+    public void setMetricsEnabled(final boolean enabled) {
+        config.setProperty("metrics.enabled", enabled);
+        config.save();
+    }
+
+    /**
+     * The configured user-data backend, restricted to a closed vocabulary.
+     *
+     * <p>The current implementation always stores YAML user files, so anything
+     * unrecognised is reported as {@code other} rather than echoed back.</p>
+     *
+     * @return yaml, json, mysql, sqlite or other
+     */
+    public String getStorageType() {
+        final String type = config.getString("storage.type", "yaml").toLowerCase(Locale.ENGLISH);
+        if ("yaml".equals(type) || "json".equals(type) || "mysql".equals(type) || "sqlite".equals(type)) {
+            return type;
+        }
+        return "other";
+    }
 }

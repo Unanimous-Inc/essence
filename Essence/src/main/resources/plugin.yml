@@ -1115,6 +1115,9 @@ permissions:
     description: Allows access to clear all mail with the /mail command
   essence.me:
     description: Allows access to the /me command
+  essence.metrics:
+    description: Allows previewing and managing anonymous metrics
+    default: op
   essence.more:
     description: Allows access to the /more command
   essence.motd:

@@ -1380,6 +1380,37 @@ spawn-on-join: false
 
 ############################################################
 # +------------------------------------------------------+ #
+# |                  Anonymous metrics                   | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Essence reports anonymous aggregate numbers through bStats: deployment shape
+# (modules, feature switches, storage/economy/permission backends, integrations),
+# server scale (player counts, homes, warps, kits, total balance), coarse usage
+# counters (command families, teleports, chats, mails, trades, moderation actions,
+# selector kinds, GUI/AFK/economy operations) and reliability bands (error counts,
+# startup time, TPS band).
+#
+# It NEVER collects player names, UUIDs, IPs, hostnames, chat/mail/command contents,
+# world names, file paths, exception messages or exact balances. Every value is a
+# fixed enum, a boolean, an integer counter or a coarse bucket.
+#
+# See docs/ANALYTICS.md for the full chart list, bStats retention and the two opt-outs.
+# The bStats server UUID is the only install identity sent to bStats; delete
+# plugins/bStats/config.yml to rotate it.
+metrics:
+  # Master switch for Essence's own charts. The global bStats opt-out still applies.
+  enabled: true
+  # Count which command families are used at all (never the command or its arguments).
+  include-command-usage: true
+  # Sample player counts, homes, warps, kits and total balances every 30 seconds.
+  include-scale-metrics: true
+  # Phase B only - an optional self-hosted collector. Not implemented in this build.
+  # install-id: ""   # random UUID, generated on first start, never sent to bStats
+  # endpoint: ""     # HTTPS collector URL; disabled while empty
+
+############################################################
+# +------------------------------------------------------+ #
 # |                   Target selectors                   | #
 # +------------------------------------------------------+ #
 ############################################################
