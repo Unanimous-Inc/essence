@@ -1,4 +1,4 @@
-package dev.essence.discordlink.commands.bukkit;
+package dev.essence.discord.commands;
 
 import dev.essence.core.User;
 import dev.essence.core.commands.EssenceCommand;

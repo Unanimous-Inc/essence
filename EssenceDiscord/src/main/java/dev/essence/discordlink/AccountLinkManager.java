@@ -19,13 +19,13 @@ import java.util.concurrent.ThreadLocalRandom;
 public class AccountLinkManager implements IEssenceModule, DiscordLinkService {
     private static final char[] CODE_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789".toCharArray();
 
-    private final EssenceDiscordLink ess;
+    private final DiscordLink ess;
     private final AccountStorage storage;
     private final RoleSyncManager roleSyncManager;
 
     private final Map<String, UUID> codeToUuidMap = new ConcurrentHashMap<>();
 
-    public AccountLinkManager(EssenceDiscordLink ess, AccountStorage storage, RoleSyncManager roleSyncManager) {
+    public AccountLinkManager(DiscordLink ess, AccountStorage storage, RoleSyncManager roleSyncManager) {
         this.ess = ess;
         this.storage = storage;
         this.roleSyncManager = roleSyncManager;

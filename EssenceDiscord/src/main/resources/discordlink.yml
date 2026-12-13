@@ -1,10 +1,10 @@
 #############################################################
 # +-------------------------------------------------------+ #
-# |                Essence DiscordLink                | #
+# |                 Essence Discord Link                  | #
 # +-------------------------------------------------------+ #
 #############################################################
 
-# This is the config file for EssenceDiscordLink.
+# This is the account-linking config file for EssenceDiscord.
 # This config was generated for version ${full.version}.
 
 # The desired behavior when a player hasn't linked their Minecraft account to Discord.

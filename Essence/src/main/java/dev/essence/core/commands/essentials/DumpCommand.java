@@ -126,7 +126,6 @@ public class DumpCommand extends EssenceTreeNode {
         files.add(new PasteUtil.PasteFile("dump.json", dump.toString()));
 
         final Plugin essDiscord = Bukkit.getPluginManager().getPlugin("EssenceDiscord");
-        final Plugin essDiscordLink = Bukkit.getPluginManager().getPlugin("EssenceDiscordLink");
 
         final Map<String, Command> knownCommandsCopy = new HashMap<>(ess.provider(KnownCommandsProvider.class).getKnownCommands());
         final Map<String, String> disabledCommandsCopy = new HashMap<>(ess.getAlternativeCommandsHandler().disabledCommands());
@@ -184,13 +183,11 @@ public class DumpCommand extends EssenceTreeNode {
                     sender.sendTl("dumpErrorUpload", "discord-config.yml", e.getMessage());
                 }
 
-                if (essDiscordLink != null) {
-                    try {
-                        files.add(new PasteUtil.PasteFile("discord-link-config.yml",
-                                new String(Files.readAllBytes(essDiscordLink.getDataFolder().toPath().resolve("config.yml")), StandardCharsets.UTF_8)));
-                    } catch (IOException e) {
-                        sender.sendTl("dumpErrorUpload", "discord-link-config.yml", e.getMessage());
-                    }
+                try {
+                    files.add(new PasteUtil.PasteFile("discord-link-config.yml",
+                            new String(Files.readAllBytes(essDiscord.getDataFolder().toPath().resolve("discordlink.yml")), StandardCharsets.UTF_8)));
+                } catch (IOException e) {
+                    sender.sendTl("dumpErrorUpload", "discord-link-config.yml", e.getMessage());
                 }
             }
 

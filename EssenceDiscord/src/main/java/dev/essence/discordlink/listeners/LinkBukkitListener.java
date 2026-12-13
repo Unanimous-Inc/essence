@@ -8,7 +8,7 @@ import dev.essence.api.v2.events.discordlink.DiscordLinkStatusChangeEvent;
 import dev.essence.api.v2.services.discord.MessageType;
 import dev.essence.discord.util.MessageUtil;
 import dev.essence.discordlink.DiscordLinkSettings;
-import dev.essence.discordlink.EssenceDiscordLink;
+import dev.essence.discordlink.DiscordLink;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -21,9 +21,9 @@ import org.bukkit.event.player.PlayerInteractEvent;
 import static dev.essence.core.I18n.tlLiteral;
 
 public class LinkBukkitListener implements Listener {
-    private final EssenceDiscordLink ess;
+    private final DiscordLink ess;
 
-    public LinkBukkitListener(EssenceDiscordLink ess) {
+    public LinkBukkitListener(DiscordLink ess) {
         this.ess = ess;
     }
 

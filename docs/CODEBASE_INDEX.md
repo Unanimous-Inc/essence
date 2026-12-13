@@ -15,7 +15,6 @@ Companion file: [`AGENTS.md`](../AGENTS.md) — build/test/style commands and co
 |---|---|---|---|
 | `Essence/` | yes | Core plugin: commands, users, economy, storage, GUI, selectors | paper-api `26.4.build.66-alpha` (compile), `1.21.8` (test) |
 | `EssenceDiscord/` | yes | Discord bot + relay (JDA 6.0.0, emoji-java, discord-webhooks) | shadow + 20 relocations |
-| `EssenceDiscordLink/` | yes | Account linking, role sync | `compileOnly :Essence`, `:EssenceDiscord` |
 | `EssenceXMPP/` | yes | XMPP bridge (`/xmpp`, `/setxmpp`, `/xmppspy`) | Smack 3.2.1 |
 | `providers/BaseProviders` | no | Provider interfaces + `Modern*`/`Base*`/`Bukkit*` impls | spigot-api 1.21.5 |
 | `providers/PaperProvider` | no | Paper-only impls; adventure relocated to `dev.essence.temp.adventure` | paper-api 1.21.8 (compileOnly) |
@@ -242,11 +241,9 @@ Per-module compile API and examples: `BaseProviders` (spigot-api 1.21.5, `Modern
   `updateListener()`; achievement/advancement provider switched by version +
   `Class.forName`; publishes `DiscordService` through Bukkit `ServicesManager`; PAPI guarded
   by `isPAPI`.
-- **EssenceDiscordLink** — `dev.essence.discordlink.EssenceDiscordLink`; `depend:
-  [EssenceDiscord]`; commands `link`/`unlink`; loads `DiscordService` from
-  `ServicesManager`, registers `DiscordLinkService` + Discord slash commands and the
-  `essence:linked` permissions context; `RoleSyncManager` runs async with a `Semaphore(5)`;
-  `AccountStorage` persists `accounts.json` on a 10 s dirty check.
+- **EssenceDiscord account linking** (formerly the EssenceDiscordLink addon) lives in
+  `dev.essence.discordlink` inside the same module: commands `link`/`unlink`, `discordlink.yml`,
+  `accounts.json`, `DiscordLinkService` and the `essence:linked` permissions context.
 - **EssenceXMPP** — `dev.essence.core.xmpp.EssenceXMPP`; commands `xmpp`/`setxmpp`/
   `xmppspy`; `@` prefix = private message, `/` prefix = command; `users.yml` via
   `UserManager`.
@@ -269,8 +266,8 @@ Per-module compile API and examples: `BaseProviders` (spigot-api 1.21.5, `Modern
     `Essence.registerSpawnListeners` at the configured priorities, so `respawn-listener-priority`
     and `spawn-join-listener-priority` still work.
 
-The remaining addon `plugin.yml` files declare `api-version: "1.13"`, so **Discord, Discord
-Link and XMPP cannot load on 1.8.8 even though the core supports it.**
+The remaining addon `plugin.yml` files declare `api-version: "1.13"`, so **Discord and
+XMPP cannot load on 1.8.8 even though the core supports it.**
 
 ---
 

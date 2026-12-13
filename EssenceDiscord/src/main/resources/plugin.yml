@@ -17,6 +17,14 @@ commands:
     description: Sends the discord invite link to the player.
     usage: /<command>
     aliases: [ediscord]
+  link:
+    description: Generates a code to link your Minecraft account to Discord.
+    usage: /<command>
+    aliases: [elink, discordlink, ediscordlink]
+  unlink:
+    description: Unlinks your Minecraft account from any associated Discord account.
+    usage: /<command>
+    aliases: [eunlink, discordunlink, ediscordunlink]
 permissions:
   essence.discord.markdown:
     description: Allows the bearer to bypass the Discord markdown filter
@@ -34,3 +42,7 @@ permissions:
     description: Allows the bearer to ping users in Discord for /discordbroadcast
   essence.discordbroadcast.<channel>:
     description: Allows access to the /discordbroadcast command for the specified channel
+  essence.link:
+    description: Allows access to the /link command
+  essence.unlink:
+    description: Allows access to the /unlink command
