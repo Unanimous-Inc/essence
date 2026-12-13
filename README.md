@@ -43,14 +43,14 @@ control — under an independent identity and adds features of its own.
   send a chat message. `-s` suppresses the staff confirmation. Exempt players
   can only be overridden with `essence.sudo.bypass`.
 - Bug fixes taken from the upstream issue tracker and compatibility work for
-  Minecraft 26.3.
+  Minecraft 26.4.
 
 ## Supported servers
 
 - Paper is recommended; Spigot and CraftBukkit are supported where the API
   allows. Folia is **not** supported.
 - Minecraft 1.8.8, 1.9.4, 1.10.2, 1.11.2, 1.12.2, 1.13.2, 1.14.4, 1.15.2,
-  1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.6, 1.21.11, 26.1.2, 26.2 and **26.3**.
+  1.16.5, 1.17.1, 1.18.2, 1.19.4, 1.20.6, 1.21.11, 26.1.2, 26.2, 26.3 and **26.4**.
 - Java 8 or newer at runtime.
 - Vault is recommended for prefixes, suffixes and group support; LuckPerms is
   the recommended permissions plugin.
