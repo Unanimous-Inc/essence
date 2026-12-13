@@ -137,5 +137,6 @@ public class DiscordListener extends ListenerAdapter {
         for (final IUser essUser : viewers) {
             essUser.sendMessage(formattedMessage);
         }
+        dev.essence.core.metrics.MetricsAccess.increment(plugin.getPlugin().getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_DISCORD_TO_MC);
     }
 }

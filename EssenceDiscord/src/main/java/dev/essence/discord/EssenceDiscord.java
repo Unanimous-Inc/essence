@@ -19,6 +19,13 @@ import java.util.logging.Logger;
 import static dev.essence.core.I18n.tlLiteral;
 
 public class EssenceDiscord extends JavaPlugin implements IEssenceModule {
+    /**
+     * bStats id for this addon.
+     *
+     * <p>TODO: a maintainer must supply a dedicated id. Zero means "do not report",
+     * so the addon never sends data under the upstream EssentialsX ids.</p>
+     */
+    private static final int BSTATS_PLUGIN_ID = 0;
     private transient IEssence ess;
     private transient MetricsWrapper metrics = null;
 
@@ -56,7 +63,7 @@ public class EssenceDiscord extends JavaPlugin implements IEssenceModule {
         ess.addReloadListener(settings);
 
         if (metrics == null) {
-            metrics = new MetricsWrapper(this, 9824, false);
+            metrics = new MetricsWrapper(this, BSTATS_PLUGIN_ID, false);
         }
 
         if (jda == null) {
@@ -117,6 +124,9 @@ public class EssenceDiscord extends JavaPlugin implements IEssenceModule {
 
     @Override
     public void onDisable() {
+        if (metrics != null) {
+            metrics.shutdown();
+        }
         if (discordLink != null) {
             discordLink.shutdown();
         }

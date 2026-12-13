@@ -75,6 +75,7 @@ public class AccountLinkManager implements IEssenceModule, DiscordLinkService {
     public boolean removeAccount(final InteractionMember member, final DiscordLinkStatusChangeEvent.Cause cause) {
         final UUID uuid = getUUID(member.getId());
         if (storage.remove(member.getId())) {
+            dev.essence.core.metrics.MetricsAccess.increment(ess.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_DISCORD_UNLINKED);
             ensureAsync(() -> {
                 final IUser user = ess.getEss().getUser(uuid);
                 ensureSync(() -> ess.getServer().getPluginManager().callEvent(new DiscordLinkStatusChangeEvent(user, member, member.getId(), false, cause)));
@@ -101,6 +102,7 @@ public class AccountLinkManager implements IEssenceModule, DiscordLinkService {
     public boolean removeAccount(final IUser user, final DiscordLinkStatusChangeEvent.Cause cause) {
         final String id = getDiscordId(user.getBase().getUniqueId());
         if (storage.remove(user.getBase().getUniqueId())) {
+            dev.essence.core.metrics.MetricsAccess.increment(ess.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_DISCORD_UNLINKED);
             ess.getApi().getMemberById(id).thenAccept(member -> ensureSync(() ->
                     ess.getServer().getPluginManager().callEvent(new DiscordLinkStatusChangeEvent(user, member, id, false, cause))));
 
@@ -125,6 +127,7 @@ public class AccountLinkManager implements IEssenceModule, DiscordLinkService {
 
     public void registerAccount(final UUID uuid, final InteractionMember member, final DiscordLinkStatusChangeEvent.Cause cause) {
         storage.add(uuid, member.getId());
+        dev.essence.core.metrics.MetricsAccess.increment(ess.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_DISCORD_LINKED);
         ensureAsync(() -> roleSyncManager.sync(uuid, member.getId()));
         ensureAsync(() -> {
             final IUser user = ess.getEss().getUser(uuid);

@@ -4,6 +4,8 @@ import dev.essence.core.OfflinePlayerStub;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.core.adventure.AdventureUtil;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.utils.StringUtil;
 import io.papermc.lib.PaperLib;
 import dev.essence.legacy.api.TranslatableException;
@@ -143,6 +145,7 @@ public class Commandhome extends EssenceCommand {
         user.getServer().getPluginManager().callEvent(event);
         if (!event.isCancelled()) {
             user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, future);
+            MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "home");
             future.thenAccept(success -> {
                 if (success) {
                     user.sendTl("teleportHome", home);

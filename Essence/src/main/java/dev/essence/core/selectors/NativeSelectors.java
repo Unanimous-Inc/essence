@@ -20,6 +20,8 @@ package dev.essence.core.selectors;
 import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.User;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.utils.VersionUtil;
 import dev.essence.legacy.api.ISettings;
 import org.bukkit.Bukkit;
@@ -188,6 +190,7 @@ public final class NativeSelectors implements Listener {
                 names.add(target.getName());
             }
             groups.add(names);
+            MetricsAccess.increment(this.essence, MetricsCatalog.SELECTOR_PREFIX + getKind(selector));
         }
 
         // No per-command multi-target gate: a selector may stand in for a player name in

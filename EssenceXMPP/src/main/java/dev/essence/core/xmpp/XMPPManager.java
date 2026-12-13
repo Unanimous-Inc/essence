@@ -70,6 +70,7 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
                         connect();
                     }
                     chat.sendMessage(FormatUtil.stripFormat(message));
+                    dev.essence.core.metrics.MetricsAccess.increment(parent.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_MC_TO_XMPP);
                     return true;
                 }
             } catch (final XMPPException ex) {
@@ -97,6 +98,7 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
                     parent.broadcastMessage(sender, "=" + sender.getBase().getDisplayName() + ": " + message, StringUtils.parseBareAddress(chat.getParticipant()));
                     break;
             }
+            dev.essence.core.metrics.MetricsAccess.increment(parent.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_XMPP_TO_MC);
         }
     }
 

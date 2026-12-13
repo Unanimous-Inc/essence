@@ -76,6 +76,7 @@ public class Commandtogglejail extends EssenceCommand {
                 future.thenAccept(success -> {
                     if (success) {
                         player.setJailed(true);
+                        dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "jail");
                         player.sendTl("userJailed");
                         player.setJail(null);
                         player.setJail(jailName);

@@ -660,6 +660,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             layer.set(getBase(), newBalance);
         }
         super.setMoney(newBalance, true);
+        dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.KEY_ECONOMY_TRANSACTIONS);
         Trade.log("Update", "Set", "API", getName(), new Trade(newBalance, ess), null, null, null, newBalance, ess);
     }
 
@@ -692,6 +693,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         if (set && !isAfk()) {
             afkPosition = this.getLocation();
             this.afkSince = System.currentTimeMillis();
+            dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.KEY_AFK_SESSIONS);
         } else if (!set && isAfk()) {
             afkPosition = null;
             this.afkMessage = null;

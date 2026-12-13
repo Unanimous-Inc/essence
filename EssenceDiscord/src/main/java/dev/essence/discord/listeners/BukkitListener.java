@@ -44,6 +44,7 @@ public class BukkitListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onDiscordMessage(DiscordMessageEvent event) {
         jda.sendMessage(event, event.getMessage(), event.isAllowGroupMentions());
+        dev.essence.core.metrics.MetricsAccess.increment(jda.getPlugin().getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_MC_TO_DISCORD);
     }
 
     // Bukkit Events

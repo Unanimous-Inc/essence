@@ -3,6 +3,8 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
@@ -71,6 +73,7 @@ public class Commandback extends EssenceCommand {
             charge.isAffordableFor(user);
             user.getAsyncTeleport().back(charge, getNewExceptionFuture(sender, commandLabel));
         }
+        MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "back");
         throw new NoChargeException();
     }
 

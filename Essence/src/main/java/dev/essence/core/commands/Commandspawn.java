@@ -20,6 +20,8 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.api.v2.events.UserTeleportSpawnEvent;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
@@ -135,5 +137,6 @@ public class Commandspawn extends EssenceCommand {
             throw new TranslatableException("warpUsePermission");
         }
         owner.getAsyncTeleport().warp(user, SPAWN_WARP, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "spawn");
     }
 }

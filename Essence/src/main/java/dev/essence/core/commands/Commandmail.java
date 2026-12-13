@@ -13,6 +13,8 @@ import dev.essence.core.utils.StringUtil;
 import com.google.common.collect.Lists;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.api.v2.services.mail.MailMessage;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import org.bukkit.Server;
 
 import java.util.ArrayList;
@@ -98,6 +100,7 @@ public class Commandmail extends EssenceCommand {
                     throw new TranslatableException("mailDelay", ess.getSettings().getMailsPerMinute());
                 }
                 u.sendMail(user, msg);
+                MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
             }
 
             user.sendTl("mailSentTo", u.getDisplayName(), u.getName());
@@ -141,6 +144,7 @@ public class Commandmail extends EssenceCommand {
                     throw new TranslatableException("mailDelay", ess.getSettings().getMailsPerMinute());
                 }
                 u.sendMail(user, msg, dateDiff);
+                MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
             }
 
             user.sendTl("mailSentToExpire", u.getDisplayName(), DateUtil.formatDateDiff(dateDiff), u.getName());

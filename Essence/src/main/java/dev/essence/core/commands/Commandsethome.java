@@ -2,6 +2,8 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.utils.LocationUtil;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
@@ -81,6 +83,7 @@ public class Commandsethome extends EssenceCommand {
         }
 
         usersHome.setHome(name, location);
+        MetricsAccess.increment(ess, MetricsCatalog.KEY_HOMES_SET);
         user.sendTl("homeSet", location.getWorld().getName(), location.getBlockX(), location.getBlockY(), location.getBlockZ(), name);
         usersHome.setLastHomeConfirmation(null);
 
