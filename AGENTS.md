@@ -63,7 +63,7 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
   (with `commands/`, `gui/`, `selectors/`, `trade/`, `bossbar/` and `utils/`
   subpackages). Add tests next to the existing ones in that tree.
 - Tests run against paper-api `1.21.8-R0.1-SNAPSHOT` even though compilation targets
-  `26.3-pre-2`; the substitution is deliberate.
+  `26.4.build.66-alpha`; the substitution is deliberate.
 - There are **no** tests for the 8 addon modules or the 5 provider modules, and all but
   a handful of the 160 commands are untested. Legacy servers (1.8.8 / 1.12.2) are
   untested — validate there by hand when touching providers or version gates.
