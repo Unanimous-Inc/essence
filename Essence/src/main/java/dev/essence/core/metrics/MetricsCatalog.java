@@ -57,7 +57,6 @@ public final class MetricsCatalog {
     public static final String ERROR_CATEGORY_PREFIX = "error.category.";
 
     public static final String KEY_MODULES = "modules";
-    public static final String KEY_STORAGE = "storage";
     public static final String KEY_ECONOMY_PLUGIN = "economy.plugin";
     public static final String KEY_ECONOMY_BACKEND = "economy.backend";
     public static final String KEY_PERMS_PLUGIN = "perms.plugin";
@@ -95,10 +94,25 @@ public final class MetricsCatalog {
     public static final List<String> FEATURES = Collections.unmodifiableList(Arrays.asList(
             "homes", "warps", "kits", "economy", "chat", "protect", "antibuild", "geoip",
             "spawn", "trade", "bounty", "discord-link"));
-    public static final List<String> STORAGE_TYPES = Collections.unmodifiableList(Arrays.asList(
-            "yaml", "json", "mysql", "sqlite", "other"));
     public static final List<String> INTEGRATIONS = Collections.unmodifiableList(Arrays.asList(
             "Vault", "LuckPerms", "PlaceholderAPI"));
+    /**
+     * Economy plugins that may appear as a chart key. Anything else is reported
+     * as {@code Other}, so no third-party name can reach a key.
+     */
+    public static final List<String> ECONOMY_PLUGINS = Collections.unmodifiableList(Arrays.asList(
+            "Essence", "Vault", "EssentialsX", "CMI", "PlayerPoints", "Other"));
+    /**
+     * Permission plugins that may appear as a chart key.
+     */
+    public static final List<String> PERMISSIONS_PLUGINS = Collections.unmodifiableList(Arrays.asList(
+            "Essence", "Vault", "LuckPerms", "PermissionsEx", "bPermissions", "GroupManager", "Other"));
+    /**
+     * Economy and permission backends that may appear as a chart value.
+     */
+    public static final List<String> BACKENDS = Collections.unmodifiableList(Arrays.asList(
+            "Essence", "None", "Vault", "EssentialsX", "CMI", "PlayerPoints", "LuckPerms",
+            "PermissionsEx", "bPermissions", "GroupManager", "PlaceholderAPI", "Other"));
     public static final List<String> COMMAND_FAMILIES = Collections.unmodifiableList(Arrays.asList(
             "home", "warp", "kit", "economy", "moderation", "chat", "teleport", "misc"));
     public static final List<String> TELEPORT_TYPES = Collections.unmodifiableList(Arrays.asList(
@@ -106,7 +120,7 @@ public final class MetricsCatalog {
     public static final List<String> MODERATION_TYPES = Collections.unmodifiableList(Arrays.asList(
             "ban", "kick", "mute", "jail", "other"));
     public static final List<String> SELECTOR_TYPES = Collections.unmodifiableList(Arrays.asList(
-            "@a", "@p", "@r", "@s", "@e"));
+            "@a", "@p", "@r", "@s"));
     public static final List<String> ERROR_CATEGORIES = Collections.unmodifiableList(Arrays.asList(
             "storage", "commands", "economy", "chat", "hooks", "other"));
     public static final List<String> DISCORD_MESSAGE_DIRECTIONS = Collections.unmodifiableList(Arrays.asList(
@@ -136,10 +150,11 @@ public final class MetricsCatalog {
     public static void register(final MetricsSink sink, final MetricsRegistry registry, final BooleanSupplier enabled) {
         sink.addChart("modules", pie("modules", enabled, () -> vocabulary(registry.stringValue(KEY_MODULES, "core"), MODULES, "core")));
         sink.addChart("features", drilldown("features", enabled, () -> featureMap(registry)));
-        sink.addChart("storage", pie("storage", enabled, () -> vocabulary(registry.stringValue(KEY_STORAGE, OTHER), STORAGE_TYPES, OTHER)));
         sink.addChart("integrations", drilldown("integrations", enabled, () -> integrationMap(registry)));
-        sink.addChart("economyBackend", drilldown("economyBackend", enabled, () -> backendMap(registry, KEY_ECONOMY_PLUGIN, KEY_ECONOMY_BACKEND)));
-        sink.addChart("permsBackend", drilldown("permsBackend", enabled, () -> backendMap(registry, KEY_PERMS_PLUGIN, KEY_PERMS_BACKEND)));
+        sink.addChart("economyBackend", drilldown("economyBackend", enabled,
+                () -> backendMap(registry, KEY_ECONOMY_PLUGIN, KEY_ECONOMY_BACKEND, ECONOMY_PLUGINS)));
+        sink.addChart("permsBackend", drilldown("permsBackend", enabled,
+                () -> backendMap(registry, KEY_PERMS_PLUGIN, KEY_PERMS_BACKEND, PERMISSIONS_PLUGINS)));
 
         sink.addChart("accounts", pie("accounts", enabled, () -> bucket(registry, KEY_ACCOUNTS)));
         sink.addChart("knownPlayers", pie("knownPlayers", enabled, () -> bucket(registry, KEY_KNOWN_PLAYERS)));
@@ -171,7 +186,7 @@ public final class MetricsCatalog {
         sink.addChart("afkSessions", pie("afkSessions", enabled, () -> bucket(registry, KEY_AFK_SESSIONS)));
         sink.addChart("economyTransactions", pie("economyTransactions", enabled, () -> bucket(registry, KEY_ECONOMY_TRANSACTIONS)));
 
-        sink.addChart("errorsPerSession", pie("errorsPerSession", enabled, () -> bucket(registry, KEY_ERRORS_TOTAL)));
+        sink.addChart("errorsSinceStart", pie("errorsSinceStart", enabled, () -> bucket(registry, KEY_ERRORS_TOTAL)));
         sink.addChart("errorCategories", drilldown("errorCategories", enabled, () -> counterMap(registry, ERROR_CATEGORY_PREFIX, ERROR_CATEGORIES)));
         sink.addChart("startupTimeMs", pie("startupTimeMs", enabled, () -> bucket(registry, KEY_STARTUP_TIME)));
         sink.addChart("tpsBand", pie("tpsBand", enabled, () -> vocabulary(registry.stringValue(KEY_TPS_BAND, "unknown"),
@@ -194,11 +209,11 @@ public final class MetricsCatalog {
         preview.put("commandFamilies", render(commandFamilyMap(registry)));
         preview.put("discordLinks", "linked=" + Buckets.bucket(registry.value(KEY_DISCORD_LINKED)) + " unlinked=" + Buckets.bucket(registry.value(KEY_DISCORD_UNLINKED)));
         preview.put("discordMessages", render(directionMap(registry, DISCORD_MESSAGE_DIRECTIONS, KEY_MC_TO_DISCORD, KEY_DISCORD_TO_MC)));
-        preview.put("economyBackend", render(backendMap(registry, KEY_ECONOMY_PLUGIN, KEY_ECONOMY_BACKEND)));
+        preview.put("economyBackend", render(backendMap(registry, KEY_ECONOMY_PLUGIN, KEY_ECONOMY_BACKEND, ECONOMY_PLUGINS)));
         preview.put("economyTotal", bucket(registry, KEY_ECONOMY_TOTAL));
         preview.put("economyTransactions", bucket(registry, KEY_ECONOMY_TRANSACTIONS));
         preview.put("errorCategories", render(counterMap(registry, ERROR_CATEGORY_PREFIX, ERROR_CATEGORIES)));
-        preview.put("errorsPerSession", bucket(registry, KEY_ERRORS_TOTAL));
+        preview.put("errorsSinceStart", bucket(registry, KEY_ERRORS_TOTAL));
         preview.put("features", render(featureMap(registry)));
         preview.put("guiOpens", bucket(registry, KEY_GUI_OPENS));
         preview.put("homesSet", bucket(registry, KEY_HOMES_SET));
@@ -211,10 +226,9 @@ public final class MetricsCatalog {
         preview.put("moderationActions", render(counterMap(registry, MODERATION_PREFIX, MODERATION_TYPES)));
         preview.put("modules", vocabulary(registry.stringValue(KEY_MODULES, "core"), MODULES, "core"));
         preview.put("peakPlayers", bucket(registry, KEY_PEAK_PLAYERS));
-        preview.put("permsBackend", render(backendMap(registry, KEY_PERMS_PLUGIN, KEY_PERMS_BACKEND)));
+        preview.put("permsBackend", render(backendMap(registry, KEY_PERMS_PLUGIN, KEY_PERMS_BACKEND, PERMISSIONS_PLUGINS)));
         preview.put("selectorsUsed", render(selectorMap(registry)));
         preview.put("startupTimeMs", bucket(registry, KEY_STARTUP_TIME));
-        preview.put("storage", vocabulary(registry.stringValue(KEY_STORAGE, OTHER), STORAGE_TYPES, OTHER));
         preview.put("teleports", render(counterMap(registry, TELEPORT_PREFIX, TELEPORT_TYPES)));
         preview.put("tpsBand", vocabulary(registry.stringValue(KEY_TPS_BAND, "unknown"),
                 Arrays.asList("<15", "15-18", "18-19.5", "19.5+", "unknown"), "unknown"));
@@ -242,6 +256,41 @@ public final class MetricsCatalog {
         return allowed.contains(value) ? value : fallback;
     }
 
+    /**
+     * Restricts a free-form plugin or backend name to a closed vocabulary.
+     *
+     * <p>Third-party plugin names are operator-chosen text: unbounded in
+     * cardinality, and able to carry a hostname or a customer name, so they must
+     * never become a chart key. An exact name wins; a known name embedded in a
+     * longer string ("LuckPerms (LuckPerms)", "CMI Economy") is kept; anything
+     * else becomes the fallback.</p>
+     *
+     * @param value the raw name
+     * @param allowed the closed vocabulary
+     * @param fallback the label for an unknown name
+     * @return one of {@code allowed}
+     */
+    public static String classify(final String value, final List<String> allowed, final String fallback) {
+        if (value == null || value.isEmpty()) {
+            return fallback;
+        }
+        final String lower = value.toLowerCase(Locale.ENGLISH);
+        String longest = null;
+        for (final String candidate : allowed) {
+            if (candidate.equalsIgnoreCase(value)) {
+                return candidate;
+            }
+            if ("Other".equals(candidate) || "None".equals(candidate)) {
+                continue;
+            }
+            final String needle = candidate.toLowerCase(Locale.ENGLISH);
+            if (lower.contains(needle) && (longest == null || needle.length() > longest.length())) {
+                longest = candidate;
+            }
+        }
+        return longest == null ? fallback : longest;
+    }
+
     private static Map<String, Map<String, Integer>> featureMap(final MetricsRegistry registry) {
         final Map<String, Map<String, Integer>> result = new LinkedHashMap<>();
         for (final String feature : FEATURES) {
@@ -261,10 +310,11 @@ public final class MetricsCatalog {
     }
 
     private static Map<String, Map<String, Integer>> backendMap(final MetricsRegistry registry,
-                                                                final String pluginKey, final String backendKey) {
+                                                                final String pluginKey, final String backendKey,
+                                                                final List<String> pluginLabels) {
         final Map<String, Map<String, Integer>> result = new LinkedHashMap<>();
-        final String plugin = registry.stringValue(pluginKey, "Essence");
-        final String backend = registry.stringValue(backendKey, "None");
+        final String plugin = classify(registry.stringValue(pluginKey, "Essence"), pluginLabels, "Other");
+        final String backend = classify(registry.stringValue(backendKey, "None"), BACKENDS, "Other");
         result.put(plugin, single(backend));
         return immutable(result);
     }

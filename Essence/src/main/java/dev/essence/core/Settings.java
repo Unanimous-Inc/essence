@@ -2336,20 +2336,4 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         config.setProperty("metrics.enabled", enabled);
         config.save();
     }
-
-    /**
-     * The configured user-data backend, restricted to a closed vocabulary.
-     *
-     * <p>The current implementation always stores YAML user files, so anything
-     * unrecognised is reported as {@code other} rather than echoed back.</p>
-     *
-     * @return yaml, json, mysql, sqlite or other
-     */
-    public String getStorageType() {
-        final String type = config.getString("storage.type", "yaml").toLowerCase(Locale.ENGLISH);
-        if ("yaml".equals(type) || "json".equals(type) || "mysql".equals(type) || "sqlite".equals(type)) {
-            return type;
-        }
-        return "other";
-    }
 }

@@ -40,10 +40,10 @@ import java.util.logging.Logger;
 public final class MetricsWrapper {
 
     /**
-     * The bStats plugin id for Essence Suite.
+     * The bStats plugin id for the EssenceMC dashboard.
      *
-     * <p>This is an Essence-specific dashboard id. Do not reuse the upstream
-     * EssentialsX ids.</p>
+     * <p>This is the project's own dashboard (owner ArtificialXDev), not an
+     * upstream EssentialsX id. Zero would mean "never transmit".</p>
      */
     public static final int BSTATS_PLUGIN_ID = 36040;
 
@@ -103,8 +103,9 @@ public final class MetricsWrapper {
         } else {
             this.sink = null;
             if (pluginId <= 0 && !Essence.TESTING) {
-                plugin.getLogger().warning("No bStats id is configured for " + plugin.getName()
-                        + "; its charts are registered through the core plugin instead.");
+                plugin.getLogger().warning("Anonymous analytics for " + plugin.getName()
+                        + " are collected in memory but not transmitted: no bStats id is configured."
+                        + (this.ess == null ? "" : " Run /essence metrics preview to see the payload."));
             }
         }
 

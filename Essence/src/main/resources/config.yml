@@ -1385,7 +1385,7 @@ spawn-on-join: false
 ############################################################
 
 # Essence reports anonymous aggregate numbers through bStats: deployment shape
-# (modules, feature switches, storage/economy/permission backends, integrations),
+# (modules, feature switches, economy/permission backends, integrations),
 # server scale (player counts, homes, warps, kits, total balance), coarse usage
 # counters (command families, teleports, chats, mails, trades, moderation actions,
 # selector kinds, GUI/AFK/economy operations) and reliability bands (error counts,

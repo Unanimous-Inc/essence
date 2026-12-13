@@ -53,14 +53,13 @@ public final class MetricsSampler implements Runnable {
     private final ConcurrentMap<String, Boolean> featureStates = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, Boolean> integrationStates = new ConcurrentHashMap<>();
     private volatile String modules = "core";
-    private volatile String storage = "yaml";
     private volatile String economyPlugin = "Essence";
     private volatile String economyBackend = "None";
     private volatile String permsPlugin = "Essence";
     private volatile String permsBackend = "None";
     private volatile String tpsBand = "unknown";
     private volatile long lastSampleTime;
-    private boolean knownPlayersSampled = false;
+    private volatile boolean knownPlayersSampled = false;
 
     /**
      * Creates a sampler and registers its read-only gauges.
@@ -86,7 +85,6 @@ public final class MetricsSampler implements Runnable {
         this.registry.setGauge(MetricsCatalog.KEY_KITS_TOTAL, this.kitsTotal::get);
         this.registry.setGauge(MetricsCatalog.KEY_ECONOMY_TOTAL, this.economyTotal::get);
         this.registry.setStringGauge(MetricsCatalog.KEY_MODULES, () -> this.modules);
-        this.registry.setStringGauge(MetricsCatalog.KEY_STORAGE, () -> this.storage);
         this.registry.setStringGauge(MetricsCatalog.KEY_ECONOMY_PLUGIN, () -> this.economyPlugin);
         this.registry.setStringGauge(MetricsCatalog.KEY_ECONOMY_BACKEND, () -> this.economyBackend);
         this.registry.setStringGauge(MetricsCatalog.KEY_PERMS_PLUGIN, () -> this.permsPlugin);
@@ -105,6 +103,7 @@ public final class MetricsSampler implements Runnable {
     @Override
     public void run() {
         this.sampleNow();
+        this.sampleKnownPlayers();
     }
 
     /**
@@ -115,16 +114,11 @@ public final class MetricsSampler implements Runnable {
             if (this.includeScale) {
                 this.samplePlayers();
                 this.accounts.set(this.ess.getUsers() == null ? 0L : this.ess.getUsers().getCachedCount());
-                if (!this.knownPlayersSampled && !Essence.TESTING) {
-                    this.knownPlayers.set(this.ess.getServer().getOfflinePlayers().length);
-                    this.knownPlayersSampled = true;
-                }
                 this.sampleTotals();
                 this.warpsTotal.set(this.ess.getWarps() == null ? 0L : this.ess.getWarps().getCount());
                 this.kitsTotal.set(this.ess.getKits() == null ? 0L : this.ess.getKits().getKitKeys().size());
             }
             this.modules = this.modules();
-            this.storage = ((Settings) this.ess.getSettings()).getStorageType();
             this.sampleEconomy();
             this.samplePermissions();
             for (final String feature : MetricsCatalog.FEATURES) {
@@ -141,6 +135,26 @@ public final class MetricsSampler implements Runnable {
             this.ess.getLogger().warning("Could not refresh anonymous metrics gauges: "
                     + throwable.getClass().getName());
         }
+    }
+
+    /**
+     * Samples the offline-player count once, on the first scheduled run.
+     *
+     * <p>{@code getOfflinePlayers()} scans the playerdata folder and has no cache,
+     * so it must stay off the enable path: on 1.8.8 or a server with tens of
+     * thousands of unique players it would stall startup for seconds and inflate
+     * the startup-time chart. The scheduled task only starts once the server is up.</p>
+     */
+    private void sampleKnownPlayers() {
+        if (this.knownPlayersSampled || Essence.TESTING) {
+            return;
+        }
+        try {
+            this.knownPlayers.set(this.ess.getServer().getOfflinePlayers().length);
+        } catch (final Throwable ignored) {
+            // A failed scan leaves the gauge at zero for this session.
+        }
+        this.knownPlayersSampled = true;
     }
 
     private void samplePlayers() {
