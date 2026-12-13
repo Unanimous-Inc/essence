@@ -38,12 +38,8 @@ rootProject.name = "EssenceParent"
 // Modules
 sequenceOf(
     "",
-    "AntiBuild",
-    "Chat",
     "Discord",
     "DiscordLink",
-    "GeoIP",
-    "Protect",
     "XMPP",
 ).forEach {
     include(":Essence$it")

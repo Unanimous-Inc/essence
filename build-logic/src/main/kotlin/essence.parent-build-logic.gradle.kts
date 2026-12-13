@@ -16,7 +16,7 @@ val runModules = (findProperty("runModules") as String?)
 tasks {
     runServer {
         // Enable modules for this task using the runModules property.
-        // Ex: './gradlew :runServer -PrunModules=chat,spawn'
+        // Ex: './gradlew :runServer -PrunModules=discord,xmpp'
         minecraftVersion(RUN_PAPER_MINECRAFT_VERSION)
     }
     register<RunServer>("runAll") {

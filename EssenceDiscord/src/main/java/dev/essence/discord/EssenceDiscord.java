@@ -47,7 +47,8 @@ public class EssenceDiscord extends JavaPlugin implements IEssenceModule {
 
         isPAPI = getServer().getPluginManager().getPlugin("PlaceholderAPI") != null;
 
-        isEssenceChat = getServer().getPluginManager().getPlugin("EssenceChat") != null;
+        // Chat handling now lives in the core plugin, so the Essence chat events are always available.
+        isEssenceChat = true;
 
         settings = new DiscordSettings(this);
         ess.addReloadListener(settings);

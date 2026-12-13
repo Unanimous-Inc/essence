@@ -1,17 +1,17 @@
 package dev.essence.core.protect;
 
+import dev.essence.core.Essence;
 import org.bukkit.Material;
-import org.bukkit.plugin.Plugin;
 
 import java.util.List;
 import java.util.Map;
 
-public interface IProtect extends Plugin {
-    boolean getSettingBool(final ProtectConfig protectConfig);
+public interface IProtect {
+    boolean getSettingBool(ProtectConfig protectConfig);
 
-    String getSettingString(final ProtectConfig protectConfig);
+    String getSettingString(ProtectConfig protectConfig);
 
-    EssenceConnect getEssenceConnect();
+    Essence getEssence();
 
     Map<ProtectConfig, Boolean> getSettingsBoolean();
 

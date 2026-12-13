@@ -1,10 +1,10 @@
 package dev.essence.core.antibuild;
 
+import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.utils.EnumUtil;
 import dev.essence.core.utils.MaterialUtil;
 import dev.essence.core.utils.VersionUtil;
-import dev.essence.legacy.api.IEssence;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -42,16 +42,16 @@ import java.util.logging.Level;
 
 public class EssenceAntiBuildListener implements Listener {
     final private transient IAntiBuild prot;
-    final private transient IEssence ess;
+    final private transient Essence ess;
 
-    EssenceAntiBuildListener(final IAntiBuild parent) {
+    EssenceAntiBuildListener(final IAntiBuild parent, final Essence ess) {
         this.prot = parent;
-        this.ess = prot.getEssenceConnect().getEssence();
+        this.ess = ess;
 
         if (isEntityPickupEvent()) {
-            ess.getServer().getPluginManager().registerEvents(new EntityPickupItemListener(), prot);
+            ess.getServer().getPluginManager().registerEvents(new EntityPickupItemListener(), ess);
         } else {
-            ess.getServer().getPluginManager().registerEvents(new PlayerPickupItemListener(), prot);
+            ess.getServer().getPluginManager().registerEvents(new PlayerPickupItemListener(), ess);
         }
     }
 
@@ -67,7 +67,7 @@ public class EssenceAntiBuildListener implements Listener {
     private boolean metaPermCheck(final User user, final String action, final Block block) {
         if (block == null) {
             if (ess.getSettings().isDebug()) {
-                prot.getLogger().log(Level.INFO, "AntiBuild permission check failed, invalid block.");
+                ess.getLogger().log(Level.INFO, "AntiBuild permission check failed, invalid block.");
             }
             return false;
         }
@@ -80,7 +80,7 @@ public class EssenceAntiBuildListener implements Listener {
     private boolean metaPermCheck(final User user, final String action, final ItemStack item) {
         if (item == null) {
             if (ess.getSettings().isDebug()) {
-                prot.getLogger().log(Level.INFO, "AntiBuild permission check failed, invalid item.");
+                ess.getLogger().log(Level.INFO, "AntiBuild permission check failed, invalid item.");
             }
             return false;
         }
@@ -104,7 +104,7 @@ public class EssenceAntiBuildListener implements Listener {
                 return user.isAuthorized(dataPerm);
             } else {
                 if (ess.getSettings().isDebug()) {
-                    prot.getLogger().log(Level.INFO, "DataValue perm on " + user.getName() + " is not directly set: " + dataPerm);
+                    ess.getLogger().log(Level.INFO, "DataValue perm on " + user.getName() + " is not directly set: " + dataPerm);
                 }
             }
         }
@@ -183,7 +183,7 @@ public class EssenceAntiBuildListener implements Listener {
 
         if (prot.getSettingBool(AntiBuildConfig.disable_build) && !user.canBuild() && !metaPermCheck(user, "place", block)) {
             if (ess.getSettings().warnOnBuildDisallow()) {
-                user.sendTl("antiBuildPlace", EssenceAntiBuild.getNameForType(type));
+                user.sendTl("antiBuildPlace", AntiBuild.getNameForType(type));
             }
             event.setCancelled(true);
             return;
@@ -191,14 +191,14 @@ public class EssenceAntiBuildListener implements Listener {
 
         if (prot.checkProtectionItems(AntiBuildConfig.blacklist_placement, type) && !user.isAuthorized("essence.protect.exemptplacement")) {
             if (ess.getSettings().warnOnBuildDisallow()) {
-                user.sendTl("antiBuildPlace", EssenceAntiBuild.getNameForType(type));
+                user.sendTl("antiBuildPlace", AntiBuild.getNameForType(type));
             }
             event.setCancelled(true);
             return;
         }
 
         if (prot.checkProtectionItems(AntiBuildConfig.alert_on_placement, type) && !user.isAuthorized("essence.protect.alerts.notrigger")) {
-            prot.getEssenceConnect().alert(user, EssenceAntiBuild.getNameForType(type), "alertPlaced");
+            prot.alert(user, AntiBuild.getNameForType(type), "alertPlaced");
         }
     }
 
@@ -211,7 +211,7 @@ public class EssenceAntiBuildListener implements Listener {
         // Check if breaking this block would cause any protected signs to break
         if (wouldBreakProtectedSigns(block, user)) {
             if (ess.getSettings().warnOnBuildDisallow()) {
-                user.sendTl("antiBuildBreak", EssenceAntiBuild.getNameForType(type));
+                user.sendTl("antiBuildBreak", AntiBuild.getNameForType(type));
             }
             event.setCancelled(true);
             return;
@@ -219,7 +219,7 @@ public class EssenceAntiBuildListener implements Listener {
 
         if (prot.getSettingBool(AntiBuildConfig.disable_build) && !user.canBuild() && !metaPermCheck(user, "break", block)) {
             if (ess.getSettings().warnOnBuildDisallow()) {
-                user.sendTl("antiBuildBreak", EssenceAntiBuild.getNameForType(type));
+                user.sendTl("antiBuildBreak", AntiBuild.getNameForType(type));
             }
             event.setCancelled(true);
             return;
@@ -227,14 +227,14 @@ public class EssenceAntiBuildListener implements Listener {
 
         if (prot.checkProtectionItems(AntiBuildConfig.blacklist_break, type) && !user.isAuthorized("essence.protect.exemptbreak")) {
             if (ess.getSettings().warnOnBuildDisallow()) {
-                user.sendTl("antiBuildBreak", EssenceAntiBuild.getNameForType(type));
+                user.sendTl("antiBuildBreak", AntiBuild.getNameForType(type));
             }
             event.setCancelled(true);
             return;
         }
 
         if (prot.checkProtectionItems(AntiBuildConfig.alert_on_break, type) && !user.isAuthorized("essence.protect.alerts.notrigger")) {
-            prot.getEssenceConnect().alert(user, EssenceAntiBuild.getNameForType(type), "alertBroke");
+            prot.alert(user, AntiBuild.getNameForType(type), "alertBroke");
         }
     }
 
@@ -301,7 +301,7 @@ public class EssenceAntiBuildListener implements Listener {
         }
 
         if (prot.checkProtectionItems(AntiBuildConfig.alert_on_placement, Material.ITEM_FRAME) && !user.isAuthorized("essence.protect.alerts.notrigger")) {
-            prot.getEssenceConnect().alert(user, Material.ITEM_FRAME.toString(), "alertPlaced");
+            prot.alert(user, Material.ITEM_FRAME.toString(), "alertPlaced");
         }
     }
 
@@ -345,7 +345,7 @@ public class EssenceAntiBuildListener implements Listener {
         }
 
         if (prot.checkProtectionItems(AntiBuildConfig.alert_on_placement, Material.ARMOR_STAND) && !user.isAuthorized("essence.protect.alerts.notrigger")) {
-            prot.getEssenceConnect().alert(user, Material.ARMOR_STAND.toString(), "alertPlaced");
+            prot.alert(user, Material.ARMOR_STAND.toString(), "alertPlaced");
         }
     }
 
@@ -397,7 +397,7 @@ public class EssenceAntiBuildListener implements Listener {
 
         final boolean alertCheck = type == null ? prot.checkProtectionItems(AntiBuildConfig.alert_on_break, "END_CRYSTAL") : prot.checkProtectionItems(AntiBuildConfig.alert_on_break, type);
         if (alertCheck && !user.isAuthorized("essence.protect.alerts.notrigger")) {
-            prot.getEssenceConnect().alert(user, type != null ? type.toString() : "END_CRYSTAL", "alertBroke");
+            prot.alert(user, type != null ? type.toString() : "END_CRYSTAL", "alertBroke");
         }
     }
 
@@ -453,7 +453,7 @@ public class EssenceAntiBuildListener implements Listener {
         }
 
         if (item != null && prot.checkProtectionItems(AntiBuildConfig.alert_on_use, item.getType()) && !user.isAuthorized("essence.protect.alerts.notrigger")) {
-            prot.getEssenceConnect().alert(user, item.getType().toString(), "alertUsed");
+            prot.alert(user, item.getType().toString(), "alertUsed");
         }
 
         if (prot.getSettingBool(AntiBuildConfig.disable_use) && !user.canBuild()) {

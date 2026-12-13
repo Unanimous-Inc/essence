@@ -15,18 +15,19 @@ foojay resolver; produced jars target Java 8.
 - Build all jars: `./gradlew build` → jars land in `jars/`
 - Unit tests:      `./gradlew test` (or `./gradlew :Essence:test`)
 - Dev server:      `./gradlew :runServer` (note the leading colon; run dir is `run/`)
-- Dev server with addons: `./gradlew :runServer -PrunModules=chat,protect`
+- Dev server with addons: `./gradlew :runServer -PrunModules=discord,xmpp`
 - Dev server, every module: `./gradlew runAll`
 - Regenerate command/permission/version data: `./gradlew commandData versionData` → `generated/`
 - Clean: `./gradlew clean` (also removes `bin/`, `jars/`, `test-tmp/`, `generated/`)
 
 ## Project layout
 
-- `Essence/` — core plugin. Main class `dev.essence.core.Essence`; ~445 Java files,
-  160 commands and 477 permissions declared in `Essence/src/main/resources/plugin.yml`.
-- `EssenceAntiBuild/`, `EssenceChat/`, `EssenceDiscord/`, `EssenceDiscordLink/`,
-  `EssenceGeoIP/`, `EssenceProtect/`, `EssenceXMPP/` — addon plugins, each
-  `depend: [Essence]` (Protect is `softdepend`) and each `api-version: "1.13"`.
+- `Essence/` — core plugin. Main class `dev.essence.core.Essence`; ~466 Java files,
+  161 commands and 514 permissions declared in `Essence/src/main/resources/plugin.yml`.
+- `EssenceDiscord/`, `EssenceDiscordLink/`, `EssenceXMPP/` — addon plugins, each
+  `depend: [Essence]` and each `api-version: "1.13"`. AntiBuild, Chat, GeoIP and
+  Protect are no longer separate plugins; they live in `Essence/` under
+  `dev.essence.core.antibuild`, `core.chat`, `core.geoip` and `core.protect`.
   There is no spawn module: spawn handling lives in `Essence/src/main/java/dev/essence/core/spawn/`.
   `/spawn` teleports to the warp named `spawn`, `/setspawn` is shorthand for `/setwarp spawn`,
   and respawn / spawn-on-join / first-join logic resolves spawn points from warps.
@@ -64,7 +65,7 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
   subpackages). Add tests next to the existing ones in that tree.
 - Tests run against paper-api `1.21.8-R0.1-SNAPSHOT` even though compilation targets
   `26.4.build.66-alpha`; the substitution is deliberate.
-- There are **no** tests for the 8 addon modules or the 5 provider modules, and all but
+- There are **no** tests for the 3 addon modules or the 5 provider modules, and all but
   a handful of the 160 commands are untested. Legacy servers (1.8.8 / 1.12.2) are
   untested — validate there by hand when touching providers or version gates.
 - `User.isAuthorized` returns false whenever `Essence.TESTING` is set, so permission

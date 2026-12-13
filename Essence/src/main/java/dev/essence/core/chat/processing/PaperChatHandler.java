@@ -1,19 +1,17 @@
 package dev.essence.core.chat.processing;
 
 import dev.essence.core.Essence;
-import dev.essence.core.chat.EssenceChat;
 import dev.essence.legacy.provider.AbstractChatEvent;
 import dev.essence.legacy.provider.providers.PaperChatListenerProvider;
 import org.bukkit.plugin.PluginManager;
 
 public class PaperChatHandler extends AbstractChatHandler {
-    public PaperChatHandler(Essence ess, EssenceChat essChat) {
-        super(ess, essChat);
+    public PaperChatHandler(Essence ess) {
+        super(ess);
     }
 
-    public void registerListeners() {
-        final PluginManager pm = essChat.getServer().getPluginManager();
-        pm.registerEvents(new ChatListener(), essChat);
+    public void registerListeners(final PluginManager pm) {
+        pm.registerEvents(new ChatListener(), ess);
     }
 
     public final class ChatListener extends PaperChatListenerProvider {

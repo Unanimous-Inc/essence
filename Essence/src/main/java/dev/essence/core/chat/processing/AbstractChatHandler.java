@@ -4,7 +4,6 @@ import dev.essence.core.ChargeException;
 import dev.essence.core.Essence;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
-import dev.essence.core.chat.EssenceChat;
 import dev.essence.core.utils.FormatUtil;
 import dev.essence.legacy.api.events.LocalChatSpyEvent;
 import dev.essence.legacy.provider.AbstractChatEvent;
@@ -30,13 +29,11 @@ import static dev.essence.core.I18n.tlLiteral;
 public abstract class AbstractChatHandler {
 
     protected final Essence ess;
-    protected final EssenceChat essChat;
     protected final Server server;
     protected final ChatProcessingCache cache;
 
-    protected AbstractChatHandler(Essence ess, EssenceChat essChat) {
+    protected AbstractChatHandler(Essence ess) {
         this.ess = ess;
-        this.essChat = essChat;
         this.server = ess.getServer();
         this.cache = new ChatProcessingCache();
     }

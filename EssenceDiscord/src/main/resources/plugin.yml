@@ -6,7 +6,7 @@ website: https://github.com/Unanimous-Inc/essence
 description: Provides integration between Minecraft and Discord servers.
 authors: [mdcfe, JRoy, pop4959, Glare]
 depend: [Essence]
-softdepend: [EssenceChat, PlaceholderAPI]
+softdepend: [PlaceholderAPI]
 api-version: 1.13
 commands:
   discordbroadcast:

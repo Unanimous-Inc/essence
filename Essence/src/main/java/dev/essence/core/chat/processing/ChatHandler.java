@@ -1,7 +1,6 @@
 package dev.essence.core.chat.processing;
 
 import dev.essence.core.Essence;
-import dev.essence.core.chat.EssenceChat;
 import dev.essence.legacy.provider.AbstractChatEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -9,15 +8,14 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.plugin.PluginManager;
 
 public class ChatHandler extends AbstractChatHandler {
-    public ChatHandler(Essence ess, EssenceChat essChat) {
-        super(ess, essChat);
+    public ChatHandler(Essence ess) {
+        super(ess);
     }
 
-    public void registerListeners() {
-        final PluginManager pm = essChat.getServer().getPluginManager();
-        pm.registerEvents(new ChatLowest(), essChat);
-        pm.registerEvents(new ChatNormal(), essChat);
-        pm.registerEvents(new ChatHighest(), essChat);
+    public void registerListeners(final PluginManager pm) {
+        pm.registerEvents(new ChatLowest(), ess);
+        pm.registerEvents(new ChatNormal(), ess);
+        pm.registerEvents(new ChatHighest(), ess);
     }
 
     private AbstractChatEvent wrap(final AsyncPlayerChatEvent event) {
