@@ -4,8 +4,9 @@ Essence reports a small set of **aggregate numbers** through
 [bStats](https://bstats.org). The goal is to understand how the plugin is deployed and
 which features are actually used, never to identify a server, a player or a message.
 
-The bStats plugin id for this project is `36040` (dashboard name "Essence Suite"). The
-upstream EssentialsX ids are not used.
+The bStats plugin id for this project is `36040`, the EssenceMC dashboard on bstats.org.
+The addons still carry an upstream EssentialsX id of zero, meaning "never transmit", so
+nothing is reported under an upstream dashboard.
 
 ## Consent and identity
 
@@ -39,17 +40,16 @@ bucketed with the shared ladder in `Buckets`:
 |---|---|---|
 | `modules` | SimplePie | Which addons are installed: core, core+discord, core+xmpp, core+discord+xmpp |
 | `features` | DrilldownPie | homes, warps, kits, economy, chat, protect, antibuild, geoip, spawn, trade, bounty, discord-link -> enabled/disabled |
-| `storage` | SimplePie | user-data backend reported by Settings (yaml/json/mysql/sqlite/other) |
 | `integrations` | DrilldownPie | Vault, LuckPerms, PlaceholderAPI -> present/absent |
-| `economyBackend` | DrilldownPie | economy plugin -> backend name |
-| `permsBackend` | DrilldownPie | permissions plugin -> backend name |
+| `economyBackend` | DrilldownPie | economy plugin -> backend name, both from a fixed allowlist; anything else becomes `Other` |
+| `permsBackend` | DrilldownPie | permissions plugin -> backend name, both from a fixed allowlist; anything else becomes `Other` |
 
 ### Scale
 
 | Chart id | Type | Source |
 |---|---|---|
 | `accounts` | SimplePie | in-memory user cache size |
-| `knownPlayers` | SimplePie | `getOfflinePlayers().length`, sampled once on the main thread |
+| `knownPlayers` | SimplePie | `getOfflinePlayers().length`, sampled once on the main thread by the first scheduled sample (never during startup) |
 | `peakPlayers` | SimplePie | highest concurrent player count since start |
 | `avgPlayers` | SimplePie | average concurrent players over 30-second samples |
 | `homesTotal` | SimplePie | homes across loaded users |
@@ -77,7 +77,7 @@ never receive text.
 | `tradesCompleted` | SimplePie | completed trades |
 | `bountiesPosted` | SimplePie | bounties posted |
 | `moderationActions` | DrilldownPie | ban, kick, mute, jail, other -> bucket |
-| `selectorsUsed` | DrilldownPie | @a, @p, @r, @s, @e -> bucket |
+| `selectorsUsed` | DrilldownPie | @a, @p, @r, @s -> bucket |
 | `guiOpens` | SimplePie | command GUI opens |
 | `afkSessions` | SimplePie | AFK sessions |
 | `economyTransactions` | SimplePie | economy writes |
@@ -86,7 +86,7 @@ never receive text.
 
 | Chart id | Type | Meaning |
 |---|---|---|
-| `errorsPerSession` | SimplePie | number of SEVERE log records, bucketed |
+| `errorsSinceStart` | SimplePie | number of SEVERE log records since this server start, bucketed |
 | `errorCategories` | DrilldownPie | storage, commands, economy, chat, hooks, other -> bucket |
 | `startupTimeMs` | SimplePie | plugin startup time, bucketed |
 | `tpsBand` | SimplePie | `<15`, `15-18`, `18-19.5`, `19.5+` from the in-memory tick timer |
