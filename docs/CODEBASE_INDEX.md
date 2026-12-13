@@ -6,6 +6,7 @@ JDK 25 toolchain. Group `dev.essence`, version `1.0.4-SNAPSHOT`. GPL-3.0-only, a
 of [EssentialsX](https://github.com/EssentialsX/Essentials).
 
 Companion file: [`AGENTS.md`](../AGENTS.md) — build/test/style commands and conventions.
+Privacy and analytics: [`docs/ANALYTICS.md`](ANALYTICS.md) — every bStats chart, the never-collected list and both opt-outs.
 
 ---
 
