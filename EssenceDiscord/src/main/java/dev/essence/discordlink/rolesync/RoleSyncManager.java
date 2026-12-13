@@ -4,7 +4,7 @@ import dev.essence.core.UUIDPlayer;
 import com.google.common.collect.BiMap;
 import dev.essence.api.v2.events.discordlink.DiscordLinkStatusChangeEvent;
 import dev.essence.api.v2.services.discord.InteractionRole;
-import dev.essence.discordlink.EssenceDiscordLink;
+import dev.essence.discordlink.DiscordLink;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -26,16 +26,16 @@ import java.util.logging.Level;
 import static dev.essence.core.I18n.tlLiteral;
 
 public class RoleSyncManager implements Listener {
-    private final EssenceDiscordLink ess;
+    private final DiscordLink ess;
     private final Map<String, InteractionRole> groupToRoleMap = new HashMap<>();
     private final Map<String, String> roleIdToGroupMap = new HashMap<>();
     private final Semaphore syncSemaphore = new Semaphore(5);
     private BukkitTask syncTask;
     private int syncCursor = 0;
 
-    public RoleSyncManager(final EssenceDiscordLink ess) {
+    public RoleSyncManager(final DiscordLink ess) {
         this.ess = ess;
-        Bukkit.getPluginManager().registerEvents(this, ess);
+        Bukkit.getPluginManager().registerEvents(this, ess.getPlugin());
         onReload();
         this.syncTask = this.ess.getEss().runTaskTimerAsynchronously(() -> {
             if (groupToRoleMap.isEmpty() && roleIdToGroupMap.isEmpty()) {

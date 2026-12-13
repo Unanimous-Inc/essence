@@ -2,21 +2,22 @@ package dev.essence.discordlink;
 
 import dev.essence.core.IConf;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.discord.EssenceDiscord;
 
 import java.io.File;
 import java.util.Map;
 
 public class DiscordLinkSettings implements IConf {
-    private final EssenceDiscordLink plugin;
+    private final DiscordLink plugin;
     private final EssenceConfiguration config;
 
     private LinkPolicy linkPolicy;
     private Map<String, String> roleSyncGroups;
     private Map<String, String> roleSyncRoles;
 
-    public DiscordLinkSettings(EssenceDiscordLink plugin) {
+    public DiscordLinkSettings(DiscordLink plugin) {
         this.plugin = plugin;
-        this.config = new EssenceConfiguration(new File(plugin.getDataFolder(), "config.yml"), "/config.yml", EssenceDiscordLink.class);
+        this.config = new EssenceConfiguration(new File(plugin.getDataFolder(), "discordlink.yml"), "/discordlink.yml", EssenceDiscord.class);
         reloadConfig();
     }
 

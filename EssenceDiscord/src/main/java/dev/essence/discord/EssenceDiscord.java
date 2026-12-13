@@ -5,6 +5,7 @@ import dev.essence.core.IEssence;
 import dev.essence.core.IEssenceModule;
 import dev.essence.core.metrics.MetricsWrapper;
 import dev.essence.discord.interactions.InteractionControllerImpl;
+import dev.essence.discordlink.DiscordLink;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -22,6 +23,7 @@ public class EssenceDiscord extends JavaPlugin implements IEssenceModule {
     private transient MetricsWrapper metrics = null;
 
     private JDADiscordService jda;
+    private DiscordLink discordLink;
     private DiscordSettings settings;
     private boolean isPAPI = false;
     private boolean isEssenceChat = false;
@@ -62,6 +64,8 @@ public class EssenceDiscord extends JavaPlugin implements IEssenceModule {
             try {
                 jda.startup();
                 ess.scheduleSyncDelayedTask(() -> ((InteractionControllerImpl) jda.getInteractionController()).processBatchRegistration());
+                // Account linking used to live in the EssenceDiscordLink plugin.
+                discordLink = new DiscordLink(this, ess);
             } catch (Exception e) {
                 getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("discordErrorLogin", e.getMessage())));
                 if (ess.getSettings().isDebug()) {
@@ -113,6 +117,9 @@ public class EssenceDiscord extends JavaPlugin implements IEssenceModule {
 
     @Override
     public void onDisable() {
+        if (discordLink != null) {
+            discordLink.shutdown();
+        }
         if (jda != null && !jda.isInvalidStartup()) {
             jda.shutdown();
         }
@@ -121,13 +128,27 @@ public class EssenceDiscord extends JavaPlugin implements IEssenceModule {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         return ess.onCommandEssence(sender, command, label, args, EssenceDiscord.class.getClassLoader(), "dev.essence.discord.commands.Command",
-                "essence.", jda);
+                "essence.", getCommandModule(command.getName()));
     }
 
     @Nullable
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, @NotNull String[] args) {
         return ess.onTabCompleteEssence(sender, command, alias, args, EssenceDiscord.class.getClassLoader(),
-                "dev.essence.discord.commands.Command", "essence.", jda);
+                "dev.essence.discord.commands.Command", "essence.", getCommandModule(command.getName()));
+    }
+
+    /**
+     * The /link and /unlink commands belong to the account-linking service, everything else to the Discord service.
+     */
+    private IEssenceModule getCommandModule(final String commandName) {
+        if ((commandName.equalsIgnoreCase("link") || commandName.equalsIgnoreCase("unlink")) && discordLink != null && discordLink.isEnabled()) {
+            return discordLink.getLinkManager();
+        }
+        return jda;
+    }
+
+    public DiscordLink getDiscordLink() {
+        return discordLink;
     }
 }

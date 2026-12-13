@@ -57,12 +57,7 @@ public final class VersionUtil {
     public static final boolean PRE_FLATTENING = VersionUtil.getServerBukkitVersion().isLowerThan(VersionUtil.v1_13_0_R01);
 
     public static final List<String> officialPlugins = Arrays.asList(
-            "EssenceAntiBuild",
-            "EssenceChat",
             "EssenceDiscord",
-            "EssenceDiscordLink",
-            "EssenceGeoIP",
-            "EssenceProtect",
             "EssenceXMPP"
     );
     public static final List<String> warnPlugins = Arrays.asList(

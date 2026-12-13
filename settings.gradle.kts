@@ -39,7 +39,6 @@ rootProject.name = "EssenceParent"
 sequenceOf(
     "",
     "Discord",
-    "DiscordLink",
     "XMPP",
 ).forEach {
     include(":Essence$it")

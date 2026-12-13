@@ -24,8 +24,8 @@ foojay resolver; produced jars target Java 8.
 
 - `Essence/` — core plugin. Main class `dev.essence.core.Essence`; ~466 Java files,
   161 commands and 514 permissions declared in `Essence/src/main/resources/plugin.yml`.
-- `EssenceDiscord/`, `EssenceDiscordLink/`, `EssenceXMPP/` — addon plugins, each
-  `depend: [Essence]` and each `api-version: "1.13"`. AntiBuild, Chat, GeoIP and
+- `EssenceDiscord/`, `EssenceXMPP/` — addon plugins, each `depend: [Essence]` and each
+  `api-version: "1.13"`. Discord account linking lives inside `EssenceDiscord/`. AntiBuild, Chat, GeoIP and
   Protect are no longer separate plugins; they live in `Essence/` under
   `dev.essence.core.antibuild`, `core.chat`, `core.geoip` and `core.protect`.
   There is no spawn module: spawn handling lives in `Essence/src/main/java/dev/essence/core/spawn/`.

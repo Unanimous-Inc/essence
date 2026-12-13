@@ -23,13 +23,13 @@ import java.util.logging.Level;
 
 public class AccountStorage {
     private final Gson gson = new Gson();
-    private final EssenceDiscordLink plugin;
+    private final DiscordLink plugin;
     private final File accountFile;
     private final BiMap<String, String> uuidToDiscordIdMap;
     private final AtomicBoolean mapDirty = new AtomicBoolean(false);
     private final ScheduledExecutorService executorService = Executors.newSingleThreadScheduledExecutor();
 
-    public AccountStorage(final EssenceDiscordLink plugin) throws IOException {
+    public AccountStorage(final DiscordLink plugin) throws IOException {
         this.plugin = plugin;
         this.accountFile = new File(plugin.getDataFolder(), "accounts.json");
         if (!plugin.getDataFolder().exists() && !plugin.getDataFolder().mkdirs()) {
