@@ -32,7 +32,8 @@ import java.util.Map;
 /** Persistent storage for player warnings, saved in warn.yml. */
 public final class Warnings implements dev.essence.core.IConf {
 
-    private static final String SEPARATOR = ";";
+    private static final char SEPARATOR = ';';
+    private static final char ESCAPE = '\\';
 
     private final EssenceConfiguration config;
     private final Map<String, List<Warning>> warnings = new LinkedHashMap<>();
@@ -127,7 +128,7 @@ public final class Warnings implements dev.essence.core.IConf {
         private final String issuer;
         private final String reason;
 
-        private Warning(final long time, final String issuer, final String reason) {
+        Warning(final long time, final String issuer, final String reason) {
             this.time = time;
             this.issuer = issuer;
             this.reason = reason;
@@ -145,15 +146,15 @@ public final class Warnings implements dev.essence.core.IConf {
             return reason;
         }
 
-        private String serialize() {
-            return time + SEPARATOR + escape(issuer) + SEPARATOR + escape(reason);
+        String serialize() {
+            return String.valueOf(time) + SEPARATOR + escape(issuer) + SEPARATOR + escape(reason);
         }
 
-        private static Warning parse(final String raw) {
+        static Warning parse(final String raw) {
             if (raw == null) {
                 return null;
             }
-            final String[] parts = raw.split("\\" + SEPARATOR, 3);
+            final String[] parts = splitRecord(raw, 3);
             if (parts.length != 3) {
                 return null;
             }
@@ -164,12 +165,65 @@ public final class Warnings implements dev.essence.core.IConf {
             }
         }
 
-        private static String escape(final String value) {
-            return value == null ? "" : value.replace(SEPARATOR, "/").replace('\n', ' ').replace('\r', ' ');
+        /**
+         * Splits a record into at most {@code limit} fields without breaking on an escaped separator, so a
+         * reason or issuer containing {@code ;} cannot shift the layout.
+         */
+        private static String[] splitRecord(final String raw, final int limit) {
+            final List<String> fields = new ArrayList<>(limit);
+            final StringBuilder current = new StringBuilder(raw.length());
+            for (int i = 0; i < raw.length(); i++) {
+                final char c = raw.charAt(i);
+                if (c == ESCAPE && i + 1 < raw.length()) {
+                    current.append(c).append(raw.charAt(i + 1));
+                    i++;
+                    continue;
+                }
+                if (c == SEPARATOR && fields.size() < limit - 1) {
+                    fields.add(current.toString());
+                    current.setLength(0);
+                    continue;
+                }
+                current.append(c);
+            }
+            fields.add(current.toString());
+            return fields.toArray(new String[0]);
         }
 
-        private static String unescape(final String value) {
-            return value == null ? "" : value;
+        static String escape(final String value) {
+            if (value == null) {
+                return "";
+            }
+            final String flattened = value.replace('\n', ' ').replace('\r', ' ');
+            final StringBuilder escaped = new StringBuilder(flattened.length());
+            for (int i = 0; i < flattened.length(); i++) {
+                final char c = flattened.charAt(i);
+                if (c == ESCAPE || c == SEPARATOR) {
+                    escaped.append(ESCAPE);
+                }
+                escaped.append(c);
+            }
+            return escaped.toString();
+        }
+
+        static String unescape(final String value) {
+            if (value == null) {
+                return "";
+            }
+            final StringBuilder plain = new StringBuilder(value.length());
+            for (int i = 0; i < value.length(); i++) {
+                final char c = value.charAt(i);
+                if (c == ESCAPE && i + 1 < value.length()) {
+                    final char next = value.charAt(i + 1);
+                    if (next == ESCAPE || next == SEPARATOR) {
+                        plain.append(next);
+                        i++;
+                        continue;
+                    }
+                }
+                plain.append(c);
+            }
+            return plain.toString();
         }
     }
 }
