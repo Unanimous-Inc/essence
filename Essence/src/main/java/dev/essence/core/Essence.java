@@ -676,6 +676,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (i18n != null) {
             i18n.onDisable();
         }
+        if (geoIP != null) {
+            geoIP.onDisable();
+        }
         if (backup != null) {
             backup.stopTask();
         }
