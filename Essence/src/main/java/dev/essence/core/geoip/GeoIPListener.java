@@ -174,6 +174,11 @@ public class GeoIPListener implements Listener, IConf {
             oldDatFileCity.delete();
         }
 
+        // Only one reader may be open: release the previous database handle before the file
+        // gets rewritten below or reopened, otherwise every reload leaks it and Windows keeps
+        // the old mmdb locked, so a download would overwrite a file that is still in use.
+        this.closeDatabaseReader();
+
         if (this.config.getBoolean("database.show-cities", false)) {
             this.databaseFile = new File(this.dataFolder, "GeoIP2-City.mmdb");
         } else {
@@ -209,6 +214,30 @@ public class GeoIPListener implements Listener, IConf {
         } catch (final IOException ex) {
             ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")), ex);
         }
+    }
+
+    /**
+     * Drops the current reader. The field is cleared first so no code path can ever see a
+     * closed reader: a failed reopen leaves it null, which {@link #delayedJoin(Player)} handles.
+     */
+    private void closeDatabaseReader() {
+        final DatabaseReader previous = this.mmreader;
+        this.mmreader = null;
+        if (previous == null) {
+            return;
+        }
+        try {
+            previous.close();
+        } catch (final IOException ex) {
+            ess.getLogger().log(Level.WARNING, "Could not close the previous GeoIP database reader: " + ex.getMessage());
+        }
+    }
+
+    /**
+     * Releases the database file handle when the plugin shuts down.
+     */
+    public void onDisable() {
+        this.closeDatabaseReader();
     }
 
     private void downloadDatabase() {
