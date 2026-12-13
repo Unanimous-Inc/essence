@@ -16,8 +16,9 @@ control — under an independent identity and adds features of its own.
 
 - Full Essence rebrand: plugin name, modules, packages, commands, permissions
   (`essence.*`), configuration and messages.
-- All upstream modules except Spawn: core, AntiBuild, Chat, Discord, Discord Link,
-  GeoIP, Protect and XMPP. Spawn is no longer a module — `/spawn` teleports to the
+- All upstream modules except Spawn: the core plugin now also contains
+  AntiBuild, Chat, GeoIP and Protect, plus the separate Discord, Discord Link
+  and XMPP addons. Spawn is no longer a module — `/spawn` teleports to the
   warp named `spawn` (create it with `/setwarp spawn` or `/setspawn`).
 - **Native target selectors** — `@a`, `@p`, `@r` and `@s`, implemented in
   Essence itself. Selector filters (`[distance=..8,tag=...]`) require Minecraft
@@ -73,9 +74,10 @@ The plugin data folder is now `plugins/Essence/`, and permissions use the
 **not** migrated automatically. Stop the server and copy each data folder:
 
 - `plugins/Essentials/` → `plugins/Essence/`
-- `plugins/EssentialsChat/` → `plugins/EssenceChat/`
+- `plugins/EssentialsChat/` → merge into `plugins/Essence/` (chat settings live in the core config)
 - `plugins/EssentialsDiscord/` → `plugins/EssenceDiscord/`
-- `plugins/EssentialsGeoIP/` → `plugins/EssenceGeoIP/`
+- `plugins/EssentialsGeoIP/config.yml` → `plugins/Essence/geoip.yml` (an existing
+  `plugins/EssenceGeoIP/config.yml` is migrated automatically on first start)
 - `plugins/EssentialsXMPP/` → `plugins/EssenceXMPP/`
 
 Then replace `essentials.` permission nodes with `essence.` in your permissions

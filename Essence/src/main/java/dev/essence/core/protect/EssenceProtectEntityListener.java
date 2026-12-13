@@ -42,7 +42,7 @@ public class EssenceProtectEntityListener implements Listener {
 
     EssenceProtectEntityListener(final IProtect prot) {
         this.prot = prot;
-        this.ess = prot.getEssenceConnect().getEssence();
+        this.ess = prot.getEssence();
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

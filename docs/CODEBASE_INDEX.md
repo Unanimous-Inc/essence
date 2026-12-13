@@ -14,12 +14,8 @@ Companion file: [`AGENTS.md`](../AGENTS.md) — build/test/style commands and co
 | Module | Plugin? | Role | Notable dependency |
 |---|---|---|---|
 | `Essence/` | yes | Core plugin: commands, users, economy, storage, GUI, selectors | paper-api `26.4.build.66-alpha` (compile), `1.21.8` (test) |
-| `EssenceAntiBuild/` | yes | Block/place/pickup protection | `compileOnly :Essence` |
-| `EssenceChat/` | yes | Chat formatting, `/toggleshout` | `compileOnly :Essence` |
 | `EssenceDiscord/` | yes | Discord bot + relay (JDA 6.0.0, emoji-java, discord-webhooks) | shadow + 20 relocations |
 | `EssenceDiscordLink/` | yes | Account linking, role sync | `compileOnly :Essence`, `:EssenceDiscord` |
-| `EssenceGeoIP/` | yes | GeoLite2 lookup on user load | MaxMind geoip2 2.12.0, javatar |
-| `EssenceProtect/` | yes | World protection; `softdepend` + emergency mode | `compileOnly :Essence` |
 | `EssenceXMPP/` | yes | XMPP bridge (`/xmpp`, `/setxmpp`, `/xmppspy`) | Smack 3.2.1 |
 | `providers/BaseProviders` | no | Provider interfaces + `Modern*`/`Base*`/`Bukkit*` impls | spigot-api 1.21.5 |
 | `providers/PaperProvider` | no | Paper-only impls; adventure relocated to `dev.essence.temp.adventure` | paper-api 1.21.8 (compileOnly) |
@@ -29,8 +25,8 @@ Companion file: [`AGENTS.md`](../AGENTS.md) — build/test/style commands and co
 | `build-logic/` | no | Kotlin DSL convention plugins + `CommandDataTask`, `VersionDataTask`, `GitUtil` | indra 3.2.0, shadow 9.1.0, run-task 3.0.0 |
 
 All five provider modules are shaded into the core jar (`Essence/build.gradle`) — they are
-compile-time modules, not runtime jars. `Essence`, `EssenceDiscord`, `EssenceGeoIP` and
-`EssenceXMPP` use `essence.shadow-module`; the rest use `essence.module-conventions`.
+compile-time modules, not runtime jars. `Essence`, `EssenceDiscord` and `EssenceXMPP` use
+`essence.shadow-module`; the rest use `essence.module-conventions`.
 
 Gradle extension points: `essence { injectBukkitApi, injectBstats }` (providers set both
 `false`), `essenceModule { archiveFile }`, and the root `runModules` property.
@@ -94,7 +90,7 @@ Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
 ### Resources (`Essence/src/main/resources/`)
 
 - `plugin.yml` — `main: dev.essence.core.Essence`, `api-version: "1.13"`,
-  `softdepend: [Vault, LuckPerms, PlaceholderAPI]`, **154 commands**, **466 permissions**.
+  `softdepend: [Vault, LuckPerms, PlaceholderAPI]`, **161 commands**, **514 permissions**.
 - `config.yml` (57 KB), `gui.yml` (titles, per-menu materials with fallback, messages),
   `kits.yml`, `worth.yml`, `tpr.yml`, `custom_items.yml`.
 - `messages.properties` (1653 lines) + 60 locale bundles; Crowdin source is this file.
@@ -242,13 +238,7 @@ Per-module compile API and examples: `BaseProviders` (spigot-api 1.21.5, `Modern
 
 ## 5. Addon modules
 
-- **EssenceAntiBuild** — `dev.essence.core.antibuild.EssenceAntiBuild`; registers
-  `EssenceAntiBuildListener`; probes `EntityPickupItemEvent` via `Class.forName` to choose
-  the pickup listener; bStats id 3813.
-- **EssenceChat** — `dev.essence.core.chat.EssenceChat`; command `toggleshout`; gate is
-  Paper **and** ≥1.16.5 **and** `usePaperChatEvent` → `PaperChatHandler`, else `ChatHandler`.
-- **EssenceDiscord** — `dev.essence.discord.EssenceDiscord`; `softdepend: [EssenceChat,
-  PlaceholderAPI]`; commands `discord`, `discordbroadcast`; chat listener chosen in
+- **EssenceDiscord** — `dev.essence.discord.EssenceDiscord`; `softdepend: [PlaceholderAPI]`; commands `discord`, `discordbroadcast`; chat listener chosen in
   `updateListener()`; achievement/advancement provider switched by version +
   `Class.forName`; publishes `DiscordService` through Bukkit `ServicesManager`; PAPI guarded
   by `isPAPI`.
@@ -257,12 +247,14 @@ Per-module compile API and examples: `BaseProviders` (spigot-api 1.21.5, `Modern
   `ServicesManager`, registers `DiscordLinkService` + Discord slash commands and the
   `essence:linked` permissions context; `RoleSyncManager` runs async with a `Semaphore(5)`;
   `AccountStorage` persists `accounts.json` on a 10 s dirty check.
-- **EssenceGeoIP** — `dev.essence.core.geoip.EssenceGeoIP`; hooks `AsyncUserDataLoadEvent`;
-  downloads GeoLite2 `.mmdb` with a license key and handles `.tar.gz`.
-- **EssenceProtect** — `dev.essence.core.protect.EssenceProtect`; **`softdepend: [Essence]`**;
-  version-gated listeners `_1_13_2_R1` / `_1_14_R1` / `_1_16_R1` / `_1_21_3_R1`; if Essence
-  is absent it enters **emergency mode**, cancelling damage/breaks/explosions, and leaves it
-  on `PluginEnableEvent`.
+- **EssenceXMPP** — `dev.essence.core.xmpp.EssenceXMPP`; commands `xmpp`/`setxmpp`/
+  `xmppspy`; `@` prefix = private message, `/` prefix = command; `users.yml` via
+  `UserManager`.
+- **Merged into core.** AntiBuild (`core.antibuild`), Chat (`core.chat`), GeoIP
+  (`core.geoip`) and Protect (`core.protect`) are no longer separate plugins. Their
+  listeners are registered from `Essence.registerListeners`, their permissions are in the
+  core `plugin.yml`, and GeoIP keeps its settings in `geoip.yml` (an existing
+  `plugins/EssenceGeoIP/config.yml` is migrated on first start).
 - **Spawn — merged into core.** The former `EssenceSpawn` module is gone; its behaviour now
   lives in `Essence/src/main/java/dev/essence/core/spawn/`:
   - `Commandspawn` teleports to the warp named `spawn` (errors with `spawnNotSet` when the
@@ -276,12 +268,9 @@ Per-module compile API and examples: `BaseProviders` (spigot-api 1.21.5, `Modern
     spawn-on-join and first-join announce/kit/teleport. It is registered from
     `Essence.registerSpawnListeners` at the configured priorities, so `respawn-listener-priority`
     and `spawn-join-listener-priority` still work.
-- **EssenceXMPP** — `dev.essence.core.xmpp.EssenceXMPP`; commands `xmpp`/`setxmpp`/
-  `xmppspy`; `@` prefix = private message, `/` prefix = command; `users.yml` via
-  `UserManager`.
 
-All addon `plugin.yml` files declare `api-version: "1.13"`, so **the addons cannot load on
-1.8.8 even though the core supports it.**
+The remaining addon `plugin.yml` files declare `api-version: "1.13"`, so **Discord, Discord
+Link and XMPP cannot load on 1.8.8 even though the core supports it.**
 
 ---
 
@@ -369,9 +358,9 @@ Verified in code. Read before editing the area.
    `dev.essence.core.libs.bstats` and `net.kyori` → `dev.essence.core.libs.kyori`, and
    *un-relocates* `dev.essence.temp.adventure` back to `net.kyori.adventure`. `EssenceXMPP`
    must keep matching the core's bstats target or `new SimplePie(...)` fails at runtime.
-9. **Hidden compile coupling.** `EssenceChat` / `EssenceDiscord` import PaperProvider
-   classes while declaring only `compileOnly project(':Essence')` — they compile solely
-   because `Essence/build.gradle` exposes provider projects as `api`.
+9. **Hidden compile coupling.** `EssenceDiscord` imports PaperProvider classes while
+   declaring only `compileOnly project(':Essence')` — it compiles solely because
+   `Essence/build.gradle` exposes provider projects as `api`.
 10. **Package split across provider modules.** `dev.essence.core.UUIDPlayer` lives in
     `1_8Provider` and `dev.essence.core.OfflinePlayerStub` in `1_12Provider`, yet addon
     modules use them.

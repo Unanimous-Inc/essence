@@ -15,6 +15,10 @@ dependencies {
     implementation 'org.checkerframework:checker-qual:3.49.0'
     implementation 'nu.studer:java-ordered-properties:1.0.4'
 
+    // GeoIP (formerly the EssenceGeoIP addon)
+    implementation 'com.maxmind.geoip2:geoip2:2.12.0'
+    implementation 'javatar:javatar:2.5'
+
     implementation 'net.kyori:adventure-api:4.25.0'
     implementation 'net.kyori:adventure-text-minimessage:4.25.0'
     implementation 'net.kyori:adventure-platform-bukkit:4.4.1'
@@ -56,6 +60,12 @@ shadowJar {
         include (dependency('io.leangen.geantyref:geantyref'))
         include (dependency('org.checkerframework:checker-qual'))
         include (dependency('nu.studer:java-ordered-properties'))
+        include (dependency('com.maxmind.geoip2:geoip2'))
+        include (dependency('com.maxmind.db:maxmind-db'))
+        include (dependency('javatar:javatar'))
+        include (dependency('com.fasterxml.jackson.core:jackson-core'))
+        include (dependency('com.fasterxml.jackson.core:jackson-annotations'))
+        include (dependency('com.fasterxml.jackson.core:jackson-databind'))
         include (dependency('net.kyori:adventure-api'))
         include (dependency('net.kyori:adventure-key'))
         include (dependency('net.kyori:examination-api'))
@@ -97,6 +107,9 @@ shadowJar {
     relocate 'org.checkerframework', 'dev.essence.core.libs.checkerframework'
     relocate 'net.kyori', 'dev.essence.core.libs.kyori'
     relocate 'dev.essence.temp.adventure', 'net.kyori.adventure' // Undo temporary relocation for Paper Provider
+    relocate 'com.maxmind', 'dev.essence.core.geoip.libs.maxmind'
+    relocate 'com.ice.tar', 'dev.essence.core.geoip.libs.javatar'
+    relocate 'com.fasterxml.jackson', 'dev.essence.core.geoip.libs.jackson'
 
     minimize {
         include(dependency('org.checkerframework:checker-qual'))

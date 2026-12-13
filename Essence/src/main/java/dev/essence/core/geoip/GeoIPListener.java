@@ -1,8 +1,5 @@
 package dev.essence.core.geoip;
 
-import dev.essence.core.IConf;
-import dev.essence.core.User;
-import dev.essence.core.config.EssenceConfiguration;
 import com.ice.tar.TarEntry;
 import com.ice.tar.TarInputStream;
 import com.maxmind.geoip2.DatabaseReader;
@@ -10,7 +7,10 @@ import com.maxmind.geoip2.exception.AddressNotFoundException;
 import com.maxmind.geoip2.exception.GeoIp2Exception;
 import com.maxmind.geoip2.model.CityResponse;
 import com.maxmind.geoip2.model.CountryResponse;
-import dev.essence.legacy.api.IEssence;
+import dev.essence.core.Essence;
+import dev.essence.core.IConf;
+import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -28,33 +28,62 @@ import java.net.NetworkInterface;
 import java.net.SocketException;
 import java.net.URL;
 import java.net.URLConnection;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.zip.GZIPInputStream;
 
 import static dev.essence.core.I18n.tlLiteral;
 
-public class EssenceGeoIPPlayerListener implements Listener, IConf {
+/**
+ * Geolocation on join and /whois, formerly the EssenceGeoIP addon.
+ */
+public class GeoIPListener implements Listener, IConf {
     private final File dataFolder;
     private final EssenceConfiguration config;
-    private final transient IEssence ess;
-    private final transient EssenceGeoIP essGeo;
+    private final transient Essence ess;
     private DatabaseReader mmreader = null; // initialize maxmind geoip2 reader
     private File databaseFile;
 
-    EssenceGeoIPPlayerListener(final File dataFolder, final IEssence ess, final EssenceGeoIP essGeo) {
+    public GeoIPListener(final Essence ess, final File dataFolder) {
         this.ess = ess;
-        this.essGeo = essGeo;
         this.dataFolder = dataFolder;
-        this.config = new EssenceConfiguration(new File(dataFolder, "config.yml"), "/config.yml", EssenceGeoIP.class);
-        reloadConfig();
+
+        // The addon kept its settings in its own plugin folder. Carry an existing
+        // config over to the core data folder instead of silently dropping it.
+        final File newConfig = new File(dataFolder, "geoip.yml");
+        final File legacyConfig = new File(dataFolder.getParentFile(), "EssenceGeoIP/config.yml");
+        if (!newConfig.exists() && legacyConfig.isFile()) {
+            try {
+                Files.copy(legacyConfig.toPath(), newConfig.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+            } catch (final IOException ex) {
+                ess.getLogger().log(Level.WARNING, "Could not migrate the EssenceGeoIP config.", ex);
+            }
+        }
+        // Reuse a database the addon already downloaded instead of asking for the licence key again.
+        for (final String database : new String[] {"GeoIP2-City.mmdb", "GeoIP2-Country.mmdb"}) {
+            final File oldDatabase = new File(dataFolder.getParentFile(), "EssenceGeoIP" + File.separator + database);
+            final File newDatabase = new File(dataFolder, database);
+            if (!newDatabase.exists() && oldDatabase.isFile()) {
+                try {
+                    Files.copy(oldDatabase.toPath(), newDatabase.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+                } catch (final IOException ex) {
+                    ess.getLogger().log(Level.WARNING, "Could not migrate " + database + ".", ex);
+                }
+            }
+        }
+
+        Logger.getLogger(com.fasterxml.jackson.databind.ext.Java7Support.class.getName()).setLevel(Level.SEVERE);
+        this.config = new EssenceConfiguration(newConfig, "/geoip.yml", Essence.class);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onDataLoad(final AsyncUserDataLoadEvent event) {
         // Already async so just jump right into it.
-        delayedJoin(event.getUser().getBase());
+        this.delayedJoin(event.getUser().getBase());
     }
 
     private void delayedJoin(final Player player) {
@@ -65,14 +94,14 @@ public class EssenceGeoIPPlayerListener implements Listener, IConf {
         final InetAddress address = player.getAddress().getAddress();
         final StringBuilder sb = new StringBuilder();
 
-        if (mmreader == null) {
-            essGeo.getLogger().log(Level.WARNING, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpErrorOnJoin", u.getName())));
+        if (this.mmreader == null) {
+            ess.getLogger().log(Level.WARNING, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpErrorOnJoin", u.getName())));
             return;
         }
 
         try {
-            if (config.getBoolean("database.show-cities", false)) {
-                final CityResponse response = mmreader.city(address);
+            if (this.config.getBoolean("database.show-cities", false)) {
+                final CityResponse response = this.mmreader.city(address);
                 if (response == null) {
                     return;
                 }
@@ -90,12 +119,12 @@ public class EssenceGeoIPPlayerListener implements Listener, IConf {
                 }
                 sb.append(country);
             } else {
-                final CountryResponse response = mmreader.country(address);
+                final CountryResponse response = this.mmreader.country(address);
                 sb.append(response.getCountry().getName());
             }
         } catch (final AddressNotFoundException ex) {
 
-            if (checkIfLocal(address)) {
+            if (this.checkIfLocal(address)) {
                 for (final Player online : player.getServer().getOnlinePlayers()) {
                     final User user = ess.getUser(online);
                     if (user.isAuthorized("essence.geoip.show")) {
@@ -106,16 +135,16 @@ public class EssenceGeoIPPlayerListener implements Listener, IConf {
             }
             // GeoIP2 API forced this when address not found in their DB. jar will not complied without this.
             // TODO: Maybe, we can set a new custom msg about addr-not-found in messages.properties.
-            essGeo.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")) + " " + ex.getLocalizedMessage());
+            ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")) + " " + ex.getLocalizedMessage());
         } catch (final IOException | GeoIp2Exception ex) {
             // GeoIP2 API forced this when address not found in their DB. jar will not complied without this.
-            essGeo.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")) + " " + ex.getLocalizedMessage());
+            ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")) + " " + ex.getLocalizedMessage());
         }
-        if (config.getBoolean("show-on-whois", true)) {
+        if (this.config.getBoolean("show-on-whois", true)) {
             u.setGeoLocation(sb.toString());
         }
-        if (config.getBoolean("show-on-login", true) && !u.isHidden()) {
-            essGeo.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoipJoinFormat", u.getDisplayName(), sb.toString())));
+        if (this.config.getBoolean("show-on-login", true) && !u.isHidden()) {
+            ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoipJoinFormat", u.getDisplayName(), sb.toString())));
             for (final Player onlinePlayer : player.getServer().getOnlinePlayers()) {
                 final User user = ess.getUser(onlinePlayer);
                 if (user.isAuthorized("essence.geoip.show")) {
@@ -127,86 +156,86 @@ public class EssenceGeoIPPlayerListener implements Listener, IConf {
 
     @Override
     public final void reloadConfig() {
-        config.load();
+        this.config.load();
 
         // detect and update the old config.yml. migrate from legacy GeoIP to GeoIP2.
-        if (!config.hasProperty("enable-locale")) {
-            config.setProperty("database.download-url", "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country&license_key={LICENSEKEY}&suffix=tar.gz");
-            config.setProperty("database.download-url-city", "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-City&license_key={LICENSEKEY}&suffix=tar.gz");
-            config.setProperty("database.license-key", "");
-            config.setProperty("database.update.enable", true);
-            config.setProperty("database.update.by-every-x-days", 30);
-            config.setProperty("enable-locale", true);
-            config.save();
+        if (!this.config.hasProperty("enable-locale")) {
+            this.config.setProperty("database.download-url", "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-Country&license_key={LICENSEKEY}&suffix=tar.gz");
+            this.config.setProperty("database.download-url-city", "https://download.maxmind.com/app/geoip_download?edition_id=GeoLite2-City&license_key={LICENSEKEY}&suffix=tar.gz");
+            this.config.setProperty("database.license-key", "");
+            this.config.setProperty("database.update.enable", true);
+            this.config.setProperty("database.update.by-every-x-days", 30);
+            this.config.setProperty("enable-locale", true);
+            this.config.save();
             // delete old GeoIP.dat fiiles
-            final File oldDatFile = new File(dataFolder, "GeoIP.dat");
-            final File oldDatFileCity = new File(dataFolder, "GeoIP-City.dat");
+            final File oldDatFile = new File(this.dataFolder, "GeoIP.dat");
+            final File oldDatFileCity = new File(this.dataFolder, "GeoIP-City.dat");
             oldDatFile.delete();
             oldDatFileCity.delete();
         }
 
-        if (config.getBoolean("database.show-cities", false)) {
-            databaseFile = new File(dataFolder, "GeoIP2-City.mmdb");
+        if (this.config.getBoolean("database.show-cities", false)) {
+            this.databaseFile = new File(this.dataFolder, "GeoIP2-City.mmdb");
         } else {
-            databaseFile = new File(dataFolder, "GeoIP2-Country.mmdb");
+            this.databaseFile = new File(this.dataFolder, "GeoIP2-Country.mmdb");
         }
-        if (!databaseFile.exists()) {
-            if (config.getBoolean("database.download-if-missing", true)) {
-                downloadDatabase();
+        if (!this.databaseFile.exists()) {
+            if (this.config.getBoolean("database.download-if-missing", true)) {
+                this.downloadDatabase();
             } else {
-                essGeo.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantFindGeoIpDB")));
+                ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantFindGeoIpDB")));
                 return;
             }
-        } else if (config.getBoolean("database.update.enable", true)) {
+        } else if (this.config.getBoolean("database.update.enable", true)) {
             // try to update expired mmdb files
-            final long diff = new Date().getTime() - databaseFile.lastModified();
-            if (diff / 24 / 3600 / 1000 > config.getLong("database.update.by-every-x-days", 30)) {
-                downloadDatabase();
+            final long diff = new Date().getTime() - this.databaseFile.lastModified();
+            if (diff / 24 / 3600 / 1000 > this.config.getLong("database.update.by-every-x-days", 30)) {
+                this.downloadDatabase();
             }
         }
         try {
             // locale setting
-            if (config.getBoolean("enable-locale", false)) {
+            if (this.config.getBoolean("enable-locale", false)) {
                 // Get geolocation based on Essence' locale. If the locale is not avaliable, use "en".
                 String locale = ess.getI18n().getCurrentLocale().toString().replace('_', '-');
                 // This fixes an inconsistency where Essence uses "zh" but MaxMind expects "zh-CN".
                 if ("zh".equalsIgnoreCase(locale)) {
                     locale = "zh-CN";
                 }
-                mmreader = new DatabaseReader.Builder(databaseFile).locales(Arrays.asList(locale, "en")).build();
+                this.mmreader = new DatabaseReader.Builder(this.databaseFile).locales(Arrays.asList(locale, "en")).build();
             } else {
-                mmreader = new DatabaseReader.Builder(databaseFile).build();
+                this.mmreader = new DatabaseReader.Builder(this.databaseFile).build();
             }
         } catch (final IOException ex) {
-            essGeo.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")), ex);
+            ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")), ex);
         }
     }
 
     private void downloadDatabase() {
         try {
             String url;
-            if (config.getBoolean("database.show-cities", false)) {
-                url = config.getString("database.download-url-city", null);
+            if (this.config.getBoolean("database.show-cities", false)) {
+                url = this.config.getString("database.download-url-city", null);
             } else {
-                url = config.getString("database.download-url", null);
+                url = this.config.getString("database.download-url", null);
             }
             if (url == null || url.isEmpty()) {
-                essGeo.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpUrlEmpty")));
+                ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpUrlEmpty")));
                 return;
             }
-            final String licenseKey = config.getString("database.license-key", "");
+            final String licenseKey = this.config.getString("database.license-key", "");
             if (licenseKey == null || licenseKey.isEmpty()) {
-                essGeo.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpLicenseMissing")));
+                ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpLicenseMissing")));
                 return;
             }
             url = url.replace("{LICENSEKEY}", licenseKey);
-            essGeo.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("downloadingGeoIp")));
+            ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("downloadingGeoIp")));
             final URL downloadUrl = new URL(url);
             final URLConnection conn = downloadUrl.openConnection();
             conn.setConnectTimeout(10000);
             conn.connect();
             InputStream input = conn.getInputStream();
-            final OutputStream output = new FileOutputStream(databaseFile);
+            final OutputStream output = new FileOutputStream(this.databaseFile);
             final byte[] buffer = new byte[2048];
             if (url.contains("gz")) {
                 input = new GZIPInputStream(input);
@@ -234,9 +263,9 @@ public class EssenceGeoIPPlayerListener implements Listener, IConf {
             output.close();
             input.close();
         } catch (final MalformedURLException ex) {
-            essGeo.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpUrlInvalid")), ex);
+            ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpUrlInvalid")), ex);
         } catch (final IOException ex) {
-            essGeo.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("connectionFailed")), ex);
+            ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("connectionFailed")), ex);
         }
     }
 

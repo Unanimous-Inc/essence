@@ -1,8 +1,7 @@
-package dev.essence.core.chat;
+package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
-import dev.essence.core.commands.EssenceToggleCommand;
 import org.bukkit.Server;
 
 public class Commandtoggleshout extends EssenceToggleCommand {

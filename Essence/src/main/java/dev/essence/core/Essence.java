@@ -174,6 +174,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient Bounties bounties;
     private transient dev.essence.core.trade.TradeManager trades;
     private transient dev.essence.core.bossbar.BossBars bossBars;
+    private transient dev.essence.core.geoip.GeoIPListener geoIP;
     private transient Warps warps;
     private transient Worth worth;
     private transient List<IConf> confList;
@@ -456,6 +457,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
 
             execTimer.mark("Init(Providers)");
+            // Geolocation used to live in the EssenceGeoIP addon. It is registered as a
+            // reload listener so the reload() below also loads its config and database.
+            geoIP = new dev.essence.core.geoip.GeoIPListener(this, getDataFolder());
+            addReloadListener(geoIP);
             reload();
 
             // The item spawn blacklist is loaded with all other settings, before the item
@@ -555,6 +560,26 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         pm.registerEvents(serverListener, this);
 
         pm.registerEvents(new NativeSelectors(this), this);
+
+        // Chat handling used to live in the EssenceChat addon.
+        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_5_R01) && VersionUtil.isPaper() && getSettings().isUsePaperChatEvent()) {
+            new dev.essence.core.chat.processing.PaperChatHandler(this).registerListeners(pm);
+        } else {
+            new dev.essence.core.chat.processing.ChatHandler(this).registerListeners(pm);
+        }
+
+        // Build protection used to live in the EssenceAntiBuild addon.
+        final dev.essence.core.antibuild.AntiBuild antiBuild = new dev.essence.core.antibuild.AntiBuild(this);
+        antiBuild.registerListeners(pm);
+
+        // World protection used to live in the EssenceProtect addon.
+        final dev.essence.core.protect.Protect protect = new dev.essence.core.protect.Protect(this);
+        protect.registerListeners(pm);
+
+        // Geolocation used to live in the EssenceGeoIP addon.
+        if (geoIP != null) {
+            pm.registerEvents(geoIP, this);
+        }
 
         registerSpawnListeners(pm);
 
