@@ -124,7 +124,8 @@ public class NumberUtilIsIntTest {
 
     @Test
     public void testNonAsciiDigitsParse() {
-        assertTrue(NumberUtil.isInt("\u0665"),
+        final String arabicIndicFive = Character.toString((char) 0x0665);
+        assertTrue(NumberUtil.isInt(arabicIndicFive),
                 "Integer.parseInt reads any decimal digit Character.digit knows, so the Arabic-Indic five is accepted;"
                         + " a rewrite to a [0-9]+ check would reject it");
     }
