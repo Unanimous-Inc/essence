@@ -9,9 +9,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.plugin.PluginManager;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
@@ -30,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class NativeSelectorsTest {
 
     private static final String USE = "essence.selectors.use";
@@ -39,53 +43,73 @@ public class NativeSelectorsTest {
     private static final String SELF = "essence.selectors.self";
 
     private final Map<String, List<Player>> matches = new HashMap<>();
+    private final Map<String, RuntimeException> rejections = new HashMap<>();
     private final List<String> resolvedSelectors = new ArrayList<>();
     private final List<String> dispatched = new ArrayList<>();
     private final List<String> messages = new ArrayList<>();
+    private final List<PlayerMock> created = new ArrayList<>();
     private ServerMock server;
     private Essence ess;
     private NativeSelectors selectors;
     private MockedStatic<Bukkit> bukkit;
     private CommandSender console;
 
-    @BeforeEach
-    public void setUp() {
+    /**
+     * One server and one plugin load for the class: enabling Essence registers hundreds of
+     * permissions, and doing that per test method exhausts the test worker heap.
+     */
+    @BeforeAll
+    public void loadServerAndPlugin() {
         this.server = MockBukkit.mock();
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
         this.selectors = new NativeSelectors(this.ess);
-        this.matches.clear();
-        this.resolvedSelectors.clear();
-        this.dispatched.clear();
-        this.messages.clear();
         this.console = this.senderWith(USE, ALL, RANDOM, CLOSEST, SELF);
 
-        // Bukkit owns vanilla selector syntax; this stands in for "players Bukkit matched"
-        // so the tests pin what NativeSelectors does with a result.
         this.bukkit = Mockito.mockStatic(Bukkit.class, Mockito.CALLS_REAL_METHODS);
         this.bukkit.when(() -> Bukkit.getPluginManager()).thenReturn(Mockito.mock(PluginManager.class));
-        this.bukkit.when(() -> Bukkit.selectEntities(Mockito.<CommandSender>any(), Mockito.anyString()))
-                .thenAnswer(invocation -> {
-                    final String selector = invocation.getArgument(1);
-                    this.resolvedSelectors.add(selector);
-                    final List<Player> found = this.matches.get(selector);
-                    return found == null ? Collections.<Entity>emptyList() : new ArrayList<Entity>(found);
-                });
         this.bukkit.when(() -> Bukkit.dispatchCommand(Mockito.<CommandSender>any(), Mockito.anyString()))
                 .thenAnswer(invocation -> {
                     this.dispatched.add(invocation.getArgument(1));
                     return true;
                 });
+        // Stubbed once: re-stubbing a static mock from a test runs the current answer to build
+        // the verification, which would record a phantom call.
+        this.bukkit.when(() -> Bukkit.selectEntities(Mockito.<CommandSender>any(), Mockito.anyString()))
+                .thenAnswer(invocation -> {
+                    final String selector = invocation.getArgument(1);
+                    this.resolvedSelectors.add(selector);
+                    final RuntimeException rejection = this.rejections.get(selector);
+                    if (rejection != null) {
+                        throw rejection;
+                    }
+                    final List<Player> found = this.matches.get(selector);
+                    return found == null ? Collections.<Entity>emptyList() : new ArrayList<Entity>(found);
+                });
+    }
+
+    @AfterAll
+    public void unloadServerAndPlugin() {
+        this.bukkit.close();
+        MockBukkit.unmock();
+    }
+
+    @BeforeEach
+    public void reset() {
+        this.matches.clear();
+        this.rejections.clear();
+        this.resolvedSelectors.clear();
+        this.dispatched.clear();
+        this.messages.clear();
     }
 
     @AfterEach
-    public void tearDown() {
-        if (this.bukkit != null) {
-            this.bukkit.close();
+    public void disconnectPlayers() {
+        for (final PlayerMock player : this.created) {
+            this.ess.getUser(player).setVanished(false);
+            player.disconnect();
         }
-        if (this.server != null) {
-            MockBukkit.unmock();
-        }
+        this.created.clear();
     }
 
     @Test
@@ -319,8 +343,7 @@ public class NativeSelectorsTest {
     @Test
     public void aSelectorBukkitRejectsIsReportedAndRunsNothing() {
         final String selector = "@a[nonsense]";
-        this.bukkit.when(() -> Bukkit.selectEntities(Mockito.<CommandSender>any(), Mockito.eq(selector)))
-                .thenThrow(new IllegalArgumentException("Unknown selector argument"));
+        this.rejections.put(selector, new IllegalArgumentException("Unknown selector argument"));
 
         assertTrue(this.consoleRuns("sudo " + selector + " c:hello"));
 
@@ -502,6 +525,7 @@ public class NativeSelectorsTest {
 
     private PlayerMock player(final String name, final String... permissions) {
         final PlayerMock player = this.server.addPlayer(name);
+        this.created.add(player);
         for (final String permission : permissions) {
             player.addAttachment(this.ess, permission, true);
         }
