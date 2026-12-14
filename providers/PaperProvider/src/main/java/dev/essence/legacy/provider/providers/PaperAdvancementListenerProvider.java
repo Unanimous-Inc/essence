@@ -17,15 +17,26 @@ public class PaperAdvancementListenerProvider implements Listener {
     private final ComponentSerializer<Component, TextComponent, String> serializer;
 
     public PaperAdvancementListenerProvider() {
-        ComponentSerializer<Component, TextComponent, String> yeOldSerializer;
+        this.serializer = plainTextSerializer();
+    }
+
+    private static ComponentSerializer<Component, TextComponent, String> plainTextSerializer() {
         try {
-            // This method is only available in Paper 1.18.1+ and replaces the old deprecated method below.
-            yeOldSerializer = PaperComponents.plainTextSerializer();
-        } catch (NoSuchMethodError e) {
-            //noinspection deprecation
-            yeOldSerializer = PaperComponents.plainSerializer();
+            return PaperComponents.plainTextSerializer();
+        } catch (final NoSuchMethodError e) {
+            // Paper 1.16.5-1.18.0, both on our supported-server list, only ship the deprecated
+            // plainSerializer() name, which the modern compile API no longer declares.
+            return reflectivePlainSerializer(e);
         }
-        this.serializer = yeOldSerializer;
+    }
+
+    private static ComponentSerializer<Component, TextComponent, String> reflectivePlainSerializer(final NoSuchMethodError original) {
+        try {
+            return (ComponentSerializer<Component, TextComponent, String>) PaperComponents.class.getMethod("plainSerializer").invoke(null);
+        } catch (final ReflectiveOperationException e) {
+            // Re-throw the original failure so the caller's unsupported-version warning still fires.
+            throw original;
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
