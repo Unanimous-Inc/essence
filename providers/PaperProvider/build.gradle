@@ -11,7 +11,7 @@ dependencies {
     implementation(project(':providers:BaseProviders')) {
         exclude(module: 'spigot-api')
     }
-    compileOnly 'io.papermc.paper:paper-api:26.4-rc-2.build.49-alpha'
+    compileOnly "io.papermc.paper:paper-api:${essence.paperVersion}"
 }
 
 essence {
