@@ -5,7 +5,6 @@ import dev.essence.core.textreader.IText;
 import dev.essence.core.textreader.KeywordReplacer;
 import dev.essence.core.textreader.TextInput;
 import dev.essence.core.textreader.TextPager;
-import dev.essence.core.utils.NumberUtil;
 import org.bukkit.Server;
 
 public class Commandcustomtext extends EssenceCommand {
@@ -25,7 +24,7 @@ public class Commandcustomtext extends EssenceCommand {
         String chapter = commandLabel;
         final String page;
 
-        if (commandLabel.equalsIgnoreCase("customtext") && args.length > 0 && !NumberUtil.isInt(commandLabel)) {
+        if (commandLabel.equalsIgnoreCase("customtext") && args.length > 0) {
             chapter = args[0];
             page = args.length > 1 ? args[1] : null;
         } else {
