@@ -9,7 +9,6 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
 import java.text.ParseException;
-import java.text.ParsePosition;
 import java.util.Locale;
 
 import static dev.essence.core.I18n.tlLiteral;
@@ -149,29 +148,6 @@ public final class NumberUtil {
     }
 
     public static BigDecimal parseStringToBDecimal(final String sArg, final Locale locale) throws ParseException, InvalidModifierException {
-        return parseStringToBDecimal(sArg, locale, false);
-    }
-
-    /**
-     * Read an amount that has to be the whole argument rather than the prefix of one.
-     * <p>
-     * {@link #parseStringToBDecimal(String, Locale)} uses {@link NumberFormat#parse(String)}, which
-     * stops at the first character it cannot read and returns what it has: {@code 1.2.3} comes back as
-     * {@code 1.2} and the rest of the argument is dropped. A typo must be refused, not re-read as a
-     * smaller amount, so this runs the same parse and requires it to reach the end of the argument.
-     * The lenient form is untouched, so any caller that wants the old reading keeps it.
-     *
-     * @param sArg   The raw amount argument.
-     * @param locale The locale whose separators the argument is written in.
-     * @return The amount, with any {@code k}/{@code m}/{@code b}/{@code t} suffix applied.
-     * @throws ParseException           If the argument is not a number, or not the whole argument.
-     * @throws InvalidModifierException If it ends in a suffix other than those four.
-     */
-    public static BigDecimal parseStringToBDecimalStrict(final String sArg, final Locale locale) throws ParseException, InvalidModifierException {
-        return parseStringToBDecimal(sArg, locale, true);
-    }
-
-    private static BigDecimal parseStringToBDecimal(final String sArg, final Locale locale, final boolean wholeArgument) throws ParseException, InvalidModifierException {
         if (sArg.isEmpty()) {
             throw new IllegalArgumentException();
         }
@@ -204,14 +180,7 @@ public final class NumberUtil {
         }
 
         final NumberFormat format = NumberFormat.getInstance(locale);
-        final ParsePosition position = new ParsePosition(0);
-        final Number parsed = format.parse(sanitizedString, position);
-        if (parsed == null) {
-            throw new ParseException("No number in: " + sArg, Math.max(position.getErrorIndex(), 0));
-        }
-        if (wholeArgument && position.getIndex() != sanitizedString.length()) {
-            throw new ParseException("Trailing characters after the amount: " + sArg, position.getIndex());
-        }
+        final Number parsed = format.parse(sanitizedString);
         BigDecimal amount = new BigDecimal(parsed.toString());
 
         if (multiplier != null) {
@@ -222,10 +191,6 @@ public final class NumberUtil {
 
     public static BigDecimal parseStringToBDecimal(final String sArg) throws ParseException, InvalidModifierException {
         return parseStringToBDecimal(sArg, PRETTY_LOCALE);
-    }
-
-    public static BigDecimal parseStringToBDecimalStrict(final String sArg) throws ParseException, InvalidModifierException {
-        return parseStringToBDecimal(sArg, PRETTY_LOCALE, true);
     }
 
     /**
