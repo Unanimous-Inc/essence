@@ -67,6 +67,9 @@ the foojay resolver); the produced jars target Java 8.
 ./gradlew :runServer     # development test server (use the leading colon)
 ```
 
+New to Essence? [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) walks a server from
+nothing to a working install and then lists what a new administrator usually gets wrong.
+
 ## Downloading
 
 You do not have to build Essence to run it. Every release on the
