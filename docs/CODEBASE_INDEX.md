@@ -91,7 +91,9 @@ Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
 - `plugin.yml` — `main: dev.essence.core.Essence`, `api-version: "1.13"`,
   `softdepend: [Vault, LuckPerms, PlaceholderAPI]`, **161 commands**, **514 permissions**.
 - `config.yml` (57 KB), `gui.yml` (titles, per-menu materials with fallback, messages),
-  `kits.yml`, `worth.yml`, `tpr.yml`, `custom_items.yml`.
+  `kits.yml`, `worth.yml`, `tpr.yml`, `custom_items.yml`. The shipped `worth.yml` still uses
+  pre-flattening names, so much of it never matches on 1.13+; lookup rules and that trap are
+  documented in [`WORTH.md`](WORTH.md) (default-file fix tracked separately).
 - `messages.properties` (1653 lines) + 60 locale bundles; Crowdin source is this file.
 - Bundled data: `items.csv` (8979 lines), `items.json` (53.5k lines), `motd.txt`,
   `rules.txt`, `info.txt`, `book.txt`, `custom.txt`, `release`.
