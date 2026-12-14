@@ -126,11 +126,17 @@ public class Worth implements IConf {
         }
 
         int max = 0;
-        for (final ItemStack s : Inventories.getInventory(user.getBase(), false)) {
-            if (s == null || !s.isSimilar(is)) {
-                continue;
+        // '/sell hand' names the stack in the hand, so that stack is the whole budget: the
+        // inventory-wide total is what 'all', 'blocks' and a bare material name sell.
+        if (args.length > 0 && args[0].equalsIgnoreCase("hand")) {
+            max = is.getAmount();
+        } else {
+            for (final ItemStack s : Inventories.getInventory(user.getBase(), false)) {
+                if (s == null || !s.isSimilar(is)) {
+                    continue;
+                }
+                max += s.getAmount();
             }
-            max += s.getAmount();
         }
 
         if (stack) {

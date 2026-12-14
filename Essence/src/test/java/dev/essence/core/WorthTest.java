@@ -1,5 +1,6 @@
 package dev.essence.core;
 
+import dev.essence.core.commands.Commandsell;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
@@ -24,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins the lookup rules of {@link Worth#getPrice} so the precedence between the different ways of
@@ -186,12 +188,21 @@ public class WorthTest {
     @Nested
     class Amount {
 
+        /** A storage slot outside the hotbar, so a bag stack never becomes the held stack. */
+        private static final int BAG_SLOT = 10;
+
         private Essence ess;
 
         @BeforeEach
         public void loadEssence() {
             Essence.TESTING = true;
             ess = MockBukkit.load(Essence.class);
+        }
+
+        /** TESTING fails every permission check, so a test that needs one turns it off and restores it. */
+        @AfterEach
+        public void restorePermissionOverride() {
+            Essence.TESTING = true;
         }
 
         private Worth worth() throws IOException {
@@ -204,6 +215,29 @@ public class WorthTest {
                 player.getInventory().addItem(new ItemStack(Material.DIAMOND, size));
             }
             return ess.getUser(player);
+        }
+
+        /**
+         * A player holding {@code inHand} diamonds, with {@code inBag} more in a storage slot rather
+         * than the hotbar. The bag stack is written by slot so it cannot merge into the held one.
+         */
+        private User sellerHolding(final int inHand, final int inBag) {
+            final PlayerMock player = server.addPlayer("seller");
+            if (inBag > 0) {
+                player.getInventory().setItem(BAG_SLOT, new ItemStack(Material.DIAMOND, inBag));
+            }
+            player.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, inHand));
+            return ess.getUser(player);
+        }
+
+        private int diamondsHeld(final PlayerMock player) {
+            int found = 0;
+            for (final ItemStack stack : player.getInventory().getContents()) {
+                if (stack != null && stack.getType() == Material.DIAMOND) {
+                    found += stack.getAmount();
+                }
+            }
+            return found;
         }
 
         @Test
@@ -240,6 +274,54 @@ public class WorthTest {
             assertThrows(TranslatableException.class,
                     () -> worth.getAmount(ess, user, null, new String[]{"sell"}, false),
                     "a null stack is rejected before any amount is computed");
+        }
+
+        @Test
+        public void handIsCappedAtTheHeldStack() throws Exception {
+            final Worth worth = worth();
+            final User user = sellerHolding(1, 30);
+
+            assertEquals(1, worth.getAmount(ess, user, user.getItemInHand(), new String[]{"hand"}, false),
+                    "'/sell hand' is bounded by the stack in the hand, not by the rest of the inventory");
+        }
+
+        @Test
+        public void handCannotAskForMoreThanTheHeldStack() throws Exception {
+            final Worth worth = worth();
+            final User user = sellerHolding(1, 30);
+
+            assertThrows(TranslatableException.class,
+                    () -> worth.getAmount(ess, user, user.getItemInHand(), new String[]{"hand", "5"}, false),
+                    "'/sell hand 5' with one in the hand cannot reach into the bag for the other four");
+        }
+
+        @Test
+        public void handStillHonoursASmallerAmount() throws Exception {
+            final Worth worth = worth();
+            final User user = sellerHolding(30, 0);
+
+            assertEquals(5, worth.getAmount(ess, user, user.getItemInHand(), new String[]{"hand", "5"}, false),
+                    "a smaller amount is taken from the held stack");
+        }
+
+        @Test
+        public void sellHandTakesOneDiamondAndLeavesTheBagAlone() throws Exception {
+            // The command is gated on essence.sell.hand, and the TESTING override denies every node.
+            Essence.TESTING = false;
+            final PlayerMock player = server.addPlayer("seller");
+            player.setOp(true);
+            player.getInventory().setItem(BAG_SLOT, new ItemStack(Material.DIAMOND, 30));
+            player.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+            final User user = ess.getUser(player);
+
+            final Commandsell sell = new Commandsell();
+            sell.setEssence(ess);
+            sell.run(server, user, "sell", new String[]{"hand"});
+
+            assertEquals(30, diamondsHeld(player), "the thirty diamonds in the bag stay where they are");
+            assertTrue(user.getItemInHand() == null || user.getItemInHand().getType() == Material.AIR,
+                    "the sale empties the hand, so the one held diamond is all that is taken");
+            assertPrice("200.0", user.getMoney(), "the player is paid for the one diamond that was sold");
         }
     }
 }
