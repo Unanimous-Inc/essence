@@ -6,8 +6,13 @@ import dev.essence.core.I18n;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public class TextPager {
+    private static final int LINES_PER_PAGE = 9;
+    private static final int LINES_PER_ONE_PAGE = 20;
+    private static final Pattern PAGE_NUMBER = Pattern.compile("[+-]?[0-9]+");
+
     private final transient IText text;
     private final transient boolean onePage;
 
@@ -24,10 +29,12 @@ public class TextPager {
         final List<String> lines = text.getLines();
         final List<String> chapters = text.getChapters();
         final Map<String, Integer> bookmarks = text.getBookmarks();
+        final int pageSize = onePage ? LINES_PER_ONE_PAGE : LINES_PER_PAGE;
 
         //This code deals with the initial chapter.  We use this to display the initial output or contents.
         //We also use this code to display some extra information if we don't intend to use chapters
-        if (pageStr == null || pageStr.isEmpty() || pageStr.matches("[0-9]+")) {
+        //A signed integer is a page; every other argument is a chapter name, so "-1" is not looked up as a chapter.
+        if (pageStr == null || pageStr.isEmpty() || PAGE_NUMBER.matcher(pageStr).matches()) {
             //If an info file starts with a chapter title, list the chapters
             //If not display the text up until the first chapter.
             if (!lines.isEmpty() && lines.get(0).startsWith("#")) {
@@ -48,17 +55,18 @@ public class TextPager {
                 return;
             } else {
                 int page = 1;
-                if (pageStr != null) {
+                if (pageStr != null && !pageStr.isEmpty()) {
                     try {
                         page = Integer.parseInt(pageStr);
-                    } catch (final NumberFormatException ignored) {
+                    } catch (final NumberFormatException overflow) {
+                        sender.sendTl("infoUnknownChapter");
+                        return;
                     }
                     if (page < 1) {
                         page = 1;
                     }
                 }
 
-                final int start = onePage ? 0 : (page - 1) * 9;
                 int end;
                 for (end = 0; end < lines.size(); end++) {
                     final String line = lines.get(end);
@@ -67,7 +75,7 @@ public class TextPager {
                     }
                 }
 
-                final int pages = end / 9 + (end % 9 > 0 ? 1 : 0);
+                final int pages = pageCount(end, pageSize);
                 if (page > pages) {
                     sender.sendTl("infoUnknownChapter");
                     return;
@@ -84,7 +92,8 @@ public class TextPager {
                     }
                     sender.sendTl("infoPages", page, pages, content);
                 }
-                for (int i = start; i < end && i < start + (onePage ? 20 : 9); i++) {
+                final int start = (page - 1) * pageSize;
+                for (int i = start; i < end && i < start + pageSize; i++) {
                     sender.sendMessage("§r" + lines.get(i));
                 }
                 if (!onePage && page < pages && commandName != null) {
@@ -123,20 +132,28 @@ public class TextPager {
         }
 
         //Display the chapter from the starting position
-        final int start = chapterstart + (onePage ? 0 : chapterpage * 9);
+        final int start = chapterstart + chapterpage * pageSize;
         final int page = chapterpage + 1;
-        final int pages = (chapterend - chapterstart) / 9 + ((chapterend - chapterstart) % 9 > 0 ? 1 : 0);
+        final int pages = pageCount(chapterend - chapterstart, pageSize);
+        if (page > pages) {
+            sender.sendTl("infoUnknownChapter");
+            return;
+        }
         if (!onePage && commandName != null) {
             final StringBuilder content = new StringBuilder();
             content.append(I18n.capitalCase(commandName)).append(": ");
             content.append(pageStr);
             sender.sendTl("infoChapterPages", content, page, pages);
         }
-        for (int i = start; i < chapterend && i < start + (onePage ? 20 : 9); i++) {
+        for (int i = start; i < chapterend && i < start + pageSize; i++) {
             sender.sendMessage("§r" + lines.get(i));
         }
         if (!onePage && page < pages && commandName != null) {
             sender.sendTl("readNextPage", commandName, pageStr + " " + (page + 1));
         }
+    }
+
+    private static int pageCount(final int lineCount, final int pageSize) {
+        return lineCount / pageSize + (lineCount % pageSize > 0 ? 1 : 0);
     }
 }

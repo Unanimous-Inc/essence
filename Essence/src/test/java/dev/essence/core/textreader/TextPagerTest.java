@@ -95,16 +95,17 @@ public class TextPagerTest {
     }
 
     @Test
-    public void negativePageIsReadAsAChapterName() {
+    public void negativePageNumberClampsToFirstPage() {
         final List<String> log = render(text(lines(1, 27)), "-1", null, "help", false);
-        assertEquals(list("tl infoUnknownChapter"), log);
+        assertEquals(render(text(lines(1, 27)), null, null, "help", false), log,
+                "a signed integer is a page number, and page numbers below 1 clamp to page 1");
     }
 
     @Test
-    public void overflowingPageNumberFallsBackToFirstPage() {
+    public void overflowingPageNumberIsUnknown() {
         final List<String> log = render(text(lines(1, 27)), "99999999999999999999", null, "help", false);
-        assertEquals("tl infoPages 1 3 Help", log.get(0));
-        assertEquals(lineMessages(1, 9), messages(log));
+        assertEquals(list("tl infoUnknownChapter"), log,
+                "a page number that does not fit an int is rejected instead of read as page 1");
     }
 
     @Test
@@ -180,10 +181,10 @@ public class TextPagerTest {
     }
 
     @Test
-    public void chapterPageBeyondLastRendersNothing() {
+    public void chapterPageBeyondLastIsUnknown() {
         final List<String> log = render(chaptered(), "chapter_one", "5", "help", false);
-        assertEquals(list("tl infoChapterPages Help: chapter_one 5 2"), log,
-                "an out-of-range chapter page is announced as page 5 of 2 and prints no lines");
+        assertEquals(list("tl infoUnknownChapter"), log,
+                "a chapter page past the end is rejected like a page past the end of a single-chapter document");
     }
 
     @Test
@@ -216,27 +217,34 @@ public class TextPagerTest {
     }
 
     @Test
-    public void onePageModeCapsAtTwentyLinesAndRepeats() {
+    public void onePageModePagesTwentyLinesAtATime() {
         final List<String> first = render(text(lines(1, 25)), null, null, "help", true);
         assertEquals(lineMessages(1, ONE_PAGE_SIZE), messages(first));
         assertTrue(first.stream().noneMatch(entry -> entry.startsWith("tl ")));
 
         final List<String> second = render(text(lines(1, 25)), "2", null, "help", true);
-        assertEquals(first, second, "one-page mode ignores the page number, so page 2 repeats page 1");
+        assertEquals(lineMessages(21, 25), messages(second),
+                "one-page mode pages at twenty lines, so page 2 holds the remainder");
     }
 
     @Test
-    public void onePageModeNeverReachesLinesPastTwenty() {
-        final List<String> log = render(text(lines(1, 30)), "4", null, "help", true);
-        assertEquals(lineMessages(1, ONE_PAGE_SIZE), messages(log));
-        assertTrue(log.stream().noneMatch(entry -> entry.equals("msg §rline-25")));
+    public void onePageModeReachesLinesPastTwenty() {
+        final List<String> second = render(text(lines(1, 30)), "2", null, "help", true);
+        assertEquals(lineMessages(21, 30), messages(second));
+
+        final List<String> third = render(text(lines(1, 30)), "3", null, "help", true);
+        assertEquals(list("tl infoUnknownChapter"), third, "thirty lines fill two twenty-line pages");
     }
 
     @Test
-    public void onePageChapterModeIgnoresTheChapterPageNumber() {
-        final List<String> log = render(chaptered(), "chapter_one", "2", "help", true);
-        assertEquals(chapterMessages(1, 15), messages(log));
-        assertTrue(log.stream().noneMatch(entry -> entry.startsWith("tl ")));
+    public void onePageChapterModePagesTwentyLinesAtATime() {
+        final List<String> first = render(longChaptered(25), "long", null, "help", true);
+        assertEquals(chapterMessages(1, ONE_PAGE_SIZE), messages(first));
+        assertTrue(first.stream().noneMatch(entry -> entry.startsWith("tl ")));
+
+        final List<String> second = render(longChaptered(25), "long", "2", "help", true);
+        assertEquals(chapterMessages(21, 25), messages(second),
+                "one-page mode pages chapters at twenty lines instead of repeating page 1");
     }
 
     private static List<String> render(final IText text, final String page, final String chapterPage,
@@ -335,6 +343,15 @@ public class TextPagerTest {
         bookmarks.put("chapter_one", 0);
         bookmarks.put("chapter_two", 16);
         return text(lines, list("ChapterOne", "ChapterTwo"), bookmarks);
+    }
+
+    private static IText longChaptered(final int bodyLines) {
+        final List<String> lines = new ArrayList<>();
+        lines.add("#Long");
+        for (int i = 1; i <= bodyLines; i++) {
+            lines.add("one-" + i);
+        }
+        return text(lines, list("Long"), Collections.singletonMap("long", 0));
     }
 
     private static List<String> chapterBody() {
