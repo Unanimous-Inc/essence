@@ -69,11 +69,27 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
 - There are **no** tests for the 2 addon modules or the 5 provider modules, and all but
   a handful of the 160 commands are untested. Legacy servers (1.8.8 / 1.12.2) are
   untested — validate there by hand when touching providers or version gates.
-- `User.isAuthorized` returns false whenever `Essence.TESTING` is set, so permission
-  gates (for example `essence.trade.exempt`, `essence.bounty.exempt`) cannot be
-  exercised from a test.
+- `User.isAuthorized` returns false whenever `Essence.TESTING` is set, whatever
+  attachments the mock player holds, so permission gates (`essence.trade.exempt`,
+  `essence.bounty.exempt`, the command gate itself) cannot be exercised as permitted
+  while it is set. Drive a permission-gated command from the console
+  (`new CommandSource(ess, server.getConsoleSender())`) or through the command's `run`
+  overload; `server.dispatchCommand` as a player can only ever prove the denial. For an
+  allowed path, clear `Essence.TESTING` around the case and restore it afterwards.
+- `op()` is not a shortcut to "permitted": an operator mock player holds every
+  `default: op` node, including `essence.sell.multiplier.<multiplier>`, so a test that
+  ops a player and asserts a number can pass with the wrong number. Grant the exact node
+  the case needs with `player.addAttachment(ess, node, true)` instead.
+- `sendTl` formats a boxed number with thousands separators, so passing an `int` into a
+  translated message renders `107,374,182`. Do not assert prose that contains a number,
+  and pass text when the number must read as typed.
+- An entity added while the server holds no world gets a null-world `Location`, so a
+  command touching `user.getWorld()` needs `server.addSimpleWorld(...)` in `@BeforeAll`.
 - `StorageTest` asserts a real disk round-trip for homes and balance, but only for one
   user file; it is not proof that every userdata field persists.
+- A test that has never been seen to fail is a claim, not evidence: push the test alone,
+  or revert the production change over a green head, and record the failing run before
+  the fix.
 - All tests must pass before opening a PR.
 
 ## PR & commit conventions
