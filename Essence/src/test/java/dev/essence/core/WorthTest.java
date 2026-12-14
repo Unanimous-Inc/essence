@@ -29,9 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * Pins the lookup rules of {@link Worth#getPrice} so the precedence between the different ways of
  * naming a price in {@code worth.yml} cannot change silently.
  * <p>
- * The config path is built from the material name alone: {@code toString().toLowerCase(Locale.ENGLISH)}
- * with every {@code _} removed, so {@link Material#DIAMOND_PICKAXE} is looked up as {@code diamondpickaxe}
- * and a key spelled {@code diamond_pickaxe} or {@code DIAMOND_PICKAXE} never matches.
+ * A config key is the material name lowercased with every {@code _} removed, and keys are read in
+ * that same form, so {@code diamond_pickaxe}, {@code diamondpickaxe} and {@code DIAMOND_PICKAXE} all
+ * address {@link Material#DIAMOND_PICKAXE}.
  * <p>
  * On a flattened (1.13+) server {@code VersionUtil.PRE_FLATTENING} is false, so the durability/data-value
  * lookup at the top of the method is skipped and the remaining lookups run in this order:
@@ -83,7 +83,7 @@ public class WorthTest {
     }
 
     @Test
-    public void keyMustBeTheLowercaseNameWithoutUnderscores() throws IOException {
+    public void anySpellingOfTheMaterialNameResolves() throws IOException {
         final Worth worth = load(
                 "worth:",
                 "  diamondpickaxe: 650.0",
@@ -91,9 +91,9 @@ public class WorthTest {
                 "  diamond_sword: 6.0");
 
         assertPrice("650.0", worth.getPrice(null, new ItemStack(Material.DIAMOND_PICKAXE)),
-                "the stripped, lowercased material name is what the lookup builds");
-        assertNull(worth.getPrice(null, new ItemStack(Material.DIAMOND_SWORD)),
-                "neither an upper-case key nor one that keeps the underscore matches the derived key");
+                "the stripped, lowercased material name resolves");
+        assertPrice("5.0", worth.getPrice(null, new ItemStack(Material.DIAMOND_SWORD)),
+                "an upper-case key resolves as well, and the first spelling of an item is the one that prices it");
     }
 
     @Test
@@ -161,7 +161,7 @@ public class WorthTest {
     }
 
     @Test
-    public void shippedDefaultConfigOnlyResolvesNamesThatSurvivedFlattening() throws IOException {
+    public void shippedDefaultConfigPricesItemsUnderTheirFlattenedNames() throws IOException {
         try (final InputStream resource = WorthTest.class.getResourceAsStream("/worth.yml")) {
             assertNotNull(resource, "the shipped worth.yml is missing from the test classpath");
             Files.copy(resource, dataFolder.resolve("worth.yml"));
@@ -169,13 +169,13 @@ public class WorthTest {
         final Worth worth = new Worth(dataFolder.toFile());
 
         assertPrice("650.0", worth.getPrice(null, new ItemStack(Material.DIAMOND_PICKAXE)),
-                "flattened names in the shipped file still resolve");
+                "flattened names in the shipped file resolve");
         assertPrice("30.0", worth.getPrice(null, new ItemStack(Material.BREAD)),
-                "flattened names in the shipped file still resolve");
-        assertNull(worth.getPrice(null, new ItemStack(Material.OAK_LOG)),
-                "the shipped 'log' entry is a pre-flattening name and does not match oaklog");
-        assertNull(worth.getPrice(null, new ItemStack(Material.OAK_SAPLING)),
-                "the shipped 'sapling' section is a pre-flattening name and does not match oaksapling");
+                "flattened names in the shipped file resolve");
+        assertPrice("2.0", worth.getPrice(null, new ItemStack(Material.OAK_LOG)),
+                "the shipped file prices logs under their own flattened keys");
+        assertPrice("2.0", worth.getPrice(null, new ItemStack(Material.OAK_SAPLING)),
+                "the shipped file prices saplings, with the oak sapling the cheaper one");
     }
 
     /**

@@ -1,5 +1,7 @@
 package dev.essence.core;
 
+import dev.essence.core.config.ConfigurateUtil;
+import dev.essence.core.config.EssenceConfiguration;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
@@ -8,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -17,7 +20,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -187,6 +194,28 @@ public class WorthKeysTest {
         assertPrice("9.0", price(scalar, Material.DIAMOND), "a scalar entry prices the item");
         assertPrice("9.0", scalar.getPrice(null, new ItemStack(Material.DIAMOND, 64)),
                 "the price of one item never scales with a stack");
+    }
+
+    @Test
+    public void shippedDefaultConfigIsValidYamlWithOneKeyPerItem() throws IOException {
+        final Path worthFile = dataFolder.resolve("worth.yml");
+        try (final InputStream resource = WorthKeysTest.class.getResourceAsStream("/worth.yml")) {
+            assertNotNull(resource, "the shipped worth.yml is missing from the test classpath");
+            Files.copy(resource, worthFile);
+        }
+
+        // Parsed by the same loader the plugin uses, so a duplicate key or a syntax error fails here
+        // rather than being missed by eye: a repeated YAML key collapses and the count comes up short.
+        final EssenceConfiguration config = new EssenceConfiguration(worthFile.toFile(), "/worth.yml");
+        config.load();
+        final Map<String, CommentedConfigurationNode> entries = ConfigurateUtil.getMap(config.getSection("worth"));
+        assertEquals(190, entries.size(), "the shipped file holds one entry per priced item");
+
+        final Set<String> normalised = new HashSet<>();
+        for (final String key : entries.keySet()) {
+            assertTrue(normalised.add(key.trim().toLowerCase(Locale.ENGLISH).replace("_", "")),
+                    "no two keys address the same item, but this one repeats an earlier spelling: " + key);
+        }
     }
 
     @Test
