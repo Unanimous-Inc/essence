@@ -740,10 +740,30 @@ permissions:
     description: Allows access to the /book command
   essence.book.author:
     description: Allows access to edit book authors with the /book command
+  essence.book.author.color:
+    description: Allows the bearer to use colour codes in the book author
+  essence.book.author.format:
+    description: Allows the bearer to use formatting codes in the book author
+  essence.book.author.magic:
+    description: Allows the bearer to use magic codes in the book author
+  essence.book.author.rgb:
+    description: Allows the bearer to use RGB codes in the book author
+  essence.book.author.url:
+    description: Allows the bearer to include URLs in the book author
   essence.book.others:
     description: Allows access to edit other players books with the /book command
   essence.book.title:
     description: Allows access to edit book titles with the /book command
+  essence.book.title.color:
+    description: Allows the bearer to use colour codes in the book title
+  essence.book.title.format:
+    description: Allows the bearer to use formatting codes in the book title
+  essence.book.title.magic:
+    description: Allows the bearer to use magic codes in the book title
+  essence.book.title.rgb:
+    description: Allows the bearer to use RGB codes in the book title
+  essence.book.title.url:
+    description: Allows the bearer to include URLs in the book title
   essence.bossbar:
     description: Allows access to the /bossbar command
   essence.bottom:
@@ -809,6 +829,8 @@ permissions:
     description: Allows access to clear the inventory of all players with the /clearinventory command
   essence.clearinventory.others:
     description: Allows access to clear the inventory of other players with the /clearinventory command
+  essence.clearinventory.multiple:
+    description: Allows access to clear the inventory of multiple players with the /clearinventory command
   essence.clearinventoryconfirmtoggle:
     description: Allows access to the /clearinventoryconfirmtoggle command
   essence.commandcooldowns.bypass:
@@ -853,6 +875,10 @@ permissions:
     description: Allows access to the /enderchest command for other players
   essence.essence:
     description: Allows access to the /essence command
+  essence.itemtest:
+    description: Allows access to the /essence itemtest command
+  essence.usermap:
+    description: Allows access to the /essence usermap command
   essence.updatecheck:
     description: The bearer will be notified of updates to Essence
   essence.exp:
@@ -875,6 +901,8 @@ permissions:
     description: Allows access to the /feed command
   essence.feed.others:
     description: Allows access to the /feed command for other players
+  essence.feed.cooldown.bypass:
+    description: Bypasses the /feed cooldown
   essence.fireball:
     description: Allows access to the /fireball command. Additional permissions are required for each type of fireball.
   essence.fireball.fireball:
@@ -899,6 +927,8 @@ permissions:
     description: Allows access to use the egg in the /fireball command
   essence.fireball.snowball:
     description: Allows access to use the snowball in the /fireball command
+  essence.fireball.ride:
+    description: Allows the bearer to ride the projectile launched by the /fireball command
   essence.firework:
     description: Allows access to the /firework command
   essence.firework.fire:
@@ -960,6 +990,8 @@ permissions:
     description: Allows access to the /heal command
   essence.heal.others:
     description: Allows access to the /heal command for other players
+  essence.heal.cooldown.bypass:
+    description: Bypasses the /heal cooldown
   essence.help:
     description: Allows access to the /help command
   essence.help.<plugin-name>:
@@ -1006,6 +1038,10 @@ permissions:
     description: Allows access to the /item command
   essence.itemspawn.exempt:
     description: Allows the bearer to spawn items in the item blacklist
+  essence.itemspawn.item-all:
+    description: Allows spawning of every item when permission based item spawning is enabled
+  essence.itemspawn.item-<item-name>:
+    description: Allows spawning of a specific item when permission based item spawning is enabled
   essence.itemspawn.meta-chapter-<chapter>:
     description: Allows the bearer to spawn specific books only, from book.txt. with the /give command.
   essence.itemspawn.meta-author:
@@ -1022,6 +1058,18 @@ permissions:
     description: Allows the bearer to spawn items with title metadata
   essence.itemlore:
     description: Allows access to the /itemlore command
+  essence.itemlore.bypass:
+    description: Bypasses the configured item lore line limit
+  essence.itemlore.color:
+    description: Allows the bearer to use colour codes in item lore
+  essence.itemlore.format:
+    description: Allows the bearer to use formatting codes in item lore
+  essence.itemlore.magic:
+    description: Allows the bearer to use magic codes in item lore
+  essence.itemlore.rgb:
+    description: Allows the bearer to use RGB codes in item lore
+  essence.itemlore.url:
+    description: Allows the bearer to include URLs in item lore
   essence.itemdb:
     description: Allows access to the /itemdb command
   essence.itemname:
@@ -1034,6 +1082,8 @@ permissions:
     description: Allows access to the /itemname command with color text
   essence.itemname.rgb:
     description: Allows access to the /itemname command with RGB text
+  essence.itemname.url:
+    description: Allows access to the /itemname command with URLs
   essence.itemname.prevent-type.<item-name>:
     description: Prevents the player from using the /itemname command with the specified item
   essence.jail.exempt:
@@ -1109,10 +1159,22 @@ permissions:
     description: Allows access to send mail to all players with the /mail command
   essence.mail.sendtemp:
     description: Allows access to send temporary mail with the /mail command
+  essence.mail.sendtempall:
+    description: Allows access to send temporary mail to all players with the /mail command
   essence.mail.clear.others:
     description: Allows access to clear other players mail with the /mail command
   essence.mail.clearall:
     description: Allows access to clear all mail with the /mail command
+  essence.mail.color:
+    description: Allows access to the /mail command with color text
+  essence.mail.format:
+    description: Allows access to the /mail command with formatting text
+  essence.mail.magic:
+    description: Allows access to the /mail command with magic text
+  essence.mail.rgb:
+    description: Allows access to the /mail command with RGB text
+  essence.mail.url:
+    description: Allows access to send URLs with the /mail command
   essence.me:
     description: Allows access to the /me command
   essence.more:
@@ -1169,12 +1231,16 @@ permissions:
     description: Allows access to the /nick command with magic text
   essence.nick.rgb:
     description: Allows access to the /nick command with RGB text
+  essence.nick.url:
+    description: Allows access to the /nick command with URLs
   essence.nick.others:
     description: Allows access to the /nick command for other players
   essence.nick.blacklist.bypass:
     description: Allows the bearer to bypass the nickname blacklist
   essence.nick.changecolors:
     description: Allows the bearer to change **only** the color of their nickname
+  essence.nick.changecolors.bypass:
+    description: Allows the bearer to change more than only the colour of their nickname
   essence.nick.allowunsafe:
     default: false
     description: If a player has this, they can set their username to any value. Use with caution, as this has the potential to break userdata files.
@@ -1199,12 +1265,16 @@ permissions:
     description: Allows access to the /payconfirmtoggle command
   essence.paytoggle:
     description: Allows access to the /paytoggle command
+  essence.paytoggle.others:
+    description: Allows toggling payment for other players with the /paytoggle command
   essence.ping:
     description: Allows access to the /ping command
   essence.potion:
     description: Allows access to the /potion command
   essence.potion.<potion-type>:
     description: Allows access to the /potion command for a specific potion type
+  essence.potions.<potion-name>:
+    description: Allows access to the /potion command for a specific potion effect
   essence.potion.apply:
     description: Allows access to the /potion apply command
   essence.powertool:
@@ -1227,6 +1297,8 @@ permissions:
     description: Allows access to the /pweather command for other players
   essence.rtoggle:
     description: Allows access to the /rtoggle command
+  essence.rtoggle.others:
+    description: Allows toggling the reply recipient for other players with the /rtoggle command
   essence.realname:
     description: Allows access to the /realname command
   essence.recipe:
@@ -1279,6 +1351,8 @@ permissions:
     description: Allows access to bulk sell items with the /sell command
   essence.sell.hand:
     description: Allows access to sell the item in hand with the /sell command
+  essence.sell.multiplier.<multiplier>:
+    description: Applies the named sell multiplier when the bearer sells items
   essence.sethome:
     description: Allows access to the /sethome command
   essence.renamehome:
@@ -1335,6 +1409,8 @@ permissions:
     description: Allows access to creating other players skulls with the /skull command
   essence.skull.spawn:
     description: Allows access to spawn a skull with the /skull command
+  essence.skull.spawn.others:
+    description: Allows spawning another player's skull with the /skull command
   essence.sleepingignored:
     description: Allows the bearer to not be required to sleep to skip the night
   essence.socialspy:
@@ -1458,6 +1534,8 @@ permissions:
     description: Allows access to the /tptoggle command for other players
   essence.tpr:
     description: Allows access to the /tpr command
+  essence.tpr.others:
+    description: Allows access to the /tpr command for other players
   essence.settpr:
     description: Allows access to the /settpr command
   essence.trade:
@@ -1505,6 +1583,10 @@ permissions:
     description: Allows access to the /warp list command
   essence.warp.others:
     description: Allows access to the /warp command for other players
+  essence.warps.<warp-name>:
+    description: Allows the bearer to use the warp with the given name
+  essence.warp.otherplayers:
+    description: Allows sending other players to a warp with the /warp command
   essence.warpinfo:
     description: Allows access to the /warpinfo command
   essence.warn:
@@ -1582,12 +1664,16 @@ permissions:
     description: Allows the bearer to break weather signs
   essence.signs.color:
     description: Allows the bearer to create and use color signs
+  essence.signs.disposal.name:
+    description: Allows the bearer to give disposal signs a custom title
   essence.signs.format:
     description: Allows the bearer to create and use format signs
   essence.signs.magic:
     description: Allows the bearer to create and use magic signs
   essence.signs.rgb:
     description: Allows the bearer to create and use RGB signs
+  essence.signs.url:
+    description: Allows the bearer to include URLs on signs
   essence.signs.use.balance:
     description: Allows the bearer to use balance signs
   essence.signs.use.buy:
@@ -1672,6 +1758,8 @@ permissions:
     description: Allows the bearer to use magic codes on signs
   essence.editsign.rgb:
     description: Allows the bearer to use RGB codes on signs
+  essence.editsign.url:
+    description: Allows the bearer to include URLs on edited signs
   essence.editsign.waxed.exempt:
     description: Allows the bearer to edit waxed signs
   essence.keepinv:
@@ -1682,6 +1770,8 @@ permissions:
   essence.playtime.others:
     description: Allows access to the /playtime command for other players
   # These permissions can't be assigned from player-commands for compatibility reasons
+  essence.teleport.cooldown.bypass:
+    description: Bypasses the teleport cooldown
   essence.teleport.cooldown.bypass.tpa:
     default: true
     description: If the player does not have this permission, /tpa will have cooldown even with the parent bypass perm
@@ -1709,6 +1799,8 @@ permissions:
     description: Allows the bearer to place the specified material
   essence.build.break.<material>:
     description: Allows the bearer to break the specified material
+  essence.build.break.END_CRYSTAL:
+    description: Allows the bearer to break end crystals when the broken block type is unknown
   essence.build.interact.<material>:
     description: Allows the bearer to interact with the specified material
   essence.build.craft.<material>:
