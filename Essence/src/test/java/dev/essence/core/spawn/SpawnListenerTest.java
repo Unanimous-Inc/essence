@@ -135,7 +135,9 @@ public class SpawnListenerTest {
             }
         }
         assertEquals(1, failures.size(), "the failure reaches the console once");
-        assertEquals(LOOKUP_FAILURE, failures.get(0).getThrown().getMessage());
+        final Throwable logged = failures.get(0).getThrown();
+        assertNotNull(logged.getCause(), "the logged throwable keeps the lookup failure as its cause");
+        assertEquals(LOOKUP_FAILURE, logged.getCause().getMessage());
 
         final String message = this.player.nextMessage();
         assertNotNull(message, "the player must be told the random spawn did not work");
