@@ -8,6 +8,7 @@ import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.FormatUtil;
+import dev.essence.core.utils.MaterialUtil;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
@@ -281,6 +282,24 @@ public abstract class EssenceCommand implements IEssenceCommand {
             items.addAll(getItems());
         }
         return items;
+    }
+
+    /**
+     * Tab-completes the amount argument of an item command from the item typed before it.
+     *
+     * <p>The item is resolved the way the command resolves it, through the item database, which throws
+     * for anything it does not recognise. Every failure keeps the vanilla default rather than escaping:
+     * a completer that throws spams the player's console, and a loose suggestion is cheaper than a stack
+     * trace. Items that do not stack only ever suggest 1.</p>
+     */
+    protected List<String> getAmountCompletions(final String itemArg) {
+        int maxStackSize = MaterialUtil.DEFAULT_MAX_STACK_SIZE;
+        try {
+            maxStackSize = MaterialUtil.getMaxStackSize(this.ess.getItemDb().get(itemArg));
+        } catch (final Throwable ignored) {
+            // Unresolvable item, e.g. "hand" or a half-typed name: keep the default.
+        }
+        return maxStackSize > 1 ? Lists.newArrayList("1", String.valueOf(maxStackSize)) : Lists.newArrayList("1");
     }
 
     /**

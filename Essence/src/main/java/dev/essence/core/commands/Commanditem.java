@@ -71,7 +71,7 @@ public class Commanditem extends EssenceCommand {
         if (args.length == 1) {
             return getItems();
         } else if (args.length == 2) {
-            return Lists.newArrayList("1", "64"); // TODO: get actual max size
+            return getAmountCompletions(args[0]);
         } else if (args.length == 3) {
             return Lists.newArrayList("0");
         } else {
