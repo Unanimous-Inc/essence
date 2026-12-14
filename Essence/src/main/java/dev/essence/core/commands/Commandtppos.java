@@ -30,17 +30,24 @@ public class Commandtppos extends EssenceCommand {
         final double z = args[2].startsWith("~") ? user.getLocation().getZ() + (args[2].length() > 1 ? Double.parseDouble(args[2].substring(1)) : 0) : Double.parseDouble(args[2]);
         final Location loc = new Location(user.getWorld(), x, y, z, user.getLocation().getYaw(), user.getLocation().getPitch());
         if (args.length == 4) {
-            loc.setWorld(this.getWorld(user, args[3]));
+            final World w = ess.getWorld(args[3]);
+            if (user.getWorld() != w && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + w.getName())) {
+                throw new TranslatableException("noPerm", "essence.worlds." + w.getName());
+            }
+            loc.setWorld(w);
         }
         if (args.length > 4) {
             loc.setYaw((FloatUtil.parseFloat(args[3]) + 360) % 360);
             loc.setPitch(FloatUtil.parseFloat(args[4]));
         }
         if (args.length > 5) {
-            loc.setWorld(this.getWorld(user, args[5]));
+            final World w = ess.getWorld(args[5]);
+            if (user.getWorld() != w && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + w.getName())) {
+                throw new TranslatableException("noPerm", "essence.worlds." + w.getName());
+            }
+            loc.setWorld(w);
         }
-        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(z)
-                || x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
+        if (x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
             throw new NotEnoughArgumentsException(user.playerTl("teleportInvalidLocation"));
         }
         final Trade charge = new Trade(this.getName(), ess);
@@ -63,44 +70,21 @@ public class Commandtppos extends EssenceCommand {
         final double z = args[3].startsWith("~") ? user.getLocation().getZ() + (args[3].length() > 1 ? Double.parseDouble(args[3].substring(1)) : 0) : Double.parseDouble(args[3]);
         final Location loc = new Location(user.getWorld(), x, y, z, user.getLocation().getYaw(), user.getLocation().getPitch());
         if (args.length == 5) {
-            loc.setWorld(this.getWorld(args[4]));
+            loc.setWorld(ess.getWorld(args[4]));
         }
         if (args.length > 5) {
             loc.setYaw((FloatUtil.parseFloat(args[4]) + 360) % 360);
             loc.setPitch(FloatUtil.parseFloat(args[5]));
         }
         if (args.length > 6) {
-            loc.setWorld(this.getWorld(args[6]));
+            loc.setWorld(ess.getWorld(args[6]));
         }
-        if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(z)
-                || x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
+        if (x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
             throw new NotEnoughArgumentsException(sender.tl("teleportInvalidLocation"));
         }
         sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
         user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
         user.getAsyncTeleport().teleport(loc, null, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
-    }
-
-    /**
-     * Resolves a world argument for a player sender. A name that is not a loaded world, and a numeric argument past
-     * the loaded world count, both resolve to null; the player is told so instead of failing on the name of a world
-     * that does not exist.
-     */
-    private World getWorld(final User user, final String name) throws TranslatableException {
-        final World world = this.getWorld(name);
-        if (user.getWorld() != world && this.ess.getSettings().isWorldTeleportPermissions()
-                && !user.isAuthorized("essence.worlds." + world.getName())) {
-            throw new TranslatableException("noPerm", "essence.worlds." + world.getName());
-        }
-        return world;
-    }
-
-    private World getWorld(final String name) throws TranslatableException {
-        final World world = this.ess.getWorld(name);
-        if (world == null) {
-            throw new TranslatableException("invalidWorld");
-        }
-        return world;
     }
 
     @Override
