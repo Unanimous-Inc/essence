@@ -1346,12 +1346,25 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     @Override
     public World getWorld(final String name) {
         if (name.matches("[0-9]+")) {
-            final int worldId = Integer.parseInt(name);
-            if (worldId < getServer().getWorlds().size()) {
+            final int worldId = worldIndex(name);
+            if (worldId >= 0 && worldId < getServer().getWorlds().size()) {
                 return getServer().getWorlds().get(worldId);
             }
         }
         return getServer().getWorld(name);
+    }
+
+    /**
+     * Reads the world index an all-digit argument asks for, or {@code -1} when the argument is a number no world index
+     * can be. A digit string past {@link Integer#MAX_VALUE} is a bad world argument like any other and must resolve to
+     * no world rather than throw out of the lookup.
+     */
+    private static int worldIndex(final String digits) {
+        try {
+            return Integer.parseInt(digits);
+        } catch (final NumberFormatException tooLarge) {
+            return -1;
+        }
     }
 
     @Override
