@@ -26,6 +26,11 @@ import java.util.Map;
 import java.util.Set;
 
 public class Worth implements IConf {
+    /**
+     * The amount argument that asks for everything: the {@code -1} {@code itemNotEnough3} tells every
+     * player to type, which is also what an absent argument means.
+     */
+    public static final int ALL = -1;
     private static final BigDecimal UNSET = BigDecimal.ONE.negate();
     private static final int WARNING_EXAMPLES = 5;
 
@@ -102,11 +107,52 @@ public class Worth implements IConf {
      * @throws NumberFormatException If the argument is not a whole number.
      */
     public static int parseAmount(final String arg) {
-        final String digits = arg.endsWith("s") ? arg.substring(0, arg.length() - 1) : arg;
+        final String digits = digitsOf(arg);
         if (!digits.matches("[0-9]+")) {
             throw new NumberFormatException("Not a whole number: " + arg);
         }
         return Integer.parseInt(digits);
+    }
+
+    /**
+     * Read the optional amount argument that {@code /sell} and {@code /worth} share.
+     * <p>
+     * An absent argument means everything, and so does {@code -1}, because {@code itemNotEnough3}
+     * tells every player to type it. A count has to be a positive whole number: a typed zero, or any
+     * other negative, used to be topped up from the inventory by {@link #getAmount}, which is how
+     * {@code /sell diamond 0} sold all thirty diamonds, so it is refused here instead. The trailing
+     * {@code s} that turns a count into whole stacks changes neither rule, so {@code -1s} asks for
+     * everything as well.
+     *
+     * @param args The command arguments, of which the second one is the amount.
+     * @return The count asked for, or {@link #ALL} for everything.
+     * @throws NotEnoughArgumentsException If the argument is neither a count nor {@code -1}.
+     */
+    public static int amountArgument(final String[] args) throws NotEnoughArgumentsException {
+        if (args.length < 2) {
+            return ALL;
+        }
+        final String arg = args[1];
+        // The stack suffix is already dropped here, so '-1s' reads as the same request for everything.
+        if (digitsOf(arg).equals(Integer.toString(ALL))) {
+            return ALL;
+        }
+
+        final int amount;
+        try {
+            amount = parseAmount(arg);
+        } catch (final NumberFormatException ex) {
+            throw new NotEnoughArgumentsException(ex);
+        }
+        if (amount < 1) {
+            throw new NotEnoughArgumentsException("Not a positive whole number: " + arg);
+        }
+        return amount;
+    }
+
+    /** The argument without the trailing {@code s} stack suffix, which both readers ignore alike. */
+    private static String digitsOf(final String arg) {
+        return arg.endsWith("s") ? arg.substring(0, arg.length() - 1) : arg;
     }
 
     /**
@@ -125,20 +171,16 @@ public class Worth implements IConf {
             throw new TranslatableException("itemSellAir");
         }
 
-        int amount = 0;
-
-        if (args.length > 1) {
-            try {
-                amount = parseAmount(args[1]);
-            } catch (final NumberFormatException ex) {
-                throw new NotEnoughArgumentsException(ex);
-            }
-        }
+        // One reading for both '/sell' and '/worth': absent and '-1' are everything, a typed zero and
+        // any other negative are a usage error rather than a silent top-up from the inventory.
+        final int requested = amountArgument(args);
 
         final boolean stack = args.length > 1 && args[1].endsWith("s");
         final boolean requireStack = ess.getSettings().isTradeInStacks(is.getType());
 
-        if (requireStack && !stack) {
+        // Everything is rounded to whole stacks below anyway, so it needs no suffix to be traded in
+        // stacks; an explicit count still does.
+        if (requireStack && !stack && requested != ALL) {
             throw new TranslatableException("itemMustBeStacked");
         }
 
@@ -156,11 +198,12 @@ public class Worth implements IConf {
             }
         }
 
-        if (stack) {
+        // Everything is already a count of whole items, so only an explicit count becomes stacks.
+        int amount = requested;
+        if (requested == ALL) {
+            amount = max;
+        } else if (stack) {
             amount *= is.getType().getMaxStackSize();
-        }
-        if (amount < 1) {
-            amount += max;
         }
 
         if (requireStack) {
