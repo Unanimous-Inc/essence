@@ -10,6 +10,13 @@ permissions:
   issues: write
   contents: read
 
+# Every trigger carries an issue payload (issue_comment included), so one issue is
+# one group: a newer event supersedes a mirror still in flight instead of racing it
+# into a duplicate gist and a duplicate comment.
+concurrency:
+  group: mirror-dump-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
 env:
   DUMP_REGEX: 'https?://pastes\.dev/([A-Za-z0-9_-]+)'
   GIST_LINK_FMT: 'https://gist.github.com/'
@@ -18,11 +25,13 @@ jobs:
   handle-dump:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
+    # A handful of API calls; the default six hours would only mask a hang.
+    timeout-minutes: 5
 
     steps:
       - name: Mirror dump to a private Gist
         id: mirror
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           github-token: ${{ secrets.GIST_TOKEN }}
           script: |
@@ -52,7 +61,7 @@ jobs:
 
       - name: Comment gist link on issue
         if: steps.mirror.outputs.link != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           script: |
             await github.rest.issues.createComment({
@@ -65,10 +74,11 @@ jobs:
   cleanup-gist:
     if: github.event_name == 'issues' && github.event.action == 'closed'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
 
     steps:
       - name: Delete gist and hide bot comment
-        uses: actions/github-script@v7
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
         with:
           github-token: ${{ secrets.GIST_TOKEN }}
           script: |
