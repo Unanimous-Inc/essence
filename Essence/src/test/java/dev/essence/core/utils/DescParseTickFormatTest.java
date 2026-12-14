@@ -28,6 +28,8 @@ public class DescParseTickFormatTest {
     public void testValid24HourTimes() {
         assertEquals(18000, DescParseTickFormat.parse("00:00"));
         assertEquals(18000, DescParseTickFormat.parse("0:00"));
+        assertEquals(19500, DescParseTickFormat.parse("1:30"));
+        assertEquals(3500, DescParseTickFormat.parse("9:30"));
         assertEquals(6000, DescParseTickFormat.parse("12:00"));
         assertEquals(12000, DescParseTickFormat.parse("18:00"));
         assertEquals(18000, DescParseTickFormat.parse("24:00"));
@@ -70,5 +72,7 @@ public class DescParseTickFormatTest {
         assertThrows(NumberFormatException.class, () -> DescParseTickFormat.parse("0am"));
         assertThrows(NumberFormatException.class, () -> DescParseTickFormat.parse("12:60pm"));
         assertThrows(NumberFormatException.class, () -> DescParseTickFormat.parse("19:30pm"));
+        assertThrows(NumberFormatException.class, () -> DescParseTickFormat.parse("130"));
+        assertThrows(NumberFormatException.class, () -> DescParseTickFormat.parse("930"));
     }
 }

@@ -117,9 +117,11 @@ public final class DescParseTickFormat {
             throw new NumberFormatException();
         }
 
+        final boolean separated = !desc.matches("^[0-9]+$");
+
         desc = desc.toLowerCase(Locale.ENGLISH).replaceAll("[^0-9]", "");
 
-        if (desc.length() < 3 || desc.length() > 4) {
+        if (desc.length() < 3 || desc.length() > 4 || (desc.length() == 3 && !separated)) {
             throw new NumberFormatException();
         }
 
