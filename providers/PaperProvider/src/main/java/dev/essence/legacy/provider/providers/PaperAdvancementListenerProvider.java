@@ -17,15 +17,7 @@ public class PaperAdvancementListenerProvider implements Listener {
     private final ComponentSerializer<Component, TextComponent, String> serializer;
 
     public PaperAdvancementListenerProvider() {
-        ComponentSerializer<Component, TextComponent, String> yeOldSerializer;
-        try {
-            // This method is only available in Paper 1.18.1+ and replaces the old deprecated method below.
-            yeOldSerializer = PaperComponents.plainTextSerializer();
-        } catch (NoSuchMethodError e) {
-            //noinspection deprecation
-            yeOldSerializer = PaperComponents.plainSerializer();
-        }
-        this.serializer = yeOldSerializer;
+        this.serializer = PaperComponents.plainTextSerializer();
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

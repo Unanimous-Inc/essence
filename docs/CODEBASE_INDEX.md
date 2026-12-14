@@ -18,7 +18,7 @@ Privacy and analytics: [`docs/ANALYTICS.md`](ANALYTICS.md) — every bStats char
 | `EssenceDiscord/` | yes | Discord bot + relay (JDA 6.0.0, emoji-java, discord-webhooks) | shadow + 20 relocations |
 | `EssenceXMPP/` | yes | XMPP bridge (`/xmpp`, `/setxmpp`, `/xmppspy`) | Smack 3.2.1 |
 | `providers/BaseProviders` | no | Provider interfaces + `Modern*`/`Base*`/`Bukkit*` impls | spigot-api 1.21.5 |
-| `providers/PaperProvider` | no | Paper-only impls; adventure relocated to `dev.essence.temp.adventure` | paper-api 1.21.8 (compileOnly) |
+| `providers/PaperProvider` | no | Paper-only impls; adventure relocated to `dev.essence.temp.adventure` | paper-api `26.4.build.66-alpha` (compileOnly) |
 | `providers/NMSReflectionProvider` | no | `Refl*` impls over `ReflUtil` | bukkit 1.12.2 |
 | `providers/1_8Provider` | no | 1.8.8-only impls | spigot-api 1.8.8 |
 | `providers/1_12Provider` | no | 1.9–1.12 impls | via NMSReflectionProvider |
@@ -233,7 +233,7 @@ branches on server software.
   CI test.
 
 Per-module compile API and examples: `BaseProviders` (spigot-api 1.21.5, `Modern*`/`Base*`/
-`Bukkit*`), `PaperProvider` (paper-api 1.21.8, `PaperTileEntityProvider`,
+`Bukkit*`), `PaperProvider` (paper-api `26.4.build.66-alpha`, `PaperTileEntityProvider`,
 `PaperChatListenerProvider`, `PaperAdventureFacet`), `NMSReflectionProvider` (bukkit 1.12.2,
 `Refl*` over `ReflUtil`), `1_8Provider` (spigot-api 1.8.8), `1_12Provider` (bukkit 1.12.2).
 
