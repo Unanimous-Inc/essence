@@ -21,6 +21,14 @@ import java.util.regex.Pattern;
 public interface ISettings extends IConf {
     File getConfigFile();
 
+    /**
+     * Returns where the last load of the settings file put it when it could not be parsed, or {@code null} when that
+     * load parsed the file cleanly.
+     *
+     * @return the copy the unparseable config was renamed to, or the config file itself when it could not be moved
+     */
+    File getUnparseableConfigBackup();
+
     boolean areSignsDisabled();
 
     IText getAnnounceNewPlayerFormat();

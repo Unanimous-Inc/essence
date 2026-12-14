@@ -72,6 +72,7 @@ public class EssenceConfiguration {
     private final YamlConfigurationLoader loader;
     private final String templateName;
     private CommentedConfigurationNode configurationNode;
+    private volatile File unparseableBackup;
     private Runnable saveHook;
 
     public EssenceConfiguration(final File configFile) {
@@ -116,6 +117,17 @@ public class EssenceConfiguration {
 
     public File getFile() {
         return configFile;
+    }
+
+    /**
+     * Returns where the last {@link #load()} put the file that could not be parsed, or {@code null} when that load
+     * parsed cleanly. The file is moved out of the way so the load that follows reads defaults, and this is the path
+     * the admin has to fix.
+     *
+     * @return the copy the unparseable file was renamed to, the file itself when it could not be moved, or null
+     */
+    public File getUnparseableConfigBackup() {
+        return this.unparseableBackup;
     }
 
     public void setProperty(String path, final Location location) {
@@ -388,14 +400,17 @@ public class EssenceConfiguration {
         }
 
         try {
+            this.unparseableBackup = null;
             configurationNode = loader.load();
         } catch (final ParsingException e) {
             final File broken = new File(configFile.getAbsolutePath() + ".broken." + System.currentTimeMillis());
-            if (configFile.renameTo(broken)) {
-                Essence.getWrappedLogger().log(Level.SEVERE, "The file " + configFile + " is broken, it has been renamed to " + broken, e.getCause());
-                return;
-            }
-            Essence.getWrappedLogger().log(Level.SEVERE, "The file " + configFile + " is broken. A backup file has failed to be created", e.getCause());
+            this.unparseableBackup = configFile.renameTo(broken) ? broken : configFile;
+            // The node still holds the settings of the last successful load; replace it so the server really runs on
+            // the defaults the admin is about to be told about instead of silently keeping the old values.
+            configurationNode = loader.createNode();
+            Essence.getWrappedLogger().log(Level.SEVERE, AdventureUtil.getAdventureFacet().miniToLegacy(
+                    tlLiteral("failedToParseConfig", configFile.toString(), this.unparseableBackup.toString())), e.getCause());
+            return;
         } catch (final ConfigurateException e) {
             Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
         } finally {
