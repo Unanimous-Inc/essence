@@ -31,8 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Bukkit has no default policy for a node it does not know about, so an undeclared node
  * silently falls back to "operators only" and never shows up in permission listings. Only
- * literal arguments are inspected, so a node that is assembled at runtime is out of scope
- * and cannot make this test flaky.</p>
+ * literal arguments are inspected by the main scan, so a node that is assembled at runtime is
+ * out of scope there; the per-command scan below covers the potion command's assembled node.</p>
  */
 public class PluginYmlPermissionsTest {
 
@@ -46,6 +46,7 @@ public class PluginYmlPermissionsTest {
         "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isOfflinePermissionSet|hasPermission)"
             + "\\s*\\(\\s*\"(essence\\.[^\"]*)\"");
     private static final Pattern TOGGLE = Pattern.compile("super\\(\\s*\"[^\"]*\"\\s*,\\s*\"(essence\\.[^\"]*)\"");
+    private static final Pattern ASSEMBLED_PREFIX = Pattern.compile("\"(essence\\.[A-Za-z0-9_.]*\\.)\"\\s*\\+");
 
     @Test
     public void everyCheckedPermissionIsDeclared() throws IOException {
@@ -72,6 +73,44 @@ public class PluginYmlPermissionsTest {
         assertTrue(checked.size() > 100, "expected to find the permission checks in " + root + ", found " + checked.size());
         assertTrue(missing.isEmpty(),
             "these permissions are checked in code but not declared in plugin.yml: " + missing);
+    }
+
+    /**
+     * The per-potion node is assembled ({@code "essence.potion." + potionName}), so the literal scan
+     * above skips it. This pins the other half of that contract: every prefix the potion command
+     * assembles must have a wildcard child in plugin.yml, so changing one without the other fails
+     * here instead of leaving a declared node no code checks or a checked node no manifest declares.
+     */
+    @Test
+    public void potionCommandAssembledNodesAreDeclared() throws IOException {
+        final Set<String> declared = declaredPermissions();
+        final File source = new File(new File(coreSourceRoot(), "commands"), "Commandpotion.java");
+        assertTrue(source.isFile(), "missing " + source);
+        final String code = stripComments(new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8));
+        final Set<String> prefixes = new TreeSet<>();
+        final Matcher matcher = ASSEMBLED_PREFIX.matcher(code);
+        while (matcher.find()) {
+            prefixes.add(matcher.group(1));
+        }
+
+        assertTrue(prefixes.contains("essence.potion."),
+            "expected Commandpotion to check the per-potion node as essence.potion.<potion-name>, found " + prefixes);
+
+        final Set<String> undeclared = new TreeSet<>();
+        for (final String prefix : prefixes) {
+            boolean wildcardDeclared = false;
+            for (final String node : declared) {
+                if (node.startsWith(prefix) && node.endsWith(">")) {
+                    wildcardDeclared = true;
+                    break;
+                }
+            }
+            if (!wildcardDeclared) {
+                undeclared.add(prefix + "<...>");
+            }
+        }
+        assertTrue(undeclared.isEmpty(),
+            "Commandpotion assembles these permissions but plugin.yml declares no wildcard child for them: " + undeclared);
     }
 
     private static void collect(final Pattern pattern, final String code, final Set<String> into) {

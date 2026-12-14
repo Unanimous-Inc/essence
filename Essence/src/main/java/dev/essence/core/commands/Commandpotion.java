@@ -33,7 +33,7 @@ public class Commandpotion extends EssenceCommand {
             final Set<String> potionslist = new TreeSet<>();
             for (final Map.Entry<String, PotionEffectType> entry : Potions.entrySet()) {
                 final String potionName = entry.getValue().getName().toLowerCase(Locale.ENGLISH);
-                if (potionslist.contains(potionName) || user.isAuthorized("essence.potions." + potionName)) {
+                if (potionslist.contains(potionName) || canUsePotion(user, potionName)) {
                     potionslist.add(entry.getKey());
                 }
             }
@@ -84,7 +84,7 @@ public class Commandpotion extends EssenceCommand {
             }
             for (final Map.Entry<String, PotionEffectType> entry : Potions.entrySet()) {
                 final String potionName = entry.getValue().getName().toLowerCase(Locale.ENGLISH);
-                if (user.isAuthorized("essence.potions." + potionName)) {
+                if (canUsePotion(user, potionName)) {
                     options.add("effect:" + entry.getKey());
                 }
             }
@@ -102,5 +102,16 @@ public class Commandpotion extends EssenceCommand {
         } else {
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * The per-potion node is {@code essence.potion.<potion-name>}, matching the other
+     * {@code essence.<command>.<qualifier>} nodes. {@code essence.potions.<potion-name>} is the
+     * spelling this command checked before the two agreed and stays accepted, so a grant made
+     * against it keeps working.
+     */
+    private static boolean canUsePotion(final User user, final String potionName) {
+        return user.isAuthorized("essence.potion." + potionName)
+            || user.isAuthorized("essence.potions." + potionName);
     }
 }
