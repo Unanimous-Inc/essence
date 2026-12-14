@@ -113,18 +113,25 @@ public final class DescParseTickFormat {
     }
 
     public static long parse24(String desc) throws NumberFormatException {
-        if (!desc.matches("^[0-9]{2}[^0-9]?[0-9]{2}$")) {
+        if (!desc.matches("^[0-9]{1,2}[^0-9]?[0-9]{2}$")) {
             throw new NumberFormatException();
         }
+
+        final boolean separated = !desc.matches("^[0-9]+$");
 
         desc = desc.toLowerCase(Locale.ENGLISH).replaceAll("[^0-9]", "");
 
-        if (desc.length() != 4) {
+        if (desc.length() < 3 || desc.length() > 4 || (desc.length() == 3 && !separated)) {
             throw new NumberFormatException();
         }
 
-        final int hours = Integer.parseInt(desc.substring(0, 2));
-        final int minutes = Integer.parseInt(desc.substring(2, 4));
+        final int split = desc.length() - 2;
+        final int hours = Integer.parseInt(desc.substring(0, split));
+        final int minutes = Integer.parseInt(desc.substring(split));
+
+        if (hours > 24 || minutes > 59 || (hours == 24 && minutes != 0)) {
+            throw new NumberFormatException();
+        }
 
         return hoursMinutesToTicks(hours, minutes);
     }
@@ -155,6 +162,10 @@ public final class DescParseTickFormat {
         } else if (parsetime.length() == 1) {
             hours += Integer.parseInt(parsetime.substring(0, 1));
         } else {
+            throw new NumberFormatException();
+        }
+
+        if (hours < 1 || hours > 12 || minutes > 59) {
             throw new NumberFormatException();
         }
 
