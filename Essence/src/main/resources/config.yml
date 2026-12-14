@@ -150,7 +150,7 @@ item-spawn-blacklist:
 #  - essence.unlimited.item-[itemname]
 #  - essence.unlimited.item-waterbucket (Unlimited water placing)
 #
-# For more information, visit https://wiki.ess3.net/wiki/Command_Reference/ICheat#Item.2FGive
+# For more information, visit https://wiki.mc-ess.net/wiki/Command_Reference/ICheat#Item.2FGive
 permission-based-item-spawn: false
 
 # The maximum number of entities that can be spawned per use of the /spawnmob command.
@@ -378,7 +378,7 @@ pastebin-createkit: false
 use-nbt-serialization-in-createkit: false
 
 # To enable signs, remove the # symbol. To disable all signs, comment out or remove each sign.
-# See https://wiki.ess3.net/wiki/Sign_Tutorial for instructions on how to use these.
+# See https://wiki.mc-ess.net/wiki/Sign_Tutorial for instructions on how to use these.
 # Essence' colored sign support will be enabled when any sign type is enabled.
 # Note: 'color' is not an actual sign type; it enables using color codes on signs when the correct permissions are given.
 enabledSigns:
@@ -445,7 +445,7 @@ per-warp-permission: false
 
 # Sort the output of the /list command by groups.
 # You can hide and merge the groups displayed in /list by defining the desired behavior here.
-# Detailed instructions and examples can be found on the wiki: https://wiki.ess3.net/wiki/List
+# Detailed instructions and examples can be found on the wiki: https://wiki.mc-ess.net/wiki/List
 list:
     # To merge groups under one name in /list, list each group on one line, separated by spaces.
     #Staff: owner admin moderator
@@ -822,7 +822,7 @@ world-home-permissions: false
 #
 # In this example, someone with 'essence.sethome.multiple' and 'essence.sethome.multiple.vip' will have 5 homes.
 # Remember, they must have BOTH permission nodes in order to be able to set multiple homes.
-# For more information, visit https://wiki.ess3.net/wiki/Multihome
+# For more information, visit https://wiki.mc-ess.net/wiki/Multihome
 sethome-multiple:
   default: 3
   vip: 5
@@ -847,7 +847,7 @@ confirm-home-overwrite: false
 # +------------------------------------------------------+ #
 ############################################################
 
-# For more information, visit https://wiki.ess3.net/wiki/Essence_Economy
+# For more information, visit https://wiki.mc-ess.net/wiki/Essentials_Economy
 
 # You can control the values of items that are sold to the server by using the /setworth command and 'worth.yml'.
 
@@ -981,7 +981,7 @@ chat:
   # See https://github.com/Unanimous-Inc/essence for more information.
   #
   # You can also specify a sub-format for each chat type.
-  # For more information on chat formatting, visit the wiki: https://wiki.ess3.net/wiki/Chat_Formatting#Chat_Formatting
+  # For more information on chat formatting, visit the wiki: https://wiki.mc-ess.net/wiki/Chat_Formatting#Chat_Formatting
   #
   # Available placeholders:
   # {MESSAGE} - The content of the chat message.
@@ -1269,7 +1269,7 @@ protect:
 ############################################################
 
   # You need to install the Essence AntiBuild module for this section to work.
-  # See https://github.com/Unanimous-Inc/essence and https://wiki.ess3.net/wiki/AntiBuild for more information.
+  # See https://github.com/Unanimous-Inc/essence and https://wiki.mc-ess.net/wiki/AntiBuild for more information.
 
     # Should building be disabled for those without the 'essence.build' permission?
     # Setting this to false means Essence AntiBuild will never prevent players from building.
