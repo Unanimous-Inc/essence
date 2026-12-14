@@ -19,6 +19,7 @@ package dev.essence.core.gui;
 
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -94,12 +95,19 @@ public class MenuManagerTest {
     /**
      * A TESTING load skips the metrics wrapper, yet {@code Essence#onCommand} marks every command
      * on it before dispatching. Without a stub, every click that runs a command dies there.
+     *
+     * <p>The stub keeps a real registry: {@code MetricsAccess.add} writes the GUI-open counter
+     * through {@code getRegistry()} before it null-checks anything, and the wrapper holds that
+     * registry in a final field, so a mock that answers null for it would fail on a call the
+     * plugin never makes.</p>
      */
     private void stubMetrics() {
+        final MetricsWrapper metrics = Mockito.mock(MetricsWrapper.class);
+        Mockito.when(metrics.getRegistry()).thenReturn(new MetricsRegistry());
         try {
             final Field field = Essence.class.getDeclaredField("metrics");
             field.setAccessible(true);
-            field.set(this.ess, Mockito.mock(MetricsWrapper.class));
+            field.set(this.ess, metrics);
         } catch (final ReflectiveOperationException ex) {
             throw new AssertionError("Essence no longer holds its metrics wrapper in a metrics field", ex);
         }
