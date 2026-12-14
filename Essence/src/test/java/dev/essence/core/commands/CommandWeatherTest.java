@@ -1,0 +1,168 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.commands;
+
+import dev.essence.core.CommandSource;
+import dev.essence.core.Essence;
+import dev.essence.core.User;
+import org.bukkit.World;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pins the duration {@code /weather <storm/sun> <seconds>} hands to the world.
+ *
+ * <p>The duration is multiplied by 20 into world ticks. In an {@code int} that product wraps: 214748365 seconds
+ * becomes 4294967300 ticks, which is 4 ticks once wrapped, and 200000000 seconds becomes -294967296 ticks.
+ * {@link Commandburn} already clamps the same arithmetic into {@code [0, Integer.MAX_VALUE]}, so the weather
+ * duration follows that convention instead of inventing a rejection of its own.</p>
+ *
+ * <p>The plugin is loaded once for the whole class, as in {@link dev.essence.core.MailTest}, because a per-test
+ * MockBukkit load costs more memory than the CI worker has.</p>
+ */
+public class CommandWeatherTest {
+
+    /** 107374182 is the largest whole number of seconds whose tick product still fits in an int. */
+    private static final int LARGEST_IN_RANGE_SECONDS = 107374182;
+
+    private static Essence ess;
+    private static ServerMock server;
+
+    @BeforeAll
+    public static void setUp() {
+        server = MockBukkit.mock();
+        // an entity added while the server holds no world lands in a location whose world is null
+        server.addSimpleWorld("world");
+        Essence.TESTING = true;
+        ess = MockBukkit.load(Essence.class);
+    }
+
+    @AfterAll
+    public static void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    private static PlayerMock addPlayer(final String name) {
+        final PlayerMock player = server.addPlayer(name);
+        ess.getUser(player);
+        drainMessages(player);
+        return player;
+    }
+
+    private static Commandweather command() {
+        final Commandweather command = new Commandweather();
+        command.setEssence(ess);
+        return command;
+    }
+
+    private static void runAsPlayer(final PlayerMock player, final String... args) throws Exception {
+        final User user = ess.getUser(player);
+        command().run(server, user, "weather", args);
+    }
+
+    private static void runAsConsole(final String... args) throws Exception {
+        final CommandSource console = new CommandSource(ess, server.getConsoleSender());
+        command().run(server, console, "weather", args);
+    }
+
+    private static void drainMessages(final PlayerMock player) {
+        String next = player.nextMessage();
+        while (next != null) {
+            next = player.nextMessage();
+        }
+    }
+
+    private static String messages(final PlayerMock player) {
+        final StringBuilder said = new StringBuilder();
+        String next = player.nextMessage();
+        while (next != null) {
+            said.append(next).append('\n');
+            next = player.nextMessage();
+        }
+        return said.toString();
+    }
+
+    @Test
+    public void durationThatOverflowsTheTickProductIsClamped() throws Exception {
+        final PlayerMock player = addPlayer("weatherOverflowPlayer");
+        runAsPlayer(player, "storm", "214748365");
+
+        assertEquals(Integer.MAX_VALUE, player.getWorld().getWeatherDuration(),
+                "214748365 * 20 = 4294967300 wraps to 4 ticks; it must clamp, never wrap");
+        assertFalse(messages(player).contains("214748365"),
+                "the message must not report a duration the world was never given");
+    }
+
+    @Test
+    public void durationWhoseTickProductWrapsNegativeNeverReachesTheWorld() throws Exception {
+        final PlayerMock player = addPlayer("weatherNegativePlayer");
+        runAsPlayer(player, "storm", "200000000");
+
+        final int applied = player.getWorld().getWeatherDuration();
+        assertEquals(Integer.MAX_VALUE, applied,
+                "200000000 * 20 = 4000000000 wraps to -294967296 ticks, which is not a duration");
+        assertTrue(applied > 0, "a positive request must never be applied as a non-positive duration");
+    }
+
+    @Test
+    public void largestInRangeDurationIsAppliedExactly() throws Exception {
+        final PlayerMock player = addPlayer("weatherLargestPlayer");
+        runAsPlayer(player, "sun", String.valueOf(LARGEST_IN_RANGE_SECONDS));
+
+        assertEquals(LARGEST_IN_RANGE_SECONDS * 20, player.getWorld().getWeatherDuration(),
+                "the largest duration that still fits must be honoured tick for tick");
+        assertTrue(messages(player).contains(String.valueOf(LARGEST_IN_RANGE_SECONDS)),
+                "the message must report the duration that was applied");
+    }
+
+    @Test
+    public void consoleDurationIsClampedTheSameWay() throws Exception {
+        runAsConsole("world", "storm", "200000000");
+
+        assertEquals(Integer.MAX_VALUE, server.getWorld("world").getWeatherDuration(),
+                "the console branch multiplies the duration the same way and must clamp the same way");
+    }
+
+    @Test
+    public void nonNumericDurationIsNotAppliedAndReadsAsUsage() throws Exception {
+        final PlayerMock player = addPlayer("weatherMalformedPlayer");
+        final World world = player.getWorld();
+        world.setStorm(false);
+        world.setWeatherDuration(1);
+
+        final NumberFormatException thrown = assertThrows(NumberFormatException.class,
+                () -> runAsPlayer(player, "storm", "abc"));
+        assertFalse(world.hasStorm(), "a duration that did not parse must change nothing in the world");
+        assertEquals(1, world.getWeatherDuration(), "a duration that did not parse must change nothing in the world");
+
+        ess.showError(new CommandSource(ess, player), thrown, "weather");
+
+        final String message = messages(player);
+        assertTrue(message.contains("/weather <storm/sun> [duration]"), message);
+        assertFalse(message.contains("For input string"), "raw Java must not reach the player: " + message);
+    }
+}
