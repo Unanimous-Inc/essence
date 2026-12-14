@@ -36,3 +36,12 @@ test-tmp/
 
 # Local development server
 /dev-server/
+
+# Local secrets and signing material
+.env
+.env.*
+local.properties
+*.jks
+*.keystore
+*.p12
+*.pfx

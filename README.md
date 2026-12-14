@@ -67,6 +67,23 @@ the foojay resolver); the produced jars target Java 8.
 ./gradlew :runServer     # development test server (use the leading colon)
 ```
 
+## Downloading
+
+You do not have to build Essence to run it. Every release on the
+[GitHub releases page](https://github.com/Unanimous-Inc/essence/releases/latest)
+carries the ready-made jars:
+
+- `Essence-<version>.jar` — the core plugin. This is the one to install.
+- `EssenceDiscord-<version>.jar` — the Discord addon, if you use Discord.
+- `EssenceXMPP-<version>.jar` — the XMPP addon, if you use XMPP.
+
+Pick a `v*` release for a tested build; the `latest` release is a rolling
+development build of `main` and may be unstable. Drop `Essence-<version>.jar`
+and any addons you want into your server's `plugins/` directory and restart.
+**Java 8 or newer** is required at runtime, and the server versions covered are
+listed under [Supported servers](#supported-servers). The assets are attached
+by [release.yml](.github/workflows/release.yml) on each `v*` tag.
+
 ## Upgrading from EssentialsX
 
 The plugin data folder is now `plugins/Essence/`, and permissions use the
