@@ -9,17 +9,40 @@ import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 public class Worth implements IConf {
+    private static final BigDecimal UNSET = BigDecimal.ONE.negate();
+    private static final int WARNING_EXAMPLES = 5;
+
     private final EssenceConfiguration config;
+    private final Map<String, CommentedConfigurationNode> prices;
+    private final Map<String, String> spellings;
+    private final Set<String> unresolved;
+    private final Set<String> duplicates;
 
     public Worth(final File dataFolder) {
         config = new EssenceConfiguration(new File(dataFolder, "worth.yml"), "/worth.yml");
+        prices = new LinkedHashMap<>();
+        spellings = new HashMap<>();
+        unresolved = new LinkedHashSet<>();
+        duplicates = new LinkedHashSet<>();
         config.load();
+        this.indexPrices(true);
     }
 
     /**
@@ -30,32 +53,34 @@ public class Worth implements IConf {
      * @return The price from the config.
      */
     public BigDecimal getPrice(final IEssence ess, final ItemStack itemStack) {
-        BigDecimal result = BigDecimal.ONE.negate();
-
-        final String itemname = itemStack.getType().toString().toLowerCase(Locale.ENGLISH).replace("_", "");
-
-        if (VersionUtil.PRE_FLATTENING) {
-            // Check for matches with data value from stack
-            // Note that we always default to BigDecimal.ONE.negate(), equivalent to -1
-            result = config.getBigDecimal("worth." + itemname + "." + itemStack.getDurability(), BigDecimal.ONE.negate());
+        // Config keys are indexed under the same normalised form, so 'oak_log', 'oaklog' and
+        // 'OAK_LOG' all land on OAK_LOG without the operator having to pick one spelling.
+        final CommentedConfigurationNode entry = prices.get(normalize(itemStack.getType().toString()));
+        if (entry == null) {
+            return null;
         }
 
-        // Check for matches with data value 0
-        if (result.signum() < 0) {
-            final CommentedConfigurationNode itemNameMatch = config.getSection("worth." + itemname);
-            if (itemNameMatch != null && ConfigurateUtil.getKeys(itemNameMatch).size() == 1) {
-                result = config.getBigDecimal("worth." + itemname + ".0", BigDecimal.ONE.negate());
+        // Note that we always default to BigDecimal.ONE.negate(), equivalent to -1
+        BigDecimal result = UNSET;
+
+        if (entry.isMap()) {
+            if (VersionUtil.PRE_FLATTENING) {
+                // Check for matches with data value from stack
+                result = unwrap(entry.node(String.valueOf(itemStack.getDurability())));
             }
-        }
 
-        // Check for matches with data value wildcard
-        if (result.signum() < 0) {
-            result = config.getBigDecimal("worth." + itemname + ".*", BigDecimal.ONE.negate());
-        }
+            // Check for matches with data value 0
+            if (result.signum() < 0 && entry.childrenMap().size() == 1) {
+                result = unwrap(entry.node("0"));
+            }
 
-        // Check for matches with item name alone
-        if (result.signum() < 0) {
-            result = config.getBigDecimal("worth." + itemname, BigDecimal.ONE.negate());
+            // Check for matches with data value wildcard
+            if (result.signum() < 0) {
+                result = unwrap(entry.node("*"));
+            }
+        } else {
+            // Check for matches with item name alone
+            result = unwrap(entry);
         }
 
         if (result.signum() < 0) {
@@ -136,10 +161,13 @@ public class Worth implements IConf {
      *
      * @param ess       The Essence instance.
      * @param itemStack A stack of the item to save.
-     * @param price     The new price of the item.
+     * @param price     The new price.
      */
     public void setPrice(final IEssence ess, final ItemStack itemStack, final double price) {
-        String path = "worth." + itemStack.getType().toString().toLowerCase(Locale.ENGLISH).replace("_", "");
+        final String itemname = normalize(itemStack.getType().toString());
+        // Reuse whatever spelling the file already uses for this item, so a '/setworth' never
+        // leaves a second key behind that the lookup would then have to arbitrate between.
+        String path = "worth." + spellings.getOrDefault(itemname, itemname);
 
         // Spigot 1.13+ throws an exception if a 1.13+ plugin even *attempts* to do set data.
         if (VersionUtil.PRE_FLATTENING && itemStack.getType().getData() == null) {
@@ -149,6 +177,96 @@ public class Worth implements IConf {
 
         config.setProperty(path, price);
         config.save();
+        this.indexPrices(false);
+    }
+
+    /**
+     * The config keys that name no material on this server, so they can never price an item.
+     *
+     * @return The keys exactly as they are spelled in the file.
+     */
+    Set<String> getUnresolvedKeys() {
+        return Collections.unmodifiableSet(unresolved);
+    }
+
+    private void indexPrices(final boolean report) {
+        prices.clear();
+        spellings.clear();
+        unresolved.clear();
+        duplicates.clear();
+
+        final Set<String> materials = materialNames();
+        for (final Map.Entry<String, CommentedConfigurationNode> entry : ConfigurateUtil.getMap(config.getSection("worth")).entrySet()) {
+            final String key = entry.getKey();
+            final String itemname = normalize(key);
+            if (itemname.isEmpty()) {
+                continue;
+            }
+            if (prices.containsKey(itemname)) {
+                duplicates.add(key);
+                continue;
+            }
+            prices.put(itemname, entry.getValue());
+            spellings.put(itemname, key);
+            if (!materials.contains(itemname)) {
+                unresolved.add(key);
+            }
+        }
+
+        if (!report) {
+            return;
+        }
+        // The plugin logger drops the parameters of a formatted record, so the text is built here.
+        if (!unresolved.isEmpty()) {
+            Essence.getWrappedLogger().warning("worth.yml: " + unresolved.size()
+                    + " entries name no material on this server and never price an item: " + summarize(unresolved));
+        }
+        if (!duplicates.isEmpty()) {
+            Essence.getWrappedLogger().warning("worth.yml: " + duplicates.size()
+                    + " entries repeat an earlier spelling of the same item and are ignored: " + summarize(duplicates));
+        }
+    }
+
+    private static Set<String> materialNames() {
+        final Set<String> names = new HashSet<>();
+        for (final Material material : Material.values()) {
+            final String name = material.name();
+            if (!name.startsWith("LEGACY_")) {
+                names.add(normalize(name));
+            }
+        }
+        return names;
+    }
+
+    // The material name is the only thing the lookup can build a key from, so the config keys are
+    // read in the same shape: case-insensitive and blind to underscores.
+    private static String normalize(final String key) {
+        return key.trim().toLowerCase(Locale.ENGLISH).replace("_", "");
+    }
+
+    private static String summarize(final Collection<String> keys) {
+        final List<String> shown = new ArrayList<>();
+        for (final String key : keys) {
+            if (shown.size() == WARNING_EXAMPLES) {
+                break;
+            }
+            shown.add(key);
+        }
+        final String list = String.join(", ", shown);
+        return keys.size() > shown.size() ? list + ", ... (" + keys.size() + " total)" : list;
+    }
+
+    private static BigDecimal unwrap(final CommentedConfigurationNode node) {
+        if (node == null || node.virtual()) {
+            return UNSET;
+        }
+        try {
+            final BigDecimal value = node.get(BigDecimal.class);
+            return value == null ? UNSET : value;
+        } catch (final SerializationException ignored) {
+            // A section is not a price; the remaining lookups still get their chance at it.
+            return UNSET;
+        }
     }
 
     public File getFile() {
@@ -158,5 +276,6 @@ public class Worth implements IConf {
     @Override
     public void reloadConfig() {
         config.load();
+        this.indexPrices(true);
     }
 }
