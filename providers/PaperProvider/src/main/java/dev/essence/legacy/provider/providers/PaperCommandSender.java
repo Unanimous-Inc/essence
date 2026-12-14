@@ -1,8 +1,6 @@
 package dev.essence.legacy.provider.providers;
 
 import io.papermc.paper.text.PaperComponents;
-import net.kyori.adventure.identity.Identified;
-import net.kyori.adventure.identity.Identity;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ComponentLike;
 import org.bukkit.Bukkit;
@@ -46,26 +44,8 @@ public class PaperCommandSender extends BukkitSenderProvider {
         sendDumbComponent(message.asComponent());
     }
 
-    // Adventure 5 dropped the identity overloads from Audience, so these no longer override
-    // anything; they stay as plain methods that still route through the same string sender.
-    public void sendMessage(@NotNull Identified source, ComponentLike message) {
-        sendDumbComponent(message.asComponent());
-    }
-
-    public void sendMessage(@NotNull Identity source, ComponentLike message) {
-        sendDumbComponent(message.asComponent());
-    }
-
     @Override
     public void sendMessage(@NotNull Component message) {
-        sendDumbComponent(message);
-    }
-
-    public void sendMessage(@NotNull Identified source, @NotNull Component message) {
-        sendDumbComponent(message);
-    }
-
-    public void sendMessage(@NotNull Identity source, @NotNull Component message) {
         sendDumbComponent(message);
     }
 
