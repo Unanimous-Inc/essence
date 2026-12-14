@@ -28,9 +28,19 @@ from the edge with 16-unit 45° corner chamfers, and a diamond core with a 27-un
 half-diagonal. The 45° chamfers on the block echo the corners of the gem, and the same
 45° language runs through the wordmark's flat terminals.
 
-The wordmark is geometric caps on a 100-unit cap height with a 19-unit stroke, built
-from arcs and straight strokes only, with per-letter advances measured from the real
-ink so the spacing is optically even.
+The wordmark is geometric caps on a 100-unit cap height at one 18-unit weight, and every
+letter is a closed filled outline — `fill="none"`, `stroke` and `<text>` appear nowhere in
+these files, so nothing depends on a font being installed:
+
+- **E** and **N** are single closed polygons; the N's diagonal is solved so its
+  perpendicular weight matches the stems exactly.
+- **S** is two 300° annular sectors (outer radius 32, weight 18) whose cut ends fall inside
+  the other bowl, so the two bands fuse into one continuous stroke with two counters.
+- **C** is one elliptical annular sector, 35×50 outer, cut at ±44°.
+
+All terminals are flat cuts — square on E and N, horizontal on S, radial on C — and the
+per-letter advances are measured from each glyph's real ink, with round letters taking 2
+units less air, so the spacing is optically even rather than mechanically equal.
 
 ## Files
 
