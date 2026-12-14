@@ -1,0 +1,444 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.gui;
+
+import dev.essence.core.Essence;
+import dev.essence.core.User;
+import dev.essence.core.metrics.MetricsWrapper;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
+import org.bukkit.inventory.ItemStack;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.mockito.Mockito;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pins the behaviour of the built-in menu: how many pages a list of entries takes, which slot
+ * each entry occupies, what the inventory is built like, and what a click does. Clicks are fed
+ * to {@link MenuManager#handleClick} with the same raw slot and click type that
+ * {@link MenuListener} passes on from a real {@code InventoryClickEvent}.
+ *
+ * <p>One server and one plugin load for the class: enabling Essence registers the whole command
+ * and permission set plus scheduled tasks, and repeating that per test method exhausts the test
+ * worker heap. {@code Essence.TESTING} is cleared again after the load because the menu gates
+ * commands through the real permission handler, and the TESTING override makes every check fail,
+ * which would hide every permission-gated entry from every menu.</p>
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+public class MenuManagerTest {
+
+    private ServerMock server;
+    private Essence ess;
+    private MenuManager menus;
+    private World world;
+    private final List<PlayerMock> created = new ArrayList<>();
+    private int serial;
+
+    @BeforeAll
+    public void loadServerAndPlugin() {
+        this.server = MockBukkit.mock();
+        this.world = this.server.addSimpleWorld("menuWorld");
+        Essence.TESTING = true;
+        this.ess = MockBukkit.load(Essence.class);
+        Essence.TESTING = false;
+        this.menus = this.ess.getMenus();
+        this.stubMetrics();
+    }
+
+    @AfterAll
+    public void unloadServerAndPlugin() {
+        // onDisable asks a provider whether the server is stopping unless TESTING short-circuits it.
+        Essence.TESTING = true;
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
+
+    /**
+     * A TESTING load skips the metrics wrapper, yet {@code Essence#onCommand} marks every command
+     * on it before dispatching. Without a stub, every click that runs a command dies there.
+     */
+    private void stubMetrics() {
+        try {
+            final Field field = Essence.class.getDeclaredField("metrics");
+            field.setAccessible(true);
+            field.set(this.ess, Mockito.mock(MetricsWrapper.class));
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Essence no longer holds its metrics wrapper in a metrics field", ex);
+        }
+    }
+
+    @Test
+    public void mainMenuIsOnePageOfEntriesOverAFiller() {
+        final PlayerMock player = this.player("Steve");
+        this.menus.openMain(player);
+
+        final MenuHolder holder = this.holder(player);
+        final Inventory top = player.getOpenInventory().getTopInventory();
+        assertEquals(MenuHolder.Type.MAIN, holder.getType());
+        assertEquals(0, holder.getPage());
+        assertEquals(9, holder.getEntries().size());
+        assertEquals(54, top.getSize());
+
+        final String title = player.getOpenInventory().getTitle();
+        assertTrue(title.contains("Essence"), "the title names the plugin: " + title);
+        assertTrue(title.contains("Menu"), "the title names the menu: " + title);
+        assertFalse(title.contains("("), "the first page carries no page counter: " + title);
+
+        for (int slot = 0; slot < holder.getEntries().size(); slot++) {
+            assertEquals(this.colored("&6&l" + titleCase(holder.getEntries().get(slot))), this.name(top.getItem(slot)),
+                    "entry slot " + slot + " holds the entry at that index");
+        }
+
+        int filled = 0;
+        for (int slot = 0; slot < top.getSize(); slot++) {
+            final ItemStack stack = top.getItem(slot);
+            assertNotNull(stack, "every slot is filled: " + slot);
+            if (this.isFiller(stack)) {
+                filled++;
+            }
+        }
+        // 54 slots - 9 entries - Back - Close; a menu of one page shows no page buttons.
+        assertEquals(43, filled, "the filler covers everything the entries and the footer do not");
+        assertEquals(this.colored("&c&lBack"), this.name(top.getItem(MenuHolder.SLOT_BACK)));
+        assertEquals(this.colored("&7&lClose"), this.name(top.getItem(MenuHolder.SLOT_CLOSE)));
+        assertTrue(this.isFiller(top.getItem(MenuHolder.SLOT_PREVIOUS)), "no previous button on the first page");
+        assertTrue(this.isFiller(top.getItem(MenuHolder.SLOT_NEXT)), "no next button when one page holds everything");
+    }
+
+    @Test
+    public void clickingAMainEntryOpensTheCategoryList() {
+        final PlayerMock player = this.player("Op");
+        player.setOp(true);
+        this.menus.openMain(player);
+        final MenuHolder main = this.holder(player);
+        final int slot = main.getEntries().indexOf("commands");
+        assertTrue(slot >= 0, "the main menu lists the command categories entry");
+
+        this.menus.handleClick(player, main, slot, ClickType.LEFT);
+
+        final MenuHolder categories = this.holder(player);
+        assertEquals(MenuHolder.Type.CATEGORIES, categories.getType());
+        assertEquals(GuiCommandRegistry.CATEGORIES, categories.getEntries(),
+                "an operator sees every command category");
+        assertEquals(0, categories.getPage());
+    }
+
+    @Test
+    public void homesPastOnePageShowPageButtonsOnlyWhereTheyWork() {
+        final PlayerMock player = this.player("Homey");
+        final User user = this.ess.getUser(player);
+        for (int i = 0; i < 50; i++) {
+            user.setHome(this.homeName(i), new Location(this.world, i, 64, i));
+        }
+        assertEquals(50, user.getHomes().size());
+
+        this.menus.open(player, MenuHolder.Type.HOMES, 0);
+        final MenuHolder first = this.holder(player);
+        assertEquals(0, first.getPage());
+        assertEquals(50, first.getEntries().size());
+        this.assertPageLayout(first);
+        assertTrue(this.isFiller(first.getInventory().getItem(MenuHolder.SLOT_PREVIOUS)),
+                "nothing to go back to on the first page");
+        assertEquals(this.colored("&f&lNext »"), this.name(first.getInventory().getItem(MenuHolder.SLOT_NEXT)),
+                "the first page of two offers Next");
+
+        this.menus.handleClick(player, first, MenuHolder.SLOT_NEXT, ClickType.LEFT);
+
+        final MenuHolder second = this.holder(player);
+        assertEquals(1, second.getPage(), "Next moves to the second page");
+        assertEquals(50, second.getEntries().size());
+        this.assertPageLayout(second);
+        assertEquals(this.colored("&f&l« Previous"), this.name(second.getInventory().getItem(MenuHolder.SLOT_PREVIOUS)),
+                "the last page offers Previous");
+        assertTrue(this.isFiller(second.getInventory().getItem(MenuHolder.SLOT_NEXT)), "the last page has no Next");
+
+        final List<String> seen = new ArrayList<>();
+        seen.addAll(this.renderedEntries(first));
+        seen.addAll(this.renderedEntries(second));
+        assertEquals(first.getEntries(), seen, "every home lands on exactly one slot across the two pages");
+    }
+
+    @Test
+    public void pageRequestsOutsideTheRangeAreClamped() {
+        final PlayerMock player = this.player("Homey");
+        final User user = this.ess.getUser(player);
+        for (int i = 0; i < 50; i++) {
+            user.setHome(this.homeName(i), new Location(this.world, i, 64, i));
+        }
+
+        this.menus.open(player, MenuHolder.Type.HOMES, 99);
+        assertEquals(1, this.holder(player).getPage(), "a page past the end lands on the last page");
+
+        this.menus.open(player, MenuHolder.Type.HOMES, -4);
+        assertEquals(0, this.holder(player).getPage(), "a negative page lands on the first page");
+
+        this.menus.open(player, MenuHolder.Type.WARPS, 7);
+        final MenuHolder empty = this.holder(player);
+        assertEquals(0, empty.getPage(), "an empty menu stays on page 0");
+        assertTrue(empty.getEntries().isEmpty());
+        assertEquals(0, this.renderedEntries(empty).size(), "an empty menu renders no entries");
+    }
+
+    @Test
+    public void everyCommandInEveryCategoryLandsOnExactlyOneSlot() {
+        final PlayerMock player = this.player("Op");
+        player.setOp(true);
+
+        for (final String category : GuiCommandRegistry.CATEGORIES) {
+            final List<String> expected = new ArrayList<>();
+            for (final GuiCommand command : GuiCommandRegistry.forCategory(category)) {
+                expected.add(command.getId());
+            }
+            this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, category, MenuHolder.Type.CATEGORIES);
+            assertEquals(expected, this.holder(player).getEntries(),
+                    "an operator sees every command of the " + category + " category");
+
+            final int pages = (expected.size() + MenuHolder.PAGE_SIZE - 1) / MenuHolder.PAGE_SIZE;
+            final List<String> rendered = new ArrayList<>();
+            for (int page = 0; page < pages; page++) {
+                this.menus.open(player, MenuHolder.Type.COMMANDS, page, null, category, MenuHolder.Type.CATEGORIES);
+                final MenuHolder holder = this.holder(player);
+                assertEquals(page, holder.getPage());
+                this.assertPageLayout(holder);
+                rendered.addAll(this.renderedEntries(holder));
+            }
+            assertEquals(expected, rendered, "every " + category + " command lands on exactly one slot");
+            assertEquals(rendered.size(), new LinkedHashSet<>(rendered).size(),
+                    "no " + category + " command is rendered twice");
+        }
+    }
+
+    @Test
+    public void clickingACommandEntryRunsThatCommand() {
+        final PlayerMock player = this.player("Op");
+        player.setOp(true);
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.MODERATION,
+                MenuHolder.Type.CATEGORIES);
+        final MenuHolder holder = this.holder(player);
+        final int slot = holder.getEntries().indexOf("socialspy");
+        assertTrue(slot >= 0, "the moderation menu lists /socialspy");
+        assertFalse(this.ess.getUser(player).isSocialSpyEnabled(), "social spy starts off");
+
+        this.menus.handleClick(player, holder, slot, ClickType.LEFT);
+
+        assertTrue(this.ess.getUser(player).isSocialSpyEnabled(),
+                "the click ran /socialspy itself, not just the menu");
+        assertFalse(this.isMenuOpen(player), "the menu closes after the command runs");
+    }
+
+    @Test
+    public void clickingACommandWithoutPermissionIsRefused() {
+        final PlayerMock player = this.player("Bystander");
+        player.setOp(true);
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.MODERATION,
+                MenuHolder.Type.CATEGORIES);
+        final MenuHolder holder = this.holder(player);
+        final int slot = holder.getEntries().indexOf("jails");
+        assertTrue(slot >= 0, "the moderation menu lists /jails for an operator");
+
+        // The menu was built while permitted, so this click reaches the guard on its own.
+        player.setOp(false);
+        this.menus.handleClick(player, holder, slot, ClickType.LEFT);
+
+        assertEquals(this.colored(this.guiMessage("no-permission")), player.nextMessage(),
+                "the menu refuses the click with its own no-permission message");
+        assertNull(player.nextMessage(), "nothing else is sent, so /jails never ran");
+        assertSame(holder, this.holder(player), "the refused click leaves the menu open");
+    }
+
+    @Test
+    public void clickingAHomesEntryRunsTheHomeCommandAndClosesTheMenu() {
+        final PlayerMock player = this.player("Homey");
+        final User user = this.ess.getUser(player);
+        user.setHome("h07", new Location(this.world, 7, 64, 7));
+        this.menus.open(player, MenuHolder.Type.HOMES, 0);
+        final MenuHolder holder = this.holder(player);
+        final int slot = holder.getEntries().indexOf("h07");
+        assertEquals(0, slot, "the only home sits in the first entry slot");
+
+        this.menus.handleClick(player, holder, slot, ClickType.LEFT);
+
+        assertFalse(this.isMenuOpen(player), "the menu closes after the entry runs");
+    }
+
+    @Test
+    public void fillerAndEmptySlotsDoNothing() {
+        final PlayerMock player = this.player("Homey");
+        final User user = this.ess.getUser(player);
+        user.setHome("only", new Location(this.world, 1, 64, 1));
+        this.menus.open(player, MenuHolder.Type.HOMES, 0);
+        final MenuHolder holder = this.holder(player);
+        final int[] slots = {1, 20, MenuHolder.SLOT_PREVIOUS, MenuHolder.SLOT_NEXT};
+
+        for (final int slot : slots) {
+            this.menus.handleClick(player, holder, slot, ClickType.LEFT);
+            assertNull(player.nextMessage(), "slot " + slot + " sends nothing");
+            assertSame(holder, this.holder(player), "slot " + slot + " leaves the menu open");
+        }
+    }
+
+    @Test
+    public void slotIndicesOutsideTheMenuAreIgnored() {
+        final PlayerMock player = this.player("Homey");
+        final User user = this.ess.getUser(player);
+        user.setHome("only", new Location(this.world, 1, 64, 1));
+        this.menus.open(player, MenuHolder.Type.HOMES, 0);
+        final MenuHolder holder = this.holder(player);
+
+        final int[] slots = {54, 89, -1};
+        for (final int slot : slots) {
+            this.menus.handleClick(player, holder, slot, ClickType.LEFT);
+            assertNull(player.nextMessage(), "slot " + slot + " sends nothing");
+            assertSame(holder, this.holder(player), "slot " + slot + " leaves the menu open");
+        }
+    }
+
+    @Test
+    public void backButtonReturnsToTheParentMenu() {
+        final PlayerMock player = this.player("Op");
+        player.setOp(true);
+        this.menus.openCategory(player, GuiCommandRegistry.ECONOMY);
+        final MenuHolder commands = this.holder(player);
+        assertEquals(MenuHolder.Type.COMMANDS, commands.getType());
+        assertEquals(GuiCommandRegistry.ECONOMY, commands.getCategory());
+
+        this.menus.handleClick(player, commands, MenuHolder.SLOT_BACK, ClickType.LEFT);
+
+        final MenuHolder categories = this.holder(player);
+        assertEquals(MenuHolder.Type.CATEGORIES, categories.getType(), "Back returns to the category list");
+    }
+
+    @Test
+    public void closeButtonClosesTheMenu() {
+        final PlayerMock player = this.player("Steve");
+        this.menus.openMain(player);
+        final MenuHolder holder = this.holder(player);
+
+        this.menus.handleClick(player, holder, MenuHolder.SLOT_CLOSE, ClickType.LEFT);
+
+        assertFalse(this.isMenuOpen(player), "Close closes the menu");
+    }
+
+    /**
+     * Asserts the page holds one item per entry of that page starting at slot 0, and filler over
+     * every entry slot the page does not use.
+     */
+    private void assertPageLayout(final MenuHolder holder) {
+        final Inventory top = holder.getInventory();
+        final int start = holder.getPage() * MenuHolder.PAGE_SIZE;
+        final int onPage = Math.max(0, Math.min(MenuHolder.PAGE_SIZE, holder.getEntries().size() - start));
+        for (int slot = 0; slot < MenuHolder.PAGE_SIZE; slot++) {
+            if (slot < onPage) {
+                assertFalse(this.isFiller(top.getItem(slot)), "slot " + slot + " holds an entry");
+            } else {
+                assertTrue(this.isFiller(top.getItem(slot)), "slot " + slot + " is past the entries on this page");
+            }
+        }
+        assertEquals(onPage, this.renderedEntries(holder).size(), "the page renders one item per entry");
+    }
+
+    /** The entry names a page actually rendered, in slot order. */
+    private List<String> renderedEntries(final MenuHolder holder) {
+        final Inventory top = holder.getInventory();
+        final int start = holder.getPage() * MenuHolder.PAGE_SIZE;
+        final String commandPrefix = this.colored("&e&l/");
+        final String entryPrefix = this.colored("&e&l");
+        final List<String> rendered = new ArrayList<>();
+        for (int slot = 0; slot < MenuHolder.PAGE_SIZE && start + slot < holder.getEntries().size(); slot++) {
+            final String name = this.name(top.getItem(slot));
+            if (name.startsWith(commandPrefix)) {
+                rendered.add(name.substring(commandPrefix.length()));
+            } else {
+                rendered.add(name.replace(entryPrefix, ""));
+            }
+        }
+        return rendered;
+    }
+
+    private MenuHolder holder(final PlayerMock player) {
+        assertTrue(this.isMenuOpen(player), "an Essence menu is open for " + player.getName());
+        return (MenuHolder) player.getOpenInventory().getTopInventory().getHolder();
+    }
+
+    /** MockBukkit leaves a view with no top inventory behind after a close, so both levels are checked. */
+    private boolean isMenuOpen(final PlayerMock player) {
+        final InventoryView view = player.getOpenInventory();
+        return view != null && view.getTopInventory() != null
+                && view.getTopInventory().getHolder() instanceof MenuHolder;
+    }
+
+    private boolean isFiller(final ItemStack stack) {
+        return stack != null && this.filler().equals(stack.getType()) && " ".equals(this.name(stack));
+    }
+
+    private Material filler() {
+        return Material.matchMaterial(this.ess.getGuiConfig().getConfig().getString("items.filler", "STONE"));
+    }
+
+    private String guiMessage(final String key) {
+        return this.ess.getGuiConfig().getConfig().getString("messages." + key, "");
+    }
+
+    private String name(final ItemStack stack) {
+        assertNotNull(stack, "expected an item in that slot");
+        assertNotNull(stack.getItemMeta(), "expected item meta in that slot");
+        return stack.getItemMeta().getDisplayName();
+    }
+
+    private String colored(final String input) {
+        return ChatColor.translateAlternateColorCodes('&', input);
+    }
+
+    private String homeName(final int index) {
+        return index < 10 ? "h0" + index : "h" + index;
+    }
+
+    private PlayerMock player(final String name) {
+        this.serial++;
+        final PlayerMock player = this.server.addPlayer(name + this.serial);
+        this.created.add(player);
+        return player;
+    }
+
+    private static String titleCase(final String value) {
+        return value.isEmpty() ? value : value.substring(0, 1).toUpperCase(Locale.ROOT) + value.substring(1);
+    }
+}
