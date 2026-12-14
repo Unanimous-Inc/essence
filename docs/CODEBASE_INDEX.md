@@ -355,8 +355,11 @@ Verified in code. Read before editing the area.
    and `GuiSignListener` unconditionally. They used to be registered only while
    `MenuManager` was being created, which left the menus open but deaf — no clicks, no chat
    input, no sign input — after the first `/essence reload`.
-2. **`confList` grows on every reload** — `Essence.java:516` appends a new
-   `EssencePluginListener` per `registerListeners` call, and `reload()` re-reloads all of them.
+2. **`confList` must not grow across reloads.** `registerListeners` used to append a new
+   `EssencePluginListener` per call, so every `/essence reload` retained another `IConf`
+   whose `reloadConfig()` is a no-op, and `reload()` re-reloaded all of them. The plugin now
+   holds one instance in the `pluginListener` field and re-registers that instance
+   (`ReloadListenerTest` pins it).
 3. **Off-main-thread GUI state.** `MenuInputListener.onChat` runs at `HIGHEST` on
    `AsyncPlayerChatEvent`; `MenuManager.handleChat` mutates state and touches Bukkit there,
    scheduling only the final command. Only `pendingInputs` is a `ConcurrentHashMap`;

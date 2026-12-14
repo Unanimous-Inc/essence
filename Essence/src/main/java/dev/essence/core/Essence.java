@@ -174,6 +174,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.trade.TradeManager trades;
     private transient dev.essence.core.bossbar.BossBars bossBars;
     private transient dev.essence.core.geoip.GeoIPListener geoIP;
+    // Held so a reload re-registers this one listener instead of retaining another per reload.
+    private transient EssencePluginListener pluginListener;
     private transient Warps warps;
     private transient Worth worth;
     private transient List<IConf> confList;
@@ -534,9 +536,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             LOGGER.log(Level.INFO, "Registering Listeners");
         }
 
-        final EssencePluginListener pluginListener = new EssencePluginListener(this);
+        if (pluginListener == null) {
+            pluginListener = new EssencePluginListener(this);
+            confList.add(pluginListener);
+        }
         pm.registerEvents(pluginListener, this);
-        confList.add(pluginListener);
 
         final EssencePlayerListener playerListener = new EssencePlayerListener(this);
         playerListener.registerEvents();
