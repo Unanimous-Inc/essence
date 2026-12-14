@@ -5,12 +5,22 @@ on:
     branches:
     - mc/* # MC version updates
     - pr/* # PR rebases
+    paths-ignore:
+    - '**/*.md'
+    - 'docs/**'
+    - '.github/ISSUE_TEMPLATE/**'
+    - 'LICENSE'
   pull_request:
     branches:
     - main
     - 2.x
     - mc/*
     - dev/*
+    paths-ignore:
+    - '**/*.md'
+    - 'docs/**'
+    - '.github/ISSUE_TEMPLATE/**'
+    - 'LICENSE'
   merge_group:
     types: [checks_requested]
 
