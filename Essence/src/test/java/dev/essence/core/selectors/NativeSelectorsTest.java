@@ -1,7 +1,9 @@
 package dev.essence.core.selectors;
 
 import dev.essence.core.Essence;
+import dev.essence.core.I18n;
 import dev.essence.core.Settings;
+import dev.essence.core.commands.PlayerNotFoundException;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
@@ -31,6 +33,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -385,27 +388,57 @@ public class NativeSelectorsTest {
     }
 
     @Test
-    public void aSenderWithoutTheUsePermissionIsLeftAlone() {
+    public void aSenderWithoutAnySelectorNodeIsToldWhichOneItNeeds() {
         final ServerCommandEvent event = new ServerCommandEvent(this.senderWith(), "sudo @a c:hello");
 
         this.selectors.onServerCommand(event);
 
-        assertFalse(event.isCancelled());
+        assertTrue(event.isCancelled());
+        assertEquals(Collections.singletonList(this.noPerm(ALL)), this.messages);
         assertTrue(this.resolvedSelectors.isEmpty());
         assertTrue(this.dispatched.isEmpty());
     }
 
     @Test
-    public void aSenderWithoutTheAllPermissionIsLeftAloneSilently() {
+    public void aSenderWithoutTheAllPermissionIsToldWhichNodeItNeeds() {
         final ServerCommandEvent event = new ServerCommandEvent(
                 this.senderWith(USE, RANDOM, CLOSEST, SELF), "sudo @a c:hello");
 
         this.selectors.onServerCommand(event);
 
-        assertFalse(event.isCancelled());
-        assertTrue(this.messages.isEmpty());
+        assertTrue(event.isCancelled());
+        assertEquals(Collections.singletonList(this.noPerm(ALL)), this.messages);
         assertTrue(this.resolvedSelectors.isEmpty());
         assertTrue(this.dispatched.isEmpty());
+    }
+
+    /**
+     * The reported symptom: a player without the node ran `/mute @a hi`, the selector was
+     * left in the line, and the command took it for a player name. `matchUser` cannot
+     * resolve it (pinned below), so the command answered about a player named "@a" —
+     * "Player not found." where it reports the lookup, its offline stub where it catches.
+     * The line is refused here and the denial names the node.
+     */
+    @Test
+    public void aPlayerWithoutTheNodeIsDeniedByNameInsteadOfPlayerNotFound() {
+        final PlayerMock steve = this.player("Steve");
+
+        assertTrue(this.playerRuns(steve, "/mute @a hi"));
+
+        steve.assertSaid(this.noPerm(ALL));
+        steve.assertNoMoreSaid();
+        assertTrue(this.resolvedSelectors.isEmpty());
+        assertTrue(this.dispatched.isEmpty());
+    }
+
+    /**
+     * Why the fall-through read as a missing player: matchUser has no selector knowledge and
+     * is handed "@a" as a name. It still rejects that, so the fix is to stop reaching it.
+     */
+    @Test
+    public void theRawSelectorIsWhatTheCommandLayerCannotFind() {
+        assertThrows(PlayerNotFoundException.class,
+                () -> this.ess.matchUser(this.server, null, "@a", false, false));
     }
 
     @Test
@@ -415,8 +448,9 @@ public class NativeSelectorsTest {
         final PlayerMock steve = this.player("Steve");
         this.willMatch("@a", steve);
 
-        assertFalse(this.playerRuns(steve, "/sudo @a c:hello"));
+        assertTrue(this.playerRuns(steve, "/sudo @a c:hello"));
 
+        steve.assertSaid(this.noPerm(ALL));
         assertTrue(this.resolvedSelectors.isEmpty());
         assertTrue(this.dispatched.isEmpty());
     }
@@ -430,27 +464,43 @@ public class NativeSelectorsTest {
         assertTrue(this.playerRuns(steve, "/sudo @a c:hello"));
 
         assertEquals(Collections.singletonList("sudo Steve c:hello"), this.dispatched);
+        steve.assertNoMoreSaid();
     }
 
     @Test
-    public void oneForbiddenHeadLeavesTheWholeLineAlone() {
+    public void oneForbiddenHeadCancelsTheWholeLine() {
         final PlayerMock steve = this.player("Steve", USE, RANDOM, CLOSEST, SELF);
         steve.addAttachment(this.ess, ALL, false);
         this.willMatch("@s", steve);
 
-        assertFalse(this.playerRuns(steve, "/sudo @s @a c:hello"));
+        assertTrue(this.playerRuns(steve, "/sudo @s @a c:hello"));
 
-        assertTrue(this.resolvedSelectors.isEmpty());
+        steve.assertSaid(this.noPerm(ALL));
+        assertTrue(this.resolvedSelectors.isEmpty(), "nothing is resolved for the allowed head either");
         assertTrue(this.dispatched.isEmpty());
     }
 
     @Test
     public void aPlainPOrSFromAPlayerIsLeftToEssence() {
+        // @p/@s without filters are resolved by matchUser for a player, so no selector node
+        // gates them and the denial must not swallow that path.
         final PlayerMock steve = this.player("Steve");
 
         assertFalse(this.playerRuns(steve, "/sudo @p c:hello"));
         assertFalse(this.playerRuns(steve, "/sudo @s c:hello"));
 
+        steve.assertNoMoreSaid();
+        assertTrue(this.resolvedSelectors.isEmpty());
+        assertTrue(this.dispatched.isEmpty());
+    }
+
+    @Test
+    public void aFilteredPWithoutTheClosestNodeIsDenied() {
+        final PlayerMock steve = this.player("Steve");
+
+        assertTrue(this.playerRuns(steve, "/sudo @p[distance=..8] c:hello"));
+
+        steve.assertSaid(this.noPerm(CLOSEST));
         assertTrue(this.resolvedSelectors.isEmpty());
         assertTrue(this.dispatched.isEmpty());
     }
@@ -558,6 +608,11 @@ public class NativeSelectorsTest {
 
     private void willMatch(final String selector, final Player... players) {
         this.matches.put(selector, new ArrayList<Player>(Arrays.asList(players)));
+    }
+
+    /** The stock noPerm wording for a node, which is what a denial must read as. */
+    private String noPerm(final String node) {
+        return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral("noPerm", node));
     }
 
     private boolean consoleRuns(final String command) {
