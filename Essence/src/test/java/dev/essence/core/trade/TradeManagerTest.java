@@ -1,16 +1,34 @@
 package dev.essence.core.trade;
 
 import dev.essence.core.Essence;
+import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.ItemStack;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -18,171 +36,661 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * Pins the player-to-player trade flow: the request lifecycle, the two-sided confirmation state
+ * machine, and the rule that items end up with exactly one owner whether a trade completes or is
+ * cancelled. Clicks and drags are fired through the registered listener so the tests exercise the
+ * same routing the server does.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class TradeManagerTest {
-    private Essence ess;
+
     private ServerMock server;
+    private Essence ess;
+    private TradeManager trades;
     private PlayerMock steve;
     private PlayerMock alex;
-    private TradeManager trades;
+
+    private final List<PlayerMock> created = new ArrayList<>();
+    private int serial;
+
+    /**
+     * One server and one plugin load for the class: enabling Essence registers hundreds of
+     * permissions and several scheduled tasks, and doing that per test method exhausts the
+     * test worker heap.
+     */
+    @BeforeAll
+    public void loadServerAndPlugin() {
+        this.server = MockBukkit.mock();
+        Essence.TESTING = true;
+        this.ess = MockBukkit.load(Essence.class);
+        this.trades = this.ess.getTrades();
+    }
+
+    @AfterAll
+    public void unloadServerAndPlugin() {
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
 
     @BeforeEach
-    public void setUp() throws TranslatableException {
-        server = MockBukkit.mock();
-        Essence.TESTING = true;
-        ess = MockBukkit.load(Essence.class);
-        steve = server.addPlayer("Steve");
-        alex = server.addPlayer("Alex");
-        trades = ess.getTrades();
+    public void newPair() {
+        this.steve = this.player("Steve");
+        this.alex = this.player("Alex");
     }
 
     @AfterEach
-    public void tearDown() throws TranslatableException {
-        MockBukkit.unmock();
+    public void endEveryTrade() {
+        for (final PlayerMock player : this.created) {
+            final TradeSession session = this.trades.sessionOf(player);
+            if (session != null) {
+                this.trades.abort(session, player);
+            }
+            this.trades.forget(player.getUniqueId());
+        }
+        this.created.clear();
+    }
+
+    /** A player with a name of their own, tracked so every test starts from an empty trade manager. */
+    private PlayerMock player(final String name) {
+        this.serial++;
+        final PlayerMock player = this.server.addPlayer(name + this.serial);
+        this.created.add(player);
+        return player;
     }
 
     private TradeSession openSession() throws TranslatableException {
-        trades.request(steve, alex);
-        trades.accept(alex, null);
-        return trades.sessionOf(steve);
+        this.trades.request(this.steve, this.alex);
+        this.trades.accept(this.alex, null);
+        final TradeSession session = this.trades.sessionOf(this.steve);
+        assertNotNull(session);
+        return session;
+    }
+
+    private static int count(final ItemStack[] contents, final Material material) {
+        int total = 0;
+        for (final ItemStack item : contents) {
+            if (item != null && item.getType() == material) {
+                total += item.getAmount();
+            }
+        }
+        return total;
+    }
+
+    private static int held(final PlayerMock player, final Material material) {
+        return count(player.getInventory().getContents(), material);
+    }
+
+    /** Offered items only: the confirm buttons sit in the same window and are emeralds. */
+    private static int offered(final TradeSession session, final Material material) {
+        int total = 0;
+        final int end = TradeSession.SECOND_OFFER_START + TradeSession.OFFER_SLOTS;
+        for (int slot = TradeSession.FIRST_OFFER_START; slot < end; slot++) {
+            final ItemStack item = session.getInventory().getItem(slot);
+            if (item != null && item.getType() == material) {
+                total += item.getAmount();
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Emulates the click that carries a stack out of a player's inventory and into their trade
+     * rows: the item leaves the inventory before it appears in the window, exactly once.
+     */
+    private static void offer(final TradeSession session, final PlayerMock owner, final int playerSlot, final int windowSlot) {
+        final ItemStack stack = owner.getInventory().getItem(playerSlot);
+        assertNotNull(stack);
+        owner.getInventory().setItem(playerSlot, null);
+        session.getInventory().setItem(windowSlot, stack);
+    }
+
+    /** The 30s request timeout has no clock seam, so the waiting request is aged directly. */
+    private void ageWaitingRequest(final UUID target) throws ReflectiveOperationException {
+        final Field incoming = TradeManager.class.getDeclaredField("incoming");
+        incoming.setAccessible(true);
+        final Object request = ((Map<?, ?>) incoming.get(this.trades)).get(target);
+        assertNotNull(request);
+        final Field expiresAt = request.getClass().getDeclaredField("expiresAt");
+        expiresAt.setAccessible(true);
+        expiresAt.setLong(request, System.currentTimeMillis() - 60000L);
+    }
+
+    private InventoryClickEvent click(final PlayerMock player, final ClickType type, final InventoryAction action,
+            final int slot) {
+        final InventoryType.SlotType slotType = slot < TradeSession.SIZE
+                ? InventoryType.SlotType.CONTAINER
+                : InventoryType.SlotType.QUICKBAR;
+        final InventoryClickEvent event = new InventoryClickEvent(player.getOpenInventory(), slotType, slot, type,
+                action);
+        this.server.getPluginManager().callEvent(event);
+        return event;
+    }
+
+    private InventoryDragEvent drag(final PlayerMock player, final int slot) {
+        final Map<Integer, ItemStack> newItems = new HashMap<>();
+        newItems.put(slot, new ItemStack(Material.DIAMOND, 1));
+        final InventoryDragEvent event = new InventoryDragEvent(player.getOpenInventory(),
+                new ItemStack(Material.DIAMOND), new ItemStack(Material.AIR), false, newItems);
+        this.server.getPluginManager().callEvent(event);
+        return event;
     }
 
     @Test
     public void aRequestWaitsForTheTarget() throws TranslatableException {
-        trades.request(steve, alex);
+        this.trades.request(this.steve, this.alex);
 
-        assertTrue(trades.hasOutgoingRequest(steve.getUniqueId()));
-        assertTrue(trades.hasIncomingRequest(alex.getUniqueId()));
-        assertNull(trades.sessionOf(steve));
+        assertTrue(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+        assertTrue(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+        assertNull(this.trades.sessionOf(this.steve));
     }
 
     @Test
-    public void youCannotRequestYourself() throws TranslatableException {
-        assertThrows(TranslatableException.class, () -> trades.request(steve, steve));
+    public void youCannotRequestYourself() {
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.request(this.steve, this.steve));
+
+        assertEquals("tradeSelf", error.getTlKey());
+        assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
     }
 
     @Test
     public void aSecondRequestToTheSamePlayerIsRefused() throws TranslatableException {
-        trades.request(steve, alex);
+        this.trades.request(this.steve, this.alex);
 
-        assertThrows(TranslatableException.class, () -> trades.request(steve, alex));
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.request(this.steve, this.alex));
+
+        assertEquals("tradeAlreadyPending", error.getTlKey());
+        assertTrue(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
     }
 
     @Test
     public void aNewRequestReplacesTheOneThatWasNeverAnswered() throws TranslatableException {
-        final PlayerMock third = server.addPlayer("Third");
-        trades.request(steve, alex);
+        final PlayerMock third = this.player("Third");
+        this.trades.request(this.steve, this.alex);
 
-        trades.request(steve, third);
+        this.trades.request(this.steve, third);
 
-        assertFalse(trades.hasIncomingRequest(alex.getUniqueId()));
-        assertTrue(trades.hasIncomingRequest(third.getUniqueId()));
+        assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+        assertTrue(this.trades.hasIncomingRequest(third.getUniqueId()));
+        assertTrue(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+    }
+
+    @Test
+    public void anIgnoringPlayerIsNotDisturbedByARequest() {
+        final User alexUser = this.ess.getUser(this.alex);
+        alexUser.setIgnoredPlayer(this.ess.getUser(this.steve), true);
+        try {
+            final TranslatableException error = assertThrows(TranslatableException.class,
+                    () -> this.trades.request(this.steve, this.alex));
+
+            assertEquals("tradeIgnored", error.getTlKey());
+            assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+            assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+        } finally {
+            alexUser.setIgnoredPlayer(this.ess.getUser(this.steve), false);
+        }
+    }
+
+    @Test
+    public void somebodyAlreadyInATradeCannotBeAsked() throws TranslatableException {
+        final PlayerMock third = this.player("Third");
+        this.openSession();
+
+        assertEquals("tradeBusy",
+                assertThrows(TranslatableException.class, () -> this.trades.request(third, this.steve)).getTlKey());
+        assertEquals("tradeBusy",
+                assertThrows(TranslatableException.class, () -> this.trades.request(this.steve, third)).getTlKey());
     }
 
     @Test
     public void acceptingOpensOneWindowForBothPlayers() throws TranslatableException {
-        final TradeSession session = openSession();
+        final TradeSession session = this.openSession();
 
         assertNotNull(session);
-        assertSame(session, trades.sessionOf(alex));
-        assertTrue(trades.isTrading(steve.getUniqueId()));
-        assertFalse(trades.hasIncomingRequest(alex.getUniqueId()));
+        assertSame(session, this.trades.sessionOf(this.alex));
+        assertTrue(this.trades.isTrading(this.steve.getUniqueId()));
+        assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+        assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+        assertSame(session.getInventory(), this.steve.getOpenInventory().getTopInventory());
+        assertSame(session.getInventory(), this.alex.getOpenInventory().getTopInventory());
+    }
+
+    @Test
+    public void acceptingWithoutARequestIsRefused() {
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.accept(this.alex, null));
+
+        assertEquals("tradeNoRequest", error.getTlKey());
+        assertNull(this.trades.sessionOf(this.alex));
+    }
+
+    @Test
+    public void acceptingFromTheWrongPlayerIsRefused() throws TranslatableException {
+        this.trades.request(this.steve, this.alex);
+
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.accept(this.alex, "Notch"));
+
+        assertEquals("tradeNoRequestFrom", error.getTlKey());
+        assertTrue(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+
+        this.trades.accept(this.alex, this.steve.getName().toLowerCase(Locale.ENGLISH));
+
+        assertNotNull(this.trades.sessionOf(this.steve));
+    }
+
+    @Test
+    public void aRequestCanOnlyBeAcceptedOnce() throws TranslatableException {
+        final TradeSession session = this.openSession();
+
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.accept(this.alex, null));
+
+        assertEquals("tradeNoRequest", error.getTlKey());
+        assertSame(session, this.trades.sessionOf(this.alex));
     }
 
     @Test
     public void denyingClearsTheRequest() throws TranslatableException {
-        trades.request(steve, alex);
+        this.trades.request(this.steve, this.alex);
 
-        trades.deny(alex, null);
+        this.trades.deny(this.alex, null);
 
-        assertFalse(trades.hasOutgoingRequest(steve.getUniqueId()));
-        assertFalse(trades.hasIncomingRequest(alex.getUniqueId()));
+        assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+        assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+        assertNull(this.trades.sessionOf(this.alex));
+    }
+
+    @Test
+    public void denyingWithoutARequestIsRefused() {
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.deny(this.alex, null));
+
+        assertEquals("tradeNoRequest", error.getTlKey());
     }
 
     @Test
     public void cancellingWithdrawsTheRequest() throws TranslatableException {
-        trades.request(steve, alex);
+        this.trades.request(this.steve, this.alex);
 
-        trades.cancel(steve);
+        this.trades.cancel(this.steve);
 
-        assertFalse(trades.hasIncomingRequest(alex.getUniqueId()));
-        assertFalse(trades.hasOutgoingRequest(steve.getUniqueId()));
+        assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+        assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+    }
+
+    @Test
+    public void cancellingWithoutARequestIsRefused() {
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.cancel(this.steve));
+
+        assertEquals("tradeNoRequest", error.getTlKey());
+    }
+
+    @Test
+    public void anExpiredRequestCannotBeAccepted() throws Exception {
+        this.trades.request(this.steve, this.alex);
+        this.ageWaitingRequest(this.alex.getUniqueId());
+
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.accept(this.alex, null));
+
+        assertEquals("tradeRequestExpired", error.getTlKey());
+        assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+        assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+        assertNull(this.trades.sessionOf(this.steve));
+        assertNull(this.trades.sessionOf(this.alex));
+    }
+
+    @Test
+    public void aRequestWithoutAnAcceptNeverTouchesAnInventory() throws TranslatableException {
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+
+        this.trades.request(this.steve, this.alex);
+
+        assertNull(this.trades.sessionOf(this.steve));
+        assertNull(this.trades.sessionOf(this.alex));
+        assertFalse(this.trades.isTrading(this.alex.getUniqueId()));
+        assertEquals(3, held(this.steve, Material.DIAMOND));
+        assertEquals(0, held(this.alex, Material.DIAMOND));
     }
 
     @Test
     public void eachPlayerOnlyOwnsTheirOwnRows() throws TranslatableException {
-        final TradeSession session = openSession();
+        final TradeSession session = this.openSession();
+        final int firstRowEnd = TradeSession.FIRST_OFFER_START + TradeSession.OFFER_SLOTS - 1;
+        final int secondRowEnd = TradeSession.SECOND_OFFER_START + TradeSession.OFFER_SLOTS - 1;
 
-        assertTrue(session.ownsSlot(steve, TradeSession.FIRST_OFFER_START));
-        assertFalse(session.ownsSlot(steve, TradeSession.SECOND_OFFER_START));
-        assertTrue(session.ownsSlot(alex, TradeSession.SECOND_OFFER_START));
-        assertFalse(session.ownsSlot(alex, TradeSession.FIRST_OFFER_START));
+        assertTrue(session.ownsSlot(this.steve, TradeSession.FIRST_OFFER_START));
+        assertTrue(session.ownsSlot(this.steve, firstRowEnd));
+        assertFalse(session.ownsSlot(this.steve, TradeSession.SECOND_OFFER_START));
+        assertFalse(session.ownsSlot(this.steve, secondRowEnd));
+        assertTrue(session.ownsSlot(this.alex, TradeSession.SECOND_OFFER_START));
+        assertTrue(session.ownsSlot(this.alex, secondRowEnd));
+        assertFalse(session.ownsSlot(this.alex, TradeSession.FIRST_OFFER_START));
+        assertFalse(session.ownsSlot(this.steve, TradeSession.FIRST_CONFIRM_SLOT));
+        assertFalse(session.ownsSlot(this.alex, TradeSession.CANCEL_SLOT));
+        assertEquals(TradeSession.FIRST_CONFIRM_SLOT, session.confirmSlot(this.steve));
+        assertEquals(TradeSession.SECOND_CONFIRM_SLOT, session.confirmSlot(this.alex));
+        assertSame(this.alex, session.other(this.steve));
+        assertSame(this.steve, session.other(this.alex));
     }
 
     @Test
     public void oneConfirmationIsNotEnough() throws TranslatableException {
-        final TradeSession session = openSession();
-        session.getInventory().setItem(TradeSession.FIRST_OFFER_START, new ItemStack(Material.DIAMOND, 3));
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
 
-        trades.confirm(session, steve);
+        this.trades.confirm(session, this.steve);
 
         assertFalse(session.isFinished());
-        assertTrue(session.isConfirmed(steve));
-        assertFalse(alex.getInventory().contains(Material.DIAMOND));
+        assertTrue(session.isConfirmed(this.steve));
+        assertFalse(session.isConfirmed(this.alex));
+        assertEquals(0, held(this.alex, Material.DIAMOND));
+        assertEquals(3, offered(session, Material.DIAMOND));
+    }
+
+    @Test
+    public void confirmingTwiceFromTheSameSideChangesNothing() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+
+        this.trades.confirm(session, this.steve);
+        this.trades.confirm(session, this.steve);
+
+        assertFalse(session.isFinished());
+        assertTrue(session.isConfirmed(this.steve));
+        assertFalse(session.isConfirmed(this.alex));
+        assertEquals(3, offered(session, Material.DIAMOND));
+        assertEquals(0, held(this.alex, Material.DIAMOND));
     }
 
     @Test
     public void bothConfirmationsSwapTheItems() throws TranslatableException {
-        final TradeSession session = openSession();
-        session.getInventory().setItem(TradeSession.FIRST_OFFER_START, new ItemStack(Material.DIAMOND, 3));
-        session.getInventory().setItem(TradeSession.SECOND_OFFER_START, new ItemStack(Material.EMERALD, 2));
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
 
-        trades.confirm(session, steve);
-        trades.confirm(session, alex);
+        this.trades.confirm(session, this.steve);
+        this.trades.confirm(session, this.alex);
 
         assertTrue(session.isFinished());
-        assertNull(trades.sessionOf(steve));
-        assertNull(trades.sessionOf(alex));
-        assertTrue(alex.getInventory().contains(Material.DIAMOND));
-        assertTrue(steve.getInventory().contains(Material.EMERALD));
+        assertNull(this.trades.sessionOf(this.steve));
+        assertNull(this.trades.sessionOf(this.alex));
+        assertTrue(this.alex.getInventory().contains(Material.DIAMOND));
+        assertTrue(this.steve.getInventory().contains(Material.EMERALD));
+        assertEquals(3, held(this.alex, Material.DIAMOND));
+        assertEquals(2, held(this.steve, Material.EMERALD));
+        assertEquals(0, held(this.steve, Material.DIAMOND));
+        assertEquals(0, held(this.alex, Material.EMERALD));
         assertNull(session.getInventory().getItem(TradeSession.FIRST_OFFER_START));
         assertNull(session.getInventory().getItem(TradeSession.SECOND_OFFER_START));
+        assertEquals(0, offered(session, Material.DIAMOND) + offered(session, Material.EMERALD));
     }
 
     @Test
     public void changingAnOfferClearsBothConfirmations() throws TranslatableException {
-        final TradeSession session = openSession();
-        trades.confirm(session, steve);
+        final TradeSession session = this.openSession();
+        this.trades.confirm(session, this.steve);
 
-        trades.touch(session);
+        this.trades.touch(session);
 
-        assertFalse(session.isConfirmed(steve));
+        assertFalse(session.isConfirmed(this.steve));
+        assertFalse(session.isConfirmed(this.alex));
+        assertFalse(session.isFinished());
+    }
+
+    @Test
+    public void aChangedOfferNeedsBothSidesToConfirmAgain() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        this.alex.getInventory().setItem(1, new ItemStack(Material.EMERALD, 5));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
+        this.trades.confirm(session, this.steve);
+
+        offer(session, this.alex, 1, TradeSession.SECOND_OFFER_START + 1);
+        this.trades.touch(session);
+
+        assertFalse(session.isConfirmed(this.steve));
+        this.trades.confirm(session, this.steve);
+        assertFalse(session.isFinished());
+
+        this.trades.confirm(session, this.alex);
+
+        assertTrue(session.isFinished());
+        assertEquals(7, held(this.steve, Material.EMERALD));
+        assertEquals(3, held(this.alex, Material.DIAMOND));
+        assertEquals(0, held(this.steve, Material.DIAMOND));
+        assertEquals(0, held(this.alex, Material.EMERALD));
+    }
+
+    @Test
+    public void aFinishedTradeCannotBeRepeated() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
+        this.trades.confirm(session, this.steve);
+        this.trades.confirm(session, this.alex);
+
+        this.trades.confirm(session, this.steve);
+        this.trades.confirm(session, this.alex);
+        this.trades.touch(session);
+        this.trades.abort(session, this.steve);
+
+        assertEquals(3, held(this.alex, Material.DIAMOND));
+        assertEquals(2, held(this.steve, Material.EMERALD));
+        assertEquals(0, held(this.steve, Material.DIAMOND));
+        assertEquals(0, held(this.alex, Material.EMERALD));
+        assertNull(this.trades.sessionOf(this.steve));
+        assertNull(this.trades.sessionOf(this.alex));
     }
 
     @Test
     public void abortingReturnsEveryItemToItsOwner() throws TranslatableException {
-        final TradeSession session = openSession();
-        session.getInventory().setItem(TradeSession.FIRST_OFFER_START, new ItemStack(Material.DIAMOND, 1));
-        session.getInventory().setItem(TradeSession.SECOND_OFFER_START, new ItemStack(Material.EMERALD, 1));
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(5, new ItemStack(Material.GOLD_INGOT, 1));
+        this.alex.getInventory().setItem(5, new ItemStack(Material.GOLD_INGOT, 4));
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
 
-        trades.abort(session, steve);
+        this.trades.abort(session, this.steve);
 
         assertTrue(session.isFinished());
-        assertNull(trades.sessionOf(alex));
-        assertTrue(steve.getInventory().contains(Material.DIAMOND));
-        assertFalse(alex.getInventory().contains(Material.DIAMOND));
-        assertTrue(alex.getInventory().contains(Material.EMERALD));
-        assertFalse(steve.getInventory().contains(Material.EMERALD));
+        assertNull(this.trades.sessionOf(this.steve));
+        assertNull(this.trades.sessionOf(this.alex));
+        assertEquals(3, held(this.steve, Material.DIAMOND));
+        assertEquals(2, held(this.alex, Material.EMERALD));
+        assertEquals(0, held(this.alex, Material.DIAMOND));
+        assertEquals(0, held(this.steve, Material.EMERALD));
+        assertEquals(1, held(this.steve, Material.GOLD_INGOT));
+        assertEquals(4, held(this.alex, Material.GOLD_INGOT));
+        assertEquals(0, offered(session, Material.DIAMOND) + offered(session, Material.EMERALD));
     }
 
     @Test
-    public void aFinishedSessionIgnoresFurtherClicks() throws TranslatableException {
-        final TradeSession session = openSession();
-        trades.abort(session, steve);
+    public void abortingAfterAConfirmationStillReturnsTheItems() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
+        this.trades.confirm(session, this.steve);
 
-        trades.confirm(session, alex);
-        trades.touch(session);
+        this.trades.abort(session, this.alex);
 
         assertTrue(session.isFinished());
-        assertFalse(session.isConfirmed(alex));
+        assertEquals(3, held(this.steve, Material.DIAMOND));
+        assertEquals(2, held(this.alex, Material.EMERALD));
+        assertEquals(0, held(this.alex, Material.DIAMOND));
+        assertEquals(0, held(this.steve, Material.EMERALD));
+    }
+
+    @Test
+    public void closingTheWindowCancelsTheTrade() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
+
+        this.alex.closeInventory();
+
+        assertTrue(session.isFinished());
+        assertNull(this.trades.sessionOf(this.steve));
+        assertEquals(3, held(this.steve, Material.DIAMOND));
+        assertEquals(2, held(this.alex, Material.EMERALD));
+        assertEquals(0, offered(session, Material.DIAMOND) + offered(session, Material.EMERALD));
+    }
+
+    @Test
+    public void loggingOutReturnsTheItemsAndForgetsTheTrade() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
+
+        this.alex.disconnect();
+
+        assertTrue(session.isFinished());
+        assertNull(this.trades.sessionOf(this.steve));
+        assertFalse(this.trades.isTrading(this.alex.getUniqueId()));
+        assertFalse(this.trades.isTrading(this.steve.getUniqueId()));
+        assertEquals(3, held(this.steve, Material.DIAMOND));
+        assertEquals(2, held(this.alex, Material.EMERALD));
+        assertEquals(0, offered(session, Material.DIAMOND) + offered(session, Material.EMERALD));
+    }
+
+    @Test
+    public void loggingOutWithdrawsAnUnansweredRequest() throws TranslatableException {
+        this.trades.request(this.steve, this.alex);
+
+        this.steve.disconnect();
+
+        assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+        assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+    }
+
+    @Test
+    public void clickingConfirmConfirmsForTheClickerOnly() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+
+        this.click(this.steve, ClickType.LEFT, InventoryAction.PICKUP_ALL, TradeSession.FIRST_CONFIRM_SLOT);
+
+        assertTrue(session.isConfirmed(this.steve));
+        assertFalse(session.isConfirmed(this.alex));
+        assertFalse(session.isFinished());
+        assertEquals(Material.EMERALD_BLOCK,
+                session.getInventory().getItem(TradeSession.FIRST_CONFIRM_SLOT).getType());
+        assertEquals(Material.EMERALD, session.getInventory().getItem(TradeSession.SECOND_CONFIRM_SLOT).getType());
+
+        this.click(this.alex, ClickType.LEFT, InventoryAction.PICKUP_ALL, TradeSession.SECOND_CONFIRM_SLOT);
+
+        assertTrue(session.isFinished());
+        assertEquals(3, held(this.alex, Material.DIAMOND));
+        assertEquals(0, held(this.steve, Material.DIAMOND));
+    }
+
+    @Test
+    public void clickingTheOtherSidesConfirmButtonDoesNothing() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.trades.confirm(session, this.alex);
+
+        final InventoryClickEvent event =
+                this.click(this.steve, ClickType.LEFT, InventoryAction.PICKUP_ALL, TradeSession.SECOND_CONFIRM_SLOT);
+
+        assertTrue(event.isCancelled());
+        assertFalse(session.isConfirmed(this.steve));
+        assertTrue(session.isConfirmed(this.alex));
+        assertFalse(session.isFinished());
+    }
+
+    @Test
+    public void clickingCancelAbortsForBoth() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
+
+        final InventoryClickEvent event =
+                this.click(this.alex, ClickType.LEFT, InventoryAction.PICKUP_ALL, TradeSession.CANCEL_SLOT);
+
+        assertTrue(event.isCancelled());
+        assertTrue(session.isFinished());
+        assertNull(this.trades.sessionOf(this.steve));
+        assertEquals(3, held(this.steve, Material.DIAMOND));
+        assertEquals(2, held(this.alex, Material.EMERALD));
+    }
+
+    @Test
+    public void clickingTheOtherSidesRowsIsCancelled() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.trades.confirm(session, this.steve);
+
+        final InventoryClickEvent event =
+                this.click(this.steve, ClickType.LEFT, InventoryAction.PICKUP_ALL, TradeSession.SECOND_OFFER_START);
+
+        assertTrue(event.isCancelled());
+        assertTrue(session.isConfirmed(this.steve));
+        assertFalse(session.isFinished());
+    }
+
+    @Test
+    public void clickingYourOwnRowsClearsConfirmations() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.trades.confirm(session, this.steve);
+
+        final InventoryClickEvent event =
+                this.click(this.steve, ClickType.LEFT, InventoryAction.PICKUP_ALL, TradeSession.FIRST_OFFER_START);
+
+        assertFalse(event.isCancelled());
+        assertFalse(session.isConfirmed(this.steve));
+        assertFalse(session.isConfirmed(this.alex));
+    }
+
+    @Test
+    public void shiftClickingFromYourOwnInventoryIsCancelled() throws TranslatableException {
+        final TradeSession session = this.openSession();
+
+        final InventoryClickEvent event = this.click(this.steve, ClickType.SHIFT_LEFT,
+                InventoryAction.MOVE_TO_OTHER_INVENTORY, TradeSession.SIZE + 9);
+
+        assertTrue(event.isCancelled());
+        assertFalse(session.isFinished());
+    }
+
+    @Test
+    public void draggingIntoTheOtherSidesRowsIsCancelled() throws TranslatableException {
+        this.openSession();
+
+        final InventoryDragEvent event = this.drag(this.steve, TradeSession.SECOND_OFFER_START);
+
+        assertTrue(event.isCancelled());
+    }
+
+    @Test
+    public void draggingIntoYourOwnRowsClearsConfirmations() throws TranslatableException {
+        final TradeSession session = this.openSession();
+        this.trades.confirm(session, this.steve);
+
+        final InventoryDragEvent event = this.drag(this.steve, TradeSession.FIRST_OFFER_START);
+
+        assertFalse(event.isCancelled());
+        assertFalse(session.isConfirmed(this.steve));
     }
 }
