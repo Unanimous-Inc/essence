@@ -39,9 +39,9 @@ public class Commandeco extends EssenceLoopCommand {
                 amount = ess.getSettings().getStartingBalance();
             } else if (sender.isPlayer() && ess.getSettings().isPerPlayerLocale()) {
                 final String playerLocale = ess.provider(PlayerLocaleProvider.class).getLocale(sender.getPlayer());
-                amount = NumberUtil.parseStringToBDecimal(args[2], ess.getUser(sender.getPlayer()).getPlayerLocale(playerLocale));
+                amount = NumberUtil.parseStringToBDecimalStrict(args[2], ess.getUser(sender.getPlayer()).getPlayerLocale(playerLocale));
             } else {
-                amount = NumberUtil.parseStringToBDecimal(args[2]);
+                amount = NumberUtil.parseStringToBDecimalStrict(args[2]);
             }
         } catch (final Exception ex) {
             throw new NotEnoughArgumentsException(ex);
