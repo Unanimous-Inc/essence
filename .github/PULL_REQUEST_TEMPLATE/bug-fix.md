@@ -10,8 +10,8 @@ NOTE: Don't type between any arrows in the template, as this text will be
       hidden. This includes this header block and any other explanation text
       blocks.
 
-Want to discuss your PR before submitting it? Join the Essence Development
-server: https://discord.gg/CUN7qVb
+Want to discuss your PR before submitting it? Open an issue and we can talk
+it through there: https://github.com/Unanimous-Inc/essence/issues
 
 
 Essence is GPL
@@ -34,7 +34,7 @@ If you are submitting a bug fix, please follow the following steps:
       delayed or rejected without warning.
       
       You can open a new bug report by following this link:
-      https://github.com/Essence/Essence/issues/new/choose 
+      https://github.com/Unanimous-Inc/essence/issues/new/choose 
 
 2.  When linking logs or config files, do not attach them to the post!
       Copy and paste any logs into https://gist.github.com/, then paste a

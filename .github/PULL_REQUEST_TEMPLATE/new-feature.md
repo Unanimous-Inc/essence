@@ -10,8 +10,8 @@ NOTE: Don't type between any arrows in the template, as this text will be
       hidden. This includes this header block and any other explanation text
       blocks.
 
-Want to discuss your PR before submitting it? Join the Essence Development
-server: https://discord.gg/CUN7qVb
+Want to discuss your PR before submitting it? Open an issue and we can talk
+it through there: https://github.com/Unanimous-Inc/essence/issues
 
 
 Essence is GPL
@@ -37,7 +37,7 @@ If you are submitting a new feature, please follow the following steps:
       request, your PR may be delayed or rejected without warning.
       
       You can open a new feature request by following this link:
-      https://github.com/Essence/Essence/issues/new/choose
+      https://github.com/Unanimous-Inc/essence/issues/new/choose
 
 2.  If you are fixing a performance issue, please use the "Bug fix" PR template
       instead. The "bug fix" template is better suited to performance issues.

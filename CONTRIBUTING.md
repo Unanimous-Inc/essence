@@ -93,7 +93,8 @@ Essence relies on community translations for its messages in other languages. Th
 `Essence/src/main/resources/messages.properties` and are mapped in [crowdin.yml](crowdin.yml); open a pull request to
 add a language or improve existing messages.
 
-If your language isn't listed or doesn't have an active proofreader, please let us know on Discord (see below).
+If your language isn't listed or doesn't have an active proofreader, please let us know by
+[opening an issue](https://github.com/Unanimous-Inc/essence/issues).
 
 
 ## Discussing Essence contributions 

@@ -1,13 +1,13 @@
 name: Report bug
 description: Report a bug in Essence.
-labels: 'bug: unconfirmed'
+labels: 'bug'
 type: Bug
 body:
 - type: markdown
   attributes:
     value: |
       Thanks for taking the time to report an Essence bug! Fill out the form below to provide us with info to help fix the bug.
-      Only use this if you're 100% sure you've found a bug and can reproduce it. If you're looking for general help with Essence, try the Q&A forum or MOSS Discord server.
+      Only use this if you're 100% sure you've found a bug and can reproduce it. If you're looking for general help with Essence, search the [issue tracker](https://github.com/Unanimous-Inc/essence/issues) first.
 - type: dropdown
   attributes:
     label: Type of bug
