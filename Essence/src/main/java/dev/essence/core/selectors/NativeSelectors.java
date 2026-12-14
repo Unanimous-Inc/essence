@@ -18,11 +18,8 @@
 package dev.essence.core.selectors;
 
 import dev.essence.core.Essence;
-import dev.essence.core.I18n;
 import dev.essence.core.Settings;
 import dev.essence.core.User;
-import dev.essence.core.adventure.AdventureFacet;
-import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.metrics.MetricsAccess;
 import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.utils.VersionUtil;
@@ -130,8 +127,7 @@ public final class NativeSelectors implements Listener {
     }
 
     /**
-     * @return true when the line was handled here and the original should be cancelled:
-     *     either because it was expanded or because the sender may not use it
+     * @return true when the command was expanded and the original should be cancelled
      */
     private boolean handle(final CommandSender sender, final String message) {
         final String[] args = message.trim().split("\\s+");
@@ -139,7 +135,7 @@ public final class NativeSelectors implements Listener {
             return false;
         }
         final String label = getLabel(args[0]);
-        if (label.isEmpty() || !isSelectorCommand(label)) {
+        if (label.isEmpty() || !isSelectorCommand(label) || !sender.hasPermission(PERM_USE)) {
             return false;
         }
 
@@ -155,19 +151,8 @@ public final class NativeSelectors implements Listener {
                 // Not one of @a/@p/@r/@s, so it is not ours to expand.
                 continue;
             }
-            // Plain @p/@s are already resolved natively by Essence for players.
-            // Only expand them here for console/command blocks or when filtered.
-            if (("p".equals(kind) || "s".equals(kind)) && sender instanceof Player
-                    && token.indexOf('[') == -1) {
-                continue;
-            }
-            // A selector this sender may not expand is refused here rather than left in
-            // the line: the command would take "@a" for a player name and answer
-            // "player not found" instead of naming the permission that is missing.
-            final String missing = missingPermission(sender, kind);
-            if (missing != null) {
-                reportNoPerm(sender, missing);
-                return true;
+            if (!hasPermission(sender, kind)) {
+                return false;
             }
             // A selector split across two tokens (spaces inside brackets) is not a
             // valid Minecraft selector. Refuse it instead of forwarding the tail as
@@ -179,6 +164,12 @@ public final class NativeSelectors implements Listener {
             if (VersionUtil.PRE_FLATTENING && token.indexOf('[') >= 0) {
                 sender.sendMessage("§cEssence: selector filters require Minecraft 1.13 or newer.");
                 return true;
+            }
+            // Plain @p/@s are already resolved natively by Essence for players.
+            // Only expand them here for console/command blocks or when filtered.
+            if (("p".equals(kind) || "s".equals(kind)) && sender instanceof Player
+                    && token.indexOf('[') == -1) {
+                continue;
             }
             indexes.add(i);
             selectors.add(token);
@@ -366,40 +357,18 @@ public final class NativeSelectors implements Listener {
         return !(sender instanceof Player) || !user.isHiddenFrom((Player) sender);
     }
 
-    /**
-     * The node that stops this sender expanding the selector head, or null when none does.
-     * The head's own node is named before the feature gate, because granting it is what an
-     * admin reaches for and a sender without it is the common case.
-     */
-    private static String missingPermission(final CommandSender sender, final String kind) {
-        final String node = permissionNode(kind);
-        if (node != null && !sender.hasPermission(node)) {
-            return node;
-        }
-        return sender.hasPermission(PERM_USE) ? null : PERM_USE;
-    }
-
-    private static String permissionNode(final String kind) {
+    private static boolean hasPermission(final CommandSender sender, final String kind) {
         switch (kind) {
             case "a":
-                return PERM_ALL;
+                return sender.hasPermission(PERM_ALL);
             case "r":
-                return PERM_RANDOM;
+                return sender.hasPermission(PERM_RANDOM);
             case "p":
-                return PERM_CLOSEST;
+                return sender.hasPermission(PERM_CLOSEST);
             case "s":
-                return PERM_SELF;
+                return sender.hasPermission(PERM_SELF);
             default:
-                return null;
-        }
-    }
-
-    /** Reuse the stock noPerm wording, so a denied selector reads like every other denial. */
-    private static void reportNoPerm(final CommandSender sender, final String node) {
-        final AdventureFacet facet = AdventureUtil.getAdventureFacet();
-        final String translation = I18n.tlLiteral("noPerm", node);
-        if (facet != null && !translation.isEmpty()) {
-            sender.sendMessage(facet.miniToLegacy(translation));
+                return false;
         }
     }
 
