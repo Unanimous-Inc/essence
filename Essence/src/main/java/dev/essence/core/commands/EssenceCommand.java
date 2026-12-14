@@ -6,6 +6,7 @@ import dev.essence.core.I18n;
 import dev.essence.core.IEssenceModule;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
+import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.FormatUtil;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
@@ -70,6 +71,27 @@ public abstract class EssenceCommand implements IEssenceCommand {
     @Override
     public Map<String, String> getUsageStrings() {
         return usageStrings;
+    }
+
+    /**
+     * The date argument of {@code /tempban}, {@code /tempbanip} and {@code /togglejail} carries the reason with it,
+     * and a bare number of seconds cannot be told apart from prose ({@code 60 griefing} reads exactly like
+     * {@code 5 apples}), so {@link dev.essence.core.utils.DateUtil#parseDateDiff} rejects both. Retrying on the first
+     * word alone keeps the bare-seconds form working while a first word that is not a duration still fails.
+     */
+    protected static String resolveDateArgument(final String argument) throws Exception {
+        try {
+            DateUtil.parseDateDiff(argument, true);
+            return argument;
+        } catch (final TranslatableException e) {
+            final int space = argument.indexOf(' ');
+            if (!"illegalDate".equals(e.getTlKey()) || space < 0) {
+                throw e;
+            }
+            final String firstWord = argument.substring(0, space);
+            DateUtil.parseDateDiff(firstWord, true);
+            return firstWord;
+        }
     }
 
     public static String getFinalArg(final String[] args, final int start) {
