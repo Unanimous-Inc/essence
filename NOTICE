@@ -6,11 +6,11 @@ Essence is a modified derivative work of EssentialsX
 original Essentials plugin (https://github.com/Essentials/Essentials).
 
 EssentialsX and Essence are free software distributed under the terms of the
-GNU General Public License, version 3 only (GPL-3.0-only). See the LICENSE
-file in this repository for the full license text. The copyright and license
-headers that the upstream source files carried have been preserved; most files
-added or rewritten by Essence carry no per-file header and are covered by the
-project-level LICENSE and this NOTICE.
+GNU General Public License, version 3 or later (GPL-3.0-or-later). See the
+LICENSE file in this repository for the full license text. The upstream source
+files keep the license headers they already carried, which name version 3 or
+any later version; most files added or rewritten by Essence carry no per-file
+header and are covered by the project-level LICENSE and this NOTICE.
 
 Original Essentials / EssentialsX copyright and authors
 -------------------------------------------------------
@@ -55,7 +55,7 @@ Copyright (C) 2026 Essence contributors.
   #2604, #3043 and #3760, plus Minecraft 26.3 compatibility work.
 
 Licensing of contributed changes: all modifications are licensed under
-GPL-3.0-only, as required by section 5 of the GNU GPL v3. Essence is not
+GPL-3.0-or-later, as required by section 5 of the GNU GPL v3. Essence is not
 affiliated with, endorsed by, or connected to the EssentialsX project or its
 contributors. The name "Essence" is used as an independent product identity;
 all references to EssentialsX are for attribution and compatibility only.

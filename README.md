@@ -9,7 +9,7 @@ control — under an independent identity and adds features of its own.
 
 > **Attribution:** Essence is a derivative of
 > [EssentialsX](https://github.com/EssentialsX/Essentials), licensed
-> GPL-3.0-only. See [NOTICE](NOTICE) for the full credits and the list of
+> GPL-3.0-or-later. See [NOTICE](NOTICE) for the full credits and the list of
 > changes. Essence is not affiliated with the EssentialsX project.
 
 ## Features
@@ -67,6 +67,23 @@ the foojay resolver); the produced jars target Java 8.
 ./gradlew :runServer     # development test server (use the leading colon)
 ```
 
+## Downloading
+
+You do not have to build Essence to run it. Every release on the
+[GitHub releases page](https://github.com/Unanimous-Inc/essence/releases/latest)
+carries the ready-made jars:
+
+- `Essence-<version>.jar` — the core plugin. This is the one to install.
+- `EssenceDiscord-<version>.jar` — the Discord addon, if you use Discord.
+- `EssenceXMPP-<version>.jar` — the XMPP addon, if you use XMPP.
+
+Pick a `v*` release for a tested build; the `latest` release is a rolling
+development build of `main` and may be unstable. Drop `Essence-<version>.jar`
+and any addons you want into your server's `plugins/` directory and restart.
+**Java 8 or newer** is required at runtime, and the server versions covered are
+listed under [Supported servers](#supported-servers). The assets are attached
+by [release.yml](.github/workflows/release.yml) on each `v*` tag.
+
 ## Upgrading from EssentialsX
 
 The plugin data folder is now `plugins/Essence/`, and permissions use the
@@ -92,7 +109,8 @@ mechanically from EssentialsX must swap their reads.
 
 ## License
 
-GPL-3.0-only. You may use, modify and redistribute Essence under the same
+GPL-3.0-or-later. You may use, modify and redistribute Essence under the same
 license, including commercially, provided the license and source-access
-obligations are met. It cannot be relicensed under MIT while it contains
-GPL-3.0-only upstream code. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+obligations are met. The upstream files that carry a "version 3 or any later
+version" header say the same thing. It cannot be relicensed under MIT while it
+builds on GPL-licensed upstream code. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
