@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins the lookup rules of {@link Worth#getPrice} so the precedence between the different ways of
@@ -307,21 +306,27 @@ public class WorthTest {
         @Test
         public void sellHandTakesOneDiamondAndLeavesTheBagAlone() throws Exception {
             // The command is gated on essence.sell.hand, and the TESTING override denies every node.
+            // A permission attachment rather than op(), because op also grants the sell multipliers
+            // in config.yml and the payment would no longer be one item's price.
             Essence.TESTING = false;
             final PlayerMock player = server.addPlayer("seller");
-            player.setOp(true);
+            player.addAttachment(ess, "essence.sell.hand", true);
             player.getInventory().setItem(BAG_SLOT, new ItemStack(Material.DIAMOND, 30));
             player.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
             final User user = ess.getUser(player);
+            final BigDecimal before = user.getMoney();
+            final BigDecimal price = ess.getWorth().getPrice(ess, new ItemStack(Material.DIAMOND));
+            assertNotNull(price, "the shipped worth.yml prices diamonds, so the sale has something to pay");
 
             final Commandsell sell = new Commandsell();
             sell.setEssence(ess);
             sell.run(server, user, "sell", new String[]{"hand"});
 
-            assertEquals(30, diamondsHeld(player), "the thirty diamonds in the bag stay where they are");
-            assertTrue(user.getItemInHand() == null || user.getItemInHand().getType() == Material.AIR,
-                    "the sale empties the hand, so the one held diamond is all that is taken");
-            assertPrice("200.0", user.getMoney(), "the player is paid for the one diamond that was sold");
+            assertEquals(30, diamondsHeld(player), "exactly one of the thirty-one diamonds left the inventory");
+            final ItemStack bag = player.getInventory().getItem(BAG_SLOT);
+            assertNotNull(bag, "the bag stack is still there");
+            assertEquals(30, bag.getAmount(), "the bag keeps all thirty, so the sold diamond came from the hand");
+            assertPrice(before.add(price).toPlainString(), user.getMoney(), "the player is paid for the one diamond");
         }
     }
 }
