@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -41,6 +42,10 @@ public class PluginYmlPermissionsTest {
      * with a comment on the same lines explaining why the node must stay out of plugin.yml.
      */
     private static final Set<String> EXEMPT = Collections.emptySet();
+
+    /** Selector nodes whose default decides whether a stock server exposes @a/@p/@r/@s at all. */
+    private static final String[] SELECTOR_NODES = {"essence.selectors.use", "essence.selectors.all",
+        "essence.selectors.random", "essence.selectors.closest", "essence.selectors.self"};
 
     private static final Pattern CHECK = Pattern.compile(
         "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isOfflinePermissionSet|hasPermission)"
@@ -113,6 +118,28 @@ public class PluginYmlPermissionsTest {
             "Commandpotion assembles these permissions but plugin.yml declares no wildcard child for them: " + undeclared);
     }
 
+    /**
+     * Bukkit applies these defaults to every player, so {@code default: true} would hand the
+     * selector to anyone on a stock server. Staff-only means {@code default: op}; a permission
+     * plugin can still grant each node by name.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void selectorNodesAreStaffOnlyByDefault() throws IOException {
+        final Map<String, Object> permissions = declaredPermissionDeclarations();
+        final Map<String, String> free = new TreeMap<>();
+        for (final String node : SELECTOR_NODES) {
+            final Map<String, Object> declaration = (Map<String, Object>) permissions.get(node);
+            assertNotNull(declaration, node + " is not declared in plugin.yml");
+            final Object declaredDefault = declaration.get("default");
+            if (!"op".equals(String.valueOf(declaredDefault))) {
+                free.put(node, String.valueOf(declaredDefault));
+            }
+        }
+
+        assertTrue(free.isEmpty(), "these selector permissions must default to op: " + free);
+    }
+
     private static void collect(final Pattern pattern, final String code, final Set<String> into) {
         final Matcher matcher = pattern.matcher(code);
         while (matcher.find()) {
@@ -124,8 +151,12 @@ public class PluginYmlPermissionsTest {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private static Set<String> declaredPermissions() throws IOException {
+        return new LinkedHashSet<>(declaredPermissionDeclarations().keySet());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> declaredPermissionDeclarations() throws IOException {
         final InputStream stream = PluginYmlPermissionsTest.class.getClassLoader().getResourceAsStream("plugin.yml");
         assertNotNull(stream, "plugin.yml is missing from the test classpath");
         final Map<String, Object> permissions;
@@ -135,7 +166,7 @@ public class PluginYmlPermissionsTest {
             permissions = (Map<String, Object>) root.get("permissions");
         }
         assertNotNull(permissions, "plugin.yml has no permissions section");
-        return new LinkedHashSet<>(permissions.keySet());
+        return permissions;
     }
 
     /**

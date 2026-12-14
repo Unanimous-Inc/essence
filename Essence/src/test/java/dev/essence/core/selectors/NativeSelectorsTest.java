@@ -409,10 +409,22 @@ public class NativeSelectorsTest {
     }
 
     @Test
-    public void everySelectorNodeDefaultsToTrueSoNobodyHasToBeGrantedAnything() {
-        // Pinned: plugin.yml declares use/all/random/closest/self with default: true, so an
-        // unmodified server lets every player target @a. Revoking needs an explicit deny.
+    public void everySelectorNodeIsStaffOnlyByDefault() {
+        // Pinned: plugin.yml declares use/all/random/closest/self with default: op, so a stock
+        // server grants them to nobody but operators. A permission plugin can still grant them.
         final PlayerMock steve = this.player("Steve");
+        this.willMatch("@a", steve);
+
+        assertFalse(this.playerRuns(steve, "/sudo @a c:hello"));
+
+        assertTrue(this.resolvedSelectors.isEmpty());
+        assertTrue(this.dispatched.isEmpty());
+    }
+
+    @Test
+    public void aGrantedPlayerStillRunsSelectors() {
+        // Staff-only is a default, not a removal: an explicit grant behaves as it always did.
+        final PlayerMock steve = this.player("Steve", USE, ALL);
         this.willMatch("@a", steve);
 
         assertTrue(this.playerRuns(steve, "/sudo @a c:hello"));
@@ -445,7 +457,7 @@ public class NativeSelectorsTest {
 
     @Test
     public void aFilteredPFromAPlayerIsExpandedHere() {
-        final PlayerMock steve = this.player("Steve");
+        final PlayerMock steve = this.player("Steve", USE, CLOSEST);
         this.willMatch("@p[distance=..8]", steve);
 
         assertTrue(this.playerRuns(steve, "/sudo @p[distance=..8] c:hello"));
