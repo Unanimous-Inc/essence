@@ -26,25 +26,25 @@ control — under an independent identity and adds features of its own.
   Selector permission nodes default to op, and multi-target commands recheck
   the command's own `*.multiple` permission.
 - **Built-in GUI for every command** — `/essence menu` opens configurable
-  inventories covering all 150+ commands, grouped into Economy, Moderation,
-  Teleport, Items, Chat, Utilities, World, Fun and Admin categories. Entries
-  are permission-aware: a player only sees commands they are allowed to run.
-  Commands that need arguments open a virtual sign editor on Paper (Donut SMP
-  style) — type the value on the sign, or `cancel` to abort; older servers fall
-  back to a chat prompt (30s timeout). The temporary sign is locked to the
-  player who opened it (others cannot click, edit or break it) and is removed
-  on submit, cancel, timeout, quit or reload. Destructive actions need a second
-  confirming click. The player
-  list opens a per-player detail menu where staff can warn, mute, jail, kick,
-  ban, inspect inventory, teleport and manage economy for that target.
+  inventories covering all 161 commands the plugin registers, grouped into
+  Economy, Moderation, Teleport, Items, Chat, Utilities, World, Fun and Admin
+  categories. Entries are permission-aware: a player only sees commands they
+  are allowed to run. Commands that need arguments prompt for them on a
+  temporary sign (Donut SMP style) — type the value on the sign or in chat, or
+  `cancel` to abort; an unanswered prompt times out after 30 seconds. The
+  temporary sign is locked to the player who opened it (others cannot click,
+  edit or break it) and is removed on submit, cancel, timeout, quit or reload.
+  Destructive actions need a second confirming click. The player list opens a
+  per-player detail menu where staff can warn, mute, jail, kick, ban, inspect
+  inventory, teleport and manage economy for that target.
   `/warn <player> [reason]`, `/warn list <player>` and `/warn clear <player>`
   provide persistent warnings in `warn.yml`. No separate GUI plugin is needed.
 - **Upgraded sudo** — `/sudo [-s] <player> <command [args]>` forces a target to
   run a command (or several, separated by `|`), while `c:<message>` makes them
   send a chat message. `-s` suppresses the staff confirmation. Exempt players
   can only be overridden with `essence.sudo.bypass`.
-- Bug fixes taken from the upstream issue tracker and compatibility work for
-  Minecraft 26.4.
+- Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
+  1.12 provider paths, so one jar covers the server versions listed below.
 
 ## Supported servers
 
