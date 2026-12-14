@@ -4,6 +4,8 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Console;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
 import org.bukkit.Server;
@@ -44,6 +46,7 @@ public class Commandtp extends EssenceCommand {
                 final Trade charge = new Trade(this.getName(), ess);
                 charge.isAffordableFor(user);
                 user.getAsyncTeleport().teleport(player.getBase(), charge, TeleportCause.COMMAND, future);
+                MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "tp");
                 throw new NoChargeException();
             case 3:
                 if (!user.isAuthorized("essence.tp.position")) {

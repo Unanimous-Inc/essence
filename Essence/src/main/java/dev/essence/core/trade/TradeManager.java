@@ -19,6 +19,8 @@ package dev.essence.core.trade;
 
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.HumanEntity;
@@ -226,6 +228,7 @@ public final class TradeManager {
         give(session.getSecond(), firstOffer);
         give(session.getFirst(), secondOffer);
         session.close();
+        MetricsAccess.increment(ess, MetricsCatalog.KEY_TRADES_COMPLETED);
 
         ess.getUser(session.getFirst()).sendTl("tradeCompleted", ess.getUser(session.getSecond()).getDisplayName());
         ess.getUser(session.getSecond()).sendTl("tradeCompleted", ess.getUser(session.getFirst()).getDisplayName());

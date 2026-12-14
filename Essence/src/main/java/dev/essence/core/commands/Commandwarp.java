@@ -4,6 +4,8 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.core.api.IWarps;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.core.utils.StringUtil;
 import dev.essence.legacy.api.IUser;
@@ -96,6 +98,8 @@ public class Commandwarp extends EssenceCommand {
             throw new TranslatableException("warpUsePermission");
         }
         owner.getAsyncTeleport().warp(user, name, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        MetricsAccess.increment(ess, MetricsCatalog.KEY_WARPS_USED);
+        MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "warp");
     }
 
     private List<String> getAvailableWarpsFor(final IUser user) {

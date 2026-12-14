@@ -1,6 +1,8 @@
 package dev.essence.core.chat.processing;
 
 import dev.essence.core.Essence;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.legacy.provider.AbstractChatEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -45,6 +47,9 @@ public class ChatHandler extends AbstractChatHandler {
             final AbstractChatEvent absEvent = wrap(event);
             handleChatPostFormat(absEvent);
             handleChatSubmit(absEvent);
+            if (!absEvent.isCancelled()) {
+                MetricsAccess.increment(ess, MetricsCatalog.KEY_CHAT_MESSAGES);
+            }
         }
     }
 }

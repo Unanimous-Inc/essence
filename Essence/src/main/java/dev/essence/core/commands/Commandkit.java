@@ -4,6 +4,8 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Kit;
 import dev.essence.core.User;
 import dev.essence.core.adventure.AdventureUtil;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.utils.StringUtil;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
@@ -78,6 +80,7 @@ public class Commandkit extends EssenceCommand {
                     continue;
                 kit.setTime(userFrom);
                 kit.chargeUser(userTo);
+                MetricsAccess.increment(ess, MetricsCatalog.KEY_KITS_CLAIMED);
 
                 if (!userFrom.equals(userTo)) {
                     userFrom.sendTl("kitGiveTo", kit.getName(), userTo.getDisplayName());

@@ -55,6 +55,7 @@ public class Commandban extends EssenceCommand {
         final String banDisplay = tlLiteral("banFormat", banReason, senderDisplayName);
 
         user.getBase().kickPlayer(ess.getAdventureFacet().miniToLegacy(banDisplay));
+        dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "ban");
         ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("playerBanned", senderDisplayName, user.getName(), banDisplay)));
 
         if (nomatch) {

@@ -83,6 +83,9 @@ public class Commandmute extends EssenceCommand {
             }
             user.setMuteTimeout(muteTimestamp);
             final boolean muted = user.getMuted();
+            if (muted && !isUnmute) {
+                dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "mute");
+            }
             final String muteTime = DateUtil.formatDateDiff(muteTimestamp);
 
             if (nomatch) {

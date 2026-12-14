@@ -19,6 +19,13 @@ import java.util.logging.Logger;
 import static dev.essence.core.I18n.tlLiteral;
 
 public class EssenceXMPP extends JavaPlugin implements IEssenceXMPP {
+    /**
+     * bStats id for this addon.
+     *
+     * <p>TODO: a maintainer must supply a dedicated id. Zero means "do not report",
+     * so the addon never sends data under the upstream EssentialsX ids.</p>
+     */
+    private static final int BSTATS_PLUGIN_ID = 0;
     private static EssenceXMPP instance = null;
     private transient UserManager users;
     private transient XMPPManager xmpp;
@@ -58,7 +65,7 @@ public class EssenceXMPP extends JavaPlugin implements IEssenceXMPP {
         ess.addReloadListener(xmpp);
 
         if (metrics == null) {
-            metrics = new MetricsWrapper(this, 3818, true);
+            metrics = new MetricsWrapper(this, BSTATS_PLUGIN_ID, true);
             metrics.addCustomChart(new SimplePie("config-valid", () -> xmpp.isConfigValid() ? "yes" : "no"));
         }
     }
@@ -74,6 +81,9 @@ public class EssenceXMPP extends JavaPlugin implements IEssenceXMPP {
 
     @Override
     public void onDisable() {
+        if (metrics != null) {
+            metrics.shutdown();
+        }
         if (xmpp != null) {
             xmpp.disconnect();
         }

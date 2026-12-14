@@ -2299,4 +2299,41 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         }
         return result;
     }
+
+    /**
+     * Whether anonymous aggregate metrics are enabled.
+     *
+     * @return true unless the operator opted out
+     */
+    public boolean isMetricsEnabled() {
+        return config.getBoolean("metrics.enabled", true);
+    }
+
+    /**
+     * Whether command-family usage may be counted.
+     *
+     * @return the configured value
+     */
+    public boolean isMetricsIncludeCommandUsage() {
+        return config.getBoolean("metrics.include-command-usage", true);
+    }
+
+    /**
+     * Whether scale gauges (players, homes, warps, kits, balances) may be sampled.
+     *
+     * @return the configured value
+     */
+    public boolean isMetricsIncludeScaleMetrics() {
+        return config.getBoolean("metrics.include-scale-metrics", true);
+    }
+
+    /**
+     * Persists the metrics opt-in state.
+     *
+     * @param enabled the new state
+     */
+    public void setMetricsEnabled(final boolean enabled) {
+        config.setProperty("metrics.enabled", enabled);
+        config.save();
+    }
 }

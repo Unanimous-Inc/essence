@@ -50,6 +50,7 @@ public class Commandkick extends EssenceCommand {
 
         kickReason = event.getReason();
         target.getBase().kickPlayer(kickReason);
+        dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "kick");
         final String senderDisplayName = sender.isPlayer() ? sender.getPlayer().getDisplayName() : Console.displayName();
 
         final String tlKey = "playerKicked";

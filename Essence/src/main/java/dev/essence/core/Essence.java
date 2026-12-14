@@ -219,6 +219,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     @Override
     public void onEnable() {
+        final long startupStart = System.currentTimeMillis();
         try {
             if (BUKKIT_LOGGER != super.getLogger()) {
                 BUKKIT_LOGGER.setParent(super.getLogger());
@@ -480,6 +481,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             PermissionsDefaults.registerAllBackDefaults();
             PermissionsDefaults.registerAllHatDefaults();
 
+            metrics = new MetricsWrapper(this, MetricsWrapper.BSTATS_PLUGIN_ID, true, this);
+
             if (!TESTING) {
                 updateChecker = new UpdateChecker(this);
                 runTaskAsynchronously(() -> {
@@ -488,8 +491,6 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
                         getLogger().log(getSettings().isUpdateCheckEnabled() ? Level.WARNING : Level.INFO, getAdventureFacet().adventureToLegacy(component));
                     }
                 });
-
-                metrics = new MetricsWrapper(this, 858, true);
             }
 
             execTimer.mark("Init(External)");
@@ -497,6 +498,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             final String timeroutput = execTimer.end();
             if (getSettings().isDebug()) {
                 LOGGER.log(Level.INFO, "Essence load " + timeroutput);
+            }
+            if (metrics != null) {
+                metrics.recordStartupTime(System.currentTimeMillis() - startupStart);
             }
         } catch (final NumberFormatException ex) {
             handleCrash(ex);
@@ -636,6 +640,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     @Override
     public void onDisable() {
+        if (metrics != null) {
+            metrics.shutdown();
+        }
         if (adventureFacet != null) {
             adventureFacet.close();
         }
@@ -1091,6 +1098,24 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     @Override
     public UpdateChecker getUpdateChecker() {
         return updateChecker;
+    }
+
+    /**
+     * The anonymous analytics layer.
+     *
+     * @return the metrics wrapper, or null before startup
+     */
+    public MetricsWrapper getMetrics() {
+        return metrics;
+    }
+
+    /**
+     * The bundled GeoIP listener.
+     *
+     * @return the listener, or null when it failed to load
+     */
+    public dev.essence.core.geoip.GeoIPListener getGeoIP() {
+        return geoIP;
     }
 
     @Deprecated

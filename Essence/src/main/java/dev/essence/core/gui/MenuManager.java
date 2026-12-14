@@ -96,6 +96,7 @@ public final class MenuManager {
         final int safePage = Math.max(0, Math.min(page, Math.max(0, (entries.size() - 1) / MenuHolder.PAGE_SIZE)));
         final MenuHolder holder = new MenuHolder(type, safePage, entries, title(player, type, safePage, target, category),
                 target, category, parent);
+        dev.essence.core.metrics.MetricsAccess.increment(this.ess, dev.essence.core.metrics.MetricsCatalog.KEY_GUI_OPENS);
         render(holder, player);
         openMenus.put(player.getUniqueId(), holder);
         player.openInventory(holder.getInventory());

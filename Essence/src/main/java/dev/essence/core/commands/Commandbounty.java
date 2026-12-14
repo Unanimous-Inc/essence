@@ -74,6 +74,7 @@ public class Commandbounty extends EssenceCommand {
         // The pool is held by the plugin from here on, so the money leaves the sender now.
         user.setMoney(user.getMoney().subtract(amount), UserBalanceUpdateEvent.Cause.SPECIAL);
         final BigDecimal total = ((Essence) ess).getBounties().add(target.getName(), amount);
+        dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.KEY_BOUNTIES_POSTED);
 
         sender.sendTl("bountyPlaced", AdventureUtil.parsed(NumberUtil.displayCurrency(amount, ess)),
                 target.getDisplayName(), AdventureUtil.parsed(NumberUtil.displayCurrency(total, ess)));
