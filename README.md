@@ -1,4 +1,4 @@
-<img src="assets/icon.svg" width="64" height="64" alt="Essence icon">
+<p align="center"><img src="brand/essence-logo.svg" width="360" alt="Essence"></p>
 
 # Essence
 
