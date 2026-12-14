@@ -411,7 +411,7 @@ public class EssencePlayerListener implements Listener {
         // A null last account name means Essence has never recorded this player before, i.e. it's their first join.
         // We rely on Essence's own user data here rather than Player#hasPlayedBefore(), which is unreliable on modern
         // server platforms that persist player data during the login/configuration phase.
-        // See https://github.com/Essence/Essence/issues/6466, https://github.com/Essence/Essence/issues/6464
+        // See https://github.com/EssentialsX/Essentials/issues/6466, https://github.com/EssentialsX/Essentials/issues/6464
         final boolean firstJoin = lastAccountName == null;
 
         // If the Minecraft account name changed, reset the nickname so the old one doesn't persist
@@ -730,7 +730,7 @@ public class EssencePlayerListener implements Listener {
             user.enableInvulnerabilityAfterTeleport();
         }
 
-        // Mitigation for https://github.com/Essence/Essence/issues/4325
+        // Mitigation for https://github.com/EssentialsX/Essentials/issues/4325
         final TickCountProvider tickCountProvider = ess.provider(TickCountProvider.class);
         if (tickCountProvider != null && ess.getSettings().isWorldChangePreserveFlying() && VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_17_R01)) {
             if (user.isAuthorized("essence.fly")) {

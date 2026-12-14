@@ -344,7 +344,7 @@ public class EssenceUpgrade {
         ess.getLogger().info(" \"plugins/Essence/userdata-npc-backup\" folder. If you notice any files");
         ess.getLogger().info(" have been purged incorrectly, you should restore it from the backup and");
         ess.getLogger().info(" report it to us on GitHub:");
-        ess.getLogger().info(" https://github.com/Essence/Essence/issues/new/choose");
+        ess.getLogger().info(" https://github.com/Unanimous-Inc/essence/issues/new/choose");
         ess.getLogger().info("");
         ess.getLogger().info(" NOTE: This is a one-time process and will take several minutes if you have");
         ess.getLogger().info(" a lot of userdata files! If you interrupt this process, Essence will");
@@ -420,7 +420,7 @@ public class EssenceUpgrade {
         ess.getLogger().info(" \"plugins/Essence/userdata-npc-backup\", and can be restored from there");
         ess.getLogger().info(" if needed. Please report any files which have been incorrectly deleted");
         ess.getLogger().info(" to us on GitHub:");
-        ess.getLogger().info(" https://github.com/Essence/Essence/issues/new/choose");
+        ess.getLogger().info(" https://github.com/Unanimous-Inc/essence/issues/new/choose");
         ess.getLogger().info("#===========================================================================#");
     }
 
