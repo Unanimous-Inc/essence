@@ -1,0 +1,205 @@
+# Changelog
+
+Notable changes to Essence, newest first. Each release is tagged `v<version>` on `main`;
+the GitHub release body is generated from the merged pull requests, while this file is
+the operator's record of what actually changes on a server. Entries carry the pull
+request they came from.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.4] - 2026-12-14
+
+### Upgrade notes
+
+- **Target selectors are staff-only by default.** All five `essence.selectors.*` nodes
+  were `default: true`, so any player holding a command's own permission could fan it
+  out to the whole server with `@a` (`/mute @a`, `/kick @a`). They are now
+  `default: op`. Operators keep them; every other group needs an explicit grant from a
+  permission plugin. The node table, what each selector reaches, and the LuckPerms lines
+  that restore the old behaviour are in [docs/UPGRADING.md](docs/UPGRADING.md) (#60).
+- **Five addon plugins no longer exist as jars.** AntiBuild, Chat, GeoIP and Protect are
+  inside the core plugin now (#10), and Discord account linking is inside
+  `EssenceDiscord` (#11). Delete `EssenceAntiBuild`, `EssenceChat`, `EssenceGeoIP`,
+  `EssenceProtect` and `EssenceDiscordLink` before starting this build. Existing data is
+  migrated on first start: `plugins/EssenceGeoIP/config.yml` becomes
+  `plugins/Essence/geoip.yml` and `GeoIP2-City.mmdb` / `GeoIP2-Country.mmdb` move into
+  `plugins/Essence/`; `plugins/EssenceDiscordLink/config.yml` becomes
+  `plugins/EssenceDiscord/discordlink.yml` and its `accounts.json` moves there too.
+  Permission node names are unchanged, so existing grants keep working.
+- **`worth.yml` keys are matched case- and underscore-insensitively.** `DIAMOND_SWORD`,
+  `diamond_sword` and `diamondsword` now all price the same item, where a spelling the
+  loader did not expect used to price nothing, and two keys that normalise to one item
+  keep the first and are named in the load-time warning. The shipped default file was
+  rewritten as one entry per 1.13+ material, so a server that never edited it now sees
+  the prices that used to be written as data-value sections (`wool: {'0': 20}` is now
+  sixteen `*_wool` entries at 20), and the pre-flattening names that no longer match a
+  material on 1.13+ (`log`, `leaves`, `sapling`, `claybrick`) are gone. A server with its
+  own file keeps its prices. Lookup rules: [docs/WORTH.md](docs/WORTH.md) (#26, #23).
+- **Permission nodes that the code checked are now declared.** 46 nodes were checked in
+  code but missing from `plugin.yml`, so they could not be listed or discovered and fell
+  back to operator-only. They are declared next to their siblings with no explicit
+  `default:`, so nothing changes hands at runtime, but the assembled families
+  (`essence.warps.<warp-name>`, `essence.itemspawn.item-<item>`,
+  `essence.sell.multiplier.<multiplier>`, the `essence.build.break.*` fallback and the
+  `/book`, `/mail`, `/itemlore` formatting nodes) are now grantable on purpose (#35).
+  The per-potion node is checked as `essence.potion.<name>`, the singular spelling
+  `plugin.yml` declares, so a grant written against the manifest finally takes effect;
+  the plural `essence.potions.<name>` is still accepted so existing grants keep working
+  (#36).
+
+### Added
+
+- A numbers-only analytics layer on top of bStats, plugin id `36040`. Every value is a
+  fixed enum, a boolean, a counter or a coarse bucket — no player name, world, command
+  argument, message or third-party string reaches a chart. Counted from commands, chat,
+  trade and the Discord/XMPP addons; the backend names come from an allowlist.
+  `/essence metrics preview|status|enable|disable|rotate-id` (permission
+  `essence.metrics`, default op) prints the exact values that would be sent, and two
+  opt-outs stop everything: `metrics.enabled` in `config.yml` or the global bStats
+  config. `metrics.include-command-usage` and `metrics.include-scale-metrics` default to
+  true. Details and the never-collected list: [docs/ANALYTICS.md](docs/ANALYTICS.md)
+  (#13).
+
+### Changed
+
+- Documentation only, no runtime effect: `worth.yml`'s matching rules and the
+  pre-flattening trap are written down in [docs/WORTH.md](docs/WORTH.md) (#23), source
+  comments and `CONTRIBUTING.md` no longer point at the upstream project for links that
+  should reach this repository (#33), the wiki comments in shipped commands point at
+  `wiki.mc-ess.net` and the contribution docs name issue labels that exist (#39).
+- Repository housekeeping, no runtime effect: the issue templates use labels that exist
+  in this repository and no longer route bug reports upstream (#40).
+
+### Fixed
+
+- GeoIP leaked an mmdb reader on every `/essence reload` and never closed it on disable;
+  on Windows the old database file also stayed locked, so the update path rewrote a file
+  that was still open. The previous reader is released before the file is rewritten or
+  reopened, and a failed reopen falls back to "database unavailable" instead of a closed
+  reader that throws on every join (#14).
+- `/time set` (and `/ptime`) silently wrapped out-of-range input: `25:00` set `01:00`,
+  `12:99` set `13:39`, `13pm` set `01:00`. Hours are now 0-23 (24:00 stays the end-of-day
+  alias), minutes 0-59, 12-hour input 1-12, and anything else fails with the usage
+  message. A single-digit hour (`0:00`) is accepted, a bare `130` is not (#20).
+- `/warn` mangled reasons: `griefing; stole diamonds` was stored and listed as
+  `griefing/ stole diamonds`, because `;` is the record separator. Reasons and issuers
+  are backslash-escaped on write and unescaped on read; records written before this
+  change contain no backslash and parse to the same text as before (#19).
+- A missing message key threw `MissingResourceException`, so one absent line failed the
+  command or printed a stack trace. It renders a bracketed `[key]` placeholder and logs
+  one warning per key; the two chat permission keys the chat handler asks for
+  (`notAllowedToSpy`, `notAllowedToQuestion`) are added (#24).
+- Duration arguments were guessed rather than parsed: `-5m` was +5 minutes (so
+  `/tempban p -1d` banned a day ahead), `5 apples` was 5 seconds, `1.5h` was 1 second,
+  `x5m` and `5m 2d` were 5 minutes, and oversized digits raised a number-format error
+  instead of the illegal-date message. A duration must now match the whole argument.
+  `/tempban`, `/tempbanip` and `/togglejail` still take a bare-seconds duration before a
+  reason (`60 griefing`, `3600 afk at spawn`), and `1d griefing` is untouched (#34).
+- The output pager's one-page mode counted 9 lines per page while rendering 20, so every
+  page number repeated page 1 and lines past 20 were unreachable. A page number that
+  overflows an int fell back to page 1, a negative one was looked up as a chapter name,
+  and chapter page numbers were never range-checked (#37).
+- `/bossbar set` accepted a blank text and stored it, but a reload drops a definition
+  with no text: the bar vanished while `bossbars.yml` still held it. It also stored
+  unknown colour and style names verbatim, so the file said one thing and the screen
+  showed another. Both are refused now, with a caller-facing fallback for hand-edited
+  files (#45).
+
+### Tests
+
+- Price precedence in `worth.yml` (#22), duration parsing and formatting (#30), the
+  pager's paging, chapters and one-page mode (#32), native target-selector parsing and
+  resolution (#38), the trade confirmation flow and item conservation (#41), every
+  persisted userdata field round-tripped through disk (#42), live per-player bossbars
+  with their message edges and rainbow task (#43), and the command menu manager's pages,
+  slots and clicks (#44).
+- The permission guard compares every node the code checks against `plugin.yml`, so a
+  node that is checked but undeclared fails the build (#35).
+- The menu tests' metrics stub returned a null registry and all twelve of them died
+  before the inventory was built; it now returns a real one. Production could not hit
+  the null, only the mock (#55).
+
+### CI and build
+
+- An actionlint gate checks every workflow and the run scripts embedded in them (#31).
+- Workflow runtimes are bounded and superseded pull-request builds are cancelled
+  (#15); the dormant `build-master` workflow is gone (#16); the remaining workflows got
+  concurrency groups, runtime caps and commit-SHA pins (#17); `build-pr.yml` actions are
+  pinned to SHAs (#18); the gist mirroring step deletes only the gists it created (#21),
+  and that workflow is deleted entirely — `/essence dump` still uploads to paste.dev and
+  prints the link (#57).
+- Dependabot opens one grouped gradle (minor and patch) and one grouped GitHub Actions
+  pull request a week (#12); major action bumps are kept out of the group so they can be
+  evaluated alone (#49); `org.spigotmc:spigot-api` and `org.bukkit:bukkit` are ignored,
+  because the 1.8.8 provider is pinned on purpose and the bukkit coordinate is a
+  POM-only snapshot whose `Achievement` class is gone since 1.13 (#58).
+- Action bumps: `actions/checkout` 7.0.1 (#50), `actions/setup-java` 6.3.0 (#51),
+  `gradle/actions/setup-gradle` 6.4.1 (#52), `mikepenz/action-junit-report` 6.7.1 (#54).
+- `PaperProvider` compiles against paper-api `26.4.build.66-alpha` like the rest of the
+  build instead of a leftover 1.21.8 pin, with the removed Adventure 5.2 `MessageType`,
+  `PaperComponents.plainSerializer()` and `UnsafeValues.getBiomeKey` calls replaced. No
+  behaviour change (#59).
+
+### Dependencies
+
+- Shadow 9.6.1, SnakeYAML 2.7, Gson 2.15.0, Gradle wrapper 9.9.4. `org.bukkit:bukkit`
+  stays at its 1.12.2 pin: the 1.20.5 coordinate publishes a POM and no jar, and the
+  reflection provider still imports `org.bukkit.Achievement` (#56).
+- MaxMind `geoip2` 2.12.0 and Javatar 2.5 (with `maxmind-db` and Jackson) are shaded and
+  relocated into the core jar for the folded-in GeoIP feature (#10).
+
+## [1.0.3] - 2026-12-14
+
+### Added
+
+- Minecraft 26.4 support (#9).
+- `/trade`, `/bounty` and `/bossbar`, target-selector expansion configurable per command,
+  and PlaceholderAPI placeholders for last seen, god/fly mode, mail count and bounty
+  (#7).
+
+### Fixed
+
+- The GUI menu listeners re-register on `/essence reload` (#7), the update check reads
+  this repository's releases and tag refs, and `/essence dump` prints the paste it
+  uploaded to.
+
+### Tests
+
+- The storage test asserts a real disk round-trip for userdata.
+
+### CI and build
+
+- Pull requests to `main` are built, with the javadoc step guarded (#7), and a release
+  drops assets from earlier builds before uploading (#8).
+
+## [1.0.2] - 2026-12-06
+
+### Changed
+
+- Target selectors work in every command for every player (#5).
+
+### Fixed
+
+- The leading slash is stripped before a rewritten command is re-dispatched (#4).
+
+## [1.0.1] - 2026-12-04
+
+First tagged release.
+
+### Added
+
+- `/x` self-sudo with a `/dupe` alias for `/more` (#1).
+- Spawn handling moved into the core plugin and the `EssenceSpawn` module dropped (#1).
+
+### Fixed
+
+- `/x` sends plain text as chat and requires a leading slash for commands (#2).
+
+[Unreleased]: https://github.com/Unanimous-Inc/essence/compare/v1.0.4...main
+[1.0.4]: https://github.com/Unanimous-Inc/essence/compare/v1.0.3...v1.0.4
+[1.0.3]: https://github.com/Unanimous-Inc/essence/compare/v1.0.2...v1.0.3
+[1.0.2]: https://github.com/Unanimous-Inc/essence/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/Unanimous-Inc/essence/releases/tag/v1.0.1
