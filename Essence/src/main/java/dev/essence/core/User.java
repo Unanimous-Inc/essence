@@ -131,7 +131,19 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
 
     @Override
     public boolean isAuthorized(final IEssenceCommand cmd, final String permissionPrefix) {
-        return isAuthorized(permissionPrefix + (cmd.getName().equals("r") ? "msg" : cmd.getName()));
+        return isAuthorized(getPermissionNode(cmd, permissionPrefix));
+    }
+
+    /**
+     * The node {@link #isAuthorized(IEssenceCommand, String)} checks, so a denial can name it without
+     * duplicating the {@code r} to {@code msg} mapping.
+     *
+     * @param cmd the command being authorized
+     * @param permissionPrefix the prefix for the command group
+     * @return the permission node required to run the command
+     */
+    public String getPermissionNode(final IEssenceCommand cmd, final String permissionPrefix) {
+        return permissionPrefix + (cmd.getName().equals("r") ? "msg" : cmd.getName());
     }
 
     @Override
