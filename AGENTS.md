@@ -2,7 +2,7 @@
 
 Essence — a rebranded, extended fork of the EssentialsX plugin suite for Paper and Spigot
 servers (160+ commands, homes, warps, kits, economy, moderation, chat, spawn control),
-plus a built-in command GUI and native target selectors. GPL-3.0-only.
+plus a built-in command GUI and native target selectors. GPL-3.0-or-later.
 
 Full codebase map: [`docs/CODEBASE_INDEX.md`](docs/CODEBASE_INDEX.md). Read it before
 touching anything outside the file you were pointed at.
@@ -90,9 +90,9 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
 
 - Never commit secrets; CI secrets (`ESSENCE_DEPLOY_*`, `NETLIFY_*`, `R2_*`) are
   referenced only from workflow env.
-- Contributions are licensed GPL-3.0-only. Essence is a derivative of EssentialsX:
+- Contributions are licensed GPL-3.0-or-later. Essence is a derivative of EssentialsX:
   keep upstream attribution intact and update `NOTICE` when adding upstream-derived
-  code. It cannot be relicensed.
+  code. It cannot be relicensed under a more permissive license.
 - Shipped config, messages and docs link to `github.com/Unanimous-Inc/essence`. The
   placeholders that remain are the Maven publish URLs in `build-logic` (the `publish`
   task is gated off) and the `example.com` sentinel in the XMPP config — leave both,

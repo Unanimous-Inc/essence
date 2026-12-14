@@ -9,7 +9,7 @@ control — under an independent identity and adds features of its own.
 
 > **Attribution:** Essence is a derivative of
 > [EssentialsX](https://github.com/EssentialsX/Essentials), licensed
-> GPL-3.0-only. See [NOTICE](NOTICE) for the full credits and the list of
+> GPL-3.0-or-later. See [NOTICE](NOTICE) for the full credits and the list of
 > changes. Essence is not affiliated with the EssentialsX project.
 
 ## Features
@@ -109,7 +109,8 @@ mechanically from EssentialsX must swap their reads.
 
 ## License
 
-GPL-3.0-only. You may use, modify and redistribute Essence under the same
+GPL-3.0-or-later. You may use, modify and redistribute Essence under the same
 license, including commercially, provided the license and source-access
-obligations are met. It cannot be relicensed under MIT while it contains
-GPL-3.0-only upstream code. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+obligations are met. The upstream files that carry a "version 3 or any later
+version" header say the same thing. It cannot be relicensed under MIT while it
+builds on GPL-licensed upstream code. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
