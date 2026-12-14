@@ -13,7 +13,11 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Map;
 
@@ -23,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -35,13 +40,15 @@ public class BossBarPlayersTest {
     private static final String S = String.valueOf(ChatColor.COLOR_CHAR);
 
     private static ServerMock server;
+    private static Essence ess;
     private static BossBars bars;
 
     @BeforeAll
     public static void loadPluginOnce() {
         server = MockBukkit.mock();
         Essence.TESTING = true;
-        bars = MockBukkit.load(Essence.class).getBossBars();
+        ess = MockBukkit.load(Essence.class);
+        bars = ess.getBossBars();
     }
 
     @AfterAll
@@ -169,19 +176,18 @@ public class BossBarPlayersTest {
     }
 
     @Test
-    public void anEmptyMessageIsShownAndDroppedOnReload() {
-        final PlayerMock alex = server.addPlayer("Alex");
+    public void anEmptyMessageIsRefusedInsteadOfStoredForReloadToDrop() {
+        server.addPlayer("Alex");
 
-        bars.set("blank", "", "", "purple", "solid");
+        assertThrows(IllegalArgumentException.class, () -> bars.set("blank", "", "", "purple", "solid"));
+        assertThrows(IllegalArgumentException.class, () -> bars.set("blank", "   ", "", "purple", "solid"));
 
-        assertEquals("", bars.get("blank").getText());
-        assertEquals("", liveBar("blank").getTitle());
-        assertTrue(liveBar("blank").getPlayers().contains(alex));
+        assertNull(bars.get("blank"), "a bar with no text was stored, and reload would drop it");
+        assertNull(liveBar("blank"), "a bar with no text reached a player");
 
         bars.reloadConfig();
 
-        assertNull(bars.get("blank"), "a bar with no text is not loaded back from disk");
-        assertNull(liveBar("blank"));
+        assertNull(bars.get("blank"));
     }
 
     @Test
@@ -207,14 +213,25 @@ public class BossBarPlayersTest {
     }
 
     @Test
-    public void anUnknownColourOrStyleFallsBackToPurpleSolidButIsStoredAsTyped() {
-        bars.set("odd", "Hi", "", "chartreuse", "segmented_99");
+    public void anUnknownColourOrStyleIsRefusedAtSetTimeButAHandEditedFileStillFallsBack() {
+        assertThrows(IllegalArgumentException.class, () -> bars.set("odd", "Hi", "", "chartreuse", "solid"));
+        assertThrows(IllegalArgumentException.class, () -> bars.set("odd", "Hi", "", "purple", "segmented_99"));
 
-        final BossBar live = liveBar("odd");
-        assertEquals(BarColor.PURPLE, live.getColor());
-        assertEquals(BarStyle.SOLID, live.getStyle());
-        assertEquals("chartreuse", bars.get("odd").getColour(), "the stored name is kept as typed");
-        assertEquals("segmented_99", bars.get("odd").getStyle());
+        assertNull(bars.get("odd"), "a bar the renderer cannot honour was written to bossbars.yml");
+        assertNull(liveBar("odd"));
+
+        writeBossBars("bars:\n"
+                + "  legacy:\n"
+                + "    text: From the file\n"
+                + "    colour: chartreuse\n"
+                + "    style: segmented_99\n");
+        bars.reloadConfig();
+
+        final BossBars.Bar legacy = bars.get("legacy");
+        assertNotNull(legacy, "a hand-edited bar was not loaded");
+        assertEquals("chartreuse", legacy.getColour(), "a hand-edited file keeps what it says");
+        assertEquals(BarColor.PURPLE, liveBar("legacy").getColor(), "an unknown colour from the file is not honoured");
+        assertEquals(BarStyle.SOLID, liveBar("legacy").getStyle(), "an unknown style from the file is not honoured");
     }
 
     @Test
@@ -250,18 +267,16 @@ public class BossBarPlayersTest {
     }
 
     @Test
-    public void theScheduledTaskSurvivesAnEmptyAndAVeryLongBar() {
+    public void theScheduledTaskSurvivesAVeryLongBar() {
         server.addPlayer("Alex");
         final StringBuilder longText = new StringBuilder();
         for (int i = 0; i < BossBarText.MAX_LENGTH + 50; i++) {
             longText.append('b');
         }
-        bars.set("blank", "", "rainbow", "purple", "solid");
         bars.set("long", longText.toString(), "rainbow", "purple", "solid");
 
         server.getScheduler().performTicks(4);
 
-        assertEquals("", liveBar("blank").getTitle());
         assertEquals(BossBarText.MAX_LENGTH, plain(liveBar("long").getTitle()).length());
     }
 
@@ -280,6 +295,15 @@ public class BossBarPlayersTest {
 
         assertTrue(BossBars.colours().contains("purple"));
         assertTrue(BossBars.styles().contains("segmented_10"));
+    }
+
+    private static void writeBossBars(final String yaml) {
+        try {
+            final File file = new File(ess.getDataFolder(), "bossbars.yml");
+            Files.write(file.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
+        } catch (final IOException e) {
+            throw new AssertionError("cannot write bossbars.yml", e);
+        }
     }
 
     private static BossBar liveBar(final String id) {
