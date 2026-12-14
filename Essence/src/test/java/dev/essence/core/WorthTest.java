@@ -1,6 +1,8 @@
 package dev.essence.core;
 
 import dev.essence.core.commands.Commandsell;
+import dev.essence.core.commands.Commandworth;
+import dev.essence.core.commands.NotEnoughArgumentsException;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
@@ -263,6 +265,66 @@ public class WorthTest {
 
             assertEquals(192, worth.getAmount(ess, user, new ItemStack(Material.DIAMOND), new String[]{"sell", "3s"}, true),
                     "bulk sell hands back the computed amount even when it is larger than the inventory holds");
+        }
+
+        @Test
+        public void decimalAmountIsRejected() throws Exception {
+            final Worth worth = worth();
+            final User user = seller(30);
+
+            assertThrows(NotEnoughArgumentsException.class,
+                    () -> worth.getAmount(ess, user, new ItemStack(Material.DIAMOND), new String[]{"sell", "1.5"}, false),
+                    "'1.5' is not an item count; stripping the dot would have sold 15");
+        }
+
+        @Test
+        public void trailingJunkAmountIsRejected() throws Exception {
+            final Worth worth = worth();
+            final User user = seller(30);
+
+            assertThrows(NotEnoughArgumentsException.class,
+                    () -> worth.getAmount(ess, user, new ItemStack(Material.DIAMOND), new String[]{"sell", "1k"}, false),
+                    "'1k' is not an item count; dropping the k would have sold 1");
+        }
+
+        @Test
+        public void digitsSeparatedByJunkAreRejected() throws Exception {
+            final Worth worth = worth();
+            final User user = seller(64);
+
+            assertThrows(NotEnoughArgumentsException.class,
+                    () -> worth.getAmount(ess, user, new ItemStack(Material.DIAMOND), new String[]{"sell", "5x5"}, false),
+                    "'5x5' is not an item count; joining the digits would have sold 55");
+        }
+
+        @Test
+        public void negativeAmountIsRejected() throws Exception {
+            final Worth worth = worth();
+            final User user = seller(30);
+
+            assertThrows(NotEnoughArgumentsException.class,
+                    () -> worth.getAmount(ess, user, new ItemStack(Material.DIAMOND), new String[]{"sell", "-5"}, false),
+                    "'-5' is not an item count; the sign used to survive the strip and then be topped up to the inventory");
+        }
+
+        @Test
+        public void plainIntegerAmountSellsExactlyThatMany() throws Exception {
+            final Worth worth = worth();
+            final User user = seller(30);
+
+            assertEquals(20, worth.getAmount(ess, user, new ItemStack(Material.DIAMOND), new String[]{"sell", "20"}, false),
+                    "a well-formed amount is still read as the number of items it spells");
+        }
+
+        @Test
+        public void consoleWorthRejectsAMalformedAmount() {
+            final Commandworth worthCmd = new Commandworth();
+            worthCmd.setEssence(ess);
+            final CommandSource source = new CommandSource(ess, server.getConsoleSender());
+
+            assertThrows(NotEnoughArgumentsException.class,
+                    () -> worthCmd.run(server, source, "worth", new String[]{"diamond", "1.5"}),
+                    "the console form of /worth takes the same strict amount");
         }
 
         @Test
