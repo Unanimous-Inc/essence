@@ -31,20 +31,20 @@ public class TextPagerTest {
     @Test
     public void emptyDocumentIsReportedAsUnknownChapter() {
         final List<String> log = render(text(Collections.emptyList()), null, null, "help", false);
-        assertEquals(List.of("tl infoUnknownChapter"), log,
+        assertEquals(list("tl infoUnknownChapter"), log,
                 "a zero-line document has zero pages, so page 1 is rejected");
     }
 
     @Test
     public void blankOnlyDocumentIsOnePage() {
-        final List<String> log = render(text(List.of("")), null, null, "help", false);
-        assertEquals(List.of("tl infoPages 1 1 Help", "msg §r"), log);
+        final List<String> log = render(text(list("")), null, null, "help", false);
+        assertEquals(list("tl infoPages 1 1 Help", "msg §r"), log);
     }
 
     @Test
     public void singleLineRendersOnOnePage() {
-        final List<String> log = render(text(List.of("only")), null, null, "help", false);
-        assertEquals(List.of("tl infoPages 1 1 Help", "msg §ronly"), log);
+        final List<String> log = render(text(list("only")), null, null, "help", false);
+        assertEquals(list("tl infoPages 1 1 Help", "msg §ronly"), log);
         assertFalse(hasNextPageHint(log));
     }
 
@@ -66,7 +66,7 @@ public class TextPagerTest {
         assertEquals("tl readNextPage help 2", first.get(first.size() - 1));
 
         final List<String> second = render(text(lines(1, 10)), "2", null, "help", false);
-        assertEquals(List.of("tl infoPages 2 2 Help", "msg §rline-10"), second);
+        assertEquals(list("tl infoPages 2 2 Help", "msg §rline-10"), second);
     }
 
     @Test
@@ -85,7 +85,7 @@ public class TextPagerTest {
     @Test
     public void pageBeyondLastPageIsUnknown() {
         final List<String> log = render(text(lines(1, 27)), "4", null, "help", false);
-        assertEquals(List.of("tl infoUnknownChapter"), log);
+        assertEquals(list("tl infoUnknownChapter"), log);
     }
 
     @Test
@@ -97,7 +97,7 @@ public class TextPagerTest {
     @Test
     public void negativePageIsReadAsAChapterName() {
         final List<String> log = render(text(lines(1, 27)), "-1", null, "help", false);
-        assertEquals(List.of("tl infoUnknownChapter"), log);
+        assertEquals(list("tl infoUnknownChapter"), log);
     }
 
     @Test
@@ -109,9 +109,9 @@ public class TextPagerTest {
 
     @Test
     public void overLongLinesArePassedThroughUnwrapped() {
-        final String longLine = "x".repeat(300);
-        final String mediumLine = "y".repeat(120);
-        final List<String> source = new ArrayList<>(List.of(longLine, mediumLine));
+        final String longLine = repeat('x', 300);
+        final String mediumLine = repeat('y', 120);
+        final List<String> source = new ArrayList<>(list(longLine, mediumLine));
         source.addAll(lines(1, 7));
 
         final List<String> log = render(text(source), "1", null, "help", false);
@@ -124,7 +124,7 @@ public class TextPagerTest {
     @Test
     public void blankLineKeepsItsResetPrefix() {
         final List<String> log = render(text(Arrays.asList("first", "", "third")), null, null, "help", false);
-        assertEquals(List.of("msg §rfirst", "msg §r", "msg §rthird"), messages(log));
+        assertEquals(list("msg §rfirst", "msg §r", "msg §rthird"), messages(log));
     }
 
     @Test
@@ -147,7 +147,7 @@ public class TextPagerTest {
     @Test
     public void leadingHashDocumentShowsChapterIndex() {
         final List<String> log = render(chaptered(), null, null, "help", false);
-        assertEquals(List.of("tl infoChapter", "msg ChapterOne, ChapterTwo"), log);
+        assertEquals(list("tl infoChapter", "msg ChapterOne, ChapterTwo"), log);
     }
 
     @Test
@@ -182,7 +182,7 @@ public class TextPagerTest {
     @Test
     public void chapterPageBeyondLastRendersNothing() {
         final List<String> log = render(chaptered(), "chapter_one", "5", "help", false);
-        assertEquals(List.of("tl infoChapterPages Help: chapter_one 5 2"), log,
+        assertEquals(list("tl infoChapterPages Help: chapter_one 5 2"), log,
                 "an out-of-range chapter page is announced as page 5 of 2 and prints no lines");
     }
 
@@ -196,7 +196,7 @@ public class TextPagerTest {
     @Test
     public void unknownChapterNameIsReported() {
         final List<String> log = render(chaptered(), "chapter_three", null, "help", false);
-        assertEquals(List.of("tl infoUnknownChapter"), log);
+        assertEquals(list("tl infoUnknownChapter"), log);
     }
 
     @Test
@@ -208,10 +208,10 @@ public class TextPagerTest {
 
     @Test
     public void loneHashLineEndsTheChapter() {
-        final List<String> lines = List.of("#Chapter", "body-1", "#", "after-chapter");
-        final List<String> log = render(text(lines, List.of("Chapter"), Map.of("chapter", 0)),
+        final List<String> lines = list("#Chapter", "body-1", "#", "after-chapter");
+        final List<String> log = render(text(lines, list("Chapter"), Collections.singletonMap("chapter", 0)),
                 "chapter", null, "help", false);
-        assertEquals(List.of("tl infoChapterPages Help: chapter 1 1", "msg §rbody-1"), log,
+        assertEquals(list("tl infoChapterPages Help: chapter 1 1", "msg §rbody-1"), log,
                 "a bare '#' terminates the chapter range even though it is kept as content");
     }
 
@@ -298,6 +298,16 @@ public class TextPagerTest {
         return lines;
     }
 
+    private static List<String> list(final String... items) {
+        return Arrays.asList(items);
+    }
+
+    private static String repeat(final char character, final int count) {
+        final char[] chars = new char[count];
+        Arrays.fill(chars, character);
+        return new String(chars);
+    }
+
     private static List<String> lineMessages(final int from, final int to) {
         final List<String> messages = new ArrayList<>();
         for (int i = from; i <= to; i++) {
@@ -324,7 +334,7 @@ public class TextPagerTest {
         final Map<String, Integer> bookmarks = new LinkedHashMap<>();
         bookmarks.put("chapter_one", 0);
         bookmarks.put("chapter_two", 16);
-        return text(lines, List.of("ChapterOne", "ChapterTwo"), bookmarks);
+        return text(lines, list("ChapterOne", "ChapterTwo"), bookmarks);
     }
 
     private static List<String> chapterBody() {
