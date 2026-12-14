@@ -74,13 +74,24 @@ public final class UpdateChecker {
             if (pendingDevFuture != null) {
                 return pendingDevFuture;
             }
-            pendingDevFuture = new CompletableFuture<>();
+            final CompletableFuture<RemoteVersion> future = new CompletableFuture<>();
+            pendingDevFuture = future;
             ess.runTaskAsynchronously(() -> {
-                pendingDevFuture.complete(cachedDev = fetchDistance(BRANCH, getVersionIdentifier()));
-                pendingDevFuture = null;
-                lastFetchTime = System.currentTimeMillis();
+                try {
+                    future.complete(cachedDev = fetchDistance(BRANCH, getVersionIdentifier()));
+                } catch (RuntimeException e) {
+                    // An empty or non-object 200 body makes the JSON accessors inside fetchDistance
+                    // throw, and the release path below answers that with an ERROR status. Complete the
+                    // future the same way: getVersionMessages joins it, so leaving it open would block
+                    // every later /essence version and every joining player with essence.updatecheck.
+                    e.printStackTrace();
+                    future.complete(new RemoteVersion(BranchStatus.ERROR));
+                } finally {
+                    pendingDevFuture = null;
+                    lastFetchTime = System.currentTimeMillis();
+                }
             });
-            return pendingDevFuture;
+            return future;
         }
         return CompletableFuture.completedFuture(cachedDev);
     }
@@ -185,7 +196,8 @@ public final class UpdateChecker {
         }
     }
 
-    private RemoteVersion fetchDistance(final String head, final String hash) {
+    // Package-private so a test can force the dev fetch to fail without reaching GitHub.
+    RemoteVersion fetchDistance(final String head, final String hash) {
         try {
             final HttpURLConnection connection = openConnection(MessageFormat.format(DISTANCE_URL, head, hash));
 
@@ -259,7 +271,7 @@ public final class UpdateChecker {
         }
     }
 
-    private static class RemoteVersion {
+    static class RemoteVersion {
         private final BranchStatus branchStatus;
         private final int distance;
 
@@ -281,7 +293,7 @@ public final class UpdateChecker {
         }
     }
 
-    private enum BranchStatus {
+    enum BranchStatus {
         IDENTICAL,
         AHEAD,
         BEHIND,
