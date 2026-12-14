@@ -36,7 +36,7 @@ public class Commandweather extends EssenceCommand {
             final int ticks = toTicks(Integer.parseInt(args[1]));
             world.setStorm(isStorm);
             world.setWeatherDuration(ticks);
-            user.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), ticks / 20);
+            user.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), String.valueOf(ticks / 20));
             return;
         }
         world.setStorm(isStorm);
@@ -59,7 +59,7 @@ public class Commandweather extends EssenceCommand {
             final int ticks = toTicks(Integer.parseInt(args[2]));
             world.setStorm(isStorm);
             world.setWeatherDuration(ticks);
-            sender.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), ticks / 20);
+            sender.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), String.valueOf(ticks / 20));
             return;
         }
         world.setStorm(isStorm);
