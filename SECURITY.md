@@ -9,14 +9,14 @@ public.
 **A public issue is not the way to report a vulnerability.** Do not open an issue, a pull
 request or a discussion about it — that tells everyone about the flaw before there is a fix.
 
-The primary route is a private security advisory on GitHub:
+The preferred route is a private security advisory on GitHub:
 
 <https://github.com/Unanimous-Inc/essence/security/advisories/new>
 
-That link works even when the repository's "Report a vulnerability" button is not enabled
-under the Security tab. If you cannot reach it for any reason, contact the maintainers through
-the [issue tracker](https://github.com/Unanimous-Inc/essence/issues) and ask for a private
-channel — without describing the vulnerability in the public issue itself.
+That page only accepts a report once private vulnerability reporting is enabled for the
+repository. If it is unavailable, open a plain issue in the
+[issue tracker](https://github.com/Unanimous-Inc/essence/issues) asking a maintainer to enable a
+private channel, and do not describe the vulnerability in that issue.
 
 ## What to include
 
