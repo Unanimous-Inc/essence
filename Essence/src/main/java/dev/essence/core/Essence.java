@@ -146,7 +146,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.MissingResourceException;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -958,9 +957,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
                 if (getSettings().isVerboseCommandUsages() && !cmd.getUsageStrings().isEmpty()) {
                     sender.sendTl("commandHelpLine1", commandLabel);
                     String description = command.getDescription();
-                    try {
+                    if (I18n.hasKey(command.getName() + "CommandDescription")) {
                         description = sender.tl(command.getName() + "CommandDescription");
-                    } catch (MissingResourceException ignored) {}
+                    }
                     sender.sendTl("commandHelpLine2", description);
                     sender.sendTl("commandHelpLine3");
                     for (Map.Entry<String, String> usage : cmd.getUsageStrings().entrySet()) {

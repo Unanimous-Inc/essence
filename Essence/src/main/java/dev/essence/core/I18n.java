@@ -179,7 +179,23 @@ public class I18n implements dev.essence.legacy.api.II18n {
         }
     }
 
+    /**
+     * Returns whether a translation key resolves with the server's configured locale.
+     * <p>
+     * Callers that use a missing key as a sentinel to end a lookup loop should test this instead of relying on
+     * {@link #translate(Locale, String)} throwing.
+     */
+    public static boolean hasKey(final String tlKey) {
+        final I18n i18n = instance;
+        return i18n != null && i18n.resolve(i18n.currentLocale, tlKey) != null;
+    }
+
     private String translate(final Locale locale, final String string) {
+        final String translated = resolve(locale, string);
+        return translated == null ? missingKeyPlaceholder(string) : translated;
+    }
+
+    private String resolve(final Locale locale, final String string) {
         try {
             try {
                 return getBundle(locale).getString(string);
@@ -193,7 +209,7 @@ public class I18n implements dev.essence.legacy.api.II18n {
             try {
                 return defaultBundle.getString(string);
             } catch (final MissingResourceException ignored) {
-                return missingKeyPlaceholder(string);
+                return null;
             }
         }
     }

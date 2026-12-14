@@ -17,18 +17,25 @@
  */
 package dev.essence.core;
 
+import dev.essence.core.commands.Commandafk;
 import dev.essence.legacy.api.IEssence;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -93,6 +100,28 @@ public class I18nFallbackTest {
     @Test
     public void testMissingKeyReturnsPlaceholderInsteadOfThrowing() {
         assertEquals("[" + MISSING_KEY + "]", I18n.tlLiteral(MISSING_KEY));
+    }
+
+    @Test
+    public void testHasKeyReflectsBundleContents() {
+        assertTrue(I18n.hasKey("notAllowedToLocal"));
+        assertTrue(I18n.hasKey("notAllowedToSpy"));
+        assertFalse(I18n.hasKey(MISSING_KEY));
+    }
+
+    @Test
+    public void testCommandUsageLoopStopsAtMissingKey() throws Exception {
+        final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
+            final Thread thread = new Thread(runnable, "command-usage-loop");
+            thread.setDaemon(true);
+            return thread;
+        });
+        try {
+            final Future<Integer> future = executor.submit(() -> new Commandafk().getUsageStrings().size());
+            assertTrue(future.get(10, TimeUnit.SECONDS) > 0);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test
