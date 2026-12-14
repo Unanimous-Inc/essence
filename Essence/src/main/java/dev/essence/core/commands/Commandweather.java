@@ -33,9 +33,10 @@ public class Commandweather extends EssenceCommand {
         final World world = user.getWorld();
 
         if (args.length > 1) {
+            final int ticks = toTicks(Integer.parseInt(args[1]));
             world.setStorm(isStorm);
-            world.setWeatherDuration(Integer.parseInt(args[1]) * 20);
-            user.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), args[1]);
+            world.setWeatherDuration(ticks);
+            user.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), ticks / 20);
             return;
         }
         world.setStorm(isStorm);
@@ -55,13 +56,26 @@ public class Commandweather extends EssenceCommand {
         }
 
         if (args.length > 2) {
+            final int ticks = toTicks(Integer.parseInt(args[2]));
             world.setStorm(isStorm);
-            world.setWeatherDuration(Integer.parseInt(args[2]) * 20);
-            sender.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), args[2]);
+            world.setWeatherDuration(ticks);
+            sender.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), ticks / 20);
             return;
         }
         world.setStorm(isStorm);
         sender.sendTl(isStorm ? "weatherStorm" : "weatherSun", world.getName());
+    }
+
+    /**
+     * The duration a world can hold: {@code seconds * 20}, clamped into the int range the way {@code /burn} clamps
+     * the same arithmetic. A duration too long to honour lands at the top of the range instead of wrapping into a
+     * different one, and a negative duration lands at zero instead of shortening the weather.
+     *
+     * @param seconds the duration as it was typed
+     * @return the number of ticks to apply, never negative and never wrapped
+     */
+    private static int toTicks(final int seconds) {
+        return (int) Math.max(0L, Math.min((long) seconds * 20, Integer.MAX_VALUE));
     }
 
     @Override
