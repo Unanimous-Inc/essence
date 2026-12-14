@@ -1,0 +1,157 @@
+package dev.essence.core.perm;
+
+import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Guards {@code plugin.yml} against drift: every permission node the core code checks with a
+ * literal string argument must also be declared there.
+ *
+ * <p>Bukkit has no default policy for a node it does not know about, so an undeclared node
+ * silently falls back to "operators only" and never shows up in permission listings. Only
+ * literal arguments are inspected, so a node that is assembled at runtime is out of scope
+ * and cannot make this test flaky.</p>
+ */
+public class PluginYmlPermissionsTest {
+
+    /**
+     * Nodes that are checked in code but deliberately left undeclared. Add an entry here only
+     * with a comment on the same lines explaining why the node must stay out of plugin.yml.
+     */
+    private static final Set<String> EXEMPT = Collections.emptySet();
+
+    private static final Pattern CHECK = Pattern.compile(
+        "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isOfflinePermissionSet|hasPermission)"
+            + "\\s*\\(\\s*\"(essence\\.[^\"]*)\"");
+    private static final Pattern TOGGLE = Pattern.compile("super\\(\\s*\"[^\"]*\"\\s*,\\s*\"(essence\\.[^\"]*)\"");
+
+    @Test
+    public void everyCheckedPermissionIsDeclared() throws IOException {
+        final Set<String> declared = declaredPermissions();
+        final File root = coreSourceRoot();
+        final Set<String> checked = new TreeSet<>();
+        final List<Path> sources;
+
+        try (Stream<Path> walk = Files.walk(root.toPath())) {
+            sources = walk.filter(path -> path.getFileName().toString().endsWith(".java"))
+                .collect(Collectors.toList());
+        }
+
+        for (final Path source : sources) {
+            final String code = stripComments(new String(Files.readAllBytes(source), StandardCharsets.UTF_8));
+            collect(CHECK, code, checked);
+            collect(TOGGLE, code, checked);
+        }
+
+        final Set<String> missing = new LinkedHashSet<>(checked);
+        missing.removeAll(declared);
+        missing.removeAll(EXEMPT);
+
+        assertTrue(checked.size() > 100, "expected to find the permission checks in " + root + ", found " + checked.size());
+        assertTrue(missing.isEmpty(),
+            "these permissions are checked in code but not declared in plugin.yml: " + missing);
+    }
+
+    private static void collect(final Pattern pattern, final String code, final Set<String> into) {
+        final Matcher matcher = pattern.matcher(code);
+        while (matcher.find()) {
+            final String node = matcher.group(1);
+            // A trailing "." or "-" is an assembled prefix such as "essence.kits." + name, not a node.
+            if (!node.endsWith(".") && !node.endsWith("-") && node.length() > "essence.".length()) {
+                into.add(node);
+            }
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Set<String> declaredPermissions() throws IOException {
+        final InputStream stream = PluginYmlPermissionsTest.class.getClassLoader().getResourceAsStream("plugin.yml");
+        assertNotNull(stream, "plugin.yml is missing from the test classpath");
+        final Map<String, Object> permissions;
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            final Map<String, Object> root = new Yaml().loadAs(reader, Map.class);
+            assertNotNull(root, "plugin.yml is empty");
+            permissions = (Map<String, Object>) root.get("permissions");
+        }
+        assertNotNull(permissions, "plugin.yml has no permissions section");
+        return new LinkedHashSet<>(permissions.keySet());
+    }
+
+    /**
+     * Resolves {@code dev/essence/core}. Gradle runs tests with the module directory as the working
+     * directory; the other candidates cover running from the repository root.
+     */
+    private static File coreSourceRoot() {
+        final String relative = "dev" + File.separator + "essence" + File.separator + "core";
+        for (final String candidate : new String[]{"src/main/java", "Essence/src/main/java", "../Essence/src/main/java"}) {
+            final File core = new File(new File(candidate), relative);
+            if (core.isDirectory()) {
+                return core;
+            }
+        }
+        throw new IllegalStateException("could not locate the core sources from " + new File(".").getAbsolutePath());
+    }
+
+    /** Blanks out comments while leaving string literals alone, so a commented-out check cannot trip the test. */
+    private static String stripComments(final String source) {
+        final StringBuilder out = new StringBuilder(source.length());
+        int i = 0;
+        while (i < source.length()) {
+            final char c = source.charAt(i);
+            if (source.startsWith("//", i)) {
+                while (i < source.length() && source.charAt(i) != '\n') {
+                    i++;
+                }
+            } else if (source.startsWith("/*", i)) {
+                i += 2;
+                while (i < source.length() && !source.startsWith("*/", i)) {
+                    i++;
+                }
+                i += 2;
+            } else if (c == '"') {
+                out.append(c);
+                i++;
+                while (i < source.length() && source.charAt(i) != '"') {
+                    if (source.charAt(i) == '\\') {
+                        out.append(source.charAt(i));
+                        i++;
+                    }
+                    if (i < source.length()) {
+                        out.append(source.charAt(i));
+                        i++;
+                    }
+                }
+                if (i < source.length()) {
+                    out.append(source.charAt(i));
+                    i++;
+                }
+            } else {
+                out.append(c);
+                i++;
+            }
+        }
+        return out.toString();
+    }
+}
