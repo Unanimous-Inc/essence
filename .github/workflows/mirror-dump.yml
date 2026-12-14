@@ -48,6 +48,7 @@ jobs:
             });
 
             core.setOutput('link', `${process.env.GIST_LINK_FMT}${gist.id}`);
+            core.setOutput('gist_id', gist.id);
             core.setOutput('issue_number', issue.number);
 
       - name: Comment gist link on issue
@@ -59,7 +60,9 @@ jobs:
               owner: context.repo.owner,
               repo:  context.repo.repo,
               issue_number: ${{ steps.mirror.outputs.issue_number }},
-              body: `📋 Essence Dump Backup → ${{ steps.mirror.outputs.link }}`
+              // The marker is how cleanup-gist learns which gists this workflow owns.
+              // It is an HTML comment, so it stays hidden in the rendered comment.
+              body: `📋 Essence Dump Backup → ${{ steps.mirror.outputs.link }}\n<!-- essence-dump-gist:${{ steps.mirror.outputs.gist_id }} -->`
             });
 
   cleanup-gist:
@@ -73,40 +76,70 @@ jobs:
           github-token: ${{ secrets.GIST_TOKEN }}
           script: |
             const issue = context.payload.issue;
+            const MARKER = /<!--\s*essence-dump-gist:([0-9a-fA-F]+)\s*-->/;
 
             const comments = await github.paginate(
               github.rest.issues.listComments,
               { owner: context.repo.owner, repo: context.repo.repo, issue_number: issue.number, per_page: 100 }
             );
-            
-            const re = /https?:\/\/gist\.github\.com\/([A-Za-z0-9]+)/;
-            const hit = comments.reverse().find(c => re.test(c.body || ''));
-            
-            if (!hit) {
-              core.info('No gist link comment found – nothing to clean up.');
+
+            // Only gist ids this workflow wrote into its own comment are eligible. A
+            // stranger can paste a gist URL into a comment, but cannot post as the bot
+            // and cannot forge the marker, so no link a user typed is ever treated as
+            // one of ours.
+            const marked = comments.filter(c => c.user?.login === 'github-actions[bot]' && MARKER.test(c.body || ''));
+
+            if (marked.length === 0) {
+              core.info('No dump marker comment found – nothing to clean up.');
               return;
             }
-            
-            const gistId   = (hit.body.match(re))[1];
-            const commentNodeId = hit.node_id;
 
+            // Gists belong to whoever holds GIST_TOKEN. Resolve that identity first and
+            // refuse everything if it cannot be resolved, so a wrong or over-broad token
+            // can never delete someone else's gist.
+            let tokenOwner;
             try {
-              await github.request('DELETE /gists/{gist_id}', { gist_id: gistId });
-              core.info(`Deleted Gist ${gistId}`);
+              tokenOwner = (await github.request('GET /user')).data.login;
             } catch (err) {
-              core.warning(`Could not delete Gist ${gistId}: ${err.message}`);
+              core.warning(`Could not resolve the GIST_TOKEN identity (${err.message}); refusing to delete anything.`);
+              return;
             }
 
-            try {
-              await github.graphql(
-                `mutation($id:ID!){
-                   minimizeComment(input:{subjectId:$id, classifier:OUTDATED}) {
-                     minimizedComment { id }
-                   }
-                 }`,
-                { id: commentNodeId }
-              );
-              core.info(`Minimised comment ${hit.id} as OUTDATED`);
-            } catch (err) {
-              core.warning(`Could not minimise comment: ${err.message}`);
+            for (const comment of marked) {
+              const gistId = comment.body.match(MARKER)[1];
+
+              let gist;
+              try {
+                gist = (await github.request('GET /gists/{gist_id}', { gist_id: gistId })).data;
+              } catch (err) {
+                core.warning(`Could not read Gist ${gistId}: ${err.message}`);
+                continue;
+              }
+
+              if (gist.owner?.login !== tokenOwner) {
+                core.warning(`Skipping Gist ${gistId}: owned by ${gist.owner?.login}, not by ${tokenOwner}.`);
+                continue;
+              }
+
+              try {
+                await github.request('DELETE /gists/{gist_id}', { gist_id: gistId });
+                core.info(`Deleted Gist ${gistId}`);
+              } catch (err) {
+                core.warning(`Could not delete Gist ${gistId}: ${err.message}`);
+                continue;
+              }
+
+              try {
+                await github.graphql(
+                  `mutation($id:ID!){
+                     minimizeComment(input:{subjectId:$id, classifier:OUTDATED}) {
+                       minimizedComment { id }
+                     }
+                   }`,
+                  { id: comment.node_id }
+                );
+                core.info(`Minimised comment ${comment.id} as OUTDATED`);
+              } catch (err) {
+                core.warning(`Could not minimise comment: ${err.message}`);
+              }
             }
