@@ -1,0 +1,245 @@
+package dev.essence.core;
+
+import dev.essence.legacy.api.TranslatableException;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * Pins the lookup rules of {@link Worth#getPrice} so the precedence between the different ways of
+ * naming a price in {@code worth.yml} cannot change silently.
+ * <p>
+ * The config path is built from the material name alone: {@code toString().toLowerCase(Locale.ENGLISH)}
+ * with every {@code _} removed, so {@link Material#DIAMOND_PICKAXE} is looked up as {@code diamondpickaxe}
+ * and a key spelled {@code diamond_pickaxe} or {@code DIAMOND_PICKAXE} never matches.
+ * <p>
+ * On a flattened (1.13+) server {@code VersionUtil.PRE_FLATTENING} is false, so the durability/data-value
+ * lookup at the top of the method is skipped and the remaining lookups run in this order:
+ * <ol>
+ *   <li>{@code worth.<name>.0}, but only when {@code worth.<name>} is a section that holds exactly one key;</li>
+ *   <li>{@code worth.<name>.*};</li>
+ *   <li>a scalar {@code worth.<name>};</li>
+ *   <li>otherwise there is no price and {@code null} is returned.</li>
+ * </ol>
+ * Any negative value counts as "unset" (the method uses -1 as its sentinel), while zero is a real price.
+ * The returned value is the price of one item: the stack size is never multiplied in.
+ * <p>
+ * No server is needed for the price lookups themselves, which is why they pass a {@code null}
+ * {@link IEssence}: {@code getPrice} never reads that argument.
+ */
+public class WorthTest {
+
+    @TempDir
+    Path dataFolder;
+
+    private ServerMock server;
+
+    @BeforeEach
+    public void setUp() {
+        server = MockBukkit.mock();
+    }
+
+    @AfterEach
+    public void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    private Worth load(final String... yaml) throws IOException {
+        Files.write(dataFolder.resolve("worth.yml"), Arrays.asList(yaml), StandardCharsets.UTF_8);
+        return new Worth(dataFolder.toFile());
+    }
+
+    private static void assertPrice(final String expected, final BigDecimal actual, final String message) {
+        assertNotNull(actual, message);
+        assertEquals(0, actual.compareTo(new BigDecimal(expected)), message);
+    }
+
+    @Test
+    public void scalarValueUnderItemNameIsUsed() throws IOException {
+        final Worth worth = load("worth:", "  stone: 1.5", "  bread: 30.0");
+
+        assertPrice("1.5", worth.getPrice(null, new ItemStack(Material.STONE)), "a scalar worth.<name> is the price");
+        assertPrice("30.0", worth.getPrice(null, new ItemStack(Material.BREAD)), "a scalar worth.<name> is the price");
+    }
+
+    @Test
+    public void keyMustBeTheLowercaseNameWithoutUnderscores() throws IOException {
+        final Worth worth = load(
+                "worth:",
+                "  diamondpickaxe: 650.0",
+                "  DIAMOND_SWORD: 5.0",
+                "  diamond_sword: 6.0");
+
+        assertPrice("650.0", worth.getPrice(null, new ItemStack(Material.DIAMOND_PICKAXE)),
+                "the stripped, lowercased material name is what the lookup builds");
+        assertNull(worth.getPrice(null, new ItemStack(Material.DIAMOND_SWORD)),
+                "neither an upper-case key nor one that keeps the underscore matches the derived key");
+    }
+
+    @Test
+    public void sectionWithOneKeyIsReadAsMetadataZero() throws IOException {
+        final Worth worth = load("worth:", "  oakleaves:", "    '0': 3.25");
+
+        assertPrice("3.25", worth.getPrice(null, new ItemStack(Material.OAK_LEAVES)),
+                "a section holding only the '0' key resolves before the wildcard and scalar lookups");
+    }
+
+    @Test
+    public void wildcardBeatsMetadataZeroWhenTheSectionHasSeveralKeys() throws IOException {
+        final Worth worth = load("worth:", "  oaksapling:", "    '0': 2.0", "    '*': 2.5");
+
+        assertPrice("2.5", worth.getPrice(null, new ItemStack(Material.OAK_SAPLING)),
+                "with more than one key the '0' entry is skipped, so the wildcard answers for every item");
+    }
+
+    @Test
+    public void sectionWithOnlyAWildcardFallsThroughToTheWildcard() throws IOException {
+        final Worth worth = load("worth:", "  oakleaves:", "    '*': 4.0");
+
+        assertPrice("4.0", worth.getPrice(null, new ItemStack(Material.OAK_LEAVES)),
+                "the single-key '0' lookup misses and leaves the wildcard to answer");
+    }
+
+    @Test
+    public void severalMetadataKeysWithoutWildcardYieldNoPrice() throws IOException {
+        final Worth worth = load("worth:", "  oakleaves:", "    '0': 1.0", "    '1': 1.0");
+
+        assertNull(worth.getPrice(null, new ItemStack(Material.OAK_LEAVES)),
+                "two data-value keys make the section too wide for the '0' lookup, and no wildcard or scalar is left");
+    }
+
+    @Test
+    public void unlistedItemHasNoPrice() throws IOException {
+        final Worth worth = load("worth:", "  stone: 1.0");
+
+        assertNull(worth.getPrice(null, new ItemStack(Material.DIAMOND)), "an item with no entry has no price");
+    }
+
+    @Test
+    public void zeroIsARealPrice() throws IOException {
+        final Worth worth = load("worth:", "  arrow: 0");
+
+        assertPrice("0", worth.getPrice(null, new ItemStack(Material.ARROW)),
+                "zero is returned instead of being treated as an unset entry");
+    }
+
+    @Test
+    public void negativeValueIsTreatedAsUnset() throws IOException {
+        final Worth worth = load("worth:", "  dirt: -1", "  stone: -5.0");
+
+        assertNull(worth.getPrice(null, new ItemStack(Material.DIRT)), "-1 is the sentinel for 'no price'");
+        assertNull(worth.getPrice(null, new ItemStack(Material.STONE)), "any negative value is treated as unset");
+    }
+
+    @Test
+    public void priceDoesNotScaleWithStackAmount() throws IOException {
+        final Worth worth = load("worth:", "  diamond: 9.0");
+
+        assertPrice("9.0", worth.getPrice(null, new ItemStack(Material.DIAMOND, 1)), "the price is per item");
+        assertPrice("9.0", worth.getPrice(null, new ItemStack(Material.DIAMOND, 64)),
+                "a full stack is still priced as one item");
+    }
+
+    @Test
+    public void shippedDefaultConfigOnlyResolvesNamesThatSurvivedFlattening() throws IOException {
+        try (final InputStream resource = WorthTest.class.getResourceAsStream("/worth.yml")) {
+            assertNotNull(resource, "the shipped worth.yml is missing from the test classpath");
+            Files.copy(resource, dataFolder.resolve("worth.yml"));
+        }
+        final Worth worth = new Worth(dataFolder.toFile());
+
+        assertPrice("650.0", worth.getPrice(null, new ItemStack(Material.DIAMOND_PICKAXE)),
+                "flattened names in the shipped file still resolve");
+        assertPrice("30.0", worth.getPrice(null, new ItemStack(Material.BREAD)),
+                "flattened names in the shipped file still resolve");
+        assertNull(worth.getPrice(null, new ItemStack(Material.OAK_LOG)),
+                "the shipped 'log' entry is a pre-flattening name and does not match oaklog");
+        assertNull(worth.getPrice(null, new ItemStack(Material.OAK_SAPLING)),
+                "the shipped 'sapling' section is a pre-flattening name and does not match oaksapling");
+    }
+
+    /**
+     * The quantity side of {@code /sell}: how many items the command decides to take from an inventory.
+     * This half of the class does need the plugin, since it reads the trade-in-stacks setting and the
+     * player's inventory.
+     */
+    @Nested
+    class Amount {
+
+        private Essence ess;
+
+        @BeforeEach
+        public void loadEssence() {
+            Essence.TESTING = true;
+            ess = MockBukkit.load(Essence.class);
+        }
+
+        private Worth worth() throws IOException {
+            return WorthTest.this.load("worth: {}");
+        }
+
+        private User seller(final int... stackSizes) {
+            final PlayerMock player = server.addPlayer("seller");
+            for (final int size : stackSizes) {
+                player.getInventory().addItem(new ItemStack(Material.DIAMOND, size));
+            }
+            return ess.getUser(player);
+        }
+
+        @Test
+        public void amountDefaultsToTheCountInTheInventory() throws Exception {
+            final Worth worth = worth();
+
+            assertEquals(5, worth.getAmount(ess, seller(5), new ItemStack(Material.DIAMOND), new String[]{"sell"}, false),
+                    "without an explicit amount the whole matching inventory is sold");
+        }
+
+        @Test
+        public void stackSuffixMultipliesByMaxStackSize() throws Exception {
+            final Worth worth = worth();
+            final User user = seller(64, 36);
+
+            assertEquals(64, worth.getAmount(ess, user, new ItemStack(Material.DIAMOND), new String[]{"sell", "1s"}, false),
+                    "the 's' suffix turns the amount into whole stacks of the material's max stack size");
+        }
+
+        @Test
+        public void bulkSellReturnsTheRequestedStackCountWithoutCappingAtTheInventory() throws Exception {
+            final Worth worth = worth();
+            final User user = seller(64, 36);
+
+            assertEquals(192, worth.getAmount(ess, user, new ItemStack(Material.DIAMOND), new String[]{"sell", "3s"}, true),
+                    "bulk sell hands back the computed amount even when it is larger than the inventory holds");
+        }
+
+        @Test
+        public void missingItemIsRejected() throws IOException {
+            final Worth worth = worth();
+            final User user = seller(1);
+
+            assertThrows(TranslatableException.class,
+                    () -> worth.getAmount(ess, user, null, new String[]{"sell"}, false),
+                    "a null stack is rejected before any amount is computed");
+        }
+    }
+}
