@@ -169,6 +169,11 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     }
 
     @Override
+    public File getUnparseableConfigBackup() {
+        return config.getUnparseableConfigBackup();
+    }
+
+    @Override
     public boolean getRespawnAtHome() {
         return config.getBoolean("respawn-at-home", false);
     }
