@@ -13,6 +13,11 @@ import java.util.EnumSet;
 import java.util.Set;
 
 public final class MaterialUtil {
+    /**
+     * The vanilla default max stack size, used whenever a real one cannot be read.
+     */
+    public static final int DEFAULT_MAX_STACK_SIZE = 64;
+
     public static final Material SPAWNER = EnumUtil.getMaterial("MOB_SPAWNER", "SPAWNER");
     private static final Set<Material> BEDS;
     private static final Set<Material> BANNERS;
@@ -221,6 +226,27 @@ public final class MaterialUtil {
                 damageable.setDamage(damage);
                 stack.setItemMeta(damageable);
             }
+        }
+    }
+
+    /**
+     * Gets how many of an item fit in one stack, falling back to {@link #DEFAULT_MAX_STACK_SIZE}.
+     *
+     * <p>{@link ItemStack#getMaxStackSize()} exists on every server this plugin supports, 1.8.8
+     * included, so the call cannot fail to link; only the answer differs. Before 1.13 the API reads a
+     * table baked into its own {@code Material} enum rather than the vanilla item registry, which is
+     * why the result is treated as advisory: a null item, a stack with no type, a server that answers
+     * something unusable, or an outright failure all keep the vanilla default instead of throwing.</p>
+     */
+    public static int getMaxStackSize(final ItemStack stack) {
+        if (stack == null) {
+            return DEFAULT_MAX_STACK_SIZE;
+        }
+        try {
+            final int maxStackSize = stack.getMaxStackSize();
+            return maxStackSize > 0 ? maxStackSize : DEFAULT_MAX_STACK_SIZE;
+        } catch (final Throwable ignored) {
+            return DEFAULT_MAX_STACK_SIZE;
         }
     }
 

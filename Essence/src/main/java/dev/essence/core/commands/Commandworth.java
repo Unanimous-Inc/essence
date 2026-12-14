@@ -6,7 +6,6 @@ import dev.essence.core.Worth;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.utils.MaterialUtil;
 import dev.essence.core.utils.NumberUtil;
-import com.google.common.collect.Lists;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.inventory.ItemStack;
@@ -105,7 +104,7 @@ public class Commandworth extends EssenceCommand {
         if (args.length == 1) {
             return getMatchingItems(args[0]);
         } else if (args.length == 2) {
-            return Lists.newArrayList("1", "64");
+            return getAmountCompletions(args[0]);
         } else {
             return Collections.emptyList();
         }
@@ -116,7 +115,7 @@ public class Commandworth extends EssenceCommand {
         if (args.length == 1) {
             return getItems();
         } else if (args.length == 2) {
-            return Lists.newArrayList("1", "64");
+            return getAmountCompletions(args[0]);
         } else {
             return Collections.emptyList();
         }
