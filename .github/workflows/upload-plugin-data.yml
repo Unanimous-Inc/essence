@@ -4,6 +4,12 @@ on:
     branches:
       - 2.x
 
+# Least privilege: the job only reads the repository (checkout, Gradle). Uploading to
+# R2 uses the R2_* secrets, not the workflow token. Declaring permissions at all sets
+# every unlisted scope to none.
+permissions:
+  contents: read
+
 # Push-only workflow with no published artifacts, so a newer commit on the same
 # branch supersedes the older run.
 concurrency:
