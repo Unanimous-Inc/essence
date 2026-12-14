@@ -26,9 +26,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.bukkit.ChatColor;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
-import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
+import org.mockbukkit.mockbukkit.command.MessageTarget;
 
 import java.io.File;
 import java.io.IOException;
@@ -141,14 +143,13 @@ public class UnparseableConfigTest {
         final File configFile = ess.getSettings().getConfigFile();
         write(configFile, BROKEN_CONFIG);
 
-        final PlayerMock player = server.addPlayer("admin");
-        ess.getUser(player);
-        player.addAttachment(ess, "essence.essence", true);
-        drainMessages(player);
+        // A player's permission checks answer false while Essence.TESTING is set, so the reload is run by the console.
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        drainMessages(console);
 
-        assertTrue(server.dispatchCommand(player, "ess reload"), "the reload command should run");
+        assertTrue(server.dispatchCommand(console, "ess reload"), "the reload command should run");
 
-        final String said = messages(player);
+        final String said = messages(console);
         final String plainSaid = plain(said);
         final String success = plain(I18n.tlLiteral("essenceReload", ess.getDescription().getVersion()));
         assertFalse(plainSaid.contains(success), "a failed reload must not claim success: " + said);
@@ -164,25 +165,25 @@ public class UnparseableConfigTest {
         Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void drainMessages(final PlayerMock player) {
-        String next = player.nextMessage();
+    private static void drainMessages(final MessageTarget target) {
+        String next = target.nextMessage();
         while (next != null) {
-            next = player.nextMessage();
+            next = target.nextMessage();
         }
     }
 
-    private static String messages(final PlayerMock player) {
+    private static String messages(final MessageTarget target) {
         final StringBuilder said = new StringBuilder();
-        String next = player.nextMessage();
+        String next = target.nextMessage();
         while (next != null) {
             said.append(next).append('\n');
-            next = player.nextMessage();
+            next = target.nextMessage();
         }
         return said.toString();
     }
 
     private static String plain(final String text) {
-        return text.replaceAll("<[^>]+>", "").replaceAll("\u00a7.", "");
+        return ChatColor.stripColor(text).replaceAll("<[^>]+>", "");
     }
 
     private boolean wasLogged(final String expected) {
