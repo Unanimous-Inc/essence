@@ -85,10 +85,27 @@ public abstract class UserData extends PlayerExtension implements IConf {
         try {
             holder = config.getRootNode().get(UserConfigHolder.class);
         } catch (Throwable e) {
-            ess.getLogger().log(Level.SEVERE, "Error while reading user config: " + config.getFile().getName(), e);
-            throw new RuntimeException(e);
+            holder = loadDefaultsFromCorruptFile(e);
         }
         money = _getMoney();
+    }
+
+    /**
+     * Replaces an unreadable userdata file with default data, mirroring what the main config does
+     * with a broken file: the file is renamed to {@code <name>.corrupt.<timestamp>} and kept, so an
+     * admin still has the bytes to restore a balance by hand. The rename has to succeed before we
+     * continue, because the next save would otherwise overwrite the only copy of that data.
+     */
+    private UserConfigHolder loadDefaultsFromCorruptFile(final Throwable cause) {
+        final File file = config.getFile();
+        final File corrupt = new File(file.getAbsolutePath() + ".corrupt." + System.currentTimeMillis());
+        if (!file.renameTo(corrupt)) {
+            ess.getLogger().log(Level.SEVERE, "Error while reading user config: " + file.getName() + " could not be read and could not be moved aside, so it has been left untouched.", cause);
+            throw new RuntimeException(cause);
+        }
+        ess.getLogger().log(Level.WARNING, "Error while reading user config: " + file.getName() + " could not be read, so this player starts with default data. The unreadable file has been renamed to " + corrupt.getName() + " and kept so an admin can recover it by hand.", cause);
+        config.load();
+        return config.getRootNode().get(UserConfigHolder.class);
     }
 
     private BigDecimal _getMoney() {
