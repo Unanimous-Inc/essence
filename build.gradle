@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "dev.essence"
-version = "1.0.4"
+version = "1.0.5-SNAPSHOT"
 
 project.ext {
     GIT_COMMIT = !indraGit.isPresent() ? "unknown" : indraGit.commit().abbreviate(7).name()
