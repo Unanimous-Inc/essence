@@ -1,0 +1,197 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core;
+
+import dev.essence.core.commands.Commandpay;
+import dev.essence.core.commands.PlayerNotFoundException;
+import dev.essence.legacy.api.TranslatableException;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * Pins the {@code /pay} path: who the command refuses to pay, and that every refusal leaves both balances
+ * where they were.
+ *
+ * <p>{@link EconomyTest} asserts a negative amount by catching any exception and only comparing the message
+ * inside the catch block, so it passes whether or not the command throws. The negative case here states the
+ * exception and the unchanged balances outright.</p>
+ *
+ * <p>{@code Essence.TESTING} denies every node, which is the state the offline and vanish guards are written
+ * for: {@code essence.pay.offline} is not held, so the command has to refuse rather than pay into the void.
+ * No test here ops a player, so no {@code default: op} node can change the numbers.</p>
+ *
+ * <p>The plugin is loaded once for the class, as in {@link dev.essence.core.commands.CommandWeatherTest},
+ * because a per-test MockBukkit load costs more memory than the CI worker has.</p>
+ */
+public class PayCommandTest {
+
+    private static ServerMock server;
+    private static Essence ess;
+
+    @BeforeAll
+    public static void setUp() {
+        server = MockBukkit.mock();
+        // /pay logs a trade with user.getLocation(), and an entity added with no world has a null-world location
+        server.addSimpleWorld("world");
+        Essence.TESTING = true;
+        ess = MockBukkit.load(Essence.class);
+    }
+
+    @AfterAll
+    public static void tearDown() {
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
+
+    private static User newUser(final String name) {
+        final PlayerMock player = server.addPlayer(name);
+        final User user = ess.getUser(player);
+        drainMessages(player);
+        return user;
+    }
+
+    private static void pay(final User sender, final String... args) throws Exception {
+        final Commandpay command = new Commandpay();
+        command.setEssence(ess);
+        command.run(server, sender, "pay", args);
+    }
+
+    private static void drainMessages(final PlayerMock player) {
+        while (player.nextMessage() != null) {
+            // discard whatever the join flow queued
+        }
+    }
+
+    @Test
+    public void payingYourselfByAtSignKeepsTheBalance() throws Exception {
+        final User user = newUser("steve1");
+        user.setMoney(new BigDecimal("100"));
+
+        pay(user, "@s", "5");
+
+        assertEquals(0, user.getMoney().compareTo(new BigDecimal("100")),
+                "User.payUser debits the sender and then credits the receiver, and here both are the same user, so the "
+                        + "debit is added straight back; crediting the receiver before the debit turns this red");
+        assertNotNull(((PlayerMock) user.getBase()).nextMessage(), "the sender is still told the money went out");
+    }
+
+    @Test
+    public void payingYourselfByNameKeepsTheBalance() throws Exception {
+        final User user = newUser("steve2");
+        user.setMoney(new BigDecimal("100"));
+
+        pay(user, user.getName(), "5");
+
+        assertEquals(0, user.getMoney().compareTo(new BigDecimal("100")),
+                "naming yourself resolves through Essence.matchUser instead of the '@s' shortcut and lands on the same "
+                        + "debit-then-credit pair, so the balance is unchanged either way");
+    }
+
+    @Test
+    public void payingAVanishedPlayerIsRefusedWithoutMovingMoney() throws Exception {
+        final User sender = newUser("steve3");
+        final User receiver = newUser("alex3");
+        sender.setMoney(new BigDecimal("100"));
+        receiver.setMoney(new BigDecimal("50"));
+        receiver.setHidden(true);
+
+        pay(sender, receiver.getName(), "5");
+
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")),
+                "the receiver is hidden from the sender and essence.pay.offline is not held, so Commandpay returns before "
+                        + "payUser debits anything; removing the isHidden half of that guard turns this red");
+        assertEquals(0, receiver.getMoney().compareTo(new BigDecimal("50")),
+                "the hidden receiver is never credited");
+        assertNotNull(((PlayerMock) sender.getBase()).nextMessage(), "the sender is told why the payment did not happen");
+        assertNull(((PlayerMock) receiver.getBase()).nextMessage(), "the receiver hears nothing about a payment it never got");
+    }
+
+    @Test
+    public void payingMoreThanYouHaveIsRefused() throws Exception {
+        final User sender = newUser("steve4");
+        final User receiver = newUser("alex4");
+        sender.setMoney(new BigDecimal("10"));
+
+        assertThrows(ChargeException.class, () -> pay(sender, receiver.getName(), "50"),
+                "User.payUser raises notEnoughMoney when canAfford fails, before the debit, and Commandpay rethrows the "
+                        + "translatable exception; accepting an unaffordable payment turns this red");
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("10")), "the sender keeps the ten");
+        assertEquals(0, receiver.getMoney().compareTo(BigDecimal.ZERO), "the receiver is never paid");
+    }
+
+    @Test
+    public void aNegativeAmountIsRefusedBeforeAnyLookup() throws Exception {
+        final User sender = newUser("steve5");
+        final User receiver = newUser("alex5");
+        sender.setMoney(new BigDecimal("100"));
+
+        assertThrows(TranslatableException.class, () -> pay(sender, receiver.getName(), "-5"),
+                "Commandpay rejects any amount containing a minus sign before it parses one, so a negative payment "
+                        + "never reaches payUser; removing that check turns this red");
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")), "the sender keeps the hundred");
+        assertEquals(0, receiver.getMoney().compareTo(BigDecimal.ZERO), "the receiver is not paid");
+    }
+
+    @Test
+    public void anAmountBelowTheMinimumIsRefused() throws Exception {
+        final User sender = newUser("steve6");
+        final User receiver = newUser("alex6");
+        sender.setMoney(new BigDecimal("100"));
+
+        assertThrows(TranslatableException.class, () -> pay(sender, receiver.getName(), "0.0001"),
+                "minimum-pay-amount defaults to 0.001 and Commandpay refuses anything under it before payUser runs; "
+                        + "dropping the minimum comparison turns this red");
+        assertEquals(0, receiver.getMoney().compareTo(BigDecimal.ZERO), "the receiver is not paid");
+    }
+
+    @Test
+    public void aSuffixAmountIsReadAsThousands() throws Exception {
+        final User sender = newUser("steve7");
+        final User receiver = newUser("alex7");
+        sender.setMoney(new BigDecimal("5000"));
+
+        pay(sender, receiver.getName(), "1k");
+
+        assertEquals(0, receiver.getMoney().compareTo(new BigDecimal("1000")),
+                "NumberUtil.parseStringToBDecimal reads the trailing k as a thousand and Commandpay hands that BigDecimal "
+                        + "to payUser; paying the digits alone would leave a zero here");
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("4000")), "the sender is debited the same thousand");
+    }
+
+    @Test
+    public void anUnknownRecipientIsNotFound() throws Exception {
+        final User sender = newUser("steve8");
+        sender.setMoney(new BigDecimal("100"));
+
+        assertThrows(PlayerNotFoundException.class, () -> pay(sender, "ghost", "5"),
+                "a name that matches no online user or stored file raises PlayerNotFoundException before payUser, so a "
+                        + "mistyped name cannot move money");
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")), "the sender keeps the hundred");
+    }
+}
