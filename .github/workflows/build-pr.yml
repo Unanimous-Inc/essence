@@ -15,15 +15,26 @@ on:
     types: [checks_requested]
 
 permissions:
+  # Required by the JUnit report step, which creates a check run. merge_group runs
+  # honour the same scopes as pull_request runs, so merge-queue builds keep it too.
   checks: write
   # Without contents: read the checkout step cannot read the repository at all, and
   # every other scope is set to none once permissions is declared.
   contents: read
 
+# Pull-request refs are unique per PR (refs/pull/N/merge) and merge-queue refs per
+# group, so cancelling only ever drops the build of a commit that is no longer the
+# head of that ref.
+concurrency:
+  group: build-pr-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build and upload
     runs-on: ubuntu-latest
+    # A normal run finishes in about three minutes; the cap only catches a hung build.
+    timeout-minutes: 20
 
     steps:
     - name: Checkout Git repo
