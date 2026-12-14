@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.MissingResourceException;
 import java.util.PropertyResourceBundle;
 import java.util.ResourceBundle;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -56,6 +57,7 @@ public class I18n implements dev.essence.legacy.api.II18n {
     private final transient List<Locale> loadingBundles = new ArrayList<>();
     private transient ResourceBundle localeBundle;
     private final transient Map<Locale, Map<String, MessageFormat>> messageFormatCache = new HashMap<>();
+    private final transient Set<String> warnedMissingKeys = ConcurrentHashMap.newKeySet();
 
     public I18n(final IEssence ess) {
         this.ess = ess;
@@ -177,7 +179,23 @@ public class I18n implements dev.essence.legacy.api.II18n {
         }
     }
 
+    /**
+     * Returns whether a translation key resolves with the server's configured locale.
+     * <p>
+     * Callers that use a missing key as a sentinel to end a lookup loop should test this instead of relying on
+     * {@link #translate(Locale, String)} throwing.
+     */
+    public static boolean hasKey(final String tlKey) {
+        final I18n i18n = instance;
+        return i18n != null && i18n.resolve(i18n.currentLocale, tlKey) != null;
+    }
+
     private String translate(final Locale locale, final String string) {
+        final String translated = resolve(locale, string);
+        return translated == null ? missingKeyPlaceholder(string) : translated;
+    }
+
+    private String resolve(final Locale locale, final String string) {
         try {
             try {
                 return getBundle(locale).getString(string);
@@ -188,8 +206,23 @@ public class I18n implements dev.essence.legacy.api.II18n {
             if (ess != null && ess.getSettings().isDebug()) {
                 ess.getLogger().log(Level.WARNING, String.format("Missing translation key \"%s\" in translation file %s", ex.getKey(), localeBundle.getLocale().toString()), ex);
             }
-            return defaultBundle.getString(string);
+            try {
+                return defaultBundle.getString(string);
+            } catch (final MissingResourceException ignored) {
+                return null;
+            }
         }
+    }
+
+    /**
+     * Returns a visible placeholder for a key that is absent from every bundle, warning once per key so a missing
+     * message degrades into bracketed text instead of failing the command that asked for it.
+     */
+    private String missingKeyPlaceholder(final String string) {
+        if (warnedMissingKeys.add(string) && ess != null) {
+            ess.getLogger().log(Level.WARNING, String.format("Missing translation key \"%s\" in every messages bundle; using \"[%s]\" instead", string, string));
+        }
+        return "[" + string + "]";
     }
 
     private String format(final Locale locale, final String string, final Object... objects) {

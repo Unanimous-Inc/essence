@@ -1,6 +1,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
+import dev.essence.core.I18n;
 import dev.essence.core.User;
 import dev.essence.core.textreader.HelpInput;
 import dev.essence.core.textreader.IText;
@@ -19,7 +20,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.MissingResourceException;
 
 public class Commandhelp extends EssenceCommand {
     public Commandhelp() {
@@ -44,10 +44,8 @@ public class Commandhelp extends EssenceCommand {
                         final IEssenceCommand essCommand = isEssCommand ? ess.getCommandMap().get(bukkit.getName()) : null;
                         user.sendTl("commandHelpLine1", cmd);
                         String description = bukkit.getDescription();
-                        if (essCommand != null) {
-                            try {
-                                description = user.playerTl(bukkit.getName() + "CommandDescription");
-                            } catch (MissingResourceException ignored) {}
+                        if (essCommand != null && I18n.hasKey(bukkit.getName() + "CommandDescription")) {
+                            description = user.playerTl(bukkit.getName() + "CommandDescription");
                         }
                         user.sendTl("commandHelpLine2", description);
                         user.sendTl("commandHelpLine4", bukkit.getAliases().toString());

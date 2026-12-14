@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.I18n;
 import dev.essence.core.IEssenceModule;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
@@ -25,7 +26,6 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.MissingResourceException;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -50,16 +50,9 @@ public abstract class EssenceCommand implements IEssenceCommand {
 
     protected EssenceCommand(final String name) {
         this.name = name;
-        int i = 1;
-        try {
-            // This is not actually infinite, it will throw an unchecked exception if a resource key is missing
-            //noinspection InfiniteLoopStatement
-            while (true) {
-                final String baseKey = name + "CommandUsage" + i;
-                addUsageString(tlLiteral(baseKey), baseKey + "Description");
-                i++;
-            }
-        } catch (MissingResourceException ignored) {
+        for (int i = 1; I18n.hasKey(name + "CommandUsage" + i); i++) {
+            final String baseKey = name + "CommandUsage" + i;
+            addUsageString(tlLiteral(baseKey), baseKey + "Description");
         }
     }
 
