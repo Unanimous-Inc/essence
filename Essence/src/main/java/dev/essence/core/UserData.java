@@ -18,6 +18,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.math.BigDecimal;
@@ -105,7 +106,12 @@ public abstract class UserData extends PlayerExtension implements IConf {
         }
         ess.getLogger().log(Level.WARNING, "Error while reading user config: " + file.getName() + " could not be read, so this player starts with default data. The unreadable file has been renamed to " + corrupt.getName() + " and kept so an admin can recover it by hand.", cause);
         config.load();
-        return config.getRootNode().get(UserConfigHolder.class);
+        try {
+            return config.getRootNode().get(UserConfigHolder.class);
+        } catch (final SerializationException e) {
+            ess.getLogger().log(Level.SEVERE, "Error while reading the recovered user config: " + file.getName(), e);
+            throw new RuntimeException(e);
+        }
     }
 
     private BigDecimal _getMoney() {
