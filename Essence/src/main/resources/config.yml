@@ -423,7 +423,10 @@ allow-old-id-signs: false
 # For example, if a plugin provides a [kit] sign, and you wish to use theirs instead of
 # Essence', then simply add 'kit' below and Essence will not protect it.
 #
-# See https://github.com/drtshock/Essence/pull/699 for more information.
+# Essence also owns any top line that matches one of its sign names, and claims the name
+# by rewriting that line in plain lower case, which leaves the sign unrecognisable to
+# the plugin that really provides it. Naming a sign here leaves the line alone; it only
+# takes effect for a sign type you have not enabled in enabledSigns above.
 unprotected-sign-names:
   #- kit
 

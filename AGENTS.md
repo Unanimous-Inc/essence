@@ -60,12 +60,13 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
 
 - JUnit 5 + Mockito + MockBukkit (`mockbukkit-v1.21`), configured in
   `build-logic/src/main/kotlin/essence.base-conventions.gradle.kts`.
-- 18 test classes / 95 tests, all under `Essence/src/test/java/dev/essence/core/`
-  (with `commands/`, `gui/`, `selectors/`, `trade/`, `bossbar/` and `utils/`
-  subpackages). Add tests next to the existing ones in that tree.
+- 33 test classes / 312 tests, all under `Essence/src/test/java/dev/essence/core/`
+  (with `bossbar/`, `commands/`, `gui/`, `metrics/`, `perm/`, `selectors/`,
+  `textreader/`, `trade/` and `utils/` subpackages). Add tests next to the existing
+  ones in that tree.
 - Tests run against paper-api `1.21.8-R0.1-SNAPSHOT` even though compilation targets
   `26.4.build.66-alpha`; the substitution is deliberate.
-- There are **no** tests for the 3 addon modules or the 5 provider modules, and all but
+- There are **no** tests for the 2 addon modules or the 5 provider modules, and all but
   a handful of the 160 commands are untested. Legacy servers (1.8.8 / 1.12.2) are
   untested — validate there by hand when touching providers or version gates.
 - `User.isAuthorized` returns false whenever `Essence.TESTING` is set, so permission
