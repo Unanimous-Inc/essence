@@ -30,17 +30,18 @@ for an existing report, and if you can't find a bug report,
 
 #### Unconfirmed bugs
 
-You may find a bug report with the label `bug: unconfirmed`. This means the Essence team hasn't had the time
-to review the bug report yet or hasn't been able to confirm
-whether the reported issue is actually a bug in Essence. You can help us by following the steps in the report and
+You may find a bug report that the Essence team hasn't had the time to review yet, or hasn't been able to confirm
+whether the reported issue is actually a bug in Essence. Bug reports we have confirmed carry the `bug` label, so a
+report without it is one we haven't been able to confirm yet. You can help us by following the steps in the report and
 posting whether you are able to replicate this issue, ideally on the latest versions of Essence and Paper. This will
 help us confirm issues and prioritise PRs accordingly.
 
 #### Upstream bugs
 
-You may also find bug reports with the `bug: upstream` label. This label means the issue is caused by a bug in *another
-project*, not Essence. This includes bugs in CraftBukkit/Spigot and bugs in other plugins. It may be appropriate to
-mitigate an issue in Essence, but please check with us on the [issue tracker](https://github.com/Unanimous-Inc/essence/issues) before you submit a PR.
+You may also find bug reports describing a problem caused by a bug in *another project*, not Essence. These aren't
+labelled `bug`, since there is nothing for us to fix in Essence itself. This includes bugs in CraftBukkit/Spigot and
+bugs in other plugins. It may be appropriate to mitigate an issue in Essence, but please check with us on the
+[issue tracker](https://github.com/Unanimous-Inc/essence/issues) before you submit a PR.
 
 ### Making your changes
 
