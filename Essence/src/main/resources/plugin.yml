@@ -1271,10 +1271,10 @@ permissions:
     description: Allows access to the /ping command
   essence.potion:
     description: Allows access to the /potion command
-  essence.potion.<potion-type>:
-    description: Allows access to the /potion command for a specific potion type
-  essence.potions.<potion-name>:
+  essence.potion.<potion-name>:
     description: Allows access to the /potion command for a specific potion effect
+  essence.potions.<potion-name>:
+    description: Legacy alias of essence.potion.<potion-name>, still accepted for existing grants
   essence.potion.apply:
     description: Allows access to the /potion apply command
   essence.powertool:
