@@ -14,6 +14,7 @@ import dev.essence.legacy.provider.PlayerLocaleProvider;
 import org.bukkit.Server;
 
 import java.math.BigDecimal;
+import java.text.ParseException;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -42,11 +43,17 @@ public class Commandpay extends EssenceLoopCommand {
         }
 
         final BigDecimal amount;
-        if (ess.getSettings().isPerPlayerLocale()) {
-            final String playerLocale = ess.provider(PlayerLocaleProvider.class).getLocale(user.getBase());
-            amount = NumberUtil.parseStringToBDecimal(ogStr, user.getPlayerLocale(playerLocale));
-        } else {
-            amount = NumberUtil.parseStringToBDecimal(ogStr);
+        try {
+            if (ess.getSettings().isPerPlayerLocale()) {
+                final String playerLocale = ess.provider(PlayerLocaleProvider.class).getLocale(user.getBase());
+                amount = NumberUtil.parseStringToBDecimalStrict(ogStr, user.getPlayerLocale(playerLocale));
+            } else {
+                amount = NumberUtil.parseStringToBDecimalStrict(ogStr);
+            }
+        } catch (final ParseException | InvalidModifierException ex) {
+            // A typo is a usage error: the lenient parse used to pay the prefix of '1.2.3' and let a raw
+            // InvalidModifierException out of the command for '5abc'.
+            throw new NotEnoughArgumentsException(ex);
         }
 
         if (amount.compareTo(ess.getSettings().getMinimumPayAmount()) < 0) { // Check if amount is less than minimum-pay-amount

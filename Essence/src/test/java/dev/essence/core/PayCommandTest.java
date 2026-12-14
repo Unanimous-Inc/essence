@@ -18,6 +18,8 @@
 package dev.essence.core;
 
 import dev.essence.core.commands.Commandpay;
+import dev.essence.core.commands.InvalidModifierException;
+import dev.essence.core.commands.NotEnoughArgumentsException;
 import dev.essence.core.commands.PlayerNotFoundException;
 import dev.essence.legacy.api.TranslatableException;
 import org.junit.jupiter.api.AfterAll;
@@ -182,6 +184,49 @@ public class PayCommandTest {
                 "NumberUtil.parseStringToBDecimal reads the trailing k as a thousand and Commandpay hands that BigDecimal "
                         + "to payUser; paying the digits alone would leave a zero here");
         assertEquals(0, sender.getMoney().compareTo(new BigDecimal("4000")), "the sender is debited the same thousand");
+    }
+
+    @Test
+    public void aSecondSeparatorIsRefusedInsteadOfPayingItsPrefix() throws Exception {
+        final User sender = newUser("steve9");
+        final User receiver = newUser("alex9");
+        sender.setMoney(new BigDecimal("100"));
+
+        assertThrows(NotEnoughArgumentsException.class, () -> pay(sender, receiver.getName(), "1.2.3"),
+                "NumberFormat.parse stops at the second dot and returns 1.2, which the command used to pay while dropping "
+                        + "the rest; the strict parse keeps the whole-argument reading, so this is the usage line instead");
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")), "the sender keeps the hundred");
+        assertEquals(0, receiver.getMoney().compareTo(BigDecimal.ZERO), "the receiver is not paid a truncated 1.2");
+    }
+
+    @Test
+    public void trailingJunkIsAUsageErrorRatherThanAnEscapedException() throws Exception {
+        final User sender = newUser("steve10");
+        final User receiver = newUser("alex10");
+        sender.setMoney(new BigDecimal("100"));
+
+        final NotEnoughArgumentsException thrown = assertThrows(NotEnoughArgumentsException.class,
+                () -> pay(sender, receiver.getName(), "5abc"),
+                "'5abc' used to reach the modifier switch and throw InvalidModifierException out of the command, which the "
+                        + "framework reports as an internal error; Commandpay now wraps it in its own usage error");
+        assertEquals(InvalidModifierException.class, thrown.getCause().getClass(),
+                "the refused suffix stays the cause, so the internal error is translated rather than reproduced");
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")), "the sender keeps the hundred");
+        assertEquals(0, receiver.getMoney().compareTo(BigDecimal.ZERO), "the receiver is not paid the five");
+    }
+
+    @Test
+    public void aDecimalAmountStillTransfers() throws Exception {
+        final User sender = newUser("steve11");
+        final User receiver = newUser("alex11");
+        sender.setMoney(new BigDecimal("100"));
+
+        pay(sender, receiver.getName(), "2.5");
+
+        assertEquals(0, receiver.getMoney().compareTo(new BigDecimal("2.5")),
+                "money is decimal in this economy, so the strict parse has to keep accepting one separator; "
+                        + "refusing every dot would turn this red");
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("97.5")), "the sender is debited the same 2.5");
     }
 
     @Test
