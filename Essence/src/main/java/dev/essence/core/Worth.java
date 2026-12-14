@@ -90,6 +90,26 @@ public class Worth implements IConf {
     }
 
     /**
+     * Read an amount argument as a whole number of items.
+     * <p>
+     * Anything but digits is a typo, not a different number, so it is refused rather than
+     * re-read: stripping the junk turns {@code 1.5} into 15 and {@code -5} into a negative
+     * amount that the caller then tops up from the inventory. The one suffix the commands do
+     * understand is the trailing {@code s} that turns the count into whole stacks.
+     *
+     * @param arg The raw amount argument.
+     * @return The amount, in items.
+     * @throws NumberFormatException If the argument is not a whole number.
+     */
+    public static int parseAmount(final String arg) {
+        final String digits = arg.endsWith("s") ? arg.substring(0, arg.length() - 1) : arg;
+        if (!digits.matches("[0-9]+")) {
+            throw new NumberFormatException("Not a whole number: " + arg);
+        }
+        return Integer.parseInt(digits);
+    }
+
+    /**
      * Get the amount of items to be sold from a player's inventory.
      *
      * @param ess        The Essence instance.
@@ -109,12 +129,9 @@ public class Worth implements IConf {
 
         if (args.length > 1) {
             try {
-                amount = Integer.parseInt(args[1].replaceAll("[^0-9]", ""));
+                amount = parseAmount(args[1]);
             } catch (final NumberFormatException ex) {
                 throw new NotEnoughArgumentsException(ex);
-            }
-            if (args[1].startsWith("-")) {
-                amount = -amount;
             }
         }
 

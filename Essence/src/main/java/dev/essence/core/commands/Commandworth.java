@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
+import dev.essence.core.Worth;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.utils.MaterialUtil;
 import dev.essence.core.utils.NumberUtil;
@@ -68,7 +69,7 @@ public class Commandworth extends EssenceCommand {
         if (user == null) {
             if (args.length > 1) {
                 try {
-                    amount = Integer.parseInt(args[1].replaceAll("[^0-9]", ""));
+                    amount = Worth.parseAmount(args[1]);
                 } catch (final NumberFormatException ex) {
                     throw new NotEnoughArgumentsException(ex);
                 }
