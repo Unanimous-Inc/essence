@@ -937,7 +937,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             // Check authorization
             if (user != null && !user.isAuthorized(cmd, permissionPrefix)) {
                 LOGGER.log(Level.INFO, getAdventureFacet().miniToLegacy(tlLiteral("deniedAccessCommand", user.getName())));
-                user.sendTl("noAccessCommand");
+                user.sendTl("noPerm", user.getPermissionNode(cmd, permissionPrefix));
                 return true;
             }
 
@@ -1023,12 +1023,54 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (exception instanceof TranslatableException) {
             final String tlMessage = sender.tl(((TranslatableException) exception).getTlKey(), ((TranslatableException) exception).getArgs());
             sender.sendTl("errorWithMessage", AdventureUtil.parsed(tlMessage));
+            if (getSettings().isDebug()) {
+                LOGGER.log(Level.INFO, getAdventureFacet().miniToLegacy(tlLiteral("errorCallingCommand", commandLabel)), exception);
+            }
+            return;
+        }
+
+        LOGGER.log(Level.WARNING, getAdventureFacet().miniToLegacy(tlLiteral("errorCallingCommand", commandLabel)), exception);
+        final String usage = isArgumentParseFailure(exception) ? getUsageLine(commandLabel) : null;
+        if (usage == null) {
+            sender.sendTl("internalError");
         } else {
-            sender.sendTl("errorWithMessage", exception.getMessage());
+            sender.sendMessage(usage);
         }
-        if (getSettings().isDebug()) {
-            LOGGER.log(Level.INFO, getAdventureFacet().miniToLegacy(tlLiteral("errorCallingCommand", commandLabel)), exception);
+    }
+
+    /**
+     * Whether the command rejected an argument it never parsed, such as {@code /tppos abc 64 10}.
+     *
+     * @param exception the throwable the command failed with
+     * @return true when a number in the arguments failed to parse
+     */
+    private static boolean isArgumentParseFailure(final Throwable exception) {
+        Throwable cause = exception;
+        for (int depth = 0; cause != null && depth < 16; depth++) {
+            if (cause instanceof NumberFormatException) {
+                return true;
+            }
+            cause = cause.getCause() == cause ? null : cause.getCause();
         }
+        return false;
+    }
+
+    /**
+     * The usage line Bukkit declared for a command, as the next step for a player whose arguments did not parse.
+     *
+     * @param commandLabel the label the command was run with
+     * @return the usage line, or null when the command has none
+     */
+    private String getUsageLine(final String commandLabel) {
+        final PluginCommand command = getServer().getPluginCommand(commandLabel);
+        if (command == null) {
+            return null;
+        }
+        final String usage = command.getUsage();
+        if (usage == null || usage.isEmpty()) {
+            return null;
+        }
+        return usage.replace("<command>", commandLabel);
     }
 
     @Override
