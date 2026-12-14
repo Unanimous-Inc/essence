@@ -64,7 +64,7 @@ public class EssenceServerListener implements Listener {
                 if (!npeWarned && shouldWarnSLPECaller(e)) {
                     npeWarned = true;
                     final Exception ex = new Exception("A plugin has fired a ServerListPingEvent "
-                        + "without implementing Paper's methods. Point the author to https://git.io/v7Xzl.");
+                        + "without implementing Paper's methods. Point the author to https://github.com/EssentialsX/Essentials/issues/1419.");
                     ex.setStackTrace(e.getStackTrace());
                     throw ex;
                 }

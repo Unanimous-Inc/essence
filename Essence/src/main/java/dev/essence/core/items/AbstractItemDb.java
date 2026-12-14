@@ -246,7 +246,7 @@ public abstract class AbstractItemDb implements IConf, dev.essence.legacy.api.II
         switch (material) {
             case WRITTEN_BOOK:
             case WRITABLE_BOOK:
-                // Everything from http://wiki.ess3.net/wiki/Item_Meta#Books in that order.
+                // Everything from https://wiki.mc-ess.net/wiki/Item_Meta#Books in that order.
                 // Interesting as I didn't see a way to do pages or chapters.
                 final BookMeta bookMeta = (BookMeta) is.getItemMeta();
                 if (bookMeta.hasTitle()) {
@@ -274,7 +274,7 @@ public abstract class AbstractItemDb implements IConf, dev.essence.legacy.api.II
         }
 
         if (MaterialUtil.isFirework(material)) {
-            // Everything from http://wiki.ess3.net/wiki/Item_Meta#Fireworks in that order.
+            // Everything from https://wiki.mc-ess.net/wiki/Item_Meta#Fireworks in that order.
             final FireworkMeta fireworkMeta = (FireworkMeta) is.getItemMeta();
             if (fireworkMeta.hasEffects()) {
                 for (final FireworkEffect effect : fireworkMeta.getEffects()) {
@@ -304,7 +304,7 @@ public abstract class AbstractItemDb implements IConf, dev.essence.legacy.api.II
             }
         } else if (MaterialUtil.isBanner(material)) {
             if (material.toString().contains("SHIELD")) {
-                // Hacky fix for accessing Shield meta - https://github.com/drtshock/Essence/pull/745#issuecomment-234843795
+                // Hacky fix for accessing Shield meta - https://github.com/EssentialsX/Essentials/pull/745#issuecomment-234843795
                 final BlockStateMeta shieldMeta = (BlockStateMeta) is.getItemMeta();
                 final Banner shieldBannerMeta = (Banner) shieldMeta.getBlockState();
                 final DyeColor baseDyeColor = shieldBannerMeta.getBaseColor();

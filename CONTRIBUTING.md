@@ -9,11 +9,10 @@ If you're interested in submitting new code to Essence, we accept changes via Gi
 ### Adding features
 
 In general, we will only consider PRs for features if they have already been discussed with the team through
-GitHub issues and discussions. Check the list of
-["open to PR" issues](https://github.com/Essence/Essence/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22status%3A+open+to+PR%22)
-and [feature request discussions](https://github.com/Essence/Essence/discussions/categories/ideas-and-feature-suggestions)
+GitHub issues. Check the list of
+[open enhancement issues](https://github.com/Unanimous-Inc/essence/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3Aenhancement)
 before you start working on your changes. If you don't see your desired feature listed,
-[open a feature request](https://github.com/Essence/Essence/issues/new/choose) and wait for a response, otherwise
+[open a feature request](https://github.com/Unanimous-Inc/essence/issues/new/choose) and wait for a response, otherwise
 you may end up wasting your time on a feature that we aren't in a position to accept.
 
 #### Keep it focused
@@ -25,9 +24,9 @@ in one PR, the PR will not be accepted.
 ### Fixing bugs
 
 If you're opening a PR to fix a bug, please ensure a bug report has been filed - search the
-[issue tracker](https://github.com/Essence/Essence/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3A%22bug%3A+confirmed%22%2C%22bug%3A+unconfirmed%22%2C%22bug%3A+upstream%22)
+[issue tracker](https://github.com/Unanimous-Inc/essence/issues?q=is%3Aissue+is%3Aopen+sort%3Aupdated-desc+label%3Abug)
 for an existing report, and if you can't find a bug report,
-[create one](https://github.com/Essence/Essence/issues/new/choose) before you submit your PR.
+[create one](https://github.com/Unanimous-Inc/essence/issues/new/choose) before you submit your PR.
 
 #### Unconfirmed bugs
 
@@ -41,7 +40,7 @@ help us confirm issues and prioritise PRs accordingly.
 
 You may also find bug reports with the `bug: upstream` label. This label means the issue is caused by a bug in *another
 project*, not Essence. This includes bugs in CraftBukkit/Spigot and bugs in other plugins. It may be appropriate to
-mitigate an issue in Essence, but please check with us in the [Essence Development Discord server](https://discord.gg/CUN7qVb) before you submit a PR.
+mitigate an issue in Essence, but please check with us on the [issue tracker](https://github.com/Unanimous-Inc/essence/issues) before you submit a PR.
 
 ### Making your changes
 
@@ -55,8 +54,8 @@ You'll need the following to make your changes to Essence:
 If you're already familiar with Git, you can skip this next section.
 
 You'll need to clone the Essence repository
-(`gh repo clone Essence/Essence`), then create a new branch for your work
-(`cd Essence` then `git switch -c my-cool-pr`).
+(`gh repo clone Unanimous-Inc/essence`), then create a new branch for your work
+(`cd essence` then `git switch -c my-cool-pr`).
 
 You can then make changes using your IDE of choice. Follow the instructions in `README.md` to build and test your
 changes.
@@ -73,7 +72,7 @@ using the `gh` command-line tool for this:
 
 * In your terminal, run `gh pr create`.
 * Select either the bug fix or feature template, depending on what your PR is for.
-* If you get asked `Where should we push the '...' branch?`, select `Create a fork of Essence/Essence`.
+* If you get asked `Where should we push the '...' branch?`, select `Create a fork of Unanimous-Inc/essence`.
 * For the title, choose a title that describes what your PR does. For example, `Add more ducks to /spawnmob`.
 * For the body, press E. You will then need to fill in the PR template in your text editor.
   - Follow the instructions in the template and fill out the sections as required.
@@ -98,6 +97,5 @@ If your language isn't listed or doesn't have an active proofreader, please let 
 
 ## Discussing Essence contributions 
 
-Want to discuss something before opening a PR or translating messages? Join the
-[Essence Development Discord server](https://discord.gg/CUN7qVb). Note that this server is **not for end-users** -
-if you need support with Essence, you should join [MOSS](https://discord.gg/casfFyh) instead.
+Want to discuss something before opening a PR or translating messages? Open an
+[issue](https://github.com/Unanimous-Inc/essence/issues) and we can talk it through there.
