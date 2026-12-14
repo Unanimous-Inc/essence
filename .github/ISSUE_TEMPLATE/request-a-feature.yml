@@ -1,6 +1,6 @@
 name: Request a feature
 description: Suggest a feature you want to see in Essence!
-labels: 'type: enhancement'
+labels: 'enhancement'
 type: Feature
 body:
 - type: markdown
@@ -16,9 +16,9 @@ body:
             feature requests.
       3.  Check whether it has already been asked or added.
             You can search the issue tracker to see if your feature has already been
-            requested at https://github.com/Essence/Essence/issues. You can
+            requested at https://github.com/Unanimous-Inc/essence/issues. You can
             also check the changelogs to see if the feature was recently added:
-            https://github.com/Essence/Essence/releases
+            https://github.com/Unanimous-Inc/essence/releases
       4.  Ask yourself: "Does this belong in Essence?"
             There are lots of features that we reject because most servers won't
             need or use them. If your feature is very specific or already exists in
