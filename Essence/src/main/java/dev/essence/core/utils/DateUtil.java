@@ -12,7 +12,15 @@ import java.util.regex.Pattern;
 import static dev.essence.core.I18n.tlLiteral;
 
 public final class DateUtil {
-    private static final Pattern timePattern = Pattern.compile("(?:([0-9]+)\\s*y[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*mo[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*w[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*d[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*h[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*m[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*(?:s[a-z]*)?)?", Pattern.CASE_INSENSITIVE);
+    private static final String durationGroups = "(?:([0-9]+)\\s*y[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*mo[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*w[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*d[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*h[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*m[a-z]*[,\\s]*)?" + "(?:([0-9]+)\\s*(?:s[a-z]*)?)?";
+    private static final Pattern timePattern = Pattern.compile(durationGroups, Pattern.CASE_INSENSITIVE);
+    /**
+     * Matches the whole argument: {@code parseDateDiff} is handed the duration and reason together
+     * ({@code /tempban player 1d griefing}), so a trailing reason is allowed after a component that ends in a unit
+     * letter, while a bare number followed by prose ({@code 5 apples}) or a continuation that starts with a digit
+     * ({@code 5m 2d}) is a mistake rather than something to guess at.
+     */
+    private static final Pattern fullTimePattern = Pattern.compile("\\s*" + durationGroups + "(?:(?<=[a-z])\\s+(?!\\d).*)?", Pattern.CASE_INSENSITIVE);
     private static final int maxYears = 100000;
 
     private DateUtil() {
@@ -27,53 +35,27 @@ public final class DateUtil {
     }
 
     public static long parseDateDiff(String time, boolean future, boolean emptyEpoch) throws Exception {
-        final Matcher m = timePattern.matcher(time);
-        int years = 0;
-        int months = 0;
-        int weeks = 0;
-        int days = 0;
-        int hours = 0;
-        int minutes = 0;
-        int seconds = 0;
+        final Matcher m = fullTimePattern.matcher(time);
+        if (!m.matches()) {
+            throw new TranslatableException("illegalDate");
+        }
         boolean found = false;
-        while (m.find()) {
-            if (m.group() == null || m.group().isEmpty()) {
-                continue;
-            }
-            for (int i = 0; i < m.groupCount(); i++) {
-                if (m.group(i) != null && !m.group(i).isEmpty()) {
-                    found = true;
-                    break;
-                }
-            }
-            if (found) {
-                if (m.group(1) != null && !m.group(1).isEmpty()) {
-                    years = Integer.parseInt(m.group(1));
-                }
-                if (m.group(2) != null && !m.group(2).isEmpty()) {
-                    months = Integer.parseInt(m.group(2));
-                }
-                if (m.group(3) != null && !m.group(3).isEmpty()) {
-                    weeks = Integer.parseInt(m.group(3));
-                }
-                if (m.group(4) != null && !m.group(4).isEmpty()) {
-                    days = Integer.parseInt(m.group(4));
-                }
-                if (m.group(5) != null && !m.group(5).isEmpty()) {
-                    hours = Integer.parseInt(m.group(5));
-                }
-                if (m.group(6) != null && !m.group(6).isEmpty()) {
-                    minutes = Integer.parseInt(m.group(6));
-                }
-                if (m.group(7) != null && !m.group(7).isEmpty()) {
-                    seconds = Integer.parseInt(m.group(7));
-                }
+        for (int i = 1; i <= m.groupCount(); i++) {
+            if (m.group(i) != null && !m.group(i).isEmpty()) {
+                found = true;
                 break;
             }
         }
         if (!found) {
             throw new TranslatableException("illegalDate");
         }
+        final int years = parseAmount(m, 1);
+        final int months = parseAmount(m, 2);
+        final int weeks = parseAmount(m, 3);
+        final int days = parseAmount(m, 4);
+        final int hours = parseAmount(m, 5);
+        final int minutes = parseAmount(m, 6);
+        final int seconds = parseAmount(m, 7);
         final Calendar c = new GregorianCalendar();
 
         if (emptyEpoch) {
@@ -81,10 +63,7 @@ public final class DateUtil {
         }
 
         if (years > 0) {
-            if (years > maxYears) {
-                years = maxYears;
-            }
-            c.add(Calendar.YEAR, years * (future ? 1 : -1));
+            c.add(Calendar.YEAR, Math.min(years, maxYears) * (future ? 1 : -1));
         }
         if (months > 0) {
             c.add(Calendar.MONTH, months * (future ? 1 : -1));
@@ -110,6 +89,18 @@ public final class DateUtil {
             return max.getTimeInMillis();
         }
         return c.getTimeInMillis();
+    }
+
+    private static int parseAmount(final Matcher matcher, final int group) throws TranslatableException {
+        final String value = matcher.group(group);
+        if (value == null || value.isEmpty()) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(value);
+        } catch (final NumberFormatException e) {
+            throw new TranslatableException("illegalDate");
+        }
     }
 
     static int dateDiff(final int type, final Calendar fromDate, final Calendar toDate, final boolean future) {

@@ -47,7 +47,7 @@ public class Commandtempbanip extends EssenceCommand {
         }
 
         final String time = getFinalArg(args, 1);
-        final long banTimestamp = DateUtil.parseDateDiff(time, true);
+        final long banTimestamp = DateUtil.parseDateDiff(resolveDateArgument(time), true);
         String banReason = FormatUtil.replaceFormat(DateUtil.removeTimePattern(time));
 
         final long maxBanLength = ess.getSettings().getMaxTempban() * 1000;

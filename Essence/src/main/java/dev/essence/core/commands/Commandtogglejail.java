@@ -66,7 +66,7 @@ public class Commandtogglejail extends EssenceCommand {
                 long displayTime = 0;
                 long preTimeDiff = 0;
                 if (args.length > 2) {
-                    final String time = getFinalArg(args, 2);
+                    final String time = resolveDateArgument(getFinalArg(args, 2));
                     displayTime = DateUtil.parseDateDiff(time, true);
                     preTimeDiff = DateUtil.parseDateDiff(time, true, ess.getSettings().isJailOnlineTime());
                 }
@@ -116,9 +116,9 @@ public class Commandtogglejail extends EssenceCommand {
         }
 
         if (args.length >= 2 && player.isJailed() && args[1].equalsIgnoreCase(player.getJail())) {
-            final String unparsedTime = getFinalArg(args, 2);
-            final long displayTimeDiff = DateUtil.parseDateDiff(unparsedTime, true);
-            final long timeDiff = DateUtil.parseDateDiff(unparsedTime, true, ess.getSettings().isJailOnlineTime());
+            final String time = resolveDateArgument(getFinalArg(args, 2));
+            final long displayTimeDiff = DateUtil.parseDateDiff(time, true);
+            final long timeDiff = DateUtil.parseDateDiff(time, true, ess.getSettings().isJailOnlineTime());
             player.setJailTimeout(timeDiff);
             player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? ((player.getOffline().getStatistic(PLAY_ONE_TICK)) + (timeDiff / 50)) : 0);
             sender.sendTl("jailSentenceExtended", DateUtil.formatDateDiff(displayTimeDiff));

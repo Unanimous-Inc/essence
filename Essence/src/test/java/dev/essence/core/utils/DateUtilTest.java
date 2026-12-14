@@ -40,9 +40,11 @@ import static org.mockito.Mockito.when;
  * Pins the duration grammar behind {@code /tempban}, {@code /tempbanip}, {@code /mute}, {@code /togglejail}
  * and {@code /mail} expiries, plus the display strings those commands broadcast.
  *
- * <p>Several tests lock in behaviour that is arguably wrong (a dropped minus sign, trailing prose read as
- * seconds, a mutated argument calendar). They are marked {@code pinned quirk} so a future change to them is a
- * deliberate decision rather than an accidental regression.
+ * <p>Input that cannot be a duration is rejected with the {@code illegalDate} key rather than guessed at: a minus
+ * sign, leading or trailing junk, fractions, out-of-order units and oversized numbers all fail. Two oddities are
+ * still locked in and marked {@code pinned quirk} (a mutated argument calendar and a prefix-only
+ * {@code removeTimePattern}), so a future change to them is a deliberate decision rather than an accidental
+ * regression.
  */
 public class DateUtilTest {
 
@@ -92,6 +94,11 @@ public class DateUtilTest {
 
     private static void assertParsesTo(final long expectedMillis, final String input) throws Exception {
         assertNear(expectedMillis, TOLERANCE_MS, DateUtil.parseDateDiff(input, true), input);
+    }
+
+    private static void assertRejects(final String input) {
+        final TranslatableException thrown = assertThrows(TranslatableException.class, () -> DateUtil.parseDateDiff(input, true));
+        assertEquals("illegalDate", thrown.getTlKey(), () -> "wrong key for \"" + input + "\"");
     }
 
     // --- parsing: the forms the commands actually receive ---
@@ -186,7 +193,7 @@ public class DateUtilTest {
         assertTrue(month >= 28L * DAY_MS && month <= 31L * DAY_MS, () -> "1MO was " + month + "ms");
     }
 
-    // --- parsing: clamp, overflow and other pinned quirks ---
+    // --- parsing: clamp and rejected junk ---
 
     @Test
     public void capsFutureDurationsAtTenYears() throws Exception {
@@ -202,32 +209,42 @@ public class DateUtilTest {
     }
 
     @Test
-    public void pinnedQuirkMinusSignIsIgnored() throws Exception {
-        assertParsesTo(5L * MINUTE_MS, "-5m");
-        assertParsesTo(DAY_MS, "-1d");
-        assertNear(-5L * MINUTE_MS, TOLERANCE_MS, DateUtil.parseDateDiff("-5m", false), "-5m past");
+    public void rejectsDurationsWithAMinusSign() {
+        assertRejects("-5m");
+        assertRejects("-1d");
+        assertRejects("-1d griefing");
+
+        final TranslatableException past = assertThrows(TranslatableException.class, () -> DateUtil.parseDateDiff("-5m", false));
+        assertEquals("illegalDate", past.getTlKey(), "wrong key for \"-5m\" in the past");
     }
 
     @Test
-    public void pinnedQuirkTrailingProseCountsAsSeconds() throws Exception {
-        assertParsesTo(5L * SECOND_MS, "5 apples");
-        assertParsesTo(SECOND_MS, "1x");
+    public void rejectsABareNumberFollowedByProse() {
+        assertRejects("5 apples");
+        assertRejects("1x");
     }
 
     @Test
-    public void pinnedQuirkFractionsAreDropped() throws Exception {
-        assertParsesTo(SECOND_MS, "1.5h");
+    public void rejectsFractions() {
+        assertRejects("1.5h");
     }
 
     @Test
-    public void pinnedQuirkLeadingTextIsSkipped() throws Exception {
-        assertParsesTo(5L * MINUTE_MS, "x5m");
-        assertParsesTo(5L * MINUTE_MS, "spam 5m");
+    public void rejectsLeadingJunk() {
+        assertRejects("x5m");
+        assertRejects("spam 5m");
     }
 
     @Test
-    public void pinnedQuirkOutOfOrderUnitsAreMisread() throws Exception {
-        assertParsesTo(5L * MINUTE_MS + 2L * SECOND_MS, "5m 2d");
+    public void rejectsOutOfOrderUnits() {
+        assertRejects("5m 2d");
+    }
+
+    @Test
+    public void stillAcceptsAReasonAfterAUnitSuffixedDuration() throws Exception {
+        assertParsesTo(5L * MINUTE_MS, "5m spam");
+        assertParsesTo(DAY_MS, "1d griefing");
+        assertParsesToWholeSeconds(86400L + 7200L, "1d 2h insulting staff");
     }
 
     @Test
@@ -239,8 +256,9 @@ public class DateUtilTest {
     }
 
     @Test
-    public void pinnedQuirkOversizedDigitsEscapeAsNumberFormatException() {
-        assertThrows(NumberFormatException.class, () -> DateUtil.parseDateDiff("999999999999d", true));
+    public void rejectsOversizedDigitsWithTheIllegalDateKey() {
+        assertRejects("999999999999d");
+        assertRejects("999999999999y");
     }
 
     // --- removeTimePattern: how /tempban and /tempbanip split duration from reason ---
