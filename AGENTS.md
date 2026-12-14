@@ -88,8 +88,8 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
 
 ## Security & licensing
 
-- Never commit secrets; CI secrets (`ESSENCE_DEPLOY_*`, `NETLIFY_*`, `R2_*`,
-  `GIST_TOKEN`) are referenced only from workflow env.
+- Never commit secrets; CI secrets (`ESSENCE_DEPLOY_*`, `NETLIFY_*`, `R2_*`) are
+  referenced only from workflow env.
 - Contributions are licensed GPL-3.0-only. Essence is a derivative of EssentialsX:
   keep upstream attribution intact and update `NOTICE` when adding upstream-derived
   code. It cannot be relicensed.
