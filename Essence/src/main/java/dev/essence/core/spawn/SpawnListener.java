@@ -24,6 +24,7 @@ import dev.essence.core.textreader.IText;
 import dev.essence.core.textreader.KeywordReplacer;
 import dev.essence.core.utils.VersionUtil;
 import dev.essence.legacy.api.IEssence;
+import dev.essence.legacy.api.TranslatableException;
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -188,6 +189,12 @@ public class SpawnListener implements Listener {
         ess.getRandomTeleport().getRandomLocation(name).thenAccept(location -> {
             final CompletableFuture<Boolean> future = new CompletableFuture<>();
             user.getAsyncTeleport().now(location, false, PlayerTeleportEvent.TeleportCause.PLUGIN, future);
+        }).exceptionally(e -> {
+            // The lookup is asynchronous, so the callers above have already handed the spawn to this method;
+            // the failure is reported here instead of returning false after the spawn decision is made.
+            ess.getLogger().log(Level.WARNING, tlLiteral("randomSpawnFailed"), e);
+            ess.showError(user.getSource(), new TranslatableException(e, "randomSpawnFailed"), "\\ spawn");
+            return null;
         });
         return true;
     }
