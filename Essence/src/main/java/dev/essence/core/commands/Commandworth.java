@@ -64,19 +64,10 @@ public class Commandworth extends EssenceCommand {
     }
 
     private BigDecimal itemWorth(final CommandSource sender, final User user, final ItemStack is, final String[] args) throws Exception {
-        int amount = 1;
-        if (user == null) {
-            if (args.length > 1) {
-                try {
-                    amount = Worth.parseAmount(args[1]);
-                } catch (final NumberFormatException ex) {
-                    throw new NotEnoughArgumentsException(ex);
-                }
-
-            }
-        } else {
-            amount = ess.getWorth().getAmount(ess, user, is, args, true);
-        }
+        // The reader is the same one /sell uses; the console form has no inventory to count, so
+        // 'everything' is the single item it is asked about, exactly as an absent argument is there.
+        final int requested = user == null ? Worth.amountArgument(args) : ess.getWorth().getAmount(ess, user, is, args, true);
+        int amount = requested == Worth.ALL ? 1 : requested;
 
         final BigDecimal worth = ess.getWorth().getPrice(ess, is);
         if (worth == null) {
