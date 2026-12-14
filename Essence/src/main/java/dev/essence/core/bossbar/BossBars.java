@@ -106,6 +106,7 @@ public final class BossBars implements dev.essence.core.IConf {
 
     public void set(final String id, final String text, final String gradient, final String colour, final String style) {
         final Bar bar = new Bar(id, BossBarText.sanitize(text), gradient, colour, style);
+        checkStorable(bar);
         synchronized (bars) {
             bars.put(bar.getKey(), bar);
             save(bar);
@@ -179,6 +180,28 @@ public final class BossBars implements dev.essence.core.IConf {
         }
         if (any) {
             rainbowOffset = (rainbowOffset + RAINBOW_STEP) % 1.0;
+        }
+    }
+
+    /**
+     * Refuses a bar the plugin would not keep or would not render as written: reloadConfig()
+     * drops a definition without text, and the renderer replaces a colour or style it does not
+     * know, so storing either would leave bossbars.yml saying something the screen does not.
+     * The render-time fallbacks stay for files edited by hand.
+     */
+    private static void checkStorable(final Bar bar) {
+        if (bar.getText().trim().isEmpty()) {
+            throw new IllegalArgumentException("boss bar " + bar.getId() + " needs text, or a reload will drop it");
+        }
+        // 1.8.8 has no boss bar API to check against, and no bars to show either.
+        if (!isSupported()) {
+            return;
+        }
+        if (!isColour(bar.getColour())) {
+            throw new IllegalArgumentException("boss bar " + bar.getId() + " has an unknown colour: " + bar.getColour());
+        }
+        if (!isStyle(bar.getStyle())) {
+            throw new IllegalArgumentException("boss bar " + bar.getId() + " has an unknown style: " + bar.getStyle());
         }
     }
 

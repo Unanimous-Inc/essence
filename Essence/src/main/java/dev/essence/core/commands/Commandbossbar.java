@@ -99,6 +99,11 @@ public class Commandbossbar extends EssenceCommand {
         }
 
         final String text = String.join(" ", words);
+        if (BossBarText.sanitize(text).trim().isEmpty()) {
+            // reloadConfig() skips a definition with no text, so an empty bar would vanish
+            // from the screen at the next reload; the text argument is missing in substance.
+            throw new NotEnoughArgumentsException();
+        }
         if (text.length() > BossBarText.MAX_LENGTH) {
             throw new TranslatableException("bossbarTooLong", BossBarText.MAX_LENGTH);
         }
