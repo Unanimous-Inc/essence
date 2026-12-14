@@ -32,15 +32,17 @@ The wordmark is geometric caps on a 100-unit cap height at one 18-unit weight, a
 letter is a closed filled outline — `fill="none"`, `stroke` and `<text>` appear nowhere in
 these files, so nothing depends on a font being installed:
 
-- **E** and **N** are single closed polygons; the N's diagonal is solved so its
-  perpendicular weight matches the stems exactly.
-- **S** is two 300° annular sectors (outer radius 32, weight 18) whose cut ends fall inside
-  the other bowl, so the two bands fuse into one continuous stroke with two counters.
-- **C** is one elliptical annular sector, 35×50 outer, cut at ±44°.
+- **E** (62 wide) and **N** (76) are single closed polygons; the N's diagonal is solved so
+  its perpendicular weight matches the stems exactly.
+- **S** (66) is two 300° elliptical annular sectors — 33×30 outer, 15×12 inner — whose cut
+  ends fall inside the other bowl, so the bands fuse into one continuous stroke and the two
+  counters stay open instead of nearly closing.
+- **C** (60 ink) is one elliptical annular sector, 35×50 outer, cut at ±44°.
 
-All terminals are flat cuts — square on E and N, horizontal on S, radial on C — and the
-per-letter advances are measured from each glyph's real ink, with round letters taking 2
-units less air, so the spacing is optically even rather than mechanically equal.
+All terminals are flat cuts — square on E and N, horizontal on S, radial on C. The seven
+gaps are set per pair rather than from one tracking value (`ES 23, SS 25, SE 23, EN 23,
+NC 21, CE 22` at cap 100), tuned against the rendered word at 64, 128 and 256px until the
+rhythm reads evenly; they are not mechanically equal, and should not be made so.
 
 ## Files
 
