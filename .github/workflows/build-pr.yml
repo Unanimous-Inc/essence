@@ -36,7 +36,7 @@ permissions:
 # group, so cancelling only ever drops the build of a commit that is no longer the
 # head of that ref.
 concurrency:
-  group: build-pr-${{ github.ref }}
+  group: build-pr-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
