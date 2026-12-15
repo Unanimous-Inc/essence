@@ -26,6 +26,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.plugin.PluginManager;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -126,18 +127,58 @@ public class Jails implements dev.essence.legacy.api.IJails {
         }
     }
 
+    /**
+     * Removes a jail and returns whether anything was removed.
+     *
+     * <p>The configured key is matched case-insensitively: a hand-edited {@code jail.yml} may spell the jail
+     * {@code Spawn:}, and the config path walk is case-sensitive, so removing a lowercased path would resolve to a
+     * virtual node, remove nothing and let the save write the jail back.</p>
+     */
     @Override
-    public void removeJail(String jail) throws Exception {
+    public boolean removeJail(final String jail) throws Exception {
         if (jail == null) {
-            return;
+            return false;
         }
 
-        jail = jail.toLowerCase(Locale.ENGLISH);
+        final String jailName = jail.toLowerCase(Locale.ENGLISH);
         synchronized (jails) {
-            if (jails.remove(jail) != null) {
-                config.getSection("jails").node(jail).set(null);
-                config.save();
+            if (jails.get(jailName) == null) {
+                return false;
             }
+
+            if (!removeConfiguredJail(jailName)) {
+                return false;
+            }
+
+            jails.remove(jailName);
+            config.blockingSave();
+            return true;
+        }
+    }
+
+    private boolean removeConfiguredJail(final String jailName) {
+        final CommentedConfigurationNode jailsNode = config.getSection("jails");
+        if (jailsNode == null) {
+            return false;
+        }
+
+        Object configuredKey = null;
+        for (final Object key : jailsNode.childrenMap().keySet()) {
+            if (String.valueOf(key).equalsIgnoreCase(jailName)) {
+                configuredKey = key;
+                break;
+            }
+        }
+        if (configuredKey == null) {
+            return false;
+        }
+
+        try {
+            jailsNode.node(configuredKey).set(null);
+            return true;
+        } catch (final SerializationException ex) {
+            Essence.getWrappedLogger().log(Level.SEVERE, ex.getMessage(), ex);
+            return false;
         }
     }
 
