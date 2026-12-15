@@ -1,0 +1,14 @@
+# Declared deviations from the watch list in incidental-api.txt, one per line:
+#
+#   <owner>#<member>|<why a plugin that compiled against the pin is not broken>
+#
+# A line here is a decision, not a formality: it goes in the PR body and in the release notes. Once
+# the member is restored, or the pin has been re-recorded from a release that carries the change,
+# delete the line — IncidentalApiSurfaceTest fails on a stale entry.
+#
+# Kits#removeKit: the 1.0.4 signature returned void; #113 changed it to return whether the kit was
+# actually removed, so the descriptor changed from ()V to ()Z and a plugin compiled against 1.0.4 gets
+# NoSuchMethodError on its first call. Recorded here rather than fixed because restoring void would
+# undo the caller the fix was written for, and removing a published signature is the maintainer's call.
+# No plugin is safe from this one; it is accepted only until that call is made. See docs/API.md.
+dev.essence.core.Kits#removeKit|1.0.4 returned void, 1.0.5 returns boolean; binary break for any plugin that calls it, awaiting the maintainer's decision

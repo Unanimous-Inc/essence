@@ -1,0 +1,74 @@
+# Watch list: public utilities a plugin reaches by casting what a getter returned.
+# Not a contract. A change here fails until it is declared in
+# incidental-accepted-breaks.txt. Pinned at the v1.0.4 shape (tag c2442cd).
+# Regenerate: ./gradlew :Essence:recordIncidentalApiSurface
+ctor|dev.essence.core.Jails|dev.essence.core.Jails|(dev.essence.legacy.api.IEssence)
+ctor|dev.essence.core.Kits|dev.essence.core.Kits|(dev.essence.core.IEssence)
+ctor|dev.essence.core.Warps|dev.essence.core.Warps|(java.io.File)
+ctor|dev.essence.core.Worth|dev.essence.core.Worth|(java.io.File)
+iface|dev.essence.core.Jails|dev.essence.legacy.api.IJails|implements
+iface|dev.essence.core.Kits|dev.essence.core.IConf|implements
+iface|dev.essence.core.Warps|dev.essence.core.IConf|implements
+iface|dev.essence.core.Warps|dev.essence.legacy.api.IWarps|implements
+iface|dev.essence.core.Worth|dev.essence.core.IConf|implements
+method|dev.essence.core.Jails|getCount|():int
+method|dev.essence.core.Jails|getJail|(java.lang.String):org.bukkit.Location throws java.lang.Exception
+method|dev.essence.core.Jails|getList|():java.util.Collection<java.lang.String> throws java.lang.Exception
+method|dev.essence.core.Jails|reloadConfig|():void
+method|dev.essence.core.Jails|removeJail|(java.lang.String):void throws java.lang.Exception
+method|dev.essence.core.Jails|resetListener|():void
+method|dev.essence.core.Jails|sendToJail|(dev.essence.legacy.api.IUser,java.lang.String,java.util.concurrent.CompletableFuture<java.lang.Boolean>):void throws java.lang.Exception
+method|dev.essence.core.Jails|setJail|(java.lang.String,org.bukkit.Location):void throws java.lang.Exception
+method|dev.essence.core.Jails|startTransaction|():void
+method|dev.essence.core.Jails|stopTransaction|(boolean):void
+method|dev.essence.core.Kits|addKit|(java.lang.String,java.util.List<java.lang.String>,long):void
+method|dev.essence.core.Kits|getFile|():java.io.File
+method|dev.essence.core.Kits|getKitKeys|():java.util.Set<java.lang.String>
+method|dev.essence.core.Kits|getKit|(java.lang.String):java.util.Map<java.lang.String, java.lang.Object>
+method|dev.essence.core.Kits|getRootConfig|():dev.essence.core.config.EssenceConfiguration
+method|dev.essence.core.Kits|listKits|(dev.essence.legacy.api.IEssence,dev.essence.core.User):java.lang.String throws java.lang.Exception
+method|dev.essence.core.Kits|matchKit|(java.lang.String):java.lang.String
+method|dev.essence.core.Kits|reloadConfig|():void
+method|dev.essence.core.Kits|removeKit|(java.lang.String):void
+method|dev.essence.core.Warps|getCount|():int
+method|dev.essence.core.Warps|getLastOwner|(java.lang.String):java.util.UUID throws dev.essence.core.commands.WarpNotFoundException
+method|dev.essence.core.Warps|getList|():java.util.Collection<java.lang.String>
+method|dev.essence.core.Warps|getWarpFile|(java.lang.String):java.io.File throws dev.essence.legacy.api.InvalidNameException
+method|dev.essence.core.Warps|getWarp|(java.lang.String):org.bukkit.Location throws dev.essence.core.commands.WarpNotFoundException
+method|dev.essence.core.Warps|isEmpty|():boolean
+method|dev.essence.core.Warps|isWarp|(java.lang.String):boolean
+method|dev.essence.core.Warps|reloadConfig|():void final
+method|dev.essence.core.Warps|removeWarp|(java.lang.String):void throws java.lang.Exception
+method|dev.essence.core.Warps|setWarp|(dev.essence.core.IUser,java.lang.String,org.bukkit.Location):void throws java.lang.Exception
+method|dev.essence.core.Warps|setWarp|(java.lang.String,org.bukkit.Location):void throws java.lang.Exception
+method|dev.essence.core.Worth|getAmount|(dev.essence.core.IEssence,dev.essence.core.User,org.bukkit.inventory.ItemStack,java.lang.String[],boolean):int throws java.lang.Exception
+method|dev.essence.core.Worth|getFile|():java.io.File
+method|dev.essence.core.Worth|getPrice|(dev.essence.core.IEssence,org.bukkit.inventory.ItemStack):java.math.BigDecimal
+method|dev.essence.core.Worth|reloadConfig|():void
+method|dev.essence.core.Worth|setPrice|(dev.essence.core.IEssence,org.bukkit.inventory.ItemStack,double):void
+method|dev.essence.core.utils.NumberUtil|constrainToRange|(int,int,int):int static
+method|dev.essence.core.utils.NumberUtil|displayCurrencyExactly|(java.math.BigDecimal,dev.essence.legacy.api.IEssence):java.lang.String static
+method|dev.essence.core.utils.NumberUtil|displayCurrency|(java.math.BigDecimal,dev.essence.legacy.api.IEssence):java.lang.String static
+method|dev.essence.core.utils.NumberUtil|formatAsCurrency|(java.math.BigDecimal):java.lang.String static
+method|dev.essence.core.utils.NumberUtil|formatAsPrettyCurrency|(java.math.BigDecimal):java.lang.String static
+method|dev.essence.core.utils.NumberUtil|formatDouble|(double):java.lang.String static
+method|dev.essence.core.utils.NumberUtil|internalSetPrettyFormat|(java.text.NumberFormat):void static
+method|dev.essence.core.utils.NumberUtil|isHexadecimal|(java.lang.String):boolean static
+method|dev.essence.core.utils.NumberUtil|isInt|(java.lang.String):boolean static
+method|dev.essence.core.utils.NumberUtil|isLong|(java.lang.String):boolean static
+method|dev.essence.core.utils.NumberUtil|isNumeric|(java.lang.String):boolean static
+method|dev.essence.core.utils.NumberUtil|isPositiveInt|(java.lang.String):boolean static
+method|dev.essence.core.utils.NumberUtil|parseStringToBDecimal|(java.lang.String):java.math.BigDecimal static throws dev.essence.core.commands.InvalidModifierException,java.text.ParseException
+method|dev.essence.core.utils.NumberUtil|parseStringToBDecimal|(java.lang.String,java.util.Locale):java.math.BigDecimal static throws dev.essence.core.commands.InvalidModifierException,java.text.ParseException
+method|dev.essence.core.utils.NumberUtil|sanitizeCurrencyString|(java.lang.String,dev.essence.legacy.api.IEssence):java.lang.String static
+method|dev.essence.core.utils.NumberUtil|shortCurrency|(java.math.BigDecimal,dev.essence.legacy.api.IEssence):java.lang.String static
+super|dev.essence.core.Jails|java.lang.Object|extends
+super|dev.essence.core.Kits|java.lang.Object|extends
+super|dev.essence.core.Warps|java.lang.Object|extends
+super|dev.essence.core.Worth|java.lang.Object|extends
+super|dev.essence.core.utils.NumberUtil|java.lang.Object|extends
+type|dev.essence.core.Jails||class
+type|dev.essence.core.Kits||class
+type|dev.essence.core.Warps||class
+type|dev.essence.core.Worth||class
+type|dev.essence.core.utils.NumberUtil||class final
