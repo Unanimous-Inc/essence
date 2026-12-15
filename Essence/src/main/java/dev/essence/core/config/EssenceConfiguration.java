@@ -476,8 +476,16 @@ public class EssenceConfiguration {
     }
 
     public synchronized void blockingSave() {
+        delaySave();
+        flushPendingWrites();
+    }
+
+    /**
+     * Waits until every write already handed to {@link #save()} has run on the write queue. A save scheduled while
+     * this waits may still run after it returns.
+     */
+    public static void flushPendingWrites() {
         try {
-            delaySave();
             getExecutor().submit(() -> {}).get();
         } catch (final InterruptedException | ExecutionException e) {
             Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
@@ -517,7 +525,11 @@ public class EssenceConfiguration {
         }
     }
 
-    private static synchronized ExecutorService getExecutor() {
+    /**
+     * The queue every {@link #save()} hands its write to. Package-visible so a test can hold a write back and drive
+     * the delete that races it, instead of racing the thread.
+     */
+    static synchronized ExecutorService getExecutor() {
         if (EXECUTOR_SERVICE == null || EXECUTOR_SERVICE.isShutdown() || EXECUTOR_SERVICE.isTerminated()) {
             EXECUTOR_SERVICE = Executors.newSingleThreadExecutor();
         }
