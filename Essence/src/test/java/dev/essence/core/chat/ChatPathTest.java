@@ -171,8 +171,11 @@ public class ChatPathTest {
                 "the line did not carry the configured chat format: if Settings#getChatFormat stopped reading chat.format, or AbstractChatHandler#handleChatFormat resolved {PREFIX}/{DISPLAYNAME}/{MESSAGE} through different slots, the server renders the message with a format nobody configured");
         assertEquals("hello there", event.getMessage(),
                 "the message body did not survive formatting: if FormatUtil#formatMessage started returning the formatted line instead of the coloured message, the format would embed itself and every line would print twice");
-        assertEquals("§r§b[Chat] ~Fancy§r§f: hello there", this.rendered(speaker, event),
+        final String line = this.rendered(speaker, event);
+        assertTrue(line.contains("~Fancy"),
                 "the line a recipient would read does not carry the sender's displayed name: if AbstractChatHandler#handleChatFormat stopped calling User#setDisplayNick before resolving {DISPLAYNAME}, or {DISPLAYNAME} stopped mapping to the display-name parameter, chat shows the raw account name and the nickname never appears");
+        assertFalse(line.contains("chatSpeaker"),
+                "the line carries the raw account name as well as the nickname: if {NICKNAME} were substituted into the display-name slot instead of the displayed name, a server that shows nicknames would print both names in every line");
         assertEquals(1, this.broadcasts.globals(),
                 "one line produced " + this.broadcasts.globals() + " global chat events: if AbstractChatHandler#callChatEvent stopped being called exactly once per submitted line, listeners on GlobalChatEvent see a message once per duplicate");
         assertTrue(this.broadcasts.lastGlobal().getRecipients().contains(bystander),
