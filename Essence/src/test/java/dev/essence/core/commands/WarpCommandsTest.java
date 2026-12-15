@@ -21,7 +21,6 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
-import dev.essence.core.utils.StringUtil;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
@@ -179,7 +178,6 @@ public class WarpCommandsTest {
     @Test
     public void delWarpRemovesTheWarp() throws Exception {
         this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
-        this.awaitWarpFile("market");
 
         this.runDelWarp("market");
 
@@ -287,40 +285,17 @@ public class WarpCommandsTest {
     }
 
     /**
-     * Empties the warp store between tests by deleting the warp files and reloading, rather than through
-     * {@code Warps#removeWarp}: the file for a warp set moments ago may still be queued for writing, and going
-     * through the store would make every test depend on that write having landed.
+     * Empties the warp store between tests through {@code Warps#removeWarp}, the path a delete takes in production: it
+     * cancels a write that a test scheduled moments ago and deletes the warp's file, so nothing is left queued to
+     * recreate that file after this and seed the next test with a warp it did not set.
      */
-    private void removeAllWarps() {
-        final File warpsFolder = new File(this.ess.getDataFolder(), "warps");
-        final File[] files = warpsFolder.listFiles();
-        if (files != null) {
-            for (final File file : files) {
-                file.delete();
-            }
+    private void removeAllWarps() throws Exception {
+        for (final String name : this.ess.getWarps().getList()) {
+            this.ess.getWarps().removeWarp(name);
         }
         this.ess.getWarps().reloadConfig();
-    }
-
-    /**
-     * Waits for the warp file {@code Warps#setWarp} schedules through {@code EssenceConfiguration#save}, which
-     * writes on a background thread, so a delete that follows the write sees the file it is asked to remove.
-     *
-     * @param name the warp name
-     */
-    private void awaitWarpFile(final String name) {
-        final File file = new File(new File(this.ess.getDataFolder(), "warps"), StringUtil.sanitizeFileName(name) + ".yml");
-        final long deadline = System.currentTimeMillis() + 10_000L;
-        while (!file.isFile() && System.currentTimeMillis() < deadline) {
-            try {
-                Thread.sleep(10L);
-            } catch (final InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-        }
-        assertTrue(file.isFile(),
-                "the warp file " + file + " never appeared after /setwarp: Warps#setWarp only schedules its write through EssenceConfiguration#save, so a delete or reload that follows immediately reads a folder the write has not reached yet");
+        assertEquals(Collections.emptyList(), this.ess.getWarps().getList(),
+                "the warp store still holds a warp after teardown, so the next test starts with a warp it did not set");
     }
 
     /**

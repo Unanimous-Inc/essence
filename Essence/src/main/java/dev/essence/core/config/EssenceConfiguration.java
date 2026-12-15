@@ -74,6 +74,9 @@ public class EssenceConfiguration {
     private CommentedConfigurationNode configurationNode;
     private volatile File unparseableBackup;
     private Runnable saveHook;
+    /** Guarded by {@link #loader}: a write that already holds that monitor and one that has to wait for it disagree about
+     * whether this configuration's file still belongs to it. */
+    private boolean deleted;
 
     public EssenceConfiguration(final File configFile) {
         this(configFile, null);
@@ -476,33 +479,67 @@ public class EssenceConfiguration {
     }
 
     public synchronized void blockingSave() {
+        delaySave();
+        flushPendingWrites();
+    }
+
+    /**
+     * Waits until every write already handed to {@link #save()} has run on the write queue. A save scheduled while
+     * this waits may still run after it returns.
+     */
+    public static void flushPendingWrites() {
         try {
-            delaySave();
             getExecutor().submit(() -> {}).get();
         } catch (final InterruptedException | ExecutionException e) {
             Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
         }
     }
 
+    /**
+     * Deletes this configuration's file and closes the configuration, so a write that {@link #save()} already
+     * scheduled cannot put the file back after the delete. A closed configuration drops every later save, so the
+     * caller has to drop it from whatever keeps it.
+     *
+     * @return true when the file is gone afterwards, whether it was deleted now or had not been written yet
+     */
+    public boolean deleteFile() {
+        synchronized (this.loader) {
+            this.deleted = true;
+            final File file = this.configFile;
+            if (!file.exists() || file.delete()) {
+                return true;
+            }
+            // The file outlived the delete: keep the configuration open so the data it holds is not lost as well.
+            this.deleted = false;
+            return false;
+        }
+    }
+
     private void delaySave() {
-        if (saveHook != null) {
-            saveHook.run();
+        if (this.saveHook != null) {
+            this.saveHook.run();
         }
 
-        pendingWrites.incrementAndGet();
+        this.pendingWrites.incrementAndGet();
         try {
-            getExecutor().submit(new ConfigurationSaveTask(loader, () -> configurationNode.copy(), pendingWrites));
+            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> this.configurationNode.copy(), this::isWritable, this.pendingWrites));
         } catch (RejectedExecutionException rex) {
             try {
-                synchronized (loader) {
-                    loader.save(configurationNode.copy());
+                synchronized (this.loader) {
+                    if (this.isWritable()) {
+                        this.loader.save(this.configurationNode.copy());
+                    }
                 }
             } catch (ConfigurateException e) {
                 Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
             } finally {
-                pendingWrites.decrementAndGet();
+                this.pendingWrites.decrementAndGet();
             }
         }
+    }
+
+    private boolean isWritable() {
+        return !this.deleted;
     }
 
     public static void shutdownExecutor() {
@@ -517,7 +554,11 @@ public class EssenceConfiguration {
         }
     }
 
-    private static synchronized ExecutorService getExecutor() {
+    /**
+     * The queue every {@link #save()} hands its write to. Package-visible so a test can hold a write back and drive
+     * the delete that races it, instead of racing the thread.
+     */
+    static synchronized ExecutorService getExecutor() {
         if (EXECUTOR_SERVICE == null || EXECUTOR_SERVICE.isShutdown() || EXECUTOR_SERVICE.isTerminated()) {
             EXECUTOR_SERVICE = Executors.newSingleThreadExecutor();
         }
