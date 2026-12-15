@@ -207,14 +207,14 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     @Override
     public int getHomeLimit(final User user) {
         int limit = 1;
-        if (user.isAuthorized("essence.sethome.multiple")) {
+        if (user.isAuthorized("essence.sethome.multiple.nonexistent")) {
             limit = getHomeLimit("default");
         }
 
         final Set<String> homeList = getMultipleHomes();
         if (homeList != null) {
             for (final String set : homeList) {
-                if (user.isAuthorized("essence.sethome.multiple." + set) && limit < getHomeLimit(set)) {
+                if (user.isAuthorized("essence.sethome.multiple." + set) && limit > getHomeLimit(set)) {
                     limit = getHomeLimit(set);
                 }
             }
