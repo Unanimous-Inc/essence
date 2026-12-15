@@ -69,6 +69,8 @@ the foojay resolver); the produced jars target Java 8.
 
 New to Essence? [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) walks a server from
 nothing to a working install and then lists what a new administrator usually gets wrong.
+Writing a plugin against Essence? [docs/API.md](docs/API.md) lists what it publishes, the
+events it fires, and a working example of each hook.
 
 ## Downloading
 
