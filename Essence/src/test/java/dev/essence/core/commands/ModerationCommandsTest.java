@@ -1,0 +1,875 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.commands;
+
+import dev.essence.core.CommandSource;
+import dev.essence.core.Essence;
+import dev.essence.core.EssencePlayerListener;
+import dev.essence.core.EssenceTimer;
+import dev.essence.core.I18n;
+import dev.essence.core.User;
+import dev.essence.legacy.api.IEssence;
+import dev.essence.legacy.api.TranslatableException;
+import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
+import org.bukkit.BanEntry;
+import org.bukkit.BanList;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerKickEvent;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.MessageTarget;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.io.File;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pins the moderation commands an admin reaches for under pressure — {@code /mute}, {@code /kick},
+ * {@code /ban}, {@code /tempban}, {@code /togglejail} ({@code /jail} and {@code /unjail}) — and the
+ * listings that go with the jails ({@code /jails}, {@code /jailedplayers}, plus {@code /setjail} and
+ * {@code /deljail} against the store). A wrong refusal here is an admin who cannot act; a wrong
+ * permission is a player who gets out.
+ *
+ * <p>Each refusal is pinned as the shape the code actually has at this head, and those shapes differ
+ * between siblings. {@code /kick}, {@code /ban} and {@code /tempban} exempt a target only from a
+ * player sender (the console reaches every exempt player), {@code /mute} and {@code /jail} refuse an
+ * exempt target from any sender, and {@code /mute}, {@code /kick}, {@code /ban} report a refusal by
+ * throwing a {@link TranslatableException} while {@code /tempban} and {@code /jail} send the sentence
+ * and return. The tests below pin each of those as observed so a later change to one of them is
+ * visible; the divergences are reported rather than fixed here.</p>
+ *
+ * <p>The selector denial path is not re-pinned: {@code NativeSelectorsTest} already covers a player
+ * running {@code /mute @a} without {@code essence.selectors.all} at this head.</p>
+ *
+ * <p>One server and one plugin load for the class, as in {@code WarpCommandsTest}: enabling Essence
+ * registers the whole command and permission set, and repeating that per test method exhausts the
+ * test worker heap.</p>
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+public class ModerationCommandsTest {
+
+    private static final long MINUTE = 60000L;
+
+    private ServerMock server;
+    private Essence ess;
+    private World world;
+    private CommandSource console;
+    private Commandmute mute;
+    private Commandkick kick;
+    private Commandban ban;
+    private Commandtempban tempban;
+    private Commandtogglejail togglejail;
+    private Commandjails jails;
+    private Commandjailedplayers jailedPlayers;
+    private Commandsetjail setjail;
+    private Commanddeljail deljail;
+    private EssencePlayerListener chat;
+    private KickRecorder kicks;
+    private TeleportRecorder teleports;
+    private final List<PlayerMock> created = new ArrayList<>();
+    private final List<User> createdUsers = new ArrayList<>();
+
+    @BeforeAll
+    public void loadServerAndPlugin() {
+        this.server = MockBukkit.mock();
+        Essence.TESTING = true;
+        this.ess = MockBukkit.load(Essence.class);
+
+        // A user lookup writes userdata asynchronously; without the folder, that task fails the plugin.
+        final File userdata = new File(this.ess.getDataFolder(), "userdata");
+        if (!userdata.exists()) {
+            userdata.mkdirs();
+        }
+
+        this.world = this.server.addSimpleWorld("moderationWorld");
+        this.console = new CommandSource(this.ess, this.server.getConsoleSender());
+
+        this.mute = new Commandmute();
+        this.mute.setEssence(this.ess);
+        this.kick = new Commandkick();
+        this.kick.setEssence(this.ess);
+        this.ban = new Commandban();
+        this.ban.setEssence(this.ess);
+        this.tempban = new Commandtempban();
+        this.tempban.setEssence(this.ess);
+        this.togglejail = new Commandtogglejail();
+        this.togglejail.setEssence(this.ess);
+        this.jails = new Commandjails();
+        this.jails.setEssence(this.ess);
+        this.jailedPlayers = new Commandjailedplayers();
+        this.jailedPlayers.setEssence(this.ess);
+        this.setjail = new Commandsetjail();
+        this.setjail.setEssence(this.ess);
+        this.deljail = new Commanddeljail();
+        this.deljail.setEssence(this.ess);
+
+        this.chat = new EssencePlayerListener(this.ess);
+
+        this.kicks = new KickRecorder();
+        this.server.getPluginManager().registerEvents(this.kicks, this.ess);
+        this.teleports = new TeleportRecorder();
+        this.server.getPluginManager().registerEvents(this.teleports, this.ess);
+
+        this.forceUnsafeTeleports();
+    }
+
+    @AfterAll
+    public void unloadServerAndPlugin() throws Exception {
+        Essence.TESTING = true;
+        this.removeAllJails();
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
+
+    @BeforeEach
+    public void resetFixtures() throws Exception {
+        Essence.TESTING = true;
+        this.removeAllJails();
+        this.kicks.clear();
+        this.teleports.clear();
+        this.collectConsoleMessages();
+    }
+
+    @AfterEach
+    public void resetState() {
+        for (final User user : this.createdUsers) {
+            user.setMuted(false);
+            user.setMuteTimeout(0);
+            user.setMuteReason(null);
+            user.setJailed(false);
+            user.setJail(null);
+            user.setJailTimeout(0);
+            user.setOnlineJailedTime(0);
+        }
+        for (final PlayerMock player : this.created) {
+            this.server.getBanList(BanList.Type.NAME).pardon(player.getName());
+            player.disconnect();
+        }
+        this.created.clear();
+        this.createdUsers.clear();
+        Essence.TESTING = true;
+    }
+
+    // ---------------------------------------------------------------- mute
+
+    @Test
+    public void muteStoresTheStatedDurationAsAnExpiry() throws Exception {
+        final PlayerMock target = this.player("muteForFifteen");
+        final User user = this.ess.getUser(target);
+        final long requested = System.currentTimeMillis();
+
+        this.runAsConsole(this.mute, "muteForFifteen", "15m");
+
+        assertTrue(user.getMuted(),
+                "/mute with a duration did not mute the player: if Commandmute stopped setting the muted flag when a duration is given, an expiry is stored against a player who can still speak");
+        this.assertMuteExpiry(user, requested + 14 * MINUTE, requested + 16 * MINUTE,
+                "a 15m mute did not store an expiry about fifteen minutes out: if Commandmute stopped handing DateUtil.parseDateDiff's result to User#setMuteTimeout, or that duration was resolved against a different instant, the mute ends at the wrong time");
+    }
+
+    @Test
+    public void muteWithoutWordsAfterTheDurationStoresNoReason() throws Exception {
+        final PlayerMock target = this.player("muteNoReason");
+
+        this.runAsConsole(this.mute, "muteNoReason", "1h");
+
+        assertNull(this.ess.getUser(target).getMuteReason(),
+                "a mute with no words after the duration stored a reason anyway: if Commandmute stopped turning the empty getFinalArg(args, 2) into a null reason, User#hasMuteReason turns true and the player is shown the mutedPlayerReason wording with a blank cause");
+    }
+
+    @Test
+    public void muteReadsTheWordsAfterTheDurationAsTheReason() throws Exception {
+        final PlayerMock target = this.player("muteWithReason");
+
+        this.runAsConsole(this.mute, "muteWithReason", "10m", "griefing", "spawn");
+
+        assertEquals("griefing spawn", this.ess.getUser(target).getMuteReason(),
+                "the words after the duration were not stored as the mute reason: if Commandmute stopped reading them with getFinalArg(args, 2) — taking only args[2], or treating the duration itself as the reason — the player never hears why they are silenced");
+    }
+
+    @Test
+    public void aMutedPlayerCannotSpeakAndIsToldSo() throws Exception {
+        final PlayerMock target = this.player("muteChat");
+        this.runAsConsole(this.mute, "muteChat");
+        this.collectMessages(target);
+
+        assertTrue(this.deliverChatLine(target),
+                "a muted player's chat line reached the server: if EssencePlayerListener#onPlayerChat stopped cancelling the event when User#isMuted() is true, a mute blocks nothing at all");
+        assertTrue(this.collectMessages(target).contains(this.expected("voiceSilenced")),
+                "the muted player was not told they are silenced: if onPlayerChat stopped calling User#notifyMuted, their chat vanishes with no explanation and every retry fails silently");
+    }
+
+    @Test
+    public void aMuteThatExpiresWhileTheServerRunsLetsThePlayerSpeakAgain() throws Exception {
+        final PlayerMock target = this.player("muteExpiring");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.mute, "muteExpiring", "5m");
+        assertTrue(user.getMuted(),
+                "a 5m mute did not take effect, so the expiry below is never exercised: if Commandmute stopped setting the muted flag, the sweep has nothing to lift");
+        this.collectMessages(target);
+
+        user.setMuteTimeout(System.currentTimeMillis() - 1000L);
+        this.sweepModerationState();
+
+        assertFalse(user.getMuted(),
+                "the mute outlived its expiry on the running server: if EssenceTimer#run stopped calling User#checkMuteTimeout, or checkMuteTimeout stopped clearing the mute once the stored expiry is in the past, a temporary mute only lifts at the next login");
+        assertEquals(0L, user.getMuteTimeout(),
+                "the expired mute kept its deadline: if User#checkMuteTimeout stopped resetting the timeout while clearing the flag, the next mute inherits a timestamp in the past and expires on the first sweep");
+        assertTrue(this.collectMessages(target).contains(this.expected("canTalkAgain")),
+                "the player was freed from the mute without being told: if checkMuteTimeout stopped sending canTalkAgain, they keep quiet because the last thing they heard was that they were silenced");
+        assertFalse(this.deliverChatLine(target),
+                "the player is still silenced after the sweep that lifted the mute: if the chat gate read something other than User#isMuted(), or checkMuteTimeout cleared the deadline but not the flag, the sentence never ends");
+    }
+
+    @Test
+    public void unmuteClearsTheMuteItsExpiryAndItsReason() throws Exception {
+        final PlayerMock target = this.player("unmuteTarget");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.mute, "unmuteTarget", "1d", "cool", "off");
+        assertTrue(user.getMuted(),
+                "the 1d mute did not take effect, so the unmute below has nothing to lift: if Commandmute stopped setting the muted flag, this test no longer covers the unmute path");
+
+        this.runAsConsoleLabeled(this.mute, "unmute", "unmuteTarget");
+
+        assertFalse(user.getMuted(),
+                "/unmute left the player muted: if Commandmute stopped reading isUnmute from its command label, '/unmute <player>' runs the mute path and silences the player it was asked to free");
+        assertEquals(0L, user.getMuteTimeout(),
+                "/unmute left the expiry behind: if Commandmute stopped clearing User#setMuteTimeout when a mute is lifted, User#notifyMuted keeps printing a remaining sentence for a silence that is over");
+        assertNull(user.getMuteReason(),
+                "/unmute left the reason behind: if Commandmute stopped clearing User#setMuteReason on the toggle-off path, /whois reports a cause for a silence that ended");
+    }
+
+    @Test
+    public void unmuteOfAPlayerWhoIsNotMutedDoesNotMuteThem() throws Exception {
+        final PlayerMock target = this.player("notMutedYet");
+        final User user = this.ess.getUser(target);
+
+        this.runAsConsoleLabeled(this.mute, "unmute", "notMutedYet");
+
+        assertFalse(user.getMuted(),
+                "/unmute muted a player who was not muted: if Commandmute's early return for an unmute of an unmuted player was dropped, the toggle at the end of the command flips false to true and an admin lifting a silence imposes one");
+        assertTrue(this.collectConsoleMessages().contains(this.expected("playerNotMuted", user.getDisplayName())),
+                "/unmute gave the admin no answer for an unmuted player: if Commandmute stopped reporting playerNotMuted on that early return, the admin cannot tell a lifted silence from a mistyped name");
+    }
+
+    @Test
+    public void muteFromTheConsoleRefusesAnExemptPlayer() throws Exception {
+        final PlayerMock target = this.player("muteProtected", "essence.mute.exempt");
+        Essence.TESTING = false;
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsConsole(this.mute, "muteProtected", "5m"));
+
+        assertEquals("muteExempt", thrown.getTlKey(),
+                "an exempt player was not refused the way the mute command refuses: if Commandmute stopped throwing muteExempt for essence.mute.exempt — for example by moving the check behind a sender.isPlayer() guard, as its siblings have it — the console silences a protected player and the admin reads a different sentence");
+        assertFalse(this.ess.getUser(target).getMuted(),
+                "the exempt player was muted before the refusal surfaced: the exemption has to be decided before User#setMuted");
+    }
+
+    @Test
+    public void muteRefusesAnOfflinePlayerFromAPlayerSender() throws Exception {
+        final PlayerMock target = this.player("muteOffline");
+        target.disconnect();
+        final PlayerMock admin = this.player("muteOfflineBy");
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(admin, this.mute, "muteOffline", "5m"));
+
+        assertEquals("muteExemptOffline", thrown.getTlKey(),
+                "a player sender muted an offline player without essence.mute.offline: if Commandmute stopped gating an offline target behind that node, any staffer who can mute also reaches players who are not there to answer for themselves");
+        assertFalse(this.ess.getUser(target).getMuted(),
+                "the offline player was muted despite the refusal: the essence.mute.offline check has to run before the mute is written");
+    }
+
+    // ---------------------------------------------------------------- kick
+
+    @Test
+    public void kickDisconnectsTheTargetWithTheStatedReason() throws Exception {
+        final PlayerMock target = this.player("kickTarget");
+        final PlayerMock admin = this.player("kickAdmin");
+
+        this.runAsPlayer(admin, this.kick, "kickTarget", "spam", "in", "chat");
+
+        final PlayerKickEvent event = this.kicks.only();
+        assertEquals("spam in chat", event.getReason(),
+                "the kicked player was not disconnected with the reason the admin typed: if Commandkick stopped passing getFinalArg(args, 1) to Player#kickPlayer, every kick reads as the default sentence and the player never learns why");
+        assertFalse(target.isOnline(),
+                "the target of /kick is still online: if Commandkick stopped calling Player#kickPlayer and only broadcast the notice, the admin believes they removed a player who never left");
+    }
+
+    @Test
+    public void kickRefusesAnExemptPlayer() throws Exception {
+        final PlayerMock target = this.player("kickProtected", "essence.kick.exempt");
+        final PlayerMock admin = this.player("kickRefusedBy");
+        Essence.TESTING = false;
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(admin, this.kick, "kickProtected"));
+
+        assertEquals("kickExempt", thrown.getTlKey(),
+                "/kick no longer refuses a player holding essence.kick.exempt: if that check was dropped or its node renamed, any staffer kicks the staff above them");
+        assertTrue(target.isOnline(),
+                "the exempt player was kicked anyway: the exemption has to be decided before Player#kickPlayer");
+        assertEquals(0, this.kicks.size(),
+                "an exempt target produced a kick event: nothing may reach Player#kickPlayer for a refused kick");
+    }
+
+    @Test
+    public void kickFromTheConsoleActsOnAnExemptPlayer() throws Exception {
+        // Pinned as observed, and diverging from /mute and /jail: the exemption sits behind a
+        // 'sender is a player' guard here, so the console remains able to remove a protected player.
+        final PlayerMock target = this.player("kickExemptConsole", "essence.kick.exempt");
+        Essence.TESTING = false;
+
+        this.runAsConsole(this.kick, "kickExemptConsole");
+
+        assertEquals(1, this.kicks.size(),
+                "/kick from the console skipped the essence.kick.exempt player: if that exemption stopped sitting behind Commandkick's 'sender is a player' guard, the console — the only sender that can act on protected staff — silently stops working");
+        assertFalse(target.isOnline(),
+                "the console's /kick left the exempt player online: if the kick stopped reaching Player#kickPlayer for a console sender, the command answers success and does nothing");
+    }
+
+    @Test
+    public void kickRefusesAPlayerTheSenderCannotSee() throws Exception {
+        final PlayerMock target = this.player("kickVanished");
+        final PlayerMock admin = this.player("kickBlind");
+        this.ess.getUser(target).setHidden(true);
+        admin.hidePlayer(this.ess, target);
+
+        assertThrows(PlayerNotFoundException.class, () -> this.runAsPlayer(admin, this.kick, "kickVanished"),
+                "/kick reached a player its sender cannot see: if Commandkick's isHidden/isHiddenFrom guard was dropped, an admin can act on vanished staff who are meant to be off their screen and off their tab list");
+        assertEquals(0, this.kicks.size(),
+                "a kick was issued against a player the sender cannot see: the hidden check has to run before Player#kickPlayer");
+    }
+
+    @Test
+    public void kickActsOnAVanishedPlayerWhenTheSenderMayInteractVanished() throws Exception {
+        final PlayerMock target = this.player("kickVanishedGranted");
+        final PlayerMock admin = this.player("kickSeesVanished", "essence.vanish.interact");
+        this.ess.getUser(target).setHidden(true);
+        admin.hidePlayer(this.ess, target);
+        Essence.TESTING = false;
+
+        this.runAsPlayer(admin, this.kick, "kickVanishedGranted");
+
+        assertEquals(1, this.kicks.size(),
+                "an admin holding essence.vanish.interact was refused a vanished target: if Commandkick stopped consulting User#canInteractVanished, the one node that lets staff act on vanished players no longer does anything");
+    }
+
+    // ---------------------------------------------------------------- ban and tempban
+
+    @Test
+    public void banStoresAPermanentEntryWithTheReason() throws Exception {
+        final PlayerMock target = this.player("banTarget");
+
+        this.runAsConsole(this.ban, "banTarget", "griefing", "spawn");
+
+        final BanEntry<?> entry = this.banEntry("banTarget");
+        assertNotNull(entry,
+                "/ban left no entry in the name ban list: if Commandban stopped calling BanList#addBan, the kicked player walks straight back in on their next login");
+        assertNull(entry.getExpiration(),
+                "/ban stored an expiry for a permanent ban: if Commandban's addBan call started passing a date, the ban lifts itself at that moment and the player returns");
+        assertEquals("griefing spawn", entry.getReason(),
+                "the ban entry lost the reason the admin typed: if Commandban stopped reading getFinalArg(args, 1), the player's disconnect screen and /banlist show the default wording instead");
+        assertFalse(target.isOnline(),
+                "/ban left the player online: if Commandban stopped calling Player#kickPlayer after adding the entry, the banned player keeps playing until they happen to reconnect");
+    }
+
+    @Test
+    public void tempbanStoresAnExpiryInsteadOfAPermanentBan() throws Exception {
+        final PlayerMock target = this.player("tempbanTarget");
+        final long requested = System.currentTimeMillis();
+
+        this.runAsConsole(this.tempban, "tempbanTarget", "30m", "griefing");
+
+        final BanEntry<?> entry = this.banEntry("tempbanTarget");
+        assertNotNull(entry,
+                "/tempban left no entry in the name ban list: if Commandtempban stopped calling BanList#addBan, the target is kicked for thirty minutes and free to return at once");
+        final Date expiry = entry.getExpiration();
+        assertNotNull(expiry,
+                "/tempban stored a permanent ban: if Commandtempban passed null instead of new Date(banTimestamp) to BanList#addBan, nothing ever lifts the ban and nothing tells the admin that their temporary punishment is forever");
+        final long expiryMillis = expiry.getTime();
+        assertTrue(expiryMillis >= requested + 29 * MINUTE && expiryMillis <= requested + 31 * MINUTE,
+                "/tempban stored an expiry about thirty minutes out but not this one: if Commandtempban resolved the duration against a different instant, the ban ends at the wrong time (stored " + expiryMillis + ", requested between " + (requested + 29 * MINUTE) + " and " + (requested + 31 * MINUTE) + ")");
+        assertEquals("griefing", entry.getReason(),
+                "the ban entry kept the duration in the reason: if Commandtempban stopped stripping it out with DateUtil.removeTimePattern, the player is shown '30m griefing' as the reason for their ban");
+        assertFalse(target.isOnline(),
+                "/tempban left the player online: if Commandtempban stopped calling Player#kickPlayer after adding the entry, the ban only takes effect at the next login");
+    }
+
+    @Test
+    public void banRefusesAnExemptPlayer() throws Exception {
+        final PlayerMock target = this.player("banProtected", "essence.ban.exempt");
+        final PlayerMock admin = this.player("banRefusedBy");
+        Essence.TESTING = false;
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(admin, this.ban, "banProtected"));
+
+        assertEquals("banExempt", thrown.getTlKey(),
+                "/ban no longer refuses a player holding essence.ban.exempt: if that check was dropped or its node renamed, a staffer bans the owner of the server");
+        assertNull(this.banEntry("banProtected"),
+                "an exempt player was written to the ban list: the exemption has to be decided before BanList#addBan");
+        assertTrue(target.isOnline(),
+                "the exempt player was kicked anyway: nothing may reach Player#kickPlayer for a refused ban");
+    }
+
+    @Test
+    public void tempbanRefusesAnExemptPlayerAndLeavesTheBanListAlone() throws Exception {
+        final PlayerMock target = this.player("tempbanProtected", "essence.tempban.exempt");
+        final PlayerMock admin = this.player("tempbanRefusedBy");
+        Essence.TESTING = false;
+
+        this.runAsPlayer(admin, this.tempban, "tempbanProtected", "10m");
+
+        assertNull(this.banEntry("tempbanProtected"),
+                "an exempt player was written to the ban list by /tempban: if the essence.tempban.exempt check was dropped or moved after BanList#addBan, the entry exists whether or not the refusal follows");
+        assertTrue(target.isOnline(),
+                "the exempt player was kicked by /tempban: the exemption has to be decided before Player#kickPlayer");
+        assertTrue(this.collectMessages(admin).contains(this.expected("tempbanExempt")),
+                "the refused admin was not told the target is exempt: if Commandtempban stopped sending tempbanExempt — it sends the sentence and returns where /ban throws — a refused tempban looks like a successful one");
+    }
+
+    // ---------------------------------------------------------------- jail
+
+    @Test
+    public void jailSendsTheOnlinePlayerToTheNamedCell() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailTarget");
+        this.teleports.clear();
+
+        this.runAsConsole(this.togglejail, "jailTarget", "cell");
+
+        final User user = this.ess.getUser(target);
+        assertTrue(user.isJailed(),
+                "/jail did not record the sentence: if Commandtogglejail stopped setting User#setJailed in the callback that Jails#sendToJail resolves, the player is teleported into the cell and left free to walk out");
+        assertEquals("cell", user.getJail(),
+                "/jail did not record which cell the player is in: if Commandtogglejail stopped calling User#setJail(jailName), nothing returns them to the cell on respawn and '/unjail <player> <cell>' cannot match");
+        final PreTeleportEvent teleport = this.teleports.only();
+        this.assertSameBlock(this.at(10, 64, 10), teleport.getTarget().getLocation(),
+                "/jail did not send the player to the cell that was named: if Commandtogglejail passed something other than the resolved jail name to Jails#sendToJail, or Jails#sendToJail stopped resolving the stored location, the player is jailed somewhere other than the cell");
+    }
+
+    @Test
+    public void jailRecordsTheCellAndTheSentenceOnAnOfflinePlayer() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailOfflineTarget");
+        final User user = this.ess.getUser(target);
+        target.disconnect();
+        final long requested = System.currentTimeMillis();
+
+        this.runAsConsole(this.togglejail, "jailOfflineTarget", "cell", "10m");
+
+        assertTrue(user.isJailed(),
+                "/jail did not record the sentence: if Commandtogglejail stopped setting User#setJailed once the teleport resolves, an offline player is told about a jail that nothing enforces");
+        assertEquals("cell", user.getJail(),
+                "/jail did not record which cell the player is in: if Commandtogglejail stopped calling User#setJail(jailName), nothing returns them to the cell on respawn and '/unjail <player> <cell>' cannot match");
+        this.assertJailExpiry(user, requested + 9 * MINUTE, requested + 11 * MINUTE,
+                "a 10m sentence did not store an expiry about ten minutes out: if Commandtogglejail stopped handing resolveDateArgument's result to User#setJailTimeout, the sentence is permanent or already over");
+        assertEquals(0L, user.getOnlineJailedTime(),
+                "a 10m sentence counted online time with jail-online-time off: if Commandtogglejail stopped choosing between the two clocks, the player serves ten minutes of play time instead of ten wall minutes");
+    }
+
+    @Test
+    public void unjailReleasesThePlayerAndClearsTheSentence() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("unjailTarget");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.togglejail, "unjailTarget", "cell", "10m");
+        assertTrue(user.isJailed(),
+                "the fixture did not jail the player, so the release below proves nothing: if Commandtogglejail stopped setting User#setJailed, this test no longer covers /unjail");
+
+        this.runAsConsole(this.togglejail, "unjailTarget");
+
+        assertFalse(user.isJailed(),
+                "/unjail left the player jailed: if Commandtogglejail stopped treating a call with no cell as the release, the player serves a sentence the admin has already lifted");
+        assertNull(user.getJail(),
+                "/unjail left the cell on the player: if Commandtogglejail stopped clearing User#setJail, the jail listener keeps returning them to a cell they were released from");
+        assertEquals(0L, user.getJailTimeout(),
+                "/unjail left the sentence deadline behind: if Commandtogglejail stopped resetting User#setJailTimeout on release, the next sweep re-releases them and the next jail inherits a deadline in the past");
+        assertTrue(this.collectConsoleMessages().contains(this.expected("jailReleased", user.getName())),
+                "the admin was not told the player was released: if Commandtogglejail stopped sending jailReleased on the release, a successful /unjail is indistinguishable from a mistyped name");
+    }
+
+    @Test
+    public void unjailWorksAfterTheCellIsDeletedFromTheConfig() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailDeletedCell");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.togglejail, "jailDeletedCell", "cell");
+        assertTrue(user.isJailed(),
+                "the fixture did not jail the player, so deleting the cell below proves nothing");
+
+        this.ess.getJails().removeJail("cell");
+        assertEquals(0, this.ess.getJails().getCount(),
+                "the cell was not removed, so the release below still finds it: the jail store has to be empty for this case");
+
+        this.runAsConsole(this.togglejail, "unjailDeletedCell");
+
+        assertFalse(user.isJailed(),
+                "a player stayed jailed after their cell was deleted: if Commandtogglejail's release path started resolving the cell through Jails#getJail, the lookup throws jailNotExist and an admin can no longer free anyone held in a cell they removed");
+        assertNull(user.getJail(),
+                "the released player still points at the deleted cell: if the release stopped clearing User#setJail, the jail listener keeps trying to return them to a jail that no longer exists");
+    }
+
+    @Test
+    public void jailRefusesAnExemptPlayerFromTheConsole() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailProtected", "essence.jail.exempt");
+        Essence.TESTING = false;
+
+        this.runAsConsole(this.togglejail, "jailProtected", "cell");
+
+        assertFalse(this.ess.getUser(target).isJailed(),
+                "an exempt player was jailed: if Commandtogglejail stopped checking essence.jail.exempt before the JailStatusChangeEvent, the console jails a protected staff member");
+        assertTrue(this.collectConsoleMessages().contains(this.expected("mayNotJail")),
+                "the refused admin was not told the player may not be jailed: if Commandtogglejail stopped sending mayNotJail on that refusal, /jail looks like it worked and the player stays free");
+    }
+
+    @Test
+    public void jailRefusesAnOfflinePlayerFromAPlayerSender() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailOfflineRefused");
+        final User user = this.ess.getUser(target);
+        target.disconnect();
+        final PlayerMock admin = this.player("jailOfflineBy");
+
+        this.runAsPlayer(admin, this.togglejail, "jailOfflineRefused", "cell");
+
+        assertFalse(user.isJailed(),
+                "a player sender jailed an offline player without essence.togglejail.offline: if that check was dropped, any staffer can jail players who are not online to answer for it");
+        assertTrue(this.collectMessages(admin).contains(this.expected("mayNotJailOffline")),
+                "the refused admin was not told the target is offline: if Commandtogglejail stopped sending mayNotJailOffline, the command answers nothing at all");
+    }
+
+    @Test
+    public void jailSaysWhichCellAPlayerIsAlreadyIn() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        this.ess.getJails().setJail("yard", this.at(-20, 64, 4));
+        final PlayerMock target = this.player("jailTwice");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.togglejail, "jailTwice", "cell");
+        assertTrue(user.isJailed(), "the fixture did not jail the player, so the second cell below proves nothing");
+
+        this.runAsConsole(this.togglejail, "jailTwice", "yard");
+
+        assertEquals("cell", user.getJail(),
+                "/jail moved a jailed player to a second cell: if Commandtogglejail stopped refusing a different cell while the player is already jailed, the move happens without a JailStatusChangeEvent and without telling the admin where they were");
+        assertTrue(this.collectConsoleMessages().contains(this.expected("jailAlreadyIncarcerated", "cell")),
+                "the admin was not told which cell the player is already in: if Commandtogglejail stopped sending jailAlreadyIncarcerated with User#getJail, a mistyped cell silently does nothing");
+    }
+
+    @Test
+    public void jailsListsTheDefinedCells() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        this.ess.getJails().setJail("yard", this.at(-20, 64, 4));
+
+        this.runAsConsole(this.jails);
+
+        final String messages = this.collectConsoleMessages();
+        assertTrue(messages.contains("cell") && messages.contains("yard"),
+                "/jails did not list the defined cells: if Commandjails stopped reading Jails#getList, an admin has no way to find the name /jail expects; messages were: " + messages);
+    }
+
+    @Test
+    public void jailsSaysSoWhenNoCellIsDefined() throws Exception {
+        this.runAsConsole(this.jails);
+
+        assertTrue(this.collectConsoleMessages().contains(this.expected("noJailsDefined")),
+                "/jails answered an empty store with something other than noJailsDefined: if Commandjails stopped checking getCount() == 0, a fresh server prints an empty list instead of telling the admin to create a jail");
+    }
+
+    @Test
+    public void jailedPlayersListsWhoIsServing() throws Exception {
+        final PlayerMock target = this.player("jailedListed");
+        this.ess.getUser(target).setJailed(true);
+        this.ess.getUser(target).setJail("cell");
+
+        this.runAsConsole(this.jailedPlayers);
+
+        final String messages = this.collectConsoleMessages();
+        assertTrue(messages.contains("jailedListed"),
+                "/jailedplayers did not name a jailed player: if Commandjailedplayers stopped reading Essence#getJailedPlayers, an admin cannot see who is inside; messages were: " + messages);
+    }
+
+    @Test
+    public void jailedPlayersSaysSoWhenNobodyIsJailed() throws Exception {
+        this.runAsConsole(this.jailedPlayers);
+
+        assertTrue(this.collectConsoleMessages().contains(this.expected("jailedPlayersEmpty")),
+                "/jailedplayers answered an empty store with something other than jailedPlayersEmpty: if Commandjailedplayers stopped checking for an empty list, the admin sees a heading with no names and cannot tell that from a broken listing");
+    }
+
+    @Test
+    public void setjailStoresTheSendersLocationAndDeljailRemovesIt() throws Exception {
+        final PlayerMock builder = this.player("jailSetter");
+        builder.teleport(this.at(4.5, 65.0, -7.5));
+
+        this.setjail.run(this.server, this.ess.getUser(builder), "setjail", new String[]{"cell"});
+
+        final Location stored = this.ess.getJails().getJail("cell");
+        this.assertSameBlock(this.at(4.5, 65.0, -7.5), stored,
+                "/setjail did not store the location the admin was standing on: if Commandsetjail stopped passing user.getLocation() to Jails#setJail, every /jail sends players to a stale or zeroed location");
+
+        this.runAsConsole(this.deljail, "cell");
+
+        assertEquals(0, this.ess.getJails().getCount(),
+                "/deljail left the cell in the store: if Commanddeljail stopped calling Jails#removeJail, the name survives and /jail still finds a cell the admin believes they deleted");
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.ess.getJails().getJail("cell"));
+        assertEquals("jailNotExist", thrown.getTlKey(),
+                "/deljail removed the name from the list but the stored location is still readable: if Jails#removeJail only dropped the map entry without clearing the configuration node, a reload brings the jail back");
+    }
+
+    @Test
+    public void deljailRefusesAnUnknownCell() throws Exception {
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsConsole(this.deljail, "atlantis"));
+
+        assertEquals("jailNotExist", thrown.getTlKey(),
+                "/deljail no longer refuses an unknown cell with jailNotExist: if the existence check before Jails#removeJail was dropped, a mistyped name answers deleteJail and the admin believes a jail is gone");
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    /**
+     * Adds a player and its user, recording both so the fixture can clear the moderation state and
+     * disconnect the player afterwards. The last location is recorded the way a join does, because
+     * the release from jail teleports the player back to it.
+     *
+     * @param name the player name, unique across the class
+     * @param permissions permission nodes to grant before the player is used
+     * @return the mock player
+     */
+    private PlayerMock player(final String name, final String... permissions) {
+        final PlayerMock player = this.server.addPlayer(name);
+        for (final String permission : permissions) {
+            player.addAttachment(this.ess, permission, true);
+        }
+        final User user = this.ess.getUser(player);
+        user.setLastLocation();
+        this.created.add(player);
+        this.createdUsers.add(user);
+        return player;
+    }
+
+    private void runAsConsole(final EssenceCommand command, final String... args) throws Exception {
+        this.run(this.console, command, command.getName(), args);
+    }
+
+    private void runAsConsoleLabeled(final EssenceCommand command, final String label, final String... args) throws Exception {
+        this.run(this.console, command, label, args);
+    }
+
+    private void runAsPlayer(final PlayerMock sender, final EssenceCommand command, final String... args) throws Exception {
+        this.run(new CommandSource(this.ess, sender), command, command.getName(), args);
+    }
+
+    private void run(final CommandSource source, final EssenceCommand command, final String label, final String... args) throws Exception {
+        command.run(this.server, source, label, args);
+    }
+
+    /**
+     * Delivers one chat line through the plugin's own chat handler and reports whether it was
+     * stopped, which is the only place a mute is enforced for a player who has been silenced.
+     *
+     * @param speaker the player speaking
+     * @return true when the line was cancelled before reaching the server
+     */
+    private boolean deliverChatLine(final PlayerMock speaker) {
+        final Set<Player> recipients = new HashSet<>(Collections.singletonList(this.ess.getUser(speaker).getBase()));
+        final AsyncPlayerChatEvent event = new AsyncPlayerChatEvent(false, speaker, "hello there", recipients);
+        this.chat.onPlayerChat(event);
+        return event.isCancelled();
+    }
+
+    /**
+     * Runs one sweep of {@link EssenceTimer}, the repeating task that ages mutes and jail sentences on
+     * a live server. Its constructor is package-private, so the sweep is built reflectively; a change
+     * to that constructor fails here instead of silently skipping the timer.
+     */
+    private void sweepModerationState() {
+        try {
+            final Constructor<EssenceTimer> constructor = EssenceTimer.class.getDeclaredConstructor(IEssence.class);
+            constructor.setAccessible(true);
+            constructor.newInstance(this.ess).run();
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("EssenceTimer no longer takes the plugin as its only constructor argument, so the sweep that ages mutes cannot be exercised through the timer", ex);
+        }
+    }
+
+    private void assertMuteExpiry(final User user, final long earliest, final long latest, final String message) {
+        final long timeout = user.getMuteTimeout();
+        assertTrue(timeout >= earliest && timeout <= latest,
+                message + " (stored expiry " + timeout + ", expected between " + earliest + " and " + latest + ", now " + System.currentTimeMillis() + ")");
+    }
+
+    private void assertJailExpiry(final User user, final long earliest, final long latest, final String message) {
+        final long timeout = user.getJailTimeout();
+        assertTrue(timeout >= earliest && timeout <= latest,
+                message + " (stored expiry " + timeout + ", expected between " + earliest + " and " + latest + ", now " + System.currentTimeMillis() + ")");
+    }
+
+    private BanEntry<?> banEntry(final String name) {
+        return this.server.getBanList(BanList.Type.NAME).getBanEntry(name);
+    }
+
+    /** The wording an admin or player reads for a translation key, rendered the way the sender renders it. */
+    private String expected(final String key, final Object... args) {
+        return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args));
+    }
+
+    private String collectMessages(final PlayerMock player) {
+        final StringBuilder builder = new StringBuilder();
+        String message = player.nextMessage();
+        while (message != null) {
+            builder.append(message).append('\n');
+            message = player.nextMessage();
+        }
+        return builder.toString();
+    }
+
+    private String collectConsoleMessages() {
+        final MessageTarget target = (MessageTarget) this.server.getConsoleSender();
+        final StringBuilder builder = new StringBuilder();
+        String message = target.nextMessage();
+        while (message != null) {
+            builder.append(message).append('\n');
+            message = target.nextMessage();
+        }
+        return builder.toString();
+    }
+
+    private Location at(final double x, final double y, final double z) {
+        return new Location(this.world, x, y, z);
+    }
+
+    private void assertSameBlock(final Location expected, final Location actual, final String message) {
+        assertNotNull(actual, message);
+        assertNotNull(actual.getWorld(), message + " (the location has no world)");
+        assertEquals(expected.getWorld().getName(), actual.getWorld().getName(), message);
+        assertEquals(expected.getBlockX(), actual.getBlockX(), message);
+        assertEquals(expected.getBlockY(), actual.getBlockY(), message);
+        assertEquals(expected.getBlockZ(), actual.getBlockZ(), message);
+    }
+
+    /**
+     * Turns on {@code force-disable-teleport-safety} for the class, read from the field {@code Settings}
+     * caches it in. A MockBukkit world has no terrain, so every destination is judged unsafe and an
+     * online teleport would end in the safety search instead of in the cell; a forced unsafe
+     * destination is what a server with that option set does, and it keeps this file about the jail
+     * commands rather than about {@code LocationUtil}.
+     */
+    private void forceUnsafeTeleports() {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("forceDisableTeleportSafety");
+            field.setAccessible(true);
+            field.setBoolean(this.ess.getSettings(), true);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer caches force-disable-teleport-safety in a forceDisableTeleportSafety field, so an online jail teleport cannot reach its cell under MockBukkit", ex);
+        }
+    }
+
+    /**
+     * Empties the jail store between tests through {@code Jails#removeJail}, the path {@code /deljail}
+     * takes in production: it clears the configuration node and saves it, so nothing is left queued to
+     * recreate the cell after this and seed the next test with a jail it did not set.
+     */
+    private void removeAllJails() throws Exception {
+        for (final String name : new ArrayList<>(this.ess.getJails().getList())) {
+            this.ess.getJails().removeJail(name);
+        }
+        this.ess.getJails().reloadConfig();
+        assertEquals(0, this.ess.getJails().getCount(),
+                "the jail store still holds a cell after teardown, so the next test starts with a jail it did not set");
+    }
+
+    /**
+     * Records the kicks that reach a player, so an assertion can read the reason the command sent
+     * rather than only the fact that the player left.
+     */
+    public static class KickRecorder implements Listener {
+        private final List<PlayerKickEvent> kicks = Collections.synchronizedList(new ArrayList<PlayerKickEvent>());
+
+        @EventHandler
+        public void onKick(final PlayerKickEvent event) {
+            this.kicks.add(event);
+        }
+
+        public void clear() {
+            this.kicks.clear();
+        }
+
+        public int size() {
+            return this.kicks.size();
+        }
+
+        public PlayerKickEvent only() {
+            assertEquals(1, this.kicks.size(),
+                    "expected exactly one kick so its reason can be read: if the command never reached Player#kickPlayer, there is no reason to check");
+            return this.kicks.get(0);
+        }
+    }
+
+    /**
+     * Records the teleport targets {@code AsyncTeleport} resolves, so an assertion can name the
+     * location a command produced rather than the spot teleport safety settles on.
+     */
+    public static class TeleportRecorder implements Listener {
+        private final List<PreTeleportEvent> preTeleports = Collections.synchronizedList(new ArrayList<PreTeleportEvent>());
+
+        @EventHandler
+        public void onPreTeleport(final PreTeleportEvent event) {
+            this.preTeleports.add(event);
+        }
+
+        public void clear() {
+            this.preTeleports.clear();
+        }
+
+        public PreTeleportEvent only() {
+            assertEquals(1, this.preTeleports.size(),
+                    "expected exactly one teleport so its target can be read: if the command skipped the teleport entirely, there is no destination to check");
+            return this.preTeleports.get(0);
+        }
+    }
+}
