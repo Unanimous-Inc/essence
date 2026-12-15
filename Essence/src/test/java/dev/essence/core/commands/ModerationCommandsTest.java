@@ -860,11 +860,14 @@ public class ModerationCommandsTest {
     /**
      * Writes one cell into {@code jail.yml} by hand, under the given key spelling, and leaves the store to be
      * reloaded by the caller. A hand-edited file is the only way a cell key keeps its capitals: {@code setJail}
-     * lowercases the name before it writes.
+     * lowercases the name before it writes. The write queue is drained first, because a save still in flight would
+     * otherwise land on top of this file or make the reload's {@code load()} abort, and the cell the store sees
+     * would be a different one than the case names.
      *
      * @param key the key to store the cell under, spelled exactly as the file should carry it
      */
     private void writeJailYml(final String key) throws IOException {
+        EssenceConfiguration.flushPendingWrites();
         final File file = new File(this.ess.getDataFolder(), "jail.yml");
         final String worldName = this.world.getName();
         final String yaml = "jails:\n"
