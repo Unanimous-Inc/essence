@@ -515,6 +515,40 @@ public class StorageTest {
     }
 
     /**
+     * The user cache can drop an instance while its write is still queued — size, expiry and soft values all remove
+     * entries the server never asked it to remove — and the next lookup builds a second configuration over the same
+     * file. That instance's write counter and file monitor are its own, so its {@code load()} has nothing to wait for
+     * and parses the bytes the first instance's queued write has not replaced yet.
+     *
+     * <p>The write queue is held by a task waiting on a latch, so the write provably cannot have landed while the
+     * replacement is built; no test here sleeps or races the executor thread.</p>
+     */
+    @Test
+    public void anInstanceRebuiltAfterCacheEvictionDoesNotReadAFileItsQueuedWriteHasNotReached() throws Exception {
+        final User user = newUser("evictionQueuedPlayer");
+        final File file = userFile(user);
+        final User rebuilt;
+        final HeldWriteQueue queue = holdTheWriteQueue();
+        try {
+            user.setMoney(new BigDecimal("750.00"));
+            assertFalse(String.valueOf(readFile(file)).contains("750"),
+                    "the balance reached the file before the cache dropped the instance, so this test is not exercising a rebuild that parses bytes a queued write has not replaced: the write queue was held by a task waiting on a latch");
+
+            // The removal a soft-value, size or expiry eviction performs, and it does not flush: the instance stays
+            // open, so whoever still holds it can keep writing the file it no longer owns alone.
+            ess.getUsers().invalidate(user.getConfigUUID());
+            rebuilt = ess.getUser(user.getBase());
+        } finally {
+            queue.release();
+            EssenceConfiguration.flushPendingWrites();
+        }
+
+        assertNotNull(rebuilt, "the user map built no replacement instance, so the eviction path was never exercised");
+        assertEquals(0, new BigDecimal("750.00").compareTo(rebuilt.getMoney()),
+                "the instance rebuilt after the cache dropped the old one parsed the balance the queued write had not written yet, so a money change is lost the moment the cache evicts a user whose write is still queued");
+    }
+
+    /**
      * Returns the monitor {@code ConfigurationSaveTask} holds while it writes this user's file, so a test can keep a
      * write from landing while it drives the reset that races it.
      *
@@ -544,6 +578,43 @@ public class StorageTest {
         assertTrue(held.holding.await(10, TimeUnit.SECONDS),
                 "the file monitor was never taken, so a write to the file could land while this test drives the reset and the ordering under test cannot be set up");
         return held;
+    }
+
+    /**
+     * Occupies the queue every scheduled configuration write runs on, so a write scheduled by a call in this thread
+     * stays queued until {@link HeldWriteQueue#release()}.
+     *
+     * @return the holder, which must be released in a finally block
+     */
+    private static HeldWriteQueue holdTheWriteQueue() throws InterruptedException {
+        final HeldWriteQueue held = new HeldWriteQueue();
+        EssenceConfiguration.getExecutor().submit(held);
+        assertTrue(held.started.await(10, TimeUnit.SECONDS),
+                "the write queue never started the task that holds it, so the ordering under test cannot be set up");
+        return held;
+    }
+
+    /**
+     * Holds the write queue for as long as the test needs it, and gives up after ten seconds so a failing test cannot
+     * wedge the userdata writes of the classes that run after it.
+     */
+    private static final class HeldWriteQueue implements Runnable {
+        private final CountDownLatch started = new CountDownLatch(1);
+        private final CountDownLatch release = new CountDownLatch(1);
+
+        @Override
+        public void run() {
+            this.started.countDown();
+            try {
+                this.release.await(10, TimeUnit.SECONDS);
+            } catch (final InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        void release() {
+            this.release.countDown();
+        }
     }
 
     /**
