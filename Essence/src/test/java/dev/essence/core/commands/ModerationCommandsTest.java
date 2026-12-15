@@ -23,6 +23,7 @@ import dev.essence.core.EssencePlayerListener;
 import dev.essence.core.EssenceTimer;
 import dev.essence.core.I18n;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
@@ -47,8 +48,11 @@ import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -80,6 +84,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The selector denial path is not re-pinned: {@code NativeSelectorsTest} already covers a player
  * running {@code /mute @a} without {@code essence.selectors.all} at this head.</p>
+ *
+ * <p>{@code /deljail} removes the key as it is spelled in {@code jail.yml}, not a lowercased path that
+ * resolves to a virtual node, so the delete cases write a hand-edited {@code jail.yml} and read it back
+ * from disk as well as checking the store.</p>
  *
  * <p>One server and one plugin load for the class, as in {@code WarpCommandsTest}: enabling Essence
  * registers the whole command and permission set, and repeating that per test method exhausts the
@@ -666,11 +674,73 @@ public class ModerationCommandsTest {
 
     @Test
     public void deljailRefusesAnUnknownCell() throws Exception {
+        this.writeJailYml("cell");
+        this.ess.getJails().reloadConfig();
+        assertEquals(1, this.ess.getJails().getCount(),
+                "jail.yml did not load the cell the refusal below is meant to leave alone, so the case proves nothing");
+
         final TranslatableException thrown = assertThrows(TranslatableException.class,
                 () -> this.runAsConsole(this.deljail, "atlantis"));
 
         assertEquals("jailNotExist", thrown.getTlKey(),
                 "/deljail no longer refuses an unknown cell with jailNotExist: if the existence check before Jails#removeJail was dropped, a mistyped name answers deleteJail and the admin believes a jail is gone");
+        assertEquals(1, this.ess.getJails().getCount(),
+                "/deljail removed a cell it was not asked to remove: a refused delete has to leave the store exactly as it found it");
+        assertTrue(this.readJailYml().contains("cell:"),
+                "/deljail rewrote jail.yml for a name that matched nothing: the file is the store a restart reads, so a refused delete must not touch it; file was: " + this.readJailYml());
+    }
+
+    /**
+     * The cell is spelled {@code Spawn:} in {@code jail.yml}, the casing a hand-edited file carries, because
+     * {@code Jails#removeJail} has to reach the configured key rather than the lowercased path it resolves in
+     * memory. The removal is read back from the file as well as from the store: a delete that only drops the map
+     * entry is undone by the next load.
+     */
+    @Test
+    public void deljailRemovesAMixedCaseCellFromMemoryAndFromDisk() throws Exception {
+        this.writeJailYml("Spawn");
+        this.ess.getJails().reloadConfig();
+        assertEquals(1, this.ess.getJails().getCount(),
+                "jail.yml did not load its 'Spawn' cell as a jail, so the removal below proves nothing");
+        assertNotNull(this.ess.getJails().getJail("spawn"),
+                "the mixed-case cell is not reachable under the lowercased name, so /deljail cannot be claiming the cell it deletes");
+
+        this.runAsConsole(this.deljail, "spawn");
+
+        assertEquals(0, this.ess.getJails().getCount(),
+                "the configured 'Spawn' cell is still in the store after /deljail: if Jails#removeJail still drops only the lowercased map entry, the configuration node survives the delete");
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.ess.getJails().getJail("spawn"));
+        assertEquals("jailNotExist", thrown.getTlKey(),
+                "the deleted cell is still readable: /jail would keep sending players to a cell the admin believes they deleted");
+
+        EssenceConfiguration.flushPendingWrites();
+        this.ess.getJails().reloadConfig();
+        assertEquals(0, this.ess.getJails().getCount(),
+                "the deleted cell came back after the store was reloaded, which is what a restart does: the delete has to clear the configured key, not only the lowercased map entry; file was: " + this.readJailYml());
+        final String written = this.readJailYml();
+        assertFalse(written.contains("Spawn:"),
+                "/deljail reported success while jail.yml still declares the cell, so it returns on the next restart: the delete has to clear the key as it is spelled in the file; file was: " + written);
+        assertTrue(this.collectConsoleMessages().contains(this.expected("deleteJail", "spawn")),
+                "the sender was not told the cell was removed: if Commanddeljail stopped sending deleteJail on a successful removal, there is no way to tell success from a silent failure");
+    }
+
+    @Test
+    public void deljailRemovesALowercaseCellFromMemoryAndFromDisk() throws Exception {
+        this.writeJailYml("cell");
+        this.ess.getJails().reloadConfig();
+        assertEquals(1, this.ess.getJails().getCount(),
+                "jail.yml did not load its lowercase cell, so the removal below proves nothing");
+
+        this.runAsConsole(this.deljail, "cell");
+
+        assertEquals(0, this.ess.getJails().getCount(),
+                "a cell whose key is already lowercase survived /deljail: the configured-key lookup has to keep the ordinary spelling working");
+        final String written = this.readJailYml();
+        assertFalse(written.contains("cell:"),
+                "a lowercase cell was removed from the store but not from jail.yml, so it returns on the next restart; file was: " + written);
+        assertTrue(this.collectConsoleMessages().contains(this.expected("deleteJail", "cell")),
+                "the sender was not told the lowercase cell was removed");
     }
 
     // ---------------------------------------------------------------- helpers
@@ -785,6 +855,46 @@ public class ModerationCommandsTest {
 
     private Location at(final double x, final double y, final double z) {
         return new Location(this.world, x, y, z);
+    }
+
+    /**
+     * Writes one cell into {@code jail.yml} by hand, under the given key spelling, and leaves the store to be
+     * reloaded by the caller. A hand-edited file is the only way a cell key keeps its capitals: {@code setJail}
+     * lowercases the name before it writes. The write queue is drained first, because a save still in flight would
+     * otherwise land on top of this file or make the reload's {@code load()} abort, and the cell the store sees
+     * would be a different one than the case names.
+     *
+     * @param key the key to store the cell under, spelled exactly as the file should carry it
+     */
+    private void writeJailYml(final String key) throws IOException {
+        EssenceConfiguration.flushPendingWrites();
+        final File file = new File(this.ess.getDataFolder(), "jail.yml");
+        final String worldName = this.world.getName();
+        final String yaml = "jails:\n"
+            + "  " + key + ":\n"
+            + "    world: " + worldName + "\n"
+            + "    world-name: " + worldName + "\n"
+            + "    x: 10.5\n"
+            + "    y: 64.0\n"
+            + "    z: -3.5\n"
+            + "    yaw: 0.0\n"
+            + "    pitch: 0.0\n";
+        Files.write(file.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Reads {@code jail.yml} back from disk once the store's queued writes have run, so the case sees the file a
+     * restart reads rather than one caught mid-write: {@code EssenceConfiguration#save} hands the write to a queue,
+     * and a read that races it can see a truncated file and pass for the wrong reason.
+     */
+    private String readJailYml() throws IOException {
+        EssenceConfiguration.flushPendingWrites();
+        final File file = new File(this.ess.getDataFolder(), "jail.yml");
+        final StringBuilder builder = new StringBuilder();
+        for (final String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+            builder.append(line).append('\n');
+        }
+        return builder.toString();
     }
 
     private void assertSameBlock(final Location expected, final Location actual, final String message) {

@@ -19,11 +19,10 @@ public class Commanddeljail extends EssenceCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        if (ess.getJails().getJail(args[0]) == null) {
+        if (!ess.getJails().removeJail(args[0])) {
             throw new TranslatableException("jailNotExist");
         }
 
-        ess.getJails().removeJail(args[0]);
         sender.sendTl("deleteJail", args[0]);
     }
 

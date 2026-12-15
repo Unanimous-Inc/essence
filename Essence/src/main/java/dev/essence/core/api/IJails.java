@@ -39,12 +39,13 @@ public interface IJails extends IConf {
     int getCount();
 
     /**
-     * Remove the jail with the given name
+     * Remove the jail with the given name, matching the configured key case-insensitively
      *
      * @param jail the jail to remove
-     * @throws Exception if the jail does not exist
+     * @return true if the jail was removed, false if no jail of that name exists
+     * @throws Exception if the jail could not be removed
      */
-    void removeJail(String jail) throws Exception;
+    boolean removeJail(String jail) throws Exception;
 
     /**
      * Attempts to send the given user to the given jail
