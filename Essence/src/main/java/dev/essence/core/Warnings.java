@@ -91,18 +91,27 @@ public final class Warnings implements dev.essence.core.IConf {
         }
     }
 
+    /**
+     * Clears a player's warnings and returns how many were removed.
+     *
+     * <p>The configured key is matched case-insensitively: a hand-edited {@code warn.yml} may spell the owner
+     * {@code Steve:}, and the config path walk is case-sensitive, so removing a lowercased path would resolve to a
+     * virtual node, remove nothing and let the save write the warnings back.</p>
+     *
+     * @return the number of warnings removed, zero when the player had none
+     */
     public int clear(final String player) {
         if (player == null) {
             return 0;
         }
         final String key = player.toLowerCase(Locale.ENGLISH);
         synchronized (warnings) {
-            final List<Warning> removed = warnings.remove(key);
-            if (removed == null) {
+            final List<Warning> removed = warnings.get(key);
+            if (removed == null || !ConfigurateUtil.removeChild(config.getSection("warnings"), key)) {
                 return 0;
             }
-            config.removeProperty("warnings." + key);
-            config.save();
+            warnings.remove(key);
+            config.blockingSave();
             return removed.size();
         }
     }

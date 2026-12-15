@@ -22,6 +22,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.EssencePlayerListener;
 import dev.essence.core.EssenceTimer;
 import dev.essence.core.I18n;
+import dev.essence.core.OfflinePlayerStub;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.IEssence;
@@ -71,8 +72,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Pins the moderation commands an admin reaches for under pressure — {@code /mute}, {@code /kick},
  * {@code /ban}, {@code /tempban}, {@code /togglejail} ({@code /jail} and {@code /unjail}) — and the
  * listings that go with the jails ({@code /jails}, {@code /jailedplayers}, plus {@code /setjail} and
- * {@code /deljail} against the store). A wrong refusal here is an admin who cannot act; a wrong
- * permission is a player who gets out.
+ * {@code /deljail} against the store), and {@code /warn clear} against the warning store. A wrong
+ * refusal here is an admin who cannot act; a wrong permission is a player who gets out.
  *
  * <p>Each refusal is pinned as the shape the code actually has at this head, and those shapes differ
  * between siblings. {@code /kick}, {@code /ban} and {@code /tempban} exempt a target only from a
@@ -85,9 +86,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The selector denial path is not re-pinned: {@code NativeSelectorsTest} already covers a player
  * running {@code /mute @a} without {@code essence.selectors.all} at this head.</p>
  *
- * <p>{@code /deljail} removes the key as it is spelled in {@code jail.yml}, not a lowercased path that
- * resolves to a virtual node, so the delete cases write a hand-edited {@code jail.yml} and read it back
- * from disk as well as checking the store.</p>
+ * <p>{@code /deljail} removes the key as it is spelled in {@code jail.yml}, and {@code /warn clear} the
+ * key as {@code warn.yml} spells it, not a lowercased path that resolves to a virtual node, so those
+ * cases write the file by hand and read it back from disk as well as checking the store.</p>
  *
  * <p>One server and one plugin load for the class, as in {@code WarpCommandsTest}: enabling Essence
  * registers the whole command and permission set, and repeating that per test method exhausts the
@@ -97,6 +98,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class ModerationCommandsTest {
 
     private static final long MINUTE = 60000L;
+    /** One warning record as {@code Warnings.Warning#serialize} writes it, for a hand-edited {@code warn.yml}. */
+    private static final String WARN_RECORD = "1700000000000;console;griefing";
 
     private ServerMock server;
     private Essence ess;
@@ -111,6 +114,7 @@ public class ModerationCommandsTest {
     private Commandjailedplayers jailedPlayers;
     private Commandsetjail setjail;
     private Commanddeljail deljail;
+    private Commandwarn warn;
     private EssencePlayerListener chat;
     private KickRecorder kicks;
     private TeleportRecorder teleports;
@@ -150,6 +154,8 @@ public class ModerationCommandsTest {
         this.setjail.setEssence(this.ess);
         this.deljail = new Commanddeljail();
         this.deljail.setEssence(this.ess);
+        this.warn = new Commandwarn();
+        this.warn.setEssence(this.ess);
 
         this.chat = new EssencePlayerListener(this.ess);
 
@@ -743,6 +749,73 @@ public class ModerationCommandsTest {
                 "the sender was not told the lowercase cell was removed");
     }
 
+    // ---------------------------------------------------------------- warn
+
+    /**
+     * The owner is spelled {@code Steve:} in {@code warn.yml}, the casing a hand-edited file carries because
+     * {@code Warnings#add} stores the lowercased name. The clear has to reach the configured key, and the removal is
+     * read back from the file and through a reload as well as from the store: a clear that only drops the map entry is
+     * undone by the next load.
+     */
+    @Test
+    public void warnClearRemovesAMixedCaseEntryFromMemoryAndFromDisk() throws Exception {
+        this.writeWarnYml("Steve", WARN_RECORD);
+        this.ess.getWarnings().reloadConfig();
+        assertEquals(1, this.ess.getWarnings().get("steve").size(),
+                "warn.yml did not load its 'Steve' entry, so the clear below proves nothing");
+
+        this.runAsConsole(this.warn, "clear", "Steve");
+
+        assertEquals(0, this.ess.getWarnings().get("steve").size(),
+                "the configured 'Steve' entry is still in the store after /warn clear: if Warnings#clear still drops only the lowercased map entry, the entry the command was asked to clear is left in place");
+        final String messages = this.collectConsoleMessages();
+        assertTrue(messages.contains(this.expected("warningsCleared", this.warningOwner("Steve").getDisplayName(), 1)),
+                "the sender was not told the entry was cleared: if Commandwarn#runListOrClear stopped sending warningsCleared after a real removal, there is no way to tell success from a silent failure; messages were: " + messages);
+
+        final String written = this.readWarnYml();
+        assertFalse(written.contains("Steve:"),
+                "/warn clear reported success while warn.yml still declares the entry, so the warning returns on the next restart: the clear has to remove the key as the file spells it, not removeProperty(\"warnings.\" + key) on the lowercased path; file was: " + written);
+        this.ess.getWarnings().reloadConfig();
+        assertEquals(0, this.ess.getWarnings().get("steve").size(),
+                "the cleared warnings came back after the store was reloaded, which is what a restart does: if Warnings#clear still clears the lowercased path, the configured node survives; file was: " + written);
+    }
+
+    @Test
+    public void warnClearRemovesALowercaseEntryFromMemoryAndFromDisk() throws Exception {
+        this.writeWarnYml("steve", WARN_RECORD);
+        this.ess.getWarnings().reloadConfig();
+        assertEquals(1, this.ess.getWarnings().get("Steve").size(),
+                "warn.yml did not load its lowercase entry, so the clear below proves nothing");
+
+        this.runAsConsole(this.warn, "clear", "Steve");
+
+        assertEquals(0, this.ess.getWarnings().get("steve").size(),
+                "an entry whose key is already lowercase survived /warn clear: the configured-key lookup has to keep the ordinary spelling working");
+        final String written = this.readWarnYml();
+        assertFalse(written.contains("steve:"),
+                "a lowercase entry was cleared from the store but not from warn.yml, so it returns on the next restart; file was: " + written);
+        assertTrue(this.collectConsoleMessages().contains(this.expected("warningsCleared", this.warningOwner("Steve").getDisplayName(), 1)),
+                "the sender was not told the lowercase entry was cleared, so a rewrite that only finds a key the file spells differently turns this red");
+    }
+
+    @Test
+    public void warnClearRefusesAnUnknownNameAndRemovesNothing() throws Exception {
+        this.writeWarnYml("Steve", WARN_RECORD);
+        this.ess.getWarnings().reloadConfig();
+        assertEquals(1, this.ess.getWarnings().get("steve").size(),
+                "warn.yml did not load its 'Steve' entry, so the refusal below is meant to leave an entry it never saw");
+
+        this.runAsConsole(this.warn, "clear", "Alex");
+
+        final String messages = this.collectConsoleMessages();
+        assertTrue(messages.contains(this.expected("warningsNone", this.warningOwner("Alex").getDisplayName())),
+                "/warn clear for a player with no warnings did not say there was nothing to clear: if Commandwarn#runListOrClear sends warningsCleared whatever Warnings#clear returned, it reports 'Cleared 0' for a name that may spell another player's entry; messages were: " + messages);
+        assertEquals(1, this.ess.getWarnings().get("steve").size(),
+                "/warn clear removed another player's warnings: a refusal for a name that matched nothing has to leave the store exactly as it found it");
+        assertTrue(this.readWarnYml().contains("Steve:"),
+                "/warn clear rewrote warn.yml for a name that matched nothing: the file is the store a restart reads, so a refused clear must not touch it; file was: " + this.readWarnYml());
+    }
+
     // ---------------------------------------------------------------- helpers
 
     /**
@@ -890,6 +963,43 @@ public class ModerationCommandsTest {
     private String readJailYml() throws IOException {
         EssenceConfiguration.flushPendingWrites();
         final File file = new File(this.ess.getDataFolder(), "jail.yml");
+        final StringBuilder builder = new StringBuilder();
+        for (final String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+            builder.append(line).append('\n');
+        }
+        return builder.toString();
+    }
+
+    /**
+     * The user {@code /warn} resolves for a name that is not online, which is the display name the sentences
+     * above are checked against.
+     */
+    private User warningOwner(final String name) {
+        return this.ess.getUser(new OfflinePlayerStub(name, this.server));
+    }
+
+    /**
+     * Writes one warning owner into {@code warn.yml} by hand, under the given key spelling, and leaves the store to be
+     * reloaded by the caller. A hand-edited file is the only way an owner key keeps its capitals:
+     * {@code Warnings#add} lowercases the name before it writes. The write queue is drained first, for the reason
+     * {@link #writeJailYml} drains it.
+     *
+     * @param key the player name to store the record under, spelled exactly as the file should carry it
+     * @param record one serialized warning
+     */
+    private void writeWarnYml(final String key, final String record) throws IOException {
+        EssenceConfiguration.flushPendingWrites();
+        final File file = new File(this.ess.getDataFolder(), "warn.yml");
+        final String yaml = "warnings:\n"
+            + "  " + key + ":\n"
+            + "  - '" + record + "'\n";
+        Files.write(file.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Reads {@code warn.yml} back from disk once the store's queued writes have run. */
+    private String readWarnYml() throws IOException {
+        EssenceConfiguration.flushPendingWrites();
+        final File file = new File(this.ess.getDataFolder(), "warn.yml");
         final StringBuilder builder = new StringBuilder();
         for (final String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
             builder.append(line).append('\n');

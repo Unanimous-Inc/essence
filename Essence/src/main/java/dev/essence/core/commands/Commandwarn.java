@@ -77,6 +77,10 @@ public class Commandwarn extends EssenceCommand {
         final Warnings warnings = ((Essence) ess).getWarnings();
         if ("clear".equals(action)) {
             final int removed = warnings.clear(user.getName());
+            if (removed == 0) {
+                sender.sendTl("warningsNone", user.getDisplayName());
+                return;
+            }
             sender.sendTl("warningsCleared", user.getDisplayName(), removed);
             return;
         }

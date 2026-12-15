@@ -1,5 +1,6 @@
 package dev.essence.core.config;
 
+import dev.essence.core.Essence;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.serialize.SerializationException;
 
@@ -12,6 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
 
 public final class ConfigurateUtil {
     private ConfigurateUtil() {
@@ -106,5 +108,36 @@ public final class ConfigurateUtil {
 
     public static boolean isString(final CommentedConfigurationNode node) {
         return node != null && node.raw() instanceof String;
+    }
+
+    /**
+     * Removes the child of {@code section} whose key equals {@code key} ignoring case, and returns whether that child
+     * was there.
+     *
+     * <p>The path walk is case-sensitive, so a section a hand-edited file spells {@code Steve:} has no child
+     * {@code steve}: {@code section.node("steve")} resolves to a virtual node, removing it changes nothing, and the
+     * save that follows writes the entry back. The key as the file spells it can only come from the section itself.</p>
+     *
+     * @param section the section the entry lives in, or null when the store has no such section
+     * @param key the entry name, in whatever case the caller holds it
+     * @return true if an entry of that name was removed
+     */
+    public static boolean removeChild(final CommentedConfigurationNode section, final String key) {
+        if (section == null || !section.isMap() || key == null) {
+            return false;
+        }
+        for (final Object childKey : section.childrenMap().keySet()) {
+            if (!String.valueOf(childKey).equalsIgnoreCase(key)) {
+                continue;
+            }
+            try {
+                section.node(childKey).set(null);
+                return true;
+            } catch (final SerializationException ex) {
+                Essence.getWrappedLogger().log(Level.SEVERE, ex.getMessage(), ex);
+                return false;
+            }
+        }
+        return false;
     }
 }
