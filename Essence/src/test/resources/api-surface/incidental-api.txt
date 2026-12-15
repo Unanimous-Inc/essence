@@ -1,16 +1,56 @@
-# Watch list: public utilities a plugin reaches by casting what a getter returned.
-# Not a contract. A change here fails until it is declared in
+# Watch list: public types a plugin can hold, outside the declared API.
+#
+# A plugin reaches these by casting what a getter returned: IEssence#getKits/getJails/getWarps/
+# getWorth hand back the concrete stores, IEssence#getUser hands back User, getI18n hands back I18n,
+# and a transaction event hands back CommandSource. Nothing here is promised, but a method on one of
+# them is what a plugin actually calls, so a change to it is a change to its behaviour.
+#
+# Not a contract. A change here fails until it is declared with a reason in
 # incidental-accepted-breaks.txt. Pinned at the v1.0.4 shape (tag c2442cd).
+#
 # Regenerate: ./gradlew :Essence:recordIncidentalApiSurface
+ctor|dev.essence.core.CommandSource|dev.essence.core.CommandSource|(dev.essence.core.Essence,org.bukkit.command.CommandSender)
+ctor|dev.essence.core.I18n|dev.essence.core.I18n|(dev.essence.legacy.api.IEssence)
 ctor|dev.essence.core.Jails|dev.essence.core.Jails|(dev.essence.legacy.api.IEssence)
 ctor|dev.essence.core.Kits|dev.essence.core.Kits|(dev.essence.core.IEssence)
+ctor|dev.essence.core.User|dev.essence.core.User|(org.bukkit.entity.Player,dev.essence.legacy.api.IEssence)
 ctor|dev.essence.core.Warps|dev.essence.core.Warps|(java.io.File)
 ctor|dev.essence.core.Worth|dev.essence.core.Worth|(java.io.File)
+field|dev.essence.core.CommandSource|ess|dev.essence.core.Essence protected
+field|dev.essence.core.CommandSource|sender|org.bukkit.command.CommandSender protected
+iface|dev.essence.core.I18n|dev.essence.legacy.api.II18n|implements
 iface|dev.essence.core.Jails|dev.essence.legacy.api.IJails|implements
 iface|dev.essence.core.Kits|dev.essence.core.IConf|implements
+iface|dev.essence.core.User|dev.essence.core.messaging.IMessageRecipient|implements
+iface|dev.essence.core.User|dev.essence.legacy.api.IUser|implements
+iface|dev.essence.core.User|java.lang.Comparable<dev.essence.core.User>|implements
 iface|dev.essence.core.Warps|dev.essence.core.IConf|implements
 iface|dev.essence.core.Warps|dev.essence.legacy.api.IWarps|implements
 iface|dev.essence.core.Worth|dev.essence.core.IConf|implements
+method|dev.essence.core.CommandSource|getDisplayName|():java.lang.String
+method|dev.essence.core.CommandSource|getPlayer|():org.bukkit.entity.Player final
+method|dev.essence.core.CommandSource|getSelfSelector|():java.lang.String
+method|dev.essence.core.CommandSource|getSender|():org.bukkit.command.CommandSender final
+method|dev.essence.core.CommandSource|getUser|():dev.essence.legacy.api.IUser final
+method|dev.essence.core.CommandSource|isAuthorized|(java.lang.String):boolean
+method|dev.essence.core.CommandSource|isPlayer|():boolean final
+method|dev.essence.core.CommandSource|sendComponent|(dev.essence.core.adventure.ComponentHolder):void
+method|dev.essence.core.CommandSource|sendMessage|(java.lang.String):void
+method|dev.essence.core.CommandSource|sendTl|(java.lang.String,java.lang.Object[]):void
+method|dev.essence.core.CommandSource|setSender|(org.bukkit.command.CommandSender):org.bukkit.command.CommandSender final
+method|dev.essence.core.CommandSource|tlComponent|(java.lang.String,java.lang.Object[]):dev.essence.core.adventure.ComponentHolder
+method|dev.essence.core.CommandSource|tl|(java.lang.String,java.lang.Object[]):java.lang.String
+method|dev.essence.core.I18n|blockingLoadBundle|(java.util.Locale):void
+method|dev.essence.core.I18n|capitalCase|(java.lang.String):java.lang.String static
+method|dev.essence.core.I18n|getCurrentLocale|():java.util.Locale
+method|dev.essence.core.I18n|getLocale|(java.lang.String):java.util.Locale static
+method|dev.essence.core.I18n|hasKey|(java.lang.String):boolean static
+method|dev.essence.core.I18n|mutateArgs|(java.lang.Object[],java.util.function.Function<java.lang.Object, java.lang.String>):java.lang.Object[] static
+method|dev.essence.core.I18n|onDisable|():void
+method|dev.essence.core.I18n|onEnable|():void
+method|dev.essence.core.I18n|tlLiteral|(java.lang.String,java.lang.Object[]):java.lang.String static
+method|dev.essence.core.I18n|tlLocale|(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String static
+method|dev.essence.core.I18n|updateLocale|(java.lang.String):void
 method|dev.essence.core.Jails|getCount|():int
 method|dev.essence.core.Jails|getJail|(java.lang.String):org.bukkit.Location throws java.lang.Exception
 method|dev.essence.core.Jails|getList|():java.util.Collection<java.lang.String> throws java.lang.Exception
@@ -30,6 +70,141 @@ method|dev.essence.core.Kits|listKits|(dev.essence.legacy.api.IEssence,dev.essen
 method|dev.essence.core.Kits|matchKit|(java.lang.String):java.lang.String
 method|dev.essence.core.Kits|reloadConfig|():void
 method|dev.essence.core.Kits|removeKit|(java.lang.String):void
+method|dev.essence.core.User|addMail|(java.lang.String):void
+method|dev.essence.core.User|canAfford|(java.math.BigDecimal):boolean
+method|dev.essence.core.User|canAfford|(java.math.BigDecimal,boolean):boolean
+method|dev.essence.core.User|canBuild|():boolean
+method|dev.essence.core.User|canInteractVanished|():boolean
+method|dev.essence.core.User|canSpawnItem|(org.bukkit.Material):java.lang.Boolean
+method|dev.essence.core.User|checkActivity|():void
+method|dev.essence.core.User|checkJailTimeout|(long):boolean
+method|dev.essence.core.User|checkMuteTimeout|(long):boolean
+method|dev.essence.core.User|checkSignThrottle|():boolean
+method|dev.essence.core.User|compareTo|(dev.essence.core.User):int
+method|dev.essence.core.User|dispose|():void
+method|dev.essence.core.User|enableInvulnerabilityAfterTeleport|():void
+method|dev.essence.core.User|equals|(java.lang.Object):boolean
+method|dev.essence.core.User|getAfkMessage|():java.lang.String
+method|dev.essence.core.User|getAfkPosition|():org.bukkit.Location
+method|dev.essence.core.User|getAfkSince|():long
+method|dev.essence.core.User|getAsyncTeleport|():dev.essence.core.AsyncTeleport
+method|dev.essence.core.User|getConfirmingClearCommand|():java.lang.String
+method|dev.essence.core.User|getConfirmingPayments|():java.util.Map<dev.essence.core.User, java.math.BigDecimal>
+method|dev.essence.core.User|getDisplayName|():java.lang.String
+method|dev.essence.core.User|getEssence|():dev.essence.legacy.api.IEssence
+method|dev.essence.core.User|getFlightTick|():int
+method|dev.essence.core.User|getFormattedJailTime|():java.lang.String
+method|dev.essence.core.User|getFormattedNickname|():java.lang.String
+method|dev.essence.core.User|getGroup|():java.lang.String
+method|dev.essence.core.User|getItemInHand|():org.bukkit.inventory.ItemStack
+method|dev.essence.core.User|getLastActivityTime|():long
+method|dev.essence.core.User|getLastHomeConfirmationTimestamp|():long
+method|dev.essence.core.User|getLastHomeConfirmation|():java.lang.String
+method|dev.essence.core.User|getLastOnlineActivity|():long
+method|dev.essence.core.User|getLastVanishTime|():long
+method|dev.essence.core.User|getMoney|():java.math.BigDecimal
+method|dev.essence.core.User|getName|():java.lang.String
+method|dev.essence.core.User|getNextTpaRequest|(boolean,boolean,boolean):dev.essence.core.IUser$TpaRequest
+method|dev.essence.core.User|getNick|():java.lang.String
+method|dev.essence.core.User|getNick|(boolean):java.lang.String
+method|dev.essence.core.User|getNick|(boolean,boolean):java.lang.String
+method|dev.essence.core.User|getNick|(boolean,boolean,boolean):java.lang.String
+method|dev.essence.core.User|getOutstandingTpaRequest|(java.lang.String,boolean):dev.essence.core.IUser$TpaRequest
+method|dev.essence.core.User|getPendingTpaKeys|():java.util.Collection<java.lang.String>
+method|dev.essence.core.User|getPlayerLocale|(java.lang.String):java.util.Locale
+method|dev.essence.core.User|getReplyRecipient|():dev.essence.core.messaging.IMessageRecipient
+method|dev.essence.core.User|getSignCopy|():java.util.List<java.lang.String>
+method|dev.essence.core.User|getSource|():dev.essence.core.CommandSource
+method|dev.essence.core.User|getTargetBlock|(int):org.bukkit.block.Block
+method|dev.essence.core.User|getTeleportRequestTime|():long
+method|dev.essence.core.User|getUUID|():java.util.UUID
+method|dev.essence.core.User|giveMoney|(java.math.BigDecimal):void throws dev.essence.legacy.api.MaxMoneyException
+method|dev.essence.core.User|giveMoney|(java.math.BigDecimal,dev.essence.core.CommandSource):void throws dev.essence.legacy.api.MaxMoneyException
+method|dev.essence.core.User|giveMoney|(java.math.BigDecimal,dev.essence.core.CommandSource,dev.essence.legacy.api.events.UserBalanceUpdateEvent$Cause):void throws dev.essence.legacy.api.MaxMoneyException
+method|dev.essence.core.User|hasInvulnerabilityAfterTeleport|():boolean
+method|dev.essence.core.User|hasOutstandingTpaRequest|(java.lang.String,boolean):boolean
+method|dev.essence.core.User|hasPendingTpaRequests|(boolean,boolean):boolean
+method|dev.essence.core.User|hashCode|():int
+method|dev.essence.core.User|healCooldown|():void throws java.lang.Exception
+method|dev.essence.core.User|inGroup|(java.lang.String):boolean
+method|dev.essence.core.User|isAuthorizedCached|(java.lang.String):boolean
+method|dev.essence.core.User|isAuthorizedExact|(java.lang.String):dev.essence.core.utils.TriState
+method|dev.essence.core.User|isAuthorized|(dev.essence.core.commands.IEssenceCommand):boolean
+method|dev.essence.core.User|isAuthorized|(dev.essence.core.commands.IEssenceCommand,java.lang.String):boolean
+method|dev.essence.core.User|isAuthorized|(java.lang.String):boolean
+method|dev.essence.core.User|isBaltopExempt|():boolean
+method|dev.essence.core.User|isEnderSee|():boolean
+method|dev.essence.core.User|isFlyClickJump|():boolean
+method|dev.essence.core.User|isFreeze|():boolean
+method|dev.essence.core.User|isGodModeEnabledRaw|():boolean
+method|dev.essence.core.User|isGodModeEnabled|():boolean
+method|dev.essence.core.User|isHiddenFrom|(org.bukkit.entity.Player):boolean
+method|dev.essence.core.User|isHidden|():boolean
+method|dev.essence.core.User|isHidden|(org.bukkit.entity.Player):boolean
+method|dev.essence.core.User|isIgnoreExempt|():boolean
+method|dev.essence.core.User|isIgnoreMsg|():boolean
+method|dev.essence.core.User|isInvSee|():boolean
+method|dev.essence.core.User|isLeavingHidden|():boolean
+method|dev.essence.core.User|isPermissionSet|(java.lang.String):boolean
+method|dev.essence.core.User|isReachable|():boolean
+method|dev.essence.core.User|isRecipeSee|():boolean
+method|dev.essence.core.User|isSignThrottled|():boolean
+method|dev.essence.core.User|isToggleShout|():boolean
+method|dev.essence.core.User|isVanished|():boolean
+method|dev.essence.core.User|notifyMuted|():void
+method|dev.essence.core.User|notifyOfMail|():void
+method|dev.essence.core.User|onReceiveMessage|(dev.essence.core.messaging.IMessageRecipient,java.lang.String):dev.essence.core.messaging.IMessageRecipient$MessageResponse
+method|dev.essence.core.User|payUser|(dev.essence.core.User,java.math.BigDecimal):void throws java.lang.Exception
+method|dev.essence.core.User|payUser|(dev.essence.core.User,java.math.BigDecimal,dev.essence.legacy.api.events.UserBalanceUpdateEvent$Cause):void throws java.lang.Exception
+method|dev.essence.core.User|playerTl|(java.lang.String,java.lang.Object[]):java.lang.String
+method|dev.essence.core.User|removeTpaRequest|(java.lang.String):dev.essence.core.IUser$TpaRequest
+method|dev.essence.core.User|requestTeleport|(dev.essence.core.User,boolean):void
+method|dev.essence.core.User|resetInvulnerabilityAfterTeleport|():void
+method|dev.essence.core.User|sendComponent|(dev.essence.core.adventure.ComponentHolder):void
+method|dev.essence.core.User|sendMail|(dev.essence.api.v2.services.mail.MailSender,java.lang.String):void
+method|dev.essence.core.User|sendMail|(dev.essence.api.v2.services.mail.MailSender,java.lang.String,long):void
+method|dev.essence.core.User|sendMessage|(dev.essence.core.messaging.IMessageRecipient,java.lang.String):dev.essence.core.messaging.IMessageRecipient$MessageResponse
+method|dev.essence.core.User|sendMessage|(java.lang.String):void
+method|dev.essence.core.User|sendTl|(java.lang.String,java.lang.Object[]):void
+method|dev.essence.core.User|setAfkMessage|(java.lang.String):void
+method|dev.essence.core.User|setAfk|(boolean):void
+method|dev.essence.core.User|setAfk|(boolean,dev.essence.legacy.api.events.AfkStatusChangeEvent$Cause):void
+method|dev.essence.core.User|setConfirmingClearCommand|(java.lang.String):void
+method|dev.essence.core.User|setDisplayNick|():void
+method|dev.essence.core.User|setEnderSee|(boolean):void
+method|dev.essence.core.User|setFlightTick|(int):void
+method|dev.essence.core.User|setFreeze|(boolean):void
+method|dev.essence.core.User|setHidden|(boolean):void
+method|dev.essence.core.User|setIgnoreMsg|(boolean):void
+method|dev.essence.core.User|setInvSee|(boolean):void
+method|dev.essence.core.User|setLastHomeConfirmationTimestamp|():void
+method|dev.essence.core.User|setLastHomeConfirmation|(java.lang.String):void
+method|dev.essence.core.User|setLastLocation|():void
+method|dev.essence.core.User|setLastOnlineActivity|(long):void
+method|dev.essence.core.User|setLeavingHidden|(boolean):void
+method|dev.essence.core.User|setLogoutLocation|():void
+method|dev.essence.core.User|setMoney|(java.math.BigDecimal):void throws dev.essence.legacy.api.MaxMoneyException
+method|dev.essence.core.User|setMoney|(java.math.BigDecimal,dev.essence.legacy.api.events.UserBalanceUpdateEvent$Cause):void throws dev.essence.legacy.api.MaxMoneyException
+method|dev.essence.core.User|setRecipeSee|(boolean):void
+method|dev.essence.core.User|setReplyRecipient|(dev.essence.core.messaging.IMessageRecipient):void
+method|dev.essence.core.User|setRightClickJump|(boolean):void
+method|dev.essence.core.User|setToggleShout|(boolean):void
+method|dev.essence.core.User|setVanished|(boolean):void
+method|dev.essence.core.User|takeMoney|(java.math.BigDecimal):void
+method|dev.essence.core.User|takeMoney|(java.math.BigDecimal,dev.essence.core.CommandSource):void
+method|dev.essence.core.User|takeMoney|(java.math.BigDecimal,dev.essence.core.CommandSource,dev.essence.legacy.api.events.UserBalanceUpdateEvent$Cause):void
+method|dev.essence.core.User|tlComponent|(java.lang.String,java.lang.Object[]):dev.essence.core.adventure.ComponentHolder
+method|dev.essence.core.User|tlSender|(java.lang.String,java.lang.Object[]):java.lang.String
+method|dev.essence.core.User|toggleAfk|():boolean
+method|dev.essence.core.User|toggleAfk|(dev.essence.legacy.api.events.AfkStatusChangeEvent$Cause):boolean
+method|dev.essence.core.User|updateActivityOnChat|(boolean):void
+method|dev.essence.core.User|updateActivityOnInteract|(boolean):void
+method|dev.essence.core.User|updateActivityOnMove|(boolean):void
+method|dev.essence.core.User|updateActivity|(boolean):void
+method|dev.essence.core.User|updateActivity|(boolean,dev.essence.legacy.api.events.AfkStatusChangeEvent$Cause):void
+method|dev.essence.core.User|updateMoneyCache|(java.math.BigDecimal):void
+method|dev.essence.core.User|updateThrottle|():void
+method|dev.essence.core.User|update|(org.bukkit.entity.Player):void
 method|dev.essence.core.Warps|getCount|():int
 method|dev.essence.core.Warps|getLastOwner|(java.lang.String):java.util.UUID throws dev.essence.core.commands.WarpNotFoundException
 method|dev.essence.core.Warps|getList|():java.util.Collection<java.lang.String>
@@ -62,13 +237,19 @@ method|dev.essence.core.utils.NumberUtil|parseStringToBDecimal|(java.lang.String
 method|dev.essence.core.utils.NumberUtil|parseStringToBDecimal|(java.lang.String,java.util.Locale):java.math.BigDecimal static throws dev.essence.core.commands.InvalidModifierException,java.text.ParseException
 method|dev.essence.core.utils.NumberUtil|sanitizeCurrencyString|(java.lang.String,dev.essence.legacy.api.IEssence):java.lang.String static
 method|dev.essence.core.utils.NumberUtil|shortCurrency|(java.math.BigDecimal,dev.essence.legacy.api.IEssence):java.lang.String static
+super|dev.essence.core.CommandSource|java.lang.Object|extends
+super|dev.essence.core.I18n|java.lang.Object|extends
 super|dev.essence.core.Jails|java.lang.Object|extends
 super|dev.essence.core.Kits|java.lang.Object|extends
+super|dev.essence.core.User|dev.essence.core.UserData|extends
 super|dev.essence.core.Warps|java.lang.Object|extends
 super|dev.essence.core.Worth|java.lang.Object|extends
 super|dev.essence.core.utils.NumberUtil|java.lang.Object|extends
+type|dev.essence.core.CommandSource||class
+type|dev.essence.core.I18n||class
 type|dev.essence.core.Jails||class
 type|dev.essence.core.Kits||class
+type|dev.essence.core.User||class
 type|dev.essence.core.Warps||class
 type|dev.essence.core.Worth||class
 type|dev.essence.core.utils.NumberUtil||class final

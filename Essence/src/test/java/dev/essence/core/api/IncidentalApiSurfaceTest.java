@@ -48,6 +48,12 @@ import static org.junit.jupiter.api.Assertions.fail;
  * pin is re-recorded from it, the entry must be deleted — a stale entry fails this test too.
  *
  * <p>The manifest was recorded by {@link ApiSurfaceRecorder} from a build of tag {@code v1.0.4}.
+ *
+ * <p>The types are the ones a plugin can hold rather than the ones a package name declares: the
+ * concrete stores behind {@code getKits}/{@code getJails}/{@code getWarps}/{@code getWorth}, plus
+ * {@code User} from {@code getUser}, {@code I18n} from {@code getI18n} and the {@code CommandSource}
+ * a transaction event hands back. Between this list and the declared-API pin, every member a plugin can
+ * name by calling something Essence returned is covered by one of the two.
  */
 public class IncidentalApiSurfaceTest {
 
@@ -69,8 +75,10 @@ public class IncidentalApiSurfaceTest {
         assertTrue(owners.contains("dev.essence.core.utils.NumberUtil"),
                 "the watch list does not cover NumberUtil, which is the utility plugins reach most");
         assertTrue(owners.contains("dev.essence.core.Kits"), "the watch list does not cover Kits");
-        assertTrue(pinned.size() > 60, "the watch list holds " + pinned.size() + " entries, which is far"
-                + " fewer than the five utilities it names declare");
+        assertTrue(owners.contains("dev.essence.core.User"),
+                "the watch list does not cover User, which is what IEssence#getUser hands a plugin");
+        assertTrue(pinned.size() > 200, "the watch list holds " + pinned.size() + " entries, which is far"
+                + " fewer than the eight types it names declare");
     }
 
     /**

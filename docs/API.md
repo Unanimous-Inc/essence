@@ -112,13 +112,23 @@ assuming.
 
 ### Public in practice, not promised
 
-Five utilities are `public` and reachable by casting what a getter returned, even though nothing
-declares them API: `NumberUtil` (number parsing), `Worth` (item prices), `Jails`, `Kits` and `Warps`
-(the concrete stores). They work, and you may use them, but they are on the project's **watch list**,
-not its contract — a change to them is allowed, and is recorded in
-`Essence/src/test/resources/api-surface/incidental-accepted-breaks.txt` with a reason when it happens.
-If you build on one of them, prefer a declared interface where one exists (`IWarps` rather than
-`Warps`) and pin your dependency version.
+These types are `public`, reachable from a getter, and not declared API. They work and you may use
+them, but they are on the project's **watch list**, not its contract — a change to one is allowed, and
+is recorded with a reason in `Essence/src/test/resources/api-surface/incidental-accepted-breaks.txt`
+when it happens.
+
+| Type | How you get one |
+| --- | --- |
+| `NumberUtil` | static; number parsing |
+| `Worth` | `getWorth()` — item prices |
+| `Jails`, `Kits`, `Warps` | `getJails()`, `getKits()`, `getWarps()` — the concrete stores |
+| `User` | `getUser(Player)`, `getUser(UUID)`, `getUser(String)` — the player record itself |
+| `I18n` | `getI18n()` |
+| `CommandSource` | `TransactionEvent#getRequester()`, and the command pipeline |
+
+`User` is the one that matters most in practice: it is what a getter hands you, so its public methods
+are what a plugin calls. Prefer a declared interface where one exists (`IWarps` rather than `Warps`,
+`IUser` rather than `User`) and pin your dependency version.
 
 ## Events
 
@@ -502,6 +512,14 @@ plugin's console. The declared-API manifest covers the packages named API; the w
 utilities a plugin reaches by casting what a getter returned; between them the members a plugin can
 reach by name are covered. A new public method on a class a plugin can obtain belongs on the watch
 list, so add it with `recordIncidentalApiSurface`.
+
+The pin runs by itself. `./gradlew build` runs `:Essence:testApiSurface` before the test suite, and Gradle
+stops at the first failing task, so a removed or reshaped member ends a build in about a minute and
+names itself in the log instead of hiding under a red suite somebody else caused. To run it alone:
+
+```sh
+./gradlew :Essence:testApiSurface
+```
 
 If a change trips the declared-API test, the fix is to restore the member — as a deprecated delegate
 to whatever replaced it — and to document the migration. Removing a published member is a maintainer
