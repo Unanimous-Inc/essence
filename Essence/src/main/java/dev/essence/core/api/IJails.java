@@ -39,13 +39,18 @@ public interface IJails extends IConf {
     int getCount();
 
     /**
-     * Remove the jail with the given name, matching the configured key case-insensitively
+     * Remove the jail with the given name, ignoring a name that matches no jail.
      *
      * @param jail the jail to remove
-     * @return true if the jail was removed, false if no jail of that name exists
      * @throws Exception if the jail could not be removed
+     * @deprecated a {@code void} method cannot tell a removed jail from a name that matched nothing. The
+     *             implementation in {@link dev.essence.core.Jails} offers
+     *             {@link dev.essence.core.Jails#removeJailIfPresent(String) removeJailIfPresent}, which
+     *             returns that; this method is kept because a plugin compiled against 1.0.4 calls it, and
+     *             a return-type change is a {@code NoSuchMethodError} rather than a compile error.
      */
-    boolean removeJail(String jail) throws Exception;
+    @Deprecated
+    void removeJail(String jail) throws Exception;
 
     /**
      * Attempts to send the given user to the given jail

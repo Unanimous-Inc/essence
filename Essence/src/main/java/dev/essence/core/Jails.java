@@ -128,14 +128,39 @@ public class Jails implements dev.essence.legacy.api.IJails {
     }
 
     /**
+     * Removes a jail, ignoring a name that matches none.
+     *
+     * <p>This is the 1.0.5 signature. {@link #removeJailIfPresent(String)} is the same removal and says
+     * whether there was anything to remove; this one exists because a plugin compiled against 1.0.4 calls
+     * {@code removeJail(String)V}, and changing a return type does not break that call at compile time —
+     * it breaks it at the first invocation, with {@code NoSuchMethodError}.</p>
+     *
+     * @param jail the jail to remove
+     * @throws Exception if the jail matches but could not be removed
+     * @deprecated use {@link #removeJailIfPresent(String)}, which reports whether anything was removed
+     */
+    @Override
+    @Deprecated
+    public void removeJail(final String jail) throws Exception {
+        removeJailIfPresent(jail);
+    }
+
+    /**
      * Removes a jail and returns whether anything was removed.
      *
      * <p>The configured key is matched case-insensitively: a hand-edited {@code jail.yml} may spell the jail
      * {@code Spawn:}, and the config path walk is case-sensitive, so removing a lowercased path would resolve to a
      * virtual node, remove nothing and let the save write the jail back.</p>
+     *
+     * <p>{@code false} means exactly one thing: no jail of that name exists. A jail that does exist but
+     * cannot be taken out of the config throws instead, so a caller that only looks at the boolean is
+     * never told "not found" about a jail that is still there.</p>
+     *
+     * @param jail the jail to remove
+     * @return true if a jail was removed, false if no jail of that name existed
+     * @throws Exception if the jail matches but could not be removed
      */
-    @Override
-    public boolean removeJail(final String jail) throws Exception {
+    public boolean removeJailIfPresent(final String jail) throws Exception {
         if (jail == null) {
             return false;
         }
@@ -146,20 +171,17 @@ public class Jails implements dev.essence.legacy.api.IJails {
                 return false;
             }
 
-            if (!removeConfiguredJail(jailName)) {
-                return false;
-            }
-
+            removeConfiguredJail(jailName);
             jails.remove(jailName);
             config.blockingSave();
             return true;
         }
     }
 
-    private boolean removeConfiguredJail(final String jailName) {
+    private void removeConfiguredJail(final String jailName) {
         final CommentedConfigurationNode jailsNode = config.getSection("jails");
         if (jailsNode == null) {
-            return false;
+            throw new IllegalStateException("cannot remove jail " + jailName + ": the config has no jails section");
         }
 
         Object configuredKey = null;
@@ -170,15 +192,14 @@ public class Jails implements dev.essence.legacy.api.IJails {
             }
         }
         if (configuredKey == null) {
-            return false;
+            throw new IllegalStateException("cannot remove jail " + jailName + ": it is loaded but not in the config");
         }
 
         try {
             jailsNode.node(configuredKey).set(null);
-            return true;
         } catch (final SerializationException ex) {
             Essence.getWrappedLogger().log(Level.SEVERE, ex.getMessage(), ex);
-            return false;
+            throw new IllegalStateException("cannot remove jail " + jailName + " from the config", ex);
         }
     }
 
