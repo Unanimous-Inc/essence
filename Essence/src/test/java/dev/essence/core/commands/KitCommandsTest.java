@@ -112,20 +112,25 @@ public class KitCommandsTest {
                 "kits.yml did not load a lowercased 'starter' key, so no case here is claiming the kit it names");
     }
 
+    /**
+     * The shipped {@code kits.yml} spells its keys lowercase, and {@code Kits#removeKit} reaches the config node
+     * by the lowercased name only, so the fixture does the same. `/kit` and `/kitreset` accept any casing on the
+     * command line regardless; that spelling is pinned in {@link CommandkitresetTest}.
+     */
     private static void writeKitsYml() throws IOException {
         final File file = new File(ess.getDataFolder(), "kits.yml");
         final String yaml = "kits:\n"
-            + "  Starter:\n"
+            + "  starter:\n"
             + "    delay: 3600\n"
             + "    items:\n"
             + "    - stonesword 1\n"
             + "    - stonepickaxe 1\n"
             + "    - stone 16\n"
-            + "  Vip:\n"
+            + "  vip:\n"
             + "    delay: 3600\n"
             + "    items:\n"
             + "    - diamond 3\n"
-            + "  Oneshot:\n"
+            + "  oneshot:\n"
             + "    delay: -1\n"
             + "    items:\n"
             + "    - apple 1\n";
