@@ -534,6 +534,26 @@ contract forward:
 The manifests are produced by `dev.essence.core.api.ApiSurfaceRecorder` from compiled classes, never
 typed by hand.
 
+### The Discord addon
+
+`EssenceDiscord` publishes its own types to plugins and gets the same pin, in
+`EssenceDiscord/src/test/resources/api-surface/discord-api.txt`: every public and protected member of
+`dev.essence.api` in that module, recorded from tag `v1.0.4` with the same recorder, so the two halves
+cannot drift into different ideas of what a published surface is. This is the surface a Discord plugin
+actually touches — `DiscordService` from Bukkit's `ServicesManager`, `InteractionCommand` as the
+interface a plugin implements to add a slash command, and the `DiscordMessageEvent` family as the
+events it listens to.
+
+```sh
+./gradlew :EssenceDiscord:test             # the pin
+./gradlew :EssenceDiscord:recordApiSurface # re-record after a deliberate change
+```
+
+A break here is the same break the core pin exists for, and the fix is the same: restore the member as
+a deprecated delegate, or make a maintainer decision and record it. There are no behaviour tests in
+this module — those would need a live JDA connection, and a test that pretends to have one would prove
+less than the pin does.
+
 ## Deprecation policy
 
 Nothing is removed without a `@Deprecated` annotation, a `@deprecated` javadoc tag that names the
