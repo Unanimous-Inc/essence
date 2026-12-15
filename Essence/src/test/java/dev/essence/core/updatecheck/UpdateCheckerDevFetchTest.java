@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -13,6 +14,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
@@ -78,6 +80,11 @@ public class UpdateCheckerDevFetchTest {
 
         final CompletableFuture<UpdateChecker.RemoteVersion> failed = this.checker.fetchLatestDev();
         assertEquals(UpdateChecker.BranchStatus.ERROR, failed.get(WAIT_SECONDS, TimeUnit.SECONDS).getBranchStatus());
+        // The future completes inside the task's catch block, but pendingDevFuture is only cleared in
+        // its finally. Waking on the future can therefore beat the clear, and the next call would see
+        // the dead future still pending. The single-thread executor runs FIFO, so a no-op queued behind
+        // the fetch only runs once that task, finally included, has returned.
+        awaitAsyncIdle();
 
         final CompletableFuture<UpdateChecker.RemoteVersion> retried = this.checker.fetchLatestDev();
         assertNotSame(failed, retried, "a failed fetch must not leave the dead future in place");
@@ -85,5 +92,11 @@ public class UpdateCheckerDevFetchTest {
         final UpdateChecker.RemoteVersion result = retried.get(WAIT_SECONDS, TimeUnit.SECONDS);
         assertEquals(UpdateChecker.BranchStatus.IDENTICAL, result.getBranchStatus(), "the next call must fetch again");
         verify(this.checker, times(2)).fetchDistance(anyString(), anyString());
+    }
+
+    private void awaitAsyncIdle() throws InterruptedException {
+        final CountDownLatch idle = new CountDownLatch(1);
+        this.async.execute(idle::countDown);
+        assertTrue(idle.await(WAIT_SECONDS, TimeUnit.SECONDS), "the dev fetch task must finish before the next call");
     }
 }
