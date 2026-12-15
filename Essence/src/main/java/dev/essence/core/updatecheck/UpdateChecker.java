@@ -159,7 +159,8 @@ public final class UpdateChecker {
         return latestRelease;
     }
 
-    private HttpURLConnection openConnection(final String url) throws IOException {
+    // Package-private so a test can force the release fetch to fail without reaching GitHub.
+    HttpURLConnection openConnection(final String url) throws IOException {
         final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.connect();
         return connection;
