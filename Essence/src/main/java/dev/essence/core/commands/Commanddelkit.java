@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Kit;
+import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 import org.bukkit.Server;
 
@@ -27,7 +28,9 @@ public class Commanddelkit extends EssenceCommand {
                 kit.checkPerms(ess.getUser(sender.getPlayer()));
             }
 
-            ess.getKits().removeKit(kitName);
+            if (!ess.getKits().removeKit(kitName)) {
+                throw new TranslatableException("kitNotFound");
+            }
             sender.sendTl("deleteKit", kitName);
         }
     }

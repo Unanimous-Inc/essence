@@ -5,6 +5,7 @@ import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.math.BigDecimal;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
 
 import static dev.essence.core.I18n.capitalCase;
 
@@ -121,17 +123,60 @@ public class Kits implements IConf {
         rootConfig.save();
     }
 
-    public void removeKit(String name) {
-        name = name.replace('.', '_').replace('/', '_').toLowerCase(Locale.ENGLISH);
-        if (!kitToConfigMap.containsKey(name) || !kitMap.containsKey(name)) {
-            return;
+    /**
+     * Removes a kit from whichever config declares it, and returns whether anything was removed.
+     *
+     * <p>The configured key is matched case-insensitively: a hand-edited {@code kits.yml} may spell the kit
+     * {@code Starter:}, and the config path walk is case-sensitive, so removing a lowercased path would resolve
+     * to a virtual node, remove nothing and let the save write the kit back.</p>
+     */
+    public boolean removeKit(final String name) {
+        if (name == null) {
+            return false;
         }
 
-        final EssenceConfiguration config = kitToConfigMap.get(name);
-        config.removeProperty("kits." + name);
+        String kitName = matchKit(name);
+        if (kitName == null) {
+            kitName = matchKit(name.replace('.', '_').replace('/', '_'));
+        }
+        if (kitName == null) {
+            return false;
+        }
+
+        final EssenceConfiguration config = kitToConfigMap.get(kitName);
+        if (config == null || !removeConfiguredKit(config, kitName)) {
+            return false;
+        }
 
         config.blockingSave();
         parseKits();
+        return true;
+    }
+
+    private static boolean removeConfiguredKit(final EssenceConfiguration config, final String kitName) {
+        final CommentedConfigurationNode kits = config.getSection("kits");
+        if (kits == null) {
+            return false;
+        }
+
+        Object configuredKey = null;
+        for (final Object key : kits.childrenMap().keySet()) {
+            if (String.valueOf(key).equalsIgnoreCase(kitName)) {
+                configuredKey = key;
+                break;
+            }
+        }
+        if (configuredKey == null) {
+            return false;
+        }
+
+        try {
+            kits.node(configuredKey).set(null);
+            return true;
+        } catch (final SerializationException ex) {
+            Essence.getWrappedLogger().log(Level.SEVERE, ex.getMessage(), ex);
+            return false;
+        }
     }
 
     public String listKits(final dev.essence.legacy.api.IEssence ess, final User user) throws Exception {
