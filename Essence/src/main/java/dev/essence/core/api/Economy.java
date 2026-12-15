@@ -264,6 +264,10 @@ public class Economy {
      * @throws UserDoesNotExistException If a user by that name does not exists
      * @throws NoLoanPermittedException  If the user is not allowed to have a negative balance
      * @throws MaxMoneyException         If this transaction has but the user over the maximum amount of money
+     * @deprecated a username is not a key: it changes, and an account looked up by one can be a different
+     *             account tomorrow. A {@code double} also rounds the amount it is given. Use
+     *             {@link Economy#add(java.util.UUID, BigDecimal)} or
+     *             {@link Economy#add(User, BigDecimal)}.
      */
     @Deprecated
     public static void add(final String name, final double amount) throws UserDoesNotExistException, NoLoanPermittedException, MaxMoneyException {

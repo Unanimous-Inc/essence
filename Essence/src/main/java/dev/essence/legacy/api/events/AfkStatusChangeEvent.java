@@ -10,6 +10,13 @@ public class AfkStatusChangeEvent extends StatusChangeEvent {
     private static final HandlerList handlers = new HandlerList();
     private final Cause cause;
 
+    /**
+     * @param affected the user whose AFK status changed
+     * @param value    the new AFK state
+     * @deprecated the three-argument form names why the status changed, which is what a listener usually
+     *             needs; this one reports {@link Cause#UNKNOWN} and cannot be told apart from a real
+     *             unknown. Use {@link #AfkStatusChangeEvent(IUser, boolean, Cause)}.
+     */
     @Deprecated
     public AfkStatusChangeEvent(final IUser affected, final boolean value) {
         this(affected, value, Cause.UNKNOWN);

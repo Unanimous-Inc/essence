@@ -17,6 +17,9 @@ public interface ITeleport {
      * @param cooldown - If cooldown should be enforced
      * @param cause    - The reported teleportPlayer cause
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void now(Location loc, boolean cooldown, PlayerTeleportEvent.TeleportCause cause) throws Exception;
@@ -28,6 +31,9 @@ public interface ITeleport {
      * @param cooldown - If cooldown should be enforced
      * @param cause    - The reported teleportPlayer cause
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void now(Player entity, boolean cooldown, PlayerTeleportEvent.TeleportCause cause) throws Exception;
@@ -38,6 +44,9 @@ public interface ITeleport {
      * @param loc       - Where should the player end up
      * @param chargeFor - What the user will be charged if teleportPlayer is successful
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void teleport(Location loc, Trade chargeFor) throws Exception;
@@ -49,6 +58,9 @@ public interface ITeleport {
      * @param chargeFor - What the user will be charged if teleportPlayer is successful
      * @param cause     - The reported teleportPlayer cause
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void teleport(Location loc, Trade chargeFor, PlayerTeleportEvent.TeleportCause cause) throws Exception;
@@ -60,6 +72,9 @@ public interface ITeleport {
      * @param chargeFor - What the user will be charged if teleportPlayer is successful
      * @param cause     - The reported teleportPlayer cause
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void teleport(Player entity, Trade chargeFor, PlayerTeleportEvent.TeleportCause cause) throws Exception;
@@ -72,6 +87,9 @@ public interface ITeleport {
      * @param chargeFor - What the user will be charged if teleportPlayer is successful
      * @param cause     - The reported teleportPlayer cause
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void teleportPlayer(IUser otherUser, Location loc, Trade chargeFor, PlayerTeleportEvent.TeleportCause cause) throws Exception;
@@ -84,6 +102,9 @@ public interface ITeleport {
      * @param chargeFor - What the user will be charged if teleportPlayer is successful
      * @param cause     - The reported teleportPlayer cause
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void teleportPlayer(IUser otherUser, Player entity, Trade chargeFor, PlayerTeleportEvent.TeleportCause cause) throws Exception;
@@ -94,6 +115,9 @@ public interface ITeleport {
      * @param chargeFor - What the user will be charged if teleportPlayer is successful
      * @param cause     - The reported teleportPlayer cause
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void respawn(final Trade chargeFor, PlayerTeleportEvent.TeleportCause cause) throws Exception;
@@ -106,6 +130,9 @@ public interface ITeleport {
      * @param chargeFor - What the user will be charged if teleportPlayer is successful
      * @param cause     - The reported teleportPlayer cause
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void warp(IUser otherUser, String warp, Trade chargeFor, PlayerTeleportEvent.TeleportCause cause) throws Exception;
@@ -115,6 +142,9 @@ public interface ITeleport {
      *
      * @param chargeFor - What the user will be charged if teleportPlayer is successful
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void back(Trade chargeFor) throws Exception;
@@ -128,6 +158,9 @@ public interface ITeleport {
      *                   This value may be {@code null} to indicate console.
      * @param chargeFor  - What the {@code teleporter} will be charged if teleportPlayer is successful
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void back(IUser teleporter, Trade chargeFor) throws Exception;
@@ -136,6 +169,9 @@ public interface ITeleport {
      * Teleport wrapper used to handle throwing user home after a jail sentence
      *
      * @throws Exception
+     * @deprecated Use {@link dev.essence.core.api.IAsyncTeleport}, which reports the outcome through a
+     *             {@link java.util.concurrent.CompletableFuture} instead of throwing and teleports off the
+     *             main thread.
      */
     @Deprecated
     void back() throws Exception;

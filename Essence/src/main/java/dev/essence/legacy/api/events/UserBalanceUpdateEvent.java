@@ -18,6 +18,15 @@ public class UserBalanceUpdateEvent extends Event {
     private final Cause cause;
     private BigDecimal balance;
 
+    /**
+     * @param player          the player whose balance changed
+     * @param originalBalance the balance before the change
+     * @param balance         the balance after the change
+     * @deprecated the four-argument form carries the {@link Cause}, which is the difference between a
+     *             plugin reacting to a purchase and reacting to an administrator setting a balance. This
+     *             one reports {@link Cause#UNKNOWN}. Use
+     *             {@link #UserBalanceUpdateEvent(Player, BigDecimal, BigDecimal, Cause)}.
+     */
     @Deprecated
     public UserBalanceUpdateEvent(final Player player, final BigDecimal originalBalance, final BigDecimal balance) {
         this(player, originalBalance, balance, Cause.UNKNOWN);
