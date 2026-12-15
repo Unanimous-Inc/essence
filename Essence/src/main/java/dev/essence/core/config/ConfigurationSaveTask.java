@@ -25,11 +25,15 @@ public class ConfigurationSaveTask implements Runnable {
 
     @Override
     public void run() {
-        if (this.pendingWrites.decrementAndGet() > 0) {
-            return;
-        }
-
         synchronized (this.loader) {
+            // The counter is decremented under the file's own monitor, which a load also holds while it parses the
+            // file: a load that sees no pending write can then rely on the file not being replaced under it. Counting
+            // outside the monitor left an interval where a write was still in flight but the counter already read
+            // zero, and a reload in that interval read the file the write had not replaced yet.
+            if (this.pendingWrites.decrementAndGet() > 0) {
+                return;
+            }
+
             // Checked under the file's own monitor, which a delete also holds: a delete that already ran has closed
             // the configuration and this write must not recreate the file it removed.
             if (!this.writeAllowed.getAsBoolean()) {
