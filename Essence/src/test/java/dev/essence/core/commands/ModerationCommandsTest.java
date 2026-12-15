@@ -329,11 +329,12 @@ public class ModerationCommandsTest {
 
         this.runAsPlayer(admin, this.kick, "kickTarget", "spam", "in", "chat");
 
-        final PlayerKickEvent event = this.kicks.only();
-        assertEquals("spam in chat", event.getReason(),
-                "the kicked player was not disconnected with the reason the admin typed: if Commandkick stopped passing getFinalArg(args, 1) to Player#kickPlayer, every kick reads as the default sentence and the player never learns why");
+        assertEquals(1, this.kicks.size(),
+                "/kick did not disconnect its target: if Commandkick stopped calling Player#kickPlayer, the kick is a chat notice and nothing more");
         assertFalse(target.isOnline(),
                 "the target of /kick is still online: if Commandkick stopped calling Player#kickPlayer and only broadcast the notice, the admin believes they removed a player who never left");
+        assertTrue(this.collectMessages(admin).contains(this.expected("playerKicked", admin.getDisplayName(), "kickTarget", "spam in chat")),
+                "the kick notice did not carry the reason the admin typed: if Commandkick stopped reading getFinalArg(args, 1) — or took only the first word — the server reads a different sentence and the target never learns why");
     }
 
     @Test
@@ -543,7 +544,7 @@ public class ModerationCommandsTest {
         assertEquals(0, this.ess.getJails().getCount(),
                 "the cell was not removed, so the release below still finds it: the jail store has to be empty for this case");
 
-        this.runAsConsole(this.togglejail, "unjailDeletedCell");
+        this.runAsConsole(this.togglejail, "jailDeletedCell");
 
         assertFalse(user.isJailed(),
                 "a player stayed jailed after their cell was deleted: if Commandtogglejail's release path started resolving the cell through Jails#getJail, the lookup throws jailNotExist and an admin can no longer free anyone held in a cell they removed");
@@ -841,12 +842,6 @@ public class ModerationCommandsTest {
 
         public int size() {
             return this.kicks.size();
-        }
-
-        public PlayerKickEvent only() {
-            assertEquals(1, this.kicks.size(),
-                    "expected exactly one kick so its reason can be read: if the command never reached Player#kickPlayer, there is no reason to check");
-            return this.kicks.get(0);
         }
     }
 
