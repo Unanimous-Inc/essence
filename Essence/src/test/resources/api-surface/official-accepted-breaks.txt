@@ -1,0 +1,21 @@
+# Declared deviations from the pinned declared API in official-api.txt, one per line:
+#
+#   <owner>#<member>|<why the published signature moved and what the release notes must say>
+#
+# A line here is not agreement with the code. The declared API is the surface a plugin compiles
+# against, so a change to it is a breaking change for every plugin already built, and the whole point
+# of the pin is that such a change is a decision taken in the open rather than a side effect of a fix.
+# Writing the line down is that decision: it goes in the PR body, in the release notes, and it stays
+# printed in every test run until the member is restored or the pin is re-recorded from a release that
+# carries the change. PublicApiSurfaceTest fails on a stale entry.
+#
+# Only members the manifest actually pins belong here. Kits#removeKit is the same shape of break and is
+# recorded in incidental-accepted-breaks.txt instead, because Kits is a watch-list utility rather than a
+# declared interface.
+#
+# IJails#removeJail returned void in 1.0.4 and threw when no jail of that name existed; #115 returns
+# whether it removed anything. Java has no way to keep both descriptors on one method, so every plugin
+# compiled against 1.0.4 that calls it gets NoSuchMethodError on its first call, not a compile error.
+# Recorded, and reported, because reverting it undoes the caller the fix was written for; restoring
+# binary compatibility is the maintainer's call.
+dev.essence.core.api.IJails#removeJail|1.0.4 returned void and threw when the jail did not exist; #115 returns boolean. Binary break for any plugin that calls it, in a declared interface, so the release notes must name it
