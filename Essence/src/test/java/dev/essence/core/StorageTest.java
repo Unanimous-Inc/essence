@@ -1,6 +1,7 @@
 package dev.essence.core;
 
 import dev.essence.api.v2.services.mail.MailMessage;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.MaxMoneyException;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -15,6 +16,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +26,8 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -44,6 +48,11 @@ import static org.junit.jupiter.api.Assertions.fail;
  * object that was just modified, and asking it to reload can silently do nothing while a write
  * is queued. {@link #reloadFromDisk} saves, drops the cached instance and lets the user map
  * build a new one, which parses the YAML file the same way a fresh login does.</p>
+ *
+ * <p>A reset deletes the file and closes the configuration behind the user, so a write that was
+ * queued when it ran, or one from an instance a caller still holds, is dropped rather than written
+ * back: the tests at the end of this class pin both orderings through the file's own monitor
+ * instead of sleeping.</p>
  */
 public class StorageTest {
     private static Essence ess;
@@ -422,5 +431,148 @@ public class StorageTest {
         assertFalse(user.isBaltopExcludeCache(), "baltop exclusion is off for a fresh user");
         assertEquals(0, user.getMoney().compareTo(ess.getSettings().getStartingBalance()), "fresh money is the starting balance");
         assertFalse(user.hasHome(), "a fresh user has no homes");
+    }
+
+    @Test
+    public void resetRemovesTheFileAndTheReloadedUserIsEmpty() throws MaxMoneyException {
+        User user = newUser("resetCleanPlayer");
+        user.setNickname("ResetNick");
+        user.setMoney(new BigDecimal("500.00"));
+        user.setHome("home", new Location(world, 1, 2, 3));
+        user.cleanup();
+
+        final File file = userFile(user);
+        assertTrue(file.isFile(), "the userdata file was never written, so the reset below has nothing to remove");
+
+        user.reset();
+        assertFalse(file.isFile(), "the reset left the userdata file behind");
+
+        user = reloadFromDisk(user);
+
+        assertTrue(user.getHomes().isEmpty(), "the reset user was reloaded with the home it was reset from");
+        assertNull(user.getNickname(), "the reset user was reloaded with the nickname it was reset from");
+        assertEquals(0, user.getMoney().compareTo(ess.getSettings().getStartingBalance()),
+                "the reset user was reloaded with the balance it was reset from");
+    }
+
+    @Test
+    public void aSaveQueuedBehindTheResetDoesNotRecreateTheFile() throws MaxMoneyException {
+        final User user = newUser("resetSavePlayer");
+        user.setNickname("NicknameThatMustNotComeBack");
+        user.setMoney(new BigDecimal("42.50"));
+        user.setHome("home", new Location(world, 1, 2, 3));
+        user.cleanup();
+
+        final File file = userFile(user);
+        assertTrue(file.isFile(), "the userdata file was never written, so the reset below has nothing to remove");
+
+        user.reset();
+        assertFalse(file.isFile(), "the reset left the userdata file behind");
+
+        // A command handler or any other holder of this instance can still ask it to save. The reset closed the
+        // configuration, so that write has to be dropped instead of writing the player's old data back.
+        user.setHome("afterReset", new Location(world, 7, 8, 9));
+        user.save();
+        EssenceConfiguration.flushPendingWrites();
+
+        assertFalse(file.isFile(), "a save that came after the reset recreated the userdata file");
+
+        final User reloaded = reloadFromDisk(user);
+        assertTrue(reloaded.getHomes().isEmpty(), "the home written after the reset came back from disk");
+        assertNull(reloaded.getNickname(), "the nickname of the reset user came back from disk");
+    }
+
+    @Test
+    public void aWriteQueuedBehindTheResetDoesNotBringTheFileBack() throws Exception {
+        final User user = newUser("resetQueuedWritePlayer");
+        user.setHome("home", new Location(world, 1, 2, 3));
+        user.cleanup();
+
+        final File file = userFile(user);
+        assertTrue(file.isFile(), "the userdata file was never written, so the reset below has nothing to remove");
+
+        final HeldFileMonitor held = holdTheFileMonitor(fileMonitorOf(user));
+        final CountDownLatch resetDone = new CountDownLatch(1);
+        final Thread reset = new Thread(() -> {
+            user.reset();
+            resetDone.countDown();
+        });
+        reset.setDaemon(true);
+        try {
+            user.setHome("queued", new Location(world, 7, 8, 9));
+            reset.start();
+            assertFalse(resetDone.await(1, TimeUnit.SECONDS),
+                    "the reset deleted the user's file while a write to it was still to come, so that write lands after the delete and puts the player's data back: the delete has to be taken under the monitor the writer holds");
+        } finally {
+            held.release();
+        }
+        reset.join(TimeUnit.SECONDS.toMillis(10));
+        assertTrue(resetDone.await(10, TimeUnit.SECONDS), "the reset never finished once the write it waits for was released");
+        EssenceConfiguration.flushPendingWrites();
+
+        assertFalse(file.isFile(), "the write that was queued behind the reset recreated the userdata file");
+        assertTrue(reloadFromDisk(user).getHomes().isEmpty(), "the queued home came back from disk after the reset");
+    }
+
+    /**
+     * Returns the monitor {@code ConfigurationSaveTask} holds while it writes this user's file, so a test can keep a
+     * write from landing while it drives the reset that races it.
+     *
+     * @param user the user whose file is under test
+     * @return the loader that writers and deletes of that file synchronize on
+     */
+    private static Object fileMonitorOf(final User user) throws ReflectiveOperationException {
+        final Field userConfig = UserData.class.getDeclaredField("config");
+        userConfig.setAccessible(true);
+        final Field loader = EssenceConfiguration.class.getDeclaredField("loader");
+        loader.setAccessible(true);
+        return loader.get(userConfig.get(user));
+    }
+
+    /**
+     * Holds a file's monitor on another thread, so a write that has already been taken off the queue cannot land
+     * while the test drives the reset.
+     *
+     * @param monitor the monitor {@code ConfigurationSaveTask} and {@link EssenceConfiguration#deleteFile()} take
+     * @return the holder, which must be released in a finally block
+     */
+    private static HeldFileMonitor holdTheFileMonitor(final Object monitor) throws InterruptedException {
+        final HeldFileMonitor held = new HeldFileMonitor(monitor);
+        final Thread thread = new Thread(held);
+        thread.setDaemon(true);
+        thread.start();
+        assertTrue(held.holding.await(10, TimeUnit.SECONDS),
+                "the file monitor was never taken, so a write to the file could land while this test drives the reset and the ordering under test cannot be set up");
+        return held;
+    }
+
+    /**
+     * Holds a file's monitor for as long as the test needs it, and gives up after ten seconds so a failing test cannot
+     * wedge the userdata writes of the classes that run after it.
+     */
+    private static final class HeldFileMonitor implements Runnable {
+        private final Object monitor;
+        private final CountDownLatch holding = new CountDownLatch(1);
+        private final CountDownLatch release = new CountDownLatch(1);
+
+        HeldFileMonitor(final Object monitor) {
+            this.monitor = monitor;
+        }
+
+        @Override
+        public void run() {
+            synchronized (this.monitor) {
+                this.holding.countDown();
+                try {
+                    this.release.await(10, TimeUnit.SECONDS);
+                } catch (final InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+
+        void release() {
+            this.release.countDown();
+        }
     }
 }
