@@ -43,7 +43,7 @@ public class Commandmute extends EssenceCommand {
             if (!sender.isAuthorized("essence.mute.offline")) {
                 throw new TranslatableException("muteExemptOffline");
             }
-        } else if (!isUnmute && false && user.isAuthorized("essence.mute.exempt")) {
+        } else if (!isUnmute && user.isAuthorized("essence.mute.exempt")) {
             throw new TranslatableException("muteExempt");
         }
 
