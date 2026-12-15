@@ -17,6 +17,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +28,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -586,12 +588,24 @@ public class StorageTest {
      *
      * @return the holder, which must be released in a finally block
      */
-    private static HeldWriteQueue holdTheWriteQueue() throws InterruptedException {
+    private static HeldWriteQueue holdTheWriteQueue() throws ReflectiveOperationException, InterruptedException {
         final HeldWriteQueue held = new HeldWriteQueue();
-        EssenceConfiguration.getExecutor().submit(held);
+        writeQueue().submit(held);
         assertTrue(held.started.await(10, TimeUnit.SECONDS),
                 "the write queue never started the task that holds it, so the ordering under test cannot be set up");
         return held;
+    }
+
+    /**
+     * Returns the queue every scheduled configuration write runs on. {@code EssenceConfiguration#getExecutor()} is
+     * package-private to {@code dev.essence.core.config}, which this class is not.
+     *
+     * @return the queue {@code EssenceConfiguration#save()} hands its writes to
+     */
+    private static ExecutorService writeQueue() throws ReflectiveOperationException {
+        final Method getExecutor = EssenceConfiguration.class.getDeclaredMethod("getExecutor");
+        getExecutor.setAccessible(true);
+        return (ExecutorService) getExecutor.invoke(null);
     }
 
     /**
