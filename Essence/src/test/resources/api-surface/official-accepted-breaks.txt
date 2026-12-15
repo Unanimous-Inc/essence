@@ -9,13 +9,9 @@
 # printed in every test run until the member is restored or the pin is re-recorded from a release that
 # carries the change. PublicApiSurfaceTest fails on a stale entry.
 #
-# Only members the manifest actually pins belong here. Kits#removeKit is the same shape of break and is
-# recorded in incidental-accepted-breaks.txt instead, because Kits is a watch-list utility rather than a
-# declared interface.
+# Only members the manifest actually pins belong here; Kits#removeKit is the same shape of break and
+# would go in incidental-accepted-breaks.txt instead, because Kits is a watch-list utility.
 #
-# IJails#removeJail returned void in 1.0.4 and threw when no jail of that name existed; #115 returns
-# whether it removed anything. Java has no way to keep both descriptors on one method, so every plugin
-# compiled against 1.0.4 that calls it gets NoSuchMethodError on its first call, not a compile error.
-# Recorded, and reported, because reverting it undoes the caller the fix was written for; restoring
-# binary compatibility is the maintainer's call.
-dev.essence.core.api.IJails#removeJail|1.0.4 returned void and threw when the jail did not exist; #115 returns boolean. Binary break for any plugin that calls it, in a declared interface, so the release notes must name it
+# Empty on purpose. The two entries this file carried — IJails#removeJail and, earlier, Kits#removeKit —
+# were repaired rather than tolerated: both are back at their 1.0.4 signatures and the boolean each one
+# grew lives on removeJailIfPresent/removeKitIfPresent instead.

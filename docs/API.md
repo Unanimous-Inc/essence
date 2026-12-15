@@ -273,6 +273,11 @@ public final class JailExample {
         return essence.getJails().getCount();
     }
 
+    /** @return false when no jail of that name exists */
+    public boolean removeJail(final IEssence essence, final String jailName) throws Exception {
+        return ((Jails) essence.getJails()).removeJailIfPresent(jailName);
+    }
+
     /** @return a future that completes false when the player could not be moved to the jail */
     public CompletableFuture<Boolean> jail(final IEssence essence, final Player player,
                                            final String jailName) throws Exception {
@@ -488,6 +493,16 @@ The cover is not exhaustive, and it is not meant to be: a method on a class nobo
 part of any contract. What it does cover is every member a plugin can name, plus the shape of the
 types it receives.
 
+**`dev.essence.api` is not the binary surface.** A public method on a store or service class is part of
+it whether or not it lives in an API package, and a change to its return type, its parameter list or
+its exception clause is a break even when every call site in this repository still compiles. That is
+the failure mode the pin exists for: `Kits#removeKit` and `IJails#removeJail` both changed `void` to
+`boolean` in 1.0.5, both compiled everywhere, and both would have thrown `NoSuchMethodError` in some
+plugin's console. The declared-API manifest covers the packages named API; the watch list covers the
+utilities a plugin reaches by casting what a getter returned; between them the members a plugin can
+reach by name are covered. A new public method on a class a plugin can obtain belongs on the watch
+list, so add it with `recordIncidentalApiSurface`.
+
 If a change trips the declared-API test, the fix is to restore the member — as a deprecated delegate
 to whatever replaced it — and to document the migration. Removing a published member is a maintainer
 decision, not a side effect of a refactor. Re-record only when a release deliberately moves the
@@ -525,17 +540,27 @@ guess.
 | `IItemDb#getLegacyId(Material)` | nothing — numeric item IDs were removed from the game; use a `Material` name |
 | `dev.essence.legacy.api.NoLoanPermittedException` | `dev.essence.core.api.NoLoanPermittedException`, which extends it |
 | `MailService#sendLegacyMail` | `sendMail(IUser, MailSender, String)` |
+| `IJails#removeJail(String)` | `Jails#removeJailIfPresent(String)`, which reports whether the jail existed |
+| `Kits#removeKit(String)` | `Kits#removeKitIfPresent(String)`, which reports whether the kit existed |
 
-## Known deviations
+## The two remove methods
 
-Two published signatures changed shape in 1.0.5, both from `void` to `boolean` so the caller learns
-whether anything was removed. Java cannot keep both descriptors on one method, so a plugin compiled
-against 1.0.4 and calling either one gets `NoSuchMethodError` at runtime, not a compile error. Both
-are recorded with their reasoning rather than reverted, because the return value is what the fix was
-for and restoring binary compatibility is the maintainer's call. If you call either, recompile against
-the version you ship against.
+1.0.5 changed `Kits#removeKit` and `IJails#removeJail` to return whether anything was removed, which is
+a binary break: Java cannot keep both descriptors on one method, so a plugin compiled against 1.0.4
+gets `NoSuchMethodError` at the first call rather than a compile error. Both are back at their 1.0.4
+signatures, and the boolean lives on a second method:
 
-| Member | Was | Is | Recorded in |
-| --- | --- | --- | --- |
-| `dev.essence.core.api.IJails#removeJail(String)` | `void`, threw when no such jail | `boolean` | `official-accepted-breaks.txt` |
-| `dev.essence.core.Kits#removeKit(String)` | `void` | `boolean` | `incidental-accepted-breaks.txt` |
+| Method | Signature | Use it when |
+| --- | --- | --- |
+| `IJails#removeJail(String)` | `void`, `@Deprecated` | you have a 1.0.4 plugin and want it to keep running |
+| `Jails#removeJailIfPresent(String)` | `boolean` | you need to know whether that jail existed |
+| `Kits#removeKit(String)` | `void`, `@Deprecated` | the same, for kits |
+| `Kits#removeKitIfPresent(String)` | `boolean` | you need to know whether that kit existed |
+
+`IJails` gained no members: a new abstract method on an interface a plugin implements is an
+`AbstractMethodError` for every implementation written before it, which is the same break in a
+different disguise. Both `*IfPresent` methods are on the concrete classes, next to `Jails#sendToJail`.
+
+`false` from either one means exactly that nothing of that name existed. A kit or jail that does exist
+but cannot be taken out of its config throws, so a caller reading only the boolean is never told "not
+found" about something that is still there.

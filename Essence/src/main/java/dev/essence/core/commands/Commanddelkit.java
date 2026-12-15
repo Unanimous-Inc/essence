@@ -28,7 +28,7 @@ public class Commanddelkit extends EssenceCommand {
                 kit.checkPerms(ess.getUser(sender.getPlayer()));
             }
 
-            if (!ess.getKits().removeKit(kitName)) {
+            if (!ess.getKits().removeKitIfPresent(kitName)) {
                 throw new TranslatableException("kitNotFound");
             }
             sender.sendTl("deleteKit", kitName);

@@ -1,6 +1,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
+import dev.essence.core.Jails;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
@@ -19,7 +20,7 @@ public class Commanddeljail extends EssenceCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        if (!ess.getJails().removeJail(args[0])) {
+        if (!((Jails) ess.getJails()).removeJailIfPresent(args[0])) {
             throw new TranslatableException("jailNotExist");
         }
 

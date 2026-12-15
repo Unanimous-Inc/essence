@@ -124,13 +124,36 @@ public class Kits implements IConf {
     }
 
     /**
+     * Removes a kit, ignoring a name that matches none.
+     *
+     * <p>This is the 1.0.5 signature. {@link #removeKitIfPresent(String)} is the same removal and says
+     * whether there was anything to remove; this one exists because a plugin compiled against 1.0.4 calls
+     * {@code removeKit(String)V}, and changing a return type does not break that call at compile time —
+     * it breaks it at the first invocation, with {@code NoSuchMethodError}.</p>
+     *
+     * @param name the kit to remove
+     * @deprecated use {@link #removeKitIfPresent(String)}, which reports whether anything was removed
+     */
+    @Deprecated
+    public void removeKit(final String name) {
+        removeKitIfPresent(name);
+    }
+
+    /**
      * Removes a kit from whichever config declares it, and returns whether anything was removed.
      *
      * <p>The configured key is matched case-insensitively: a hand-edited {@code kits.yml} may spell the kit
      * {@code Starter:}, and the config path walk is case-sensitive, so removing a lowercased path would resolve
      * to a virtual node, remove nothing and let the save write the kit back.</p>
+     *
+     * <p>{@code false} means exactly one thing: no kit of that name exists. A kit that does exist but
+     * cannot be taken out of the config throws instead, so a caller that only looks at the boolean is
+     * never told "not found" about a kit that is still there.</p>
+     *
+     * @param name the kit to remove
+     * @return true if a kit was removed, false if no kit of that name existed
      */
-    public boolean removeKit(final String name) {
+    public boolean removeKitIfPresent(final String name) {
         if (name == null) {
             return false;
         }
@@ -144,19 +167,20 @@ public class Kits implements IConf {
         }
 
         final EssenceConfiguration config = kitToConfigMap.get(kitName);
-        if (config == null || !removeConfiguredKit(config, kitName)) {
+        if (config == null) {
             return false;
         }
 
+        removeConfiguredKit(config, kitName);
         config.blockingSave();
         parseKits();
         return true;
     }
 
-    private static boolean removeConfiguredKit(final EssenceConfiguration config, final String kitName) {
+    private static void removeConfiguredKit(final EssenceConfiguration config, final String kitName) {
         final CommentedConfigurationNode kits = config.getSection("kits");
         if (kits == null) {
-            return false;
+            throw new IllegalStateException("cannot remove kit " + kitName + ": the config has no kits section");
         }
 
         Object configuredKey = null;
@@ -167,15 +191,14 @@ public class Kits implements IConf {
             }
         }
         if (configuredKey == null) {
-            return false;
+            throw new IllegalStateException("cannot remove kit " + kitName + ": it is loaded but not in the config");
         }
 
         try {
             kits.node(configuredKey).set(null);
-            return true;
         } catch (final SerializationException ex) {
             Essence.getWrappedLogger().log(Level.SEVERE, ex.getMessage(), ex);
-            return false;
+            throw new IllegalStateException("cannot remove kit " + kitName + " from the config", ex);
         }
     }
 
