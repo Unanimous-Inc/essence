@@ -77,18 +77,25 @@ public final class UpdateChecker {
             final CompletableFuture<RemoteVersion> future = new CompletableFuture<>();
             pendingDevFuture = future;
             ess.runTaskAsynchronously(() -> {
+                RemoteVersion result = new RemoteVersion(BranchStatus.ERROR);
                 try {
-                    future.complete(cachedDev = fetchDistance(BRANCH, getVersionIdentifier()));
+                    result = fetchDistance(BRANCH, getVersionIdentifier());
+                    cachedDev = result;
                 } catch (RuntimeException e) {
                     // An empty or non-object 200 body makes the JSON accessors inside fetchDistance
                     // throw, and the release path below answers that with an ERROR status. Complete the
                     // future the same way: getVersionMessages joins it, so leaving it open would block
                     // every later /essence version and every joining player with essence.updatecheck.
                     e.printStackTrace();
-                    future.complete(new RemoteVersion(BranchStatus.ERROR));
                 } finally {
+                    // Clear the slot before completing, never after. A caller woken by the completion
+                    // re-enters fetchLatestDev and reads pendingDevFuture here; clearing afterwards left
+                    // a window where a failed fetch had completed but was still pending, so the next
+                    // call returned the dead future and never refetched. Writing the clear first lets
+                    // the future's happens-before edge publish it to the woken caller.
                     pendingDevFuture = null;
                     lastFetchTime = System.currentTimeMillis();
+                    future.complete(result);
                 }
             });
             return future;
