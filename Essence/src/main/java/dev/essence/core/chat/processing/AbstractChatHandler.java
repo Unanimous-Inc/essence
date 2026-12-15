@@ -185,7 +185,7 @@ public abstract class AbstractChatHandler {
                     abort = true;
                 } else {
                     final double delta = playerLoc.distanceSquared(loc);
-                    if (delta < radiusSquared) {
+                    if (delta > radiusSquared) {
                         abort = true;
                     }
                 }

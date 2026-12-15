@@ -192,6 +192,7 @@ public class EssencePlayerListener implements Listener {
     public void onPlayerChat(final AsyncPlayerChatEvent event) {
         final User user = ess.getUser(event.getPlayer());
         if (user.isMuted()) {
+            event.setCancelled(true);
             user.notifyMuted();
             ess.getLogger().info(ess.getAdventureFacet().miniToLegacy(tlLiteral("mutedUserSpeaks", user.getName(), event.getMessage())));
         }
