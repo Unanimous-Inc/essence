@@ -22,7 +22,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
-import org.bukkit.Material;
+import org.bukkit.GameMode;
 import org.bukkit.World;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
@@ -120,28 +120,46 @@ public class HomeCommandsTest {
         }
     }
 
+    /**
+     * A creative player with flight. {@code LocationUtil} fills {@code HOLLOW_MATERIALS} from
+     * {@code Material#isTransparent()} only when {@code Essence.TESTING} is false, and the plugin is loaded
+     * here with it set, so on this server every block reads as damaging and {@code /sethome} would refuse
+     * every destination with {@code unsafeTeleportDestination}. The creative-and-flying short circuit at
+     * the top of {@code LocationUtil#isBlockUnsafeForUser} is the supported way past that, and the safety
+     * of the destination is not what this class tests.
+     */
     private static PlayerMock newPlayer(final String name) {
         final PlayerMock player = server.addPlayer(name);
+        player.setGameMode(GameMode.CREATIVE);
+        player.setAllowFlight(true);
         ess.getUser(player);
         drainMessages(player);
         return player;
     }
 
-    /**
-     * A spot with a solid block under it. {@code teleport-safety} ships enabled, so /sethome refuses a
-     * location it reads as "above air" - which is what every untouched MockBukkit block is.
-     */
-    private static Location safeLocation() {
+    /** A spot in the one world, far enough from the previous spot that two homes never coincide. */
+    private static Location newSpot() {
         nextSpot += 4;
         final int x = nextSpot;
-        world.getBlockAt(x, 63, 4).setType(Material.STONE);
         return new Location(world, x + 0.5, 64.0, 4.5);
     }
 
-    /** Runs /sethome from a fresh safe spot, so each call both moves the player and stores a home. */
+    /** Runs /sethome from a fresh spot, so each call both moves the player and stores a home. */
     private static void sethome(final PlayerMock player, final String name) throws Exception {
-        player.teleport(safeLocation());
+        player.teleport(newSpot());
         sethomeCommand.run(server, ess.getUser(player), "sethome", new String[]{name});
+    }
+
+    /**
+     * Runs /home and swallows the {@code NoChargeException} the command always ends with: it is the
+     * signal the dispatcher reads as "no charge taken", and only surfaces when {@code run} is called directly.
+     */
+    private static void runHome(final User user, final String... args) throws Exception {
+        try {
+            homeCommand.run(server, user, "home", args);
+        } catch (final NoChargeException expected) {
+            // the command completed; the listing or teleport has already been sent
+        }
     }
 
     private static void delhome(final PlayerMock player, final String name) throws Exception {
@@ -311,9 +329,9 @@ public class HomeCommandsTest {
     public void deletingTheDefaultHomeLeavesTheRestAndHomeListsThem() throws Exception {
         final PlayerMock player = newPlayer("delDefault");
         final User user = ess.getUser(player);
-        user.setHome("home", safeLocation());
-        user.setHome("work", safeLocation());
-        user.setHome("farm", safeLocation());
+        user.setHome("home", newSpot());
+        user.setHome("work", newSpot());
+        user.setHome("farm", newSpot());
         drainMessages(player);
 
         delhome(player, "home");
@@ -324,7 +342,7 @@ public class HomeCommandsTest {
         assertEquals(2, user.getHomes().size(), "exactly the deleted home must be gone");
 
         drainMessages(player);
-        homeCommand.run(server, user, "home", new String[0]);
+        runHome(user);
 
         final String listing = awaitMessageContaining(player, "Homes");
         assertTrue(listing.contains("work"), "Commandhome lists what is left after the default home went: " + listing);
@@ -337,7 +355,7 @@ public class HomeCommandsTest {
     public void deletingAnUnknownHomeReportsItAndKeepsTheOthers() throws Exception {
         final PlayerMock player = newPlayer("delUnknown");
         final User user = ess.getUser(player);
-        user.setHome("cave", safeLocation());
+        user.setHome("cave", newSpot());
         drainMessages(player);
 
         delhome(player, "nowhere");
@@ -353,9 +371,9 @@ public class HomeCommandsTest {
     public void theWildcardDeletesEveryHome() throws Exception {
         final PlayerMock player = newPlayer("delAll");
         final User user = ess.getUser(player);
-        user.setHome("home", safeLocation());
-        user.setHome("work", safeLocation());
-        user.setHome("farm", safeLocation());
+        user.setHome("home", newSpot());
+        user.setHome("work", newSpot());
+        user.setHome("farm", newSpot());
         drainMessages(player);
 
         delhome(player, "*");
@@ -369,7 +387,7 @@ public class HomeCommandsTest {
     public void aHomeCanBeDeletedByItsIndex() throws Exception {
         final PlayerMock player = newPlayer("delIndex");
         final User user = ess.getUser(player);
-        user.setHome("cave", safeLocation());
+        user.setHome("cave", newSpot());
         drainMessages(player);
 
         delhome(player, "1");
@@ -383,7 +401,7 @@ public class HomeCommandsTest {
     public void delhomeLowercasesTheNameItLooksUp() throws Exception {
         final PlayerMock player = newPlayer("delCase");
         final User user = ess.getUser(player);
-        user.setHome("beta", safeLocation());
+        user.setHome("beta", newSpot());
         drainMessages(player);
 
         delhome(player, "BETA");
@@ -400,11 +418,11 @@ public class HomeCommandsTest {
     public void anUnknownHomeNameFallsBackToTheListing() throws Exception {
         final PlayerMock player = newPlayer("homeMissing");
         final User user = ess.getUser(player);
-        user.setHome("work", safeLocation());
-        user.setHome("farm", safeLocation());
+        user.setHome("work", newSpot());
+        user.setHome("farm", newSpot());
         drainMessages(player);
 
-        homeCommand.run(server, user, "home", new String[]{"nowhere"});
+        runHome(user, "nowhere");
 
         final String listing = awaitMessageContaining(player, "Homes");
         assertTrue(listing.contains("work") && listing.contains("farm"),
@@ -418,7 +436,7 @@ public class HomeCommandsTest {
         final User user = ess.getUser(player);
         final WorldMock doomed = server.addSimpleWorld("doomedWorld");
         user.setHome("gone", new Location(doomed, 4.5, 64.0, 4.5));
-        user.setHome("live", safeLocation());
+        user.setHome("live", newSpot());
 
         assertTrue(server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
         assertNull(user.getHome("gone"),
@@ -426,7 +444,7 @@ public class HomeCommandsTest {
                 + "neither is loaded; falling back to another world would make this home teleportable");
         drainMessages(player);
 
-        homeCommand.run(server, user, "home", new String[]{"gone"});
+        runHome(user, "gone");
 
         final String listing = awaitMessageContaining(player, "Homes");
         assertTrue(listing.contains("gone") && listing.contains("live"),
@@ -438,12 +456,12 @@ public class HomeCommandsTest {
     public void homesWithoutArgumentsListsEveryHome() throws Exception {
         final PlayerMock player = newPlayer("listPlayer");
         final User user = ess.getUser(player);
-        user.setHome("home", safeLocation());
-        user.setHome("work", safeLocation());
-        user.setHome("farm", safeLocation());
+        user.setHome("home", newSpot());
+        user.setHome("work", newSpot());
+        user.setHome("farm", newSpot());
         drainMessages(player);
 
-        homeCommand.run(server, user, "home", new String[0]);
+        runHome(user);
 
         final String listing = awaitMessageContaining(player, "Homes");
         for (final String name : new String[]{"home", "work", "farm"}) {
