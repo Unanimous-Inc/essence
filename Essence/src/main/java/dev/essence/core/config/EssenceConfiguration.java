@@ -74,6 +74,9 @@ public class EssenceConfiguration {
     private CommentedConfigurationNode configurationNode;
     private volatile File unparseableBackup;
     private Runnable saveHook;
+    /** Guarded by {@link #loader}: a write that already holds that monitor and one that has to wait for it disagree about
+     * whether this configuration's file still belongs to it. */
+    private boolean deleted;
 
     public EssenceConfiguration(final File configFile) {
         this(configFile, null);
@@ -492,25 +495,51 @@ public class EssenceConfiguration {
         }
     }
 
+    /**
+     * Deletes this configuration's file and closes the configuration, so a write that {@link #save()} already
+     * scheduled cannot put the file back after the delete. A closed configuration drops every later save, so the
+     * caller has to drop it from whatever keeps it.
+     *
+     * @return true when the file is gone afterwards, whether it was deleted now or had not been written yet
+     */
+    public boolean deleteFile() {
+        synchronized (this.loader) {
+            this.deleted = true;
+            final File file = this.configFile;
+            if (!file.exists() || file.delete()) {
+                return true;
+            }
+            // The file outlived the delete: keep the configuration open so the data it holds is not lost as well.
+            this.deleted = false;
+            return false;
+        }
+    }
+
     private void delaySave() {
-        if (saveHook != null) {
-            saveHook.run();
+        if (this.saveHook != null) {
+            this.saveHook.run();
         }
 
-        pendingWrites.incrementAndGet();
+        this.pendingWrites.incrementAndGet();
         try {
-            getExecutor().submit(new ConfigurationSaveTask(loader, () -> configurationNode.copy(), pendingWrites));
+            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> this.configurationNode.copy(), this::isWritable, this.pendingWrites));
         } catch (RejectedExecutionException rex) {
             try {
-                synchronized (loader) {
-                    loader.save(configurationNode.copy());
+                synchronized (this.loader) {
+                    if (this.isWritable()) {
+                        this.loader.save(this.configurationNode.copy());
+                    }
                 }
             } catch (ConfigurateException e) {
                 Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
             } finally {
-                pendingWrites.decrementAndGet();
+                this.pendingWrites.decrementAndGet();
             }
         }
+    }
+
+    private boolean isWritable() {
+        return !this.deleted;
     }
 
     public static void shutdownExecutor() {

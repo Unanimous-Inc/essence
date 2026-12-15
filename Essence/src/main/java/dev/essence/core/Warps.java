@@ -112,7 +112,7 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
         if (conf == null) {
             throw new TranslatableException("warpNotExist");
         }
-        if (!conf.getFile().delete()) {
+        if (!conf.deleteFile()) {
             throw new TranslatableException("warpDeleteError");
         }
         warpPoints.remove(new StringIgnoreCase(name));
