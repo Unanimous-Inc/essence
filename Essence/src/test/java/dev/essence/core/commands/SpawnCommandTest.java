@@ -251,19 +251,17 @@ public class SpawnCommandTest {
     }
 
     /**
-     * Empties the warp store between tests by deleting the warp files and reloading, rather than through
-     * {@code Warps#removeWarp}: the file for a warp set moments ago may still be queued for writing, and going
-     * through the store would make every test depend on that write having landed.
+     * Empties the warp store between tests through {@code Warps#removeWarp}, the path a delete takes in production: it
+     * cancels a write that a test scheduled moments ago and deletes the warp's file, so nothing is left queued to
+     * recreate that file after this and seed the next test with a warp it did not set.
      */
-    private void removeAllWarps() {
-        final File warpsFolder = new File(this.ess.getDataFolder(), "warps");
-        final File[] files = warpsFolder.listFiles();
-        if (files != null) {
-            for (final File file : files) {
-                file.delete();
-            }
+    private void removeAllWarps() throws Exception {
+        for (final String name : this.ess.getWarps().getList()) {
+            this.ess.getWarps().removeWarp(name);
         }
         this.ess.getWarps().reloadConfig();
+        assertEquals(Collections.emptyList(), this.ess.getWarps().getList(),
+                "the warp store still holds a warp after teardown, so the next test starts with a warp it did not set");
     }
 
     /**
