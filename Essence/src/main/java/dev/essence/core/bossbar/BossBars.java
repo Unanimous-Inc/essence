@@ -123,23 +123,29 @@ public final class BossBars implements dev.essence.core.IConf {
         }
     }
 
+    /**
+     * Removes a bar and returns whether anything was removed.
+     *
+     * <p>The configured key is matched case-insensitively: a hand-edited {@code bossbars.yml} may spell the bar
+     * {@code Welcome:}, and the config path walk is case-sensitive, so removing a lowercased path would resolve to a
+     * virtual node, remove nothing and let the save write the bar back.</p>
+     */
     public boolean remove(final String id) {
         if (id == null) {
             return false;
         }
         final String barKey = key(id);
-        final boolean removed;
         synchronized (bars) {
-            removed = bars.remove(barKey) != null;
-            if (removed) {
-                config.removeProperty("bars." + barKey);
-                config.blockingSave();
+            if (bars.get(barKey) == null || !ConfigurateUtil.removeChild(config.getSection("bars"), barKey)) {
+                return false;
             }
+            bars.remove(barKey);
+            config.blockingSave();
         }
-        if (removed && isSupported()) {
+        if (isSupported()) {
             BossBarBridge.hide(barKey);
         }
-        return removed;
+        return true;
     }
 
     public List<Bar> list() {

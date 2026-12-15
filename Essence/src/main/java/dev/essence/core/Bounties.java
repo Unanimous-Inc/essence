@@ -99,7 +99,11 @@ public final class Bounties implements dev.essence.core.IConf {
     /**
      * Removes the pool on a player and hands it to the caller.
      *
-     * @return the pool that was there, or null when the player had no bounty
+     * <p>The configured key is matched case-insensitively: a hand-edited {@code bounties.yml} may spell the player
+     * {@code Steve:}, and the config path walk is case-sensitive, so removing a lowercased path would resolve to a
+     * virtual node, remove nothing and let the save write the pool back — which a restart pays out again.</p>
+     *
+     * @return the pool that was there, or null when the player had no bounty or it could not be cleared
      */
     public BigDecimal claim(final String target) {
         if (target == null) {
@@ -107,11 +111,11 @@ public final class Bounties implements dev.essence.core.IConf {
         }
         final String key = target.toLowerCase(Locale.ENGLISH);
         synchronized (bounties) {
-            final Entry entry = bounties.remove(key);
-            if (entry == null) {
+            final Entry entry = bounties.get(key);
+            if (entry == null || !ConfigurateUtil.removeChild(config.getSection("bounties"), key)) {
                 return null;
             }
-            config.removeProperty("bounties." + key);
+            bounties.remove(key);
             config.blockingSave();
             return entry.getTotal();
         }
