@@ -78,7 +78,7 @@ public class BossBarsTest {
     }
 
     @Test
-    public void removingDeletesTheBarForGood() {
+    public void removingDeletesTheBarForGood() throws IOException {
         bars.set("welcome", "Hello", "", "purple", "solid");
 
         assertTrue(bars.remove("welcome"));
@@ -100,7 +100,7 @@ public class BossBarsTest {
      * sentence rather than report a bar gone.
      */
     @Test
-    public void removingAMixedCaseBarClearsTheConfiguredKey() throws IOException {
+    public void removingAMixedCaseBarClearsTheConfiguredKey() throws Exception {
         this.writeBarsYml("Welcome");
         bars.reloadConfig();
         assertNotNull(bars.get("welcome"),
