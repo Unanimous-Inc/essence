@@ -1,5 +1,8 @@
 plugins {
     id("essence.shadow-module")
+    // The API surface pin lives in testFixtures so the addon module can apply the same check to its own
+    // published types instead of keeping a second copy of the reflection code.
+    id("java-test-fixtures")
 }
 
 dependencies {
