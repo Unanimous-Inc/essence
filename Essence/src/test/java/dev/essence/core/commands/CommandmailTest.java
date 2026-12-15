@@ -373,10 +373,12 @@ public class CommandmailTest {
     public void clearingAnIndexPastTheEndKeepsEverything() {
         final User user = userWithMail("clearer3", mail(false, 0L, "only"));
 
-        final TranslatableException failure = assertThrows(TranslatableException.class, () -> runMail(user, "clear", "5"),
-                "an index above the inbox size reports mailClearIndex and stops before removing anything; clamping to "
-                        + "the last message turns this red");
-        assertEquals("mailClearIndex", failure.getTlKey(), "the refusal names the bounds, not a permission");
+        assertThrows(NoChargeException.class, () -> runMail(user, "clear", "5"),
+                "an index above the inbox size sends mailClearIndex and throws NoChargeException before removing "
+                        + "anything; clamping to the last message turns this red");
+        assertTrue(String.join("\n", messages((PlayerMock) user.getBase())).contains("between 1-"),
+                "the refusal names the bounds the player can pick from, so the message is mailClearIndex and not a "
+                        + "bare refusal");
         assertEquals(Arrays.asList("only"), bodies(user), "the inbox is untouched");
     }
 
