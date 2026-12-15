@@ -23,6 +23,7 @@ import dev.essence.core.EssencePlayerListener;
 import dev.essence.core.EssenceTimer;
 import dev.essence.core.I18n;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
@@ -712,6 +713,11 @@ public class ModerationCommandsTest {
                 () -> this.ess.getJails().getJail("spawn"));
         assertEquals("jailNotExist", thrown.getTlKey(),
                 "the deleted cell is still readable: /jail would keep sending players to a cell the admin believes they deleted");
+
+        EssenceConfiguration.flushPendingWrites();
+        this.ess.getJails().reloadConfig();
+        assertEquals(0, this.ess.getJails().getCount(),
+                "the deleted cell came back after the store was reloaded, which is what a restart does: the delete has to clear the configured key, not only the lowercased map entry; file was: " + this.readJailYml());
         final String written = this.readJailYml();
         assertFalse(written.contains("Spawn:"),
                 "/deljail reported success while jail.yml still declares the cell, so it returns on the next restart: the delete has to clear the key as it is spelled in the file; file was: " + written);
@@ -873,7 +879,13 @@ public class ModerationCommandsTest {
         Files.write(file.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Reads {@code jail.yml} back from disk once the store's queued writes have run, so the case sees the file a
+     * restart reads rather than one caught mid-write: {@code EssenceConfiguration#save} hands the write to a queue,
+     * and a read that races it can see a truncated file and pass for the wrong reason.
+     */
     private String readJailYml() throws IOException {
+        EssenceConfiguration.flushPendingWrites();
         final File file = new File(this.ess.getDataFolder(), "jail.yml");
         final StringBuilder builder = new StringBuilder();
         for (final String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
