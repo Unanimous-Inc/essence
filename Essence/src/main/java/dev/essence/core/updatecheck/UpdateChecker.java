@@ -108,44 +108,37 @@ public final class UpdateChecker {
             if (pendingReleaseFuture != null) {
                 return pendingReleaseFuture;
             }
-            final CompletableFuture<RemoteVersion> future = new CompletableFuture<>();
-            pendingReleaseFuture = future;
+            pendingReleaseFuture = new CompletableFuture<>();
             ess.runTaskAsynchronously(() -> {
-                RemoteVersion result = new RemoteVersion(BranchStatus.ERROR);
                 catchBlock:
                 try {
                     final HttpURLConnection connection = openConnection(LATEST_RELEASE_URL);
 
                     if (connection.getResponseCode() == HttpURLConnection.HTTP_NOT_FOUND) {
                         // Locally built?
-                        result = new RemoteVersion(BranchStatus.UNKNOWN);
-                        cachedRelease = result;
+                        pendingReleaseFuture.complete(cachedRelease = new RemoteVersion(BranchStatus.UNKNOWN));
                         break catchBlock;
                     } else if (connection.getResponseCode() == HttpURLConnection.HTTP_INTERNAL_ERROR || connection.getResponseCode() == HttpURLConnection.HTTP_FORBIDDEN) {
                         // GitHub is down or rate limit exceeded
+                        pendingReleaseFuture.complete(new RemoteVersion(BranchStatus.ERROR));
                         break catchBlock;
                     }
 
                     try (BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
                         latestRelease = new Gson().fromJson(reader, JsonObject.class).get("tag_name").getAsString();
-                        result = fetchDistance(latestRelease, releaseRef());
-                        cachedRelease = result;
+                        pendingReleaseFuture.complete(cachedRelease = fetchDistance(latestRelease, releaseRef()));
                     } catch (JsonSyntaxException | NumberFormatException e) {
                         e.printStackTrace();
+                        pendingReleaseFuture.complete(new RemoteVersion(BranchStatus.ERROR));
                     }
-                } catch (IOException | RuntimeException e) {
+                } catch (IOException e) {
                     e.printStackTrace();
-                } finally {
-                    // Clear the slot before completing, never after, as fetchLatestDev does. A caller
-                    // woken by the completion re-enters fetchLatestRelease and reads pendingReleaseFuture
-                    // here; clearing afterwards left a window where a failed fetch had completed but was
-                    // still pending, so the next call returned the dead future and never refetched.
-                    pendingReleaseFuture = null;
-                    lastFetchTime = System.currentTimeMillis();
-                    future.complete(result);
+                    pendingReleaseFuture.complete(new RemoteVersion(BranchStatus.ERROR));
                 }
+                pendingReleaseFuture = null;
+                lastFetchTime = System.currentTimeMillis();
             });
-            return future;
+            return pendingReleaseFuture;
         }
         return CompletableFuture.completedFuture(cachedRelease);
     }
@@ -166,8 +159,7 @@ public final class UpdateChecker {
         return latestRelease;
     }
 
-    // Package-private so a test can force the release fetch to fail without reaching GitHub.
-    HttpURLConnection openConnection(final String url) throws IOException {
+    private HttpURLConnection openConnection(final String url) throws IOException {
         final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.connect();
         return connection;
