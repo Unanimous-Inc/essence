@@ -74,8 +74,8 @@ public class WarpDeleteRaceTest {
                     "/delwarp reported warpDeleteError for a warp whose file is still queued for writing: Warps#removeWarp deletes the file on the calling thread while EssenceConfiguration#save writes it on a background queue, so a delete right after a set finds nothing to delete");
         } finally {
             queue.release();
+            EssenceConfiguration.flushPendingWrites();
         }
-        EssenceConfiguration.flushPendingWrites();
 
         assertFalse(this.warpFile(folder, "market").isFile(),
                 "the write that /setwarp scheduled before /delwarp recreated the warp file after the delete: the warp is gone from the store but comes back on the next reload");
@@ -100,8 +100,8 @@ public class WarpDeleteRaceTest {
                     "/delwarp left the warp file in place, so the delete did not happen at all and this test says nothing about the queued write");
         } finally {
             queue.release();
+            EssenceConfiguration.flushPendingWrites();
         }
-        EssenceConfiguration.flushPendingWrites();
 
         assertFalse(this.warpFile(folder, "market").isFile(),
                 "a write that /setwarp scheduled before /delwarp recreated the warp file after the delete, so the deleted warp comes back on the next reload");
