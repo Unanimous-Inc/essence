@@ -40,6 +40,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -52,6 +54,11 @@ import static dev.essence.core.I18n.tlLiteral;
 
 public class EssenceConfiguration {
     private static volatile ExecutorService EXECUTOR_SERVICE = Executors.newSingleThreadExecutor();
+    /** Writes queued on {@link #getExecutor()} for one file, keyed by canonical path. The counter and the monitor a
+     * write takes are per instance, but the file is not: a configuration built for a file another instance already
+     * owns cannot see its queued writes, which is how a user record rebuilt after a cache eviction parsed bytes the
+     * evicted instance was about to replace. */
+    private static final ConcurrentMap<String, FileWrites> FILE_WRITES = new ConcurrentHashMap<>();
     private static final ObjectMapper.Factory MAPPER_FACTORY = ObjectMapper.factoryBuilder()
             .addProcessor(DeleteOnEmpty.class, (data, value) -> new DeleteOnEmptyProcessor())
             .addProcessor(DeleteIfIncomplete.class, (data, value) -> new DeleteIfIncompleteProcessor())
@@ -70,6 +77,7 @@ public class EssenceConfiguration {
     private Class<?> resourceClass = EssenceConfiguration.class;
     protected final File configFile;
     private final YamlConfigurationLoader loader;
+    private final String fileKey;
     private final String templateName;
     private CommentedConfigurationNode configurationNode;
     private volatile File unparseableBackup;
@@ -103,6 +111,22 @@ public class EssenceConfiguration {
                 .file(configFile)
                 .build();
         this.templateName = templateName;
+        this.fileKey = canonicalPathOf(configFile);
+    }
+
+    /**
+     * Returns the path that identifies this configuration's file in {@link #FILE_WRITES}, so two instances built over
+     * one file share an entry whatever route the caller took to the file.
+     *
+     * @param file the file the configuration reads and writes
+     * @return the file's canonical path, or its absolute path when the canonical one cannot be resolved
+     */
+    private static String canonicalPathOf(final File file) {
+        try {
+            return file.getCanonicalPath();
+        } catch (IOException e) {
+            return file.getAbsolutePath();
+        }
     }
 
     public CommentedConfigurationNode getRootNode() {
@@ -380,9 +404,28 @@ public class EssenceConfiguration {
         // between a write's decrement and its write, parse the file the write is about to replace, and take the
         // deleted entry back out of it. A server reload right after a store delete restored the deleted entry that
         // way; the fixture in ModerationCommandsTest saw it as a jail cell surviving its own teardown.
-        synchronized (this.loader) {
-            this.loadUnderFileMonitor();
+        final FileWrites writes = this.writesFor();
+        synchronized (writes) {
+            // A write another instance queued for this file is not visible in this instance's counter, so without
+            // this wait the parse below reads the bytes that write is about to replace. Holding the file's entry
+            // across the parse also keeps a new write from starting under it. This instance's own writes are left to
+            // loadUnderFileMonitor, which aborts and keeps the node the write came from instead of waiting for it.
+            if (this.pendingWrites.get() == 0) {
+                writes.awaitSettled();
+            }
+            synchronized (this.loader) {
+                this.loadUnderFileMonitor();
+            }
         }
+    }
+
+    /**
+     * Returns this configuration's entry in {@link #FILE_WRITES}, creating it if this file has no write queued yet.
+     *
+     * @return the shared write record for this configuration's file
+     */
+    private FileWrites writesFor() {
+        return FILE_WRITES.computeIfAbsent(this.fileKey, key -> new FileWrites());
     }
 
     private void loadUnderFileMonitor() {
@@ -531,9 +574,11 @@ public class EssenceConfiguration {
             this.saveHook.run();
         }
 
+        final FileWrites writes = this.writesFor();
+        writes.begin();
         this.pendingWrites.incrementAndGet();
         try {
-            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> this.configurationNode.copy(), this::isWritable, this.pendingWrites));
+            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> this.configurationNode.copy(), this::isWritable, this.pendingWrites, writes::end));
         } catch (RejectedExecutionException rex) {
             try {
                 synchronized (this.loader) {
@@ -545,6 +590,7 @@ public class EssenceConfiguration {
                 Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
             } finally {
                 this.pendingWrites.decrementAndGet();
+                writes.end();
             }
         }
     }
@@ -562,6 +608,68 @@ public class EssenceConfiguration {
             }
         } catch (InterruptedException ignored) {
             exec.shutdownNow();
+        }
+        // Once the queue is gone a write still counted for a file can never land, so a load waiting for it would wait
+        // for ever. Releasing every entry is what keeps a reload on the shutdown path from hanging; the next save
+        // creates a fresh entry next to the fresh executor getExecutor() builds.
+        for (final FileWrites writes : FILE_WRITES.values()) {
+            writes.abandon();
+        }
+        FILE_WRITES.clear();
+    }
+
+    /**
+     * The writes queued for one file, by every {@link EssenceConfiguration} built over it. A load holds the entry
+     * across its parse, so an entry is also the file's monitor: no write can register while a load is reading, and no
+     * load can read while a counted write is still to run.
+     */
+    private static final class FileWrites {
+        /** How long one wait slice is, so a waiter rechecks the abandoned flag instead of sleeping through a release. */
+        private static final long WAIT_SLICE_MILLIS = 1000L;
+        private int queued;
+        private boolean abandoned;
+
+        /** Counts a write that is about to be submitted, so a load that starts now waits for it. */
+        synchronized void begin() {
+            if (!this.abandoned) {
+                this.queued++;
+            }
+        }
+
+        /** Counts a write that has run, or was dropped by the queue, so a waiting load may stop waiting. */
+        synchronized void end() {
+            if (this.abandoned || this.queued == 0) {
+                return;
+            }
+            this.queued--;
+            if (this.queued == 0) {
+                notifyAll();
+            }
+        }
+
+        /** Releases every waiter and stops counting, because the queue that would have run the writes is gone. */
+        synchronized void abandon() {
+            this.abandoned = true;
+            this.queued = 0;
+            notifyAll();
+        }
+
+        /**
+         * Waits until every write counted for this file has run. Waits in slices and keeps the interrupt for the caller
+         * rather than abandoning the parse with an interrupt flag it did not ask to see.
+         */
+        synchronized void awaitSettled() {
+            boolean interrupted = false;
+            while (this.queued > 0 && !this.abandoned) {
+                try {
+                    this.wait(WAIT_SLICE_MILLIS);
+                } catch (InterruptedException ex) {
+                    interrupted = true;
+                }
+            }
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 

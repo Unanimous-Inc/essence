@@ -15,16 +15,37 @@ public class ConfigurationSaveTask implements Runnable {
     private final Supplier<CommentedConfigurationNode> nodeSupplier;
     private final BooleanSupplier writeAllowed;
     private final AtomicInteger pendingWrites;
+    private final Runnable onDone;
 
+    /**
+     * Kept for callers built against the jar this class shipped with: a plugin that constructs this task keeps working,
+     * and it simply has no file record to release, which is what it had before the record existed.
+     */
     public ConfigurationSaveTask(final YamlConfigurationLoader loader, final Supplier<CommentedConfigurationNode> nodeSupplier, final BooleanSupplier writeAllowed, final AtomicInteger pendingWrites) {
+        this(loader, nodeSupplier, writeAllowed, pendingWrites, () -> {
+        });
+    }
+
+    public ConfigurationSaveTask(final YamlConfigurationLoader loader, final Supplier<CommentedConfigurationNode> nodeSupplier, final BooleanSupplier writeAllowed, final AtomicInteger pendingWrites, final Runnable onDone) {
         this.loader = loader;
         this.nodeSupplier = nodeSupplier;
         this.writeAllowed = writeAllowed;
         this.pendingWrites = pendingWrites;
+        this.onDone = onDone;
     }
 
     @Override
     public void run() {
+        try {
+            this.runUnderFileMonitor();
+        } finally {
+            // Runs whether the write happened, was coalesced into a later one, or was dropped by a closed configuration:
+            // the file's queued count has to reach zero for the loads waiting on it to parse.
+            this.onDone.run();
+        }
+    }
+
+    private void runUnderFileMonitor() {
         synchronized (this.loader) {
             // The counter is decremented under the file's own monitor, which a load also holds while it parses the
             // file: a load that sees no pending write can then rely on the file not being replaced under it. Counting
