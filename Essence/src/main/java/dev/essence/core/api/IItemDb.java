@@ -110,6 +110,10 @@ public interface IItemDb {
      *
      * @param id Legacy ID of material to find
      * @return Updated material
+     * @deprecated a bare numeric ID does not identify an item: the same number maps to different
+     *             materials across versions, and two items that shared an ID cannot be told apart. Use
+     *             {@link #getFromLegacy(int, byte)} when the data value is known, or
+     *             {@link #getFromLegacy(String)} for the {@code "id:data"} form.
      */
     @Deprecated
     default Material getFromLegacyId(final int id) {
