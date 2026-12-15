@@ -513,12 +513,12 @@ utilities a plugin reaches by casting what a getter returned; between them the m
 reach by name are covered. A new public method on a class a plugin can obtain belongs on the watch
 list, so add it with `recordIncidentalApiSurface`.
 
-The pin runs by itself. `./gradlew build` runs `:Essence:apiSurface` before the test suite, and Gradle
+The pin runs by itself. `./gradlew build` runs `:Essence:testApiSurface` before the test suite, and Gradle
 stops at the first failing task, so a removed or reshaped member ends a build in about a minute and
 names itself in the log instead of hiding under a red suite somebody else caused. To run it alone:
 
 ```sh
-./gradlew :Essence:apiSurface
+./gradlew :Essence:testApiSurface
 ```
 
 If a change trips the declared-API test, the fix is to restore the member — as a deprecated delegate

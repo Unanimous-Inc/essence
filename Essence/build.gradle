@@ -44,7 +44,7 @@ dependencies {
 test {
     testLogging.showStandardStreams = true
     // The API surface tests have their own task so that a break in the published API fails a build in
-    // seconds instead of after this suite. See the apiSurface task below.
+    // seconds instead of after this suite. See the testApiSurface task below.
     filter {
         excludeTestsMatching 'dev.essence.core.api.*'
     }
@@ -54,7 +54,11 @@ test {
 // an invocation at the first failing task, so a surface break ends the build in about a minute rather
 // than after the seven-minute suite — which is the difference between a gate that is read and one that
 // is buried in a red build somebody else caused.
-tasks.register('apiSurface', Test) {
+//
+// The name starts with "test" because both workflows publish `build/test-results/test*/TEST-*.xml` as
+// the JUnit report: a task called apiSurface writes build/test-results/apiSurface/, which that glob
+// does not match, and its eight results would silently vanish from the check-run summary.
+tasks.register('testApiSurface', Test) {
     group = 'verification'
     description = 'Fails when a published API member disappears or changes shape.'
     useJUnitPlatform()
@@ -66,11 +70,11 @@ tasks.register('apiSurface', Test) {
 }
 
 tasks.named('test') {
-    dependsOn 'apiSurface'
+    dependsOn 'testApiSurface'
 }
 
 tasks.named('check') {
-    dependsOn 'apiSurface'
+    dependsOn 'testApiSurface'
 }
 
 tasks.register('versionData', VersionDataTask) {
