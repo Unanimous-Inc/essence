@@ -81,8 +81,9 @@ public class WriteRegistryTest {
             EssenceConfiguration.flushPendingWrites();
         }
 
-        config.load();
-        assertTrue(config.hasProperty("jails.cell4"),
+        // Read the file itself rather than loading the configuration: a load drops an entry that counts nothing, so
+        // loading here would clean up the leak this test is looking for.
+        assertTrue(new String(Files.readAllBytes(this.fileIn(folder).toPath()), StandardCharsets.UTF_8).contains("cell4"),
                 "the last write of the burst never reached the file, so this test never saw a set of queued writes finish");
         assertFalse(registry().containsKey(key),
                 "the registry kept an entry for a file whose writes have all run: on a long-lived server the map then holds one entry per configuration file ever touched, which is every userdata file of every player that has ever been loaded, and nothing but shutdown ever takes them out");
@@ -147,7 +148,11 @@ public class WriteRegistryTest {
      * @return the canonical path of the file this test's configurations write
      */
     private String keyOf(final Path folder) throws Exception {
-        return new File(folder.toFile(), "jail.yml").getCanonicalPath();
+        return this.fileIn(folder).getCanonicalPath();
+    }
+
+    private File fileIn(final Path folder) {
+        return new File(folder.toFile(), "jail.yml");
     }
 
     /**
