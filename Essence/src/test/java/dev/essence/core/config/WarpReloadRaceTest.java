@@ -85,6 +85,10 @@ public class WarpReloadRaceTest {
                     "a reload read the warp file the queued /setwarp write had not replaced, so it serves the previous location until the next reload: Warps#reloadConfig parses the file through a configuration instance that cannot see the write still queued for it");
         } finally {
             queue.release();
+            // In the finally, not after the assertions: the released write has to land before JUnit deletes the temp
+            // directory, or it races the delete and fails the test with an IOException from the teardown rather than
+            // from anything this test pins. A failing assertion skips everything after the finally, so it has to be here.
+            EssenceConfiguration.flushPendingWrites();
         }
     }
 
@@ -104,8 +108,8 @@ public class WarpReloadRaceTest {
                     "a reload dropped a warp whose file was still queued for writing, so /warp fresh fails until the file appears and the server is reloaded again");
         } finally {
             queue.release();
+            EssenceConfiguration.flushPendingWrites();
         }
-        EssenceConfiguration.flushPendingWrites();
         assertTrue(this.warpFile(warpsFolder, "fresh").isFile(), "the queued write never reached the file");
     }
 

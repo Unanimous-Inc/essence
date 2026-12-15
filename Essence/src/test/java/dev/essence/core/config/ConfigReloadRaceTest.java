@@ -91,9 +91,9 @@ public class ConfigReloadRaceTest {
                     "a reload returned while a write to the same file was still in flight, so it parsed the file that write was going to replace and took the deleted cell back out of it: EssenceConfiguration#load has to settle the queued write, or wait for the one in flight, before it reads the file");
         } finally {
             held.release();
+            EssenceConfiguration.flushPendingWrites();
         }
         reload.join(TimeUnit.SECONDS.toMillis(10));
-        EssenceConfiguration.flushPendingWrites();
 
         config.load();
         assertFalse(config.hasProperty("jails.cell"),
@@ -111,9 +111,9 @@ public class ConfigReloadRaceTest {
             config.save();
         } finally {
             queue.release();
+            EssenceConfiguration.flushPendingWrites();
         }
 
-        EssenceConfiguration.flushPendingWrites();
         config.load();
         assertTrue(config.hasProperty("jails.first"),
                 "the cell written before the queued write was lost: of two queued writes only the last one writes the file, and the node it writes has to carry both");
