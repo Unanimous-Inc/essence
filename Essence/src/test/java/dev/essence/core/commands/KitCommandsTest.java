@@ -93,6 +93,10 @@ public class KitCommandsTest {
     @AfterAll
     public static void tearDown() {
         Essence.TESTING = true;
+        // Every claim writes a kit timestamp, and those saves run on the configuration write queue. Let any write
+        // this class scheduled finish before the server is unmocked, so the next class does not inherit a task that
+        // touches a map this class has already replaced.
+        EssenceConfiguration.flushPendingWrites();
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
