@@ -480,8 +480,9 @@ same promise:
 | File | What it is | Rule |
 | --- | --- | --- |
 | `Essence/src/test/resources/api-surface/official-api.txt` | Every public and protected member of the declared API, recorded from tag `v1.0.4` | **Nothing may be removed or changed.** Adding is fine, except a new abstract method on a type a plugin implements |
-| `Essence/src/test/resources/api-surface/incidental-api.txt` | The five public-in-practice utilities above | Changes are allowed, but must be declared with a reason in `incidental-accepted-breaks.txt` |
+| `Essence/src/test/resources/api-surface/official-accepted-breaks.txt` | A declared change to the declared API, one line per member with the reason the release notes must carry | Only a maintainer decision writes a line here, and the entry fails the build once it stops describing a difference |
 | `Essence/src/test/resources/api-surface/official-api-reachable-types.txt` | The types the declared API names in a signature | Must stay resolvable and public |
+| `Essence/src/test/resources/api-surface/incidental-api.txt` | The five public-in-practice utilities above | Changes are allowed, but must be declared with a reason in `incidental-accepted-breaks.txt` |
 
 The cover is not exhaustive, and it is not meant to be: a method on a class nobody can obtain is not
 part of any contract. What it does cover is every member a plugin can name, plus the shape of the
@@ -527,8 +528,14 @@ guess.
 
 ## Known deviations
 
-`Kits#removeKit(String)` returned `void` in 1.0.4 and returns `boolean` in 1.0.5. A plugin compiled
-against 1.0.4 and calling it gets `NoSuchMethodError` at runtime. It is recorded in
-`incidental-accepted-breaks.txt` rather than reverted, because the return value is what the fix that
-changed it was for; the decision to keep or restore the old signature is the maintainer's. If you
-call it, recompile against the version you ship against.
+Two published signatures changed shape in 1.0.5, both from `void` to `boolean` so the caller learns
+whether anything was removed. Java cannot keep both descriptors on one method, so a plugin compiled
+against 1.0.4 and calling either one gets `NoSuchMethodError` at runtime, not a compile error. Both
+are recorded with their reasoning rather than reverted, because the return value is what the fix was
+for and restoring binary compatibility is the maintainer's call. If you call either, recompile against
+the version you ship against.
+
+| Member | Was | Is | Recorded in |
+| --- | --- | --- | --- |
+| `dev.essence.core.api.IJails#removeJail(String)` | `void`, threw when no such jail | `boolean` | `official-accepted-breaks.txt` |
+| `dev.essence.core.Kits#removeKit(String)` | `void` | `boolean` | `incidental-accepted-breaks.txt` |
