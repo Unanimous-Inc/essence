@@ -60,15 +60,24 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
 
 - JUnit 5 + Mockito + MockBukkit (`mockbukkit-v1.21`), configured in
   `build-logic/src/main/kotlin/essence.base-conventions.gradle.kts`.
-- 33 test classes / 312 tests, all under `Essence/src/test/java/dev/essence/core/`
-  (with `bossbar/`, `commands/`, `gui/`, `metrics/`, `perm/`, `selectors/`,
-  `textreader/`, `trade/` and `utils/` subpackages). Add tests next to the existing
-  ones in that tree.
+- The suite lives in `Essence/src/test/java/dev/essence/core/`, in subpackages that
+  mirror the code they cover — `bossbar/`, `commands/`, `config/`, `gui/`, `metrics/`,
+  `perm/`, `selectors/`, `spawn/`, `textreader/`, `trade/`, `updatecheck/`, `utils/` —
+  plus the root package for economy, users, storage, worth, warnings, mail, paging and
+  reply routing. Add a test next to the code it covers in the same subpackage.
+- Record no tally in this file or any other document that outlives a merge: a test class
+  lands most days, so a literal number is wrong within hours. The JUnit report
+  `build-pr.yml` publishes is the authority for how many classes and methods ran at a
+  given head. A count in a PR body or a review comment is fine when it names the commit
+  and the command that produced it.
 - Tests run against paper-api `1.21.8-R0.1-SNAPSHOT` even though compilation targets
   `26.4.build.66-alpha`; the substitution is deliberate.
-- There are **no** tests for the 2 addon modules or the 5 provider modules, and all but
-  a handful of the 160 commands are untested. Legacy servers (1.8.8 / 1.12.2) are
-  untested — validate there by hand when touching providers or version gates.
+- Coverage is deep over core's pure logic and thin wherever a live server is needed.
+  There are **no** tests for the 2 addon modules (`EssenceDiscord`, `EssenceXMPP`) or the
+  5 `providers/` modules, and all but a handful of the ~160 commands in `plugin.yml` are
+  untested. Signs, items/crafting, placeholders, geoip lookups, teleport warmups and the
+  legacy API events are likewise uncovered. Legacy servers (1.8.8 / 1.12.2) are untested
+  — validate there by hand when touching providers or version gates.
 - `User.isAuthorized` returns false whenever `Essence.TESTING` is set, whatever
   attachments the mock player holds, so permission gates (`essence.trade.exempt`,
   `essence.bounty.exempt`, the command gate itself) cannot be exercised as permitted
