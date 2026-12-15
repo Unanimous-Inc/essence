@@ -85,6 +85,19 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
   and pass text when the number must read as typed.
 - An entity added while the server holds no world gets a null-world `Location`, so a
   command touching `user.getWorld()` needs `server.addSimpleWorld(...)` in `@BeforeAll`.
+- `PlayerKickEvent#getReason()` is not the text the command set. MockBukkit's
+  `PlayerMock#kickPlayer(String)` builds the event with its own `Plugin` component as the
+  reason and the text you passed as the leave message, so a test that asserts the reason
+  reads `Plugin` and fails. Assert `leaveMessage()`, or the reason only after checking
+  which of the two fields holds your text.
+- `broadcastTl(sender, permission, tlKey, ...)` reaches nobody in a test, not even a
+  player holding the node: that overload excludes every user for whom
+  `!isAuthorized(permission)` holds, and while `Essence.TESTING` is set `isAuthorized`
+  answers false for every node, so the notice the command really does send never arrives.
+  The ban commands build the same predicate by hand and behave the same way. Clear
+  `Essence.TESTING` around the case and restore it afterwards; unlike the permission trap
+  above, driving from the console does not help, because the gate that fails here belongs
+  to the recipients rather than the sender.
 - `StorageTest` asserts a real disk round-trip for homes and balance, but only for one
   user file; it is not proof that every userdata field persists.
 - A test that has never been seen to fail is a claim, not evidence: push the test alone,
