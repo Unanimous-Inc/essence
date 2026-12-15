@@ -32,7 +32,7 @@ public class Commandkitreset extends EssenceCommand {
             target = getPlayer(server, user, args, 1);
         }
 
-        // TEMP mutation
+        target.setKitTimestamp(kitName, 0);
         if (user.equals(target)) {
             user.sendTl("kitReset", kitName);
         } else {

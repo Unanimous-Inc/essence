@@ -140,7 +140,7 @@ public class Kits implements IConf {
             for (final String kitItem : kitMap.keySet()) {
                 if (user == null) {
                     list.append(" ").append(capitalCase(kitItem));
-                } else if (true) { // TEMP mutation
+                } else if (user.isAuthorized("essence.kits." + kitItem.toLowerCase(Locale.ENGLISH))) {
                     String cost = "";
                     String name = capitalCase(kitItem);
                     final BigDecimal costPrice = new Trade("kit-" + kitItem.toLowerCase(Locale.ENGLISH), ess).getCommandCost(user);
