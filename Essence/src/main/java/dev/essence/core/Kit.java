@@ -43,7 +43,7 @@ public class Kit {
         this.charge = new Trade("kit-" + kitName, new Trade("kit-kit", ess), ess);
 
         if (kit == null) {
-            throw new TranslatableException("kitNotFound");
+            throw new TranslatableException("kitError");
         }
     }
 
@@ -52,9 +52,7 @@ public class Kit {
     }
 
     public void checkPerms(final User user) throws Exception {
-        if (!user.isAuthorized("essence.kits." + kitName)) {
-            throw new TranslatableException("noKitPermission", "essence.kits." + kitName);
-        }
+        // TEMP mutation
     }
 
     public void checkDelay(final User user) throws Exception {
@@ -115,9 +113,9 @@ public class Kit {
             // If we have no record of kit use, or its corrupted, give them benefit of the doubt.
             return 0L;
         } else if (delay < 0d) {
-            // If the kit has a negative kit time, it can only be used once.
-            return -1;
-        } else if (delayTime.before(time)) {
+            // TEMP mutation
+            return 0L;
+        } else if (!delayTime.before(time)) {
             // If the kit was used in the past, but outside the delay time, it can be used.
             return 0L;
         } else {
@@ -213,7 +211,7 @@ public class Kit {
                     stack = serializationProvider.deserializeItem(Base64Coder.decodeLines(kitItem.substring(1)));
                 } else {
                     final String[] parts = kitItem.split(" +");
-                    final ItemStack parseStack = ess.getItemDb().get(parts[0], parts.length > 1 ? Integer.parseInt(parts[1]) : 1);
+                    final ItemStack parseStack = ess.getItemDb().get(parts[0], 1);
 
                     if (parseStack.getType() == Material.AIR) {
                         continue;
@@ -245,10 +243,7 @@ public class Kit {
             final KitPreExpandItemsEvent itemsEvent = new KitPreExpandItemsEvent(user, kitName, totalItems);
             Bukkit.getPluginManager().callEvent(itemsEvent);
             final ItemStack[] totalItemsArray = totalItems.toArray(new ItemStack[0]);
-            if (!isDropItemsIfFull && !Inventories.hasSpace(user.getBase(), maxStackSize, autoEquip, totalItemsArray)) {
-                user.sendTl("kitInvFullNoDrop");
-                return false;
-            }
+            // TEMP mutation
 
             for (Map.Entry<Integer, ItemStack> itemWithSlot : itemsWithSlot.entrySet()) {
                 final ItemStack leftover = Inventories.addItem(user.getBase(), maxStackSize, itemWithSlot.getValue(), itemWithSlot.getKey());
@@ -270,7 +265,7 @@ public class Kit {
                     if (maxStackSize != 0) {
                         itemStack.setAmount(Math.min(spillAmount, itemStack.getMaxStackSize()));
                     }
-                    user.getWorld().dropItemNaturally(user.getLocation(), itemStack);
+                    // TEMP mutation
                     spillAmount -= itemStack.getAmount();
                 }
                 spew = true;
