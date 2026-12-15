@@ -375,6 +375,17 @@ public class EssenceConfiguration {
     }
 
     public synchronized void load() {
+        // The queued-write counter and the file are read under the file's own monitor, which a queued write takes
+        // before it decrements that counter and rewrites the file: checking the counter outside it lets a load land
+        // between a write's decrement and its write, parse the file the write is about to replace, and take the
+        // deleted entry back out of it. A server reload right after a store delete restored the deleted entry that
+        // way; the fixture in ModerationCommandsTest saw it as a jail cell surviving its own teardown.
+        synchronized (this.loader) {
+            this.loadUnderFileMonitor();
+        }
+    }
+
+    private void loadUnderFileMonitor() {
         if (pendingWrites.get() != 0) {
             Essence.getWrappedLogger().log(Level.INFO, "Parsing config file {0} has been aborted due to {1} current pending write(s).", new Object[]{configFile, pendingWrites.get()});
             return;
