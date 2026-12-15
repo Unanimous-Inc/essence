@@ -63,6 +63,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>{@code CommandkitresetTest} already pins that {@code /kitreset} normalises the kit name and clears the
  * stored timestamp; this class only pins the end-to-end form of the same claim: a kit refused on cooldown is
  * claimable again after the reset.</p>
+ *
+ * <p>{@code /delkit} removes the key as it is spelled in {@code kits.yml}, not a lowercased path that resolves to
+ * a virtual node, so the starter kit is configured as {@code Starter:} and its removal is read back from the file
+ * as well as from memory.</p>
  */
 public class KitCommandsTest {
 
@@ -76,6 +80,7 @@ public class KitCommandsTest {
     private static Essence ess;
     private static Commandkit kit;
     private static Commandkitreset kitreset;
+    private static Commanddelkit delkit;
 
     @BeforeAll
     public static void setUp() {
@@ -88,6 +93,8 @@ public class KitCommandsTest {
         kit.setEssence(ess);
         kitreset = new Commandkitreset();
         kitreset.setEssence(ess);
+        delkit = new Commanddelkit();
+        delkit.setEssence(ess);
     }
 
     @AfterAll
@@ -113,18 +120,19 @@ public class KitCommandsTest {
         setDropItemsIfFull(false);
         clearDroppedItems();
         assertTrue(ess.getKits().getKitKeys().contains("starter"),
-                "kits.yml did not load a lowercased 'starter' key, so no case here is claiming the kit it names");
+                "kits.yml did not load its 'Starter' key as the 'starter' kit, so no case here is claiming the kit it names");
     }
 
     /**
-     * The shipped {@code kits.yml} spells its keys lowercase, and {@code Kits#removeKit} reaches the config node
-     * by the lowercased name only, so the fixture does the same. `/kit` and `/kitreset` accept any casing on the
-     * command line regardless; that spelling is pinned in {@link CommandkitresetTest}.
+     * The starter kit is deliberately spelled {@code Starter:}, the casing an admin who edits {@code kits.yml} by
+     * hand writes, because {@code Kits#removeKit} has to reach the configured key rather than a lowercased path.
+     * The other two keys stay lowercase so the ordinary spellings are covered too. `/kit` and `/kitreset` accept
+     * any casing on the command line regardless; that spelling is pinned in {@link CommandkitresetTest}.
      */
     private static void writeKitsYml() throws IOException {
         final File file = new File(ess.getDataFolder(), "kits.yml");
         final String yaml = "kits:\n"
-            + "  starter:\n"
+            + "  Starter:\n"
             + "    delay: 3600\n"
             + "    items:\n"
             + "    - stonesword 1\n"
@@ -226,6 +234,15 @@ public class KitCommandsTest {
         for (final Item item : droppedItems()) {
             item.remove();
         }
+    }
+
+    private static String readKitsYml() throws IOException {
+        final File file = new File(ess.getDataFolder(), "kits.yml");
+        final StringBuilder builder = new StringBuilder();
+        for (final String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+            builder.append(line).append('\n');
+        }
+        return builder.toString();
     }
 
     private static String collectMessages(final PlayerMock player) {
@@ -350,6 +367,60 @@ public class KitCommandsTest {
                 "the removed kit is refused with the wrong message: if Commandkit#giveKits stopped constructing Kit (which owns the kitNotFound refusal) and read Kits#getKit directly, the sender gets no usable error");
         assertEquals(0, count(player, Material.STONE_SWORD),
                 "the removed kit still handed out items: if Kit#expandItems read the kit map instead of throwing when the kit is gone, a deleted kit is still claimable");
+    }
+
+    @Test
+    public void aMixedCaseKitKeyIsRemovedFromMemoryAndFromDisk() throws Exception {
+        final PlayerMock player = newPlayer("kitdeleter");
+
+        asPermitted(player, () -> delkit.run(server, ess.getUser(player), "delkit", new String[]{"starter"}),
+            "essence.kits.starter");
+
+        assertFalse(ess.getKits().getKitKeys().contains("starter"),
+            "the configured 'Starter' kit is still claimable after /delkit: if Kits#removeKit removes the lowercased path 'kits.starter', Configurate resolves a virtual node, removes nothing and the kit survives");
+        final String written = readKitsYml();
+        assertFalse(written.contains("Starter:"),
+            "/delkit reported success while kits.yml still declares the kit, so it returns on the next restart: the delete has to remove the key as it is spelled in the file; file was: " + written);
+        assertTrue(written.contains("vip:"),
+            "the delete removed a kit that was not named: only the matching key may go; file was: " + written);
+        assertTrue(collectMessages(player).contains("removed"),
+            "the sender was not told the kit was removed: if Commanddelkit stopped sending deleteKit on a successful removal, there is no way to tell success from a silent failure");
+    }
+
+    @Test
+    public void aKitNameThatIsNotConfiguredIsRefusedAndRemovesNothing() throws Exception {
+        final PlayerMock player = newPlayer("kitdeleterunknown");
+
+        final TranslatableException failure = assertThrows(TranslatableException.class,
+            () -> asPermitted(player, () -> delkit.run(server, ess.getUser(player), "delkit", new String[]{"nosuchkit"}),
+                "essence.kits.nosuchkit"),
+            "deleting a kit that is not configured did not fail: if Commanddelkit trusted matchKit and skipped the Kit construction that owns the kitNotFound refusal, a typo is reported as a successful delete");
+        assertEquals("kitNotFound", failure.getTlKey(),
+            "the unknown kit is refused with the wrong message: the sender has to learn that the name is not a kit");
+        assertFalse(collectMessages(player).contains("removed"),
+            "the sender was told a kit was removed when the name matched nothing: deleteKit must only follow an actual removal");
+        assertTrue(ess.getKits().getKitKeys().contains("starter"),
+            "the refused delete removed an unrelated kit from memory");
+        assertTrue(readKitsYml().contains("Starter:"),
+            "the refused delete rewrote kits.yml even though it removed nothing");
+    }
+
+    @Test
+    public void aLowercaseKitKeyIsStillRemovedFromMemoryAndFromDisk() throws Exception {
+        final PlayerMock player = newPlayer("kitdeleterlower");
+
+        asPermitted(player, () -> delkit.run(server, ess.getUser(player), "delkit", new String[]{"Vip"}),
+            "essence.kits.vip");
+
+        assertFalse(ess.getKits().getKitKeys().contains("vip"),
+            "a kit whose key is already lowercase survived /delkit: the case-insensitive lookup has to keep the ordinary spelling working");
+        final String written = readKitsYml();
+        assertFalse(written.contains("vip:"),
+            "a lowercase kit was removed from memory but not from kits.yml, so it returns on the next restart; file was: " + written);
+        assertTrue(written.contains("Starter:"),
+            "the delete removed a differently-cased kit alongside the named one; file was: " + written);
+        assertTrue(collectMessages(player).contains("removed"),
+            "the sender was not told the lowercase kit was removed");
     }
 
     @Test
