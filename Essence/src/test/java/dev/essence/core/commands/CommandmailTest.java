@@ -325,7 +325,7 @@ public class CommandmailTest {
     @Test
     public void readingAnInboxOfOnlyExpiredMailPrunesItAndSaysThereIsNoMail() throws Exception {
         final long now = System.currentTimeMillis();
-        User user = userWithMail("expired1",
+        final User user = userWithMail("expired1",
                 mail(false, now - HOUR, "dead-first"), mail(false, now - HOUR, "dead-second"));
         final PlayerMock player = (PlayerMock) user.getBase();
 
@@ -339,13 +339,13 @@ public class CommandmailTest {
                         + "list, so the two entries the iterator removed at :47 only leave this command's local copy; "
                         + "saving the pruned list before the noMail message turns this green");
 
-        user = reloadFromDisk(user);
-        assertEquals(0, user.getMailMessages().size(),
+        final User reloaded = reloadFromDisk(user);
+        assertEquals(0, reloaded.getMailMessages().size(),
                 "the prune has to reach the stored record: with nothing written back, the next login reloads both "
                         + "expired messages and filters them out again");
 
         drainMessages(player);
-        assertThrows(NoChargeException.class, () -> runMail(user, "read"),
+        assertThrows(NoChargeException.class, () -> runMail(reloaded, "read"),
                 "a second read still costs nothing, because the empty inbox is now caught at Commandmail:38-41");
         final List<String> secondRead = messages(player);
         assertTrue(String.join("\n", secondRead).contains("You do not have any mail."),
