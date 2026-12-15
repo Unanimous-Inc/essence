@@ -120,24 +120,45 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
 
     @Override
     public final void reloadConfig() {
+        // A warp file the map already holds a configuration for has to be reloaded through that instance: the counter
+        // of queued writes lives on the instance that scheduled the write, so a fresh instance cannot see a /setwarp
+        // write that has not replaced the file yet and parses the previous contents back.
+        final Map<String, EssenceConfiguration> liveConfigs = new HashMap<>();
+        for (final EssenceConfiguration conf : warpPoints.values()) {
+            liveConfigs.put(conf.getFile().getAbsolutePath(), conf);
+        }
         warpPoints.clear();
+
         final File[] listOfFiles = warpsFolder.listFiles();
         if (listOfFiles != null) {
             for (final File listOfFile : listOfFiles) {
                 final String filename = listOfFile.getName();
                 if (listOfFile.isFile() && filename.endsWith(".yml")) {
-                    try {
-                        final EssenceConfiguration conf = new EssenceConfiguration(listOfFile);
-                        conf.load();
-                        final String name = conf.getString("name", null);
-                        if (name != null && conf.hasProperty("world")) {
-                            warpPoints.put(new StringIgnoreCase(name), conf);
-                        }
-                    } catch (final Exception ex) {
-                        Essence.getWrappedLogger().log(Level.WARNING, AdventureUtil.getAdventureFacet().miniToLegacy(tlLiteral("loadWarpError", filename)), ex);
+                    EssenceConfiguration conf = liveConfigs.remove(listOfFile.getAbsolutePath());
+                    if (conf == null) {
+                        conf = new EssenceConfiguration(listOfFile);
                     }
+                    loadWarp(conf, filename);
                 }
             }
+        }
+
+        // A warp whose write is still queued has no file to list yet. Loading its live configuration keeps the node
+        // while that write is pending and drops it once the file is really gone, so a hand-deleted file still goes.
+        for (final EssenceConfiguration conf : liveConfigs.values()) {
+            loadWarp(conf, conf.getFile().getName());
+        }
+    }
+
+    private void loadWarp(final EssenceConfiguration conf, final String filename) {
+        try {
+            conf.load();
+            final String name = conf.getString("name", null);
+            if (name != null && conf.hasProperty("world")) {
+                warpPoints.put(new StringIgnoreCase(name), conf);
+            }
+        } catch (final Exception ex) {
+            Essence.getWrappedLogger().log(Level.WARNING, AdventureUtil.getAdventureFacet().miniToLegacy(tlLiteral("loadWarpError", filename)), ex);
         }
     }
 
