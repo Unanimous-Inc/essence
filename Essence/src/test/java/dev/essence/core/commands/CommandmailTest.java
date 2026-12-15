@@ -323,6 +323,81 @@ public class CommandmailTest {
     }
 
     @Test
+    public void readingAnInboxOfOnlyExpiredMailPrunesItAndSaysThereIsNoMail() throws Exception {
+        final long now = System.currentTimeMillis();
+        final User user = userWithMail("expired1",
+                mail(false, now - HOUR, "dead-first"), mail(false, now - HOUR, "dead-second"));
+        final PlayerMock player = (PlayerMock) user.getBase();
+
+        assertThrows(NoChargeException.class, () -> runMail(user, "read"),
+                "an inbox whose every entry isExpired leaves input.getLines() empty at Commandmail:56, so the read "
+                        + "branch answers noMail and throws NoChargeException; charging for it turns this red");
+        assertTrue(String.join("\n", messages(player)).contains("You do not have any mail."),
+                "the empty page is reported as no mail rather than paged as a page of nothing");
+        assertEquals(0, user.getMailMessages().size(),
+                "Commandmail:56-59 throws at :58, before the user.setMailList(mail) at :65 that would save the pruned "
+                        + "list, so the two entries the iterator removed at :47 only leave this command's local copy; "
+                        + "saving the pruned list before the noMail message turns this green");
+
+        final User reloaded = reloadFromDisk(user);
+        assertEquals(0, reloaded.getMailMessages().size(),
+                "the prune has to reach the stored record: with nothing written back, the next login reloads both "
+                        + "expired messages and filters them out again");
+
+        drainMessages(player);
+        assertThrows(NoChargeException.class, () -> runMail(reloaded, "read"),
+                "a second read still costs nothing, because the empty inbox is now caught at Commandmail:38-41");
+        final List<String> secondRead = messages(player);
+        assertTrue(String.join("\n", secondRead).contains("You do not have any mail."),
+                "the second read answers from the empty-inbox guard instead of re-filtering the same two entries");
+        assertEquals(0, countMentions(secondRead, "Sender"),
+                "the expired mail the first read drops at :47 is not shown a second time; a prune that never "
+                        + "reaches the store turns this red");
+    }
+
+    @Test
+    public void readingAMixedInboxKeepsTheLiveMessagesAndDropsTheExpiredOnes() throws Exception {
+        final long now = System.currentTimeMillis();
+        User user = userWithMail("expired2", mail(false, 0L, "live-first"),
+                mail(false, now - HOUR, "dead"), mail(false, now + HOUR, "live-second"));
+
+        runMail(user, "read");
+
+        assertEquals(Arrays.asList("live-first", "live-second"), bodies(user),
+                "Commandmail:47-49 removes only the entry isExpired reports on and leaves the rest in list order; "
+                        + "rebuilding the inbox from the pager's lines, or pruning a live message, turns this red");
+        assertEquals(0, user.getUnreadMailAmount(),
+                "the two survivors are replaced with read copies at :52-53 before the page renders, so neither is "
+                        + "left unread once the player has seen it");
+
+        user = reloadFromDisk(user);
+
+        assertEquals(Arrays.asList("live-first", "live-second"), bodies(user),
+                "a mixed read ends at :65 user.setMailList(mail), so the pruned and rewritten list is what the next "
+                        + "login sees; an expired entry coming back or a live one going missing turns this red");
+        assertEquals(2, user.getMailAmount(), "only the two live messages count as mail");
+    }
+
+    @Test
+    public void readingAFullyLiveInboxDropsNothing() throws Exception {
+        final long now = System.currentTimeMillis();
+        User user = userWithMail("live1", mail(false, 0L, "first-live"), mail(false, now + HOUR, "second-live"));
+
+        runMail(user, "read");
+
+        assertEquals(Arrays.asList("first-live", "second-live"), bodies(user),
+                "no entry isExpired, so the filter at Commandmail:47-49 removes nothing; a prune that fires on every "
+                        + "read turns this red");
+        assertEquals(2, user.getMailAmount(), "both messages still count as mail");
+
+        user = reloadFromDisk(user);
+
+        assertEquals(Arrays.asList("first-live", "second-live"), bodies(user),
+                "the save at :65 writes the same list it read, so a live inbox survives the reload intact");
+        assertEquals(2, user.getMailAmount(), "with nothing expired, nothing is pruned");
+    }
+
+    @Test
     public void theBareCommandIsAUsageErrorRatherThanTheInbox() {
         final User user = userWithMail("reader4", mail(false, 0L, "unread-mail"));
 

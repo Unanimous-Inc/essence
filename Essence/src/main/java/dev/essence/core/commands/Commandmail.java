@@ -54,6 +54,7 @@ public class Commandmail extends EssenceCommand {
             }
 
             if (input.getLines().isEmpty()) {
+                user.setMailList(mail);
                 user.sendTl("noMail");
                 throw new NoChargeException();
             }
