@@ -1,0 +1,455 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.commands;
+
+import dev.essence.core.CommandSource;
+import dev.essence.core.Essence;
+import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.permissions.PermissionAttachment;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
+
+import java.util.Collections;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+/**
+ * Pins the homes path: the per-permission home limit, {@code /sethome} refusing at the cap,
+ * {@code /delhome} deleting (or refusing to delete), and what {@code /home} answers for a missing
+ * name, a home in a removed world, and a player holding several homes.
+ *
+ * <p>{@link dev.essence.core.StorageTest} already proves that one home survives a write and a
+ * fresh read, so nothing here re-tests persistence.</p>
+ *
+ * <p>{@code /homes} is an alias of {@code /home} (see {@code plugin.yml}); there is no pager and no
+ * page argument, so the listing is a single message. {@code UserConfigHolder.homes()} is a
+ * {@code HashMap}, so the order names come back in is the map's, not insertion order: these tests
+ * assert which names the listing contains, never their sequence.</p>
+ *
+ * <p>{@code Essence.TESTING} makes every permission check answer false, so the cases that turn on a
+ * node are run with the flag cleared and exactly that node attached to the player. The plugin is
+ * loaded once for the class, as in {@code CommandmailTest}: a per-test MockBukkit load costs more
+ * memory than the CI worker has.</p>
+ */
+public class HomeCommandsTest {
+
+    private static ServerMock server;
+    private static Essence ess;
+    private static World world;
+    private static Commandhome homeCommand;
+    private static Commandsethome sethomeCommand;
+    private static Commanddelhome delhomeCommand;
+    private static int nextSpot;
+
+    @BeforeAll
+    public static void setUp() {
+        server = MockBukkit.mock();
+        // Homes carry a world, and /sethome reads the player's location, so a world has to exist.
+        world = server.addSimpleWorld("homesWorld");
+        Essence.TESTING = true;
+        ess = MockBukkit.load(Essence.class);
+        homeCommand = new Commandhome();
+        homeCommand.setEssence(ess);
+        sethomeCommand = new Commandsethome();
+        sethomeCommand.setEssence(ess);
+        delhomeCommand = new Commanddelhome();
+        delhomeCommand.setEssence(ess);
+    }
+
+    @AfterAll
+    public static void tearDown() {
+        Essence.TESTING = true;
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
+
+    /** A command body that is allowed to throw, so a permission-gated case can be driven from a lambda. */
+    private interface PermittedRun {
+        void run() throws Exception;
+    }
+
+    /**
+     * Runs the body with {@code Essence.TESTING} off and exactly these nodes granted to the player.
+     * TESTING denies every node whatever attachments the mock player holds, so the allowed path has
+     * to leave it off; the attachments are removed afterwards so no case inherits another's node.
+     */
+    private static void asPermitted(final PlayerMock player, final PermittedRun body, final String... nodes) throws Exception {
+        final PermissionAttachment[] attachments = new PermissionAttachment[nodes.length];
+        for (int i = 0; i < nodes.length; i++) {
+            attachments[i] = player.addAttachment(ess, nodes[i], true);
+        }
+        try {
+            Essence.TESTING = false;
+            body.run();
+        } finally {
+            Essence.TESTING = true;
+            for (final PermissionAttachment attachment : attachments) {
+                attachment.remove();
+            }
+        }
+    }
+
+    private static PlayerMock newPlayer(final String name) {
+        final PlayerMock player = server.addPlayer(name);
+        ess.getUser(player);
+        drainMessages(player);
+        return player;
+    }
+
+    /**
+     * A spot with a solid block under it. {@code teleport-safety} ships enabled, so /sethome refuses a
+     * location it reads as "above air" - which is what every untouched MockBukkit block is.
+     */
+    private static Location safeLocation() {
+        nextSpot += 4;
+        final int x = nextSpot;
+        world.getBlockAt(x, 63, 4).setType(Material.STONE);
+        return new Location(world, x + 0.5, 64.0, 4.5);
+    }
+
+    /** Runs /sethome from a fresh safe spot, so each call both moves the player and stores a home. */
+    private static void sethome(final PlayerMock player, final String name) throws Exception {
+        player.teleport(safeLocation());
+        sethomeCommand.run(server, ess.getUser(player), "sethome", new String[]{name});
+    }
+
+    private static void delhome(final PlayerMock player, final String name) throws Exception {
+        delhomeCommand.run(server, new CommandSource(ess, player), "delhome", new String[]{name});
+    }
+
+    private static void drainMessages(final PlayerMock player) {
+        while (player.nextMessage() != null) {
+            // discard whatever an earlier step queued
+        }
+    }
+
+    /** {@code /home} answers through a completed bed-spawn future, so the message may arrive after the call. */
+    private static String awaitMessageContaining(final PlayerMock player, final String needle) {
+        final long deadline = System.currentTimeMillis() + 5000L;
+        while (System.currentTimeMillis() < deadline) {
+            final String message = player.nextMessage();
+            if (message != null && message.contains(needle)) {
+                return message;
+            }
+            try {
+                Thread.sleep(20L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for a message containing '" + needle + "'");
+            }
+        }
+        return fail("no message containing '" + needle + "' arrived");
+    }
+
+    @Test
+    public void aPlayerWithoutTheMultipleNodeIsLimitedToOneHome() throws Exception {
+        final PlayerMock player = newPlayer("limitBase");
+
+        asPermitted(player, () -> assertEquals(1, ess.getSettings().getHomeLimit(ess.getUser(player)),
+            "Settings#getHomeLimit starts at 1 and raises it only for essence.sethome.multiple; reading "
+                + "sethome-multiple.default up front would hand every player three homes"));
+    }
+
+    @Test
+    public void theMultipleNodeGrantsTheDefaultSetLimit() throws Exception {
+        final PlayerMock player = newPlayer("limitDefault");
+        final int shipped = ess.getSettings().getHomeLimit("default");
+        assertTrue(shipped > 1, "config.yml ships sethome-multiple.default above 1, otherwise this case proves nothing");
+
+        asPermitted(player, () -> assertEquals(shipped, ess.getSettings().getHomeLimit(ess.getUser(player)),
+            "Settings#getHomeLimit checks essence.sethome.multiple for the sethome-multiple.default entry ("
+                + shipped + " in config.yml); checking any other node leaves that player on one home"),
+            "essence.sethome.multiple");
+    }
+
+    @Test
+    public void aSetNodeRaisesTheLimitToThatSetsValue() throws Exception {
+        final PlayerMock player = newPlayer("limitVip");
+        final int vip = ess.getSettings().getHomeLimit("vip");
+
+        asPermitted(player, () -> assertEquals(vip, ess.getSettings().getHomeLimit(ess.getUser(player)),
+            "Settings#getHomeLimit maps essence.sethome.multiple.vip to the sethome-multiple.vip entry ("
+                + vip + " in config.yml); looking up a different set name gives the wrong cap"),
+            "essence.sethome.multiple.vip");
+    }
+
+    @Test
+    public void theHighestAuthorisedSetWins() throws Exception {
+        final PlayerMock player = newPlayer("limitBoth");
+        final int staff = ess.getSettings().getHomeLimit("staff");
+        assertTrue(staff > ess.getSettings().getHomeLimit("vip"),
+            "config.yml ships sethome-multiple.staff above sethome-multiple.vip, otherwise the max is untested");
+
+        asPermitted(player, () -> assertEquals(staff, ess.getSettings().getHomeLimit(ess.getUser(player)),
+            "Settings#getHomeLimit keeps the largest authorised set via limit < getHomeLimit(set); flipping that "
+                + "comparison pins the player to the first smaller set instead of staff's " + staff),
+            "essence.sethome.multiple", "essence.sethome.multiple.vip", "essence.sethome.multiple.staff");
+    }
+
+    @Test
+    public void sethomeIsRefusedOneHomePastThePermissionLimit() throws Exception {
+        final PlayerMock player = newPlayer("capPlayer");
+        final User user = ess.getUser(player);
+        final int vip = ess.getSettings().getHomeLimit("vip");
+
+        asPermitted(player, () -> {
+            for (int i = 0; i < vip; i++) {
+                sethome(player, "home" + i);
+            }
+            assertEquals(vip, user.getHomes().size(),
+                "Commandsethome#checkHomeLimit must admit exactly " + vip + " homes for essence.sethome.multiple.vip; "
+                    + "a strict > comparison refuses the last one");
+
+            final TranslatableException refusal = assertThrows(TranslatableException.class,
+                () -> sethome(player, "overflow"));
+            assertEquals("maxHomes", refusal.getTlKey(),
+                "Commandsethome#checkHomeLimit throws maxHomes once getHomes().size() reaches the limit; "
+                    + "a > comparison instead of >= would have let this home through");
+            assertEquals(Integer.valueOf(vip), refusal.getArgs()[0],
+                "the maxHomes message carries ess.getSettings().getHomeLimit(user), so the player is told the "
+                    + "limit their permission actually grants");
+            assertEquals(vip, user.getHomes().size(), "a refused /sethome must not have stored anything");
+        }, "essence.sethome.multiple.vip");
+    }
+
+    @Test
+    public void sethomeOverwritesAnExistingHomeAtTheCap() throws Exception {
+        final PlayerMock player = newPlayer("capOverwrite");
+        final User user = ess.getUser(player);
+        final int vip = ess.getSettings().getHomeLimit("vip");
+
+        asPermitted(player, () -> {
+            for (int i = 0; i < vip; i++) {
+                sethome(player, "home" + i);
+            }
+            final Location before = user.getHome("home0");
+
+            sethome(player, "home0");
+
+            assertNotEquals(before, user.getHome("home0"),
+                "Commandsethome#checkHomeLimit returns early for a name the player already holds; removing that "
+                    + "branch refuses the overwrite at the cap and leaves the old location in place");
+        }, "essence.sethome.multiple.vip");
+    }
+
+    @Test
+    public void theUnlimitedNodeIgnoresTheCap() throws Exception {
+        final PlayerMock player = newPlayer("unlimitedPlayer");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            for (int i = 0; i < 6; i++) {
+                sethome(player, "home" + i);
+            }
+            assertEquals(6, user.getHomes().size(),
+                "Commandsethome#checkHomeLimit returns before the limit comparison when "
+                    + "essence.sethome.multiple.unlimited is held; dropping that guard leaves the base limit of 1 "
+                    + "to refuse the second home");
+        }, "essence.sethome.multiple.unlimited");
+    }
+
+    @Test
+    public void aPlayerAtTheBaseLimitOnlyEverGetsTheDefaultHomeName() throws Exception {
+        final PlayerMock player = newPlayer("baseName");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> sethome(player, "work"));
+
+        assertEquals(Collections.singletonList("home"), user.getHomes(),
+            "Commandsethome#checkHomeLimit answers limit == 1 so a named home collapses to 'home'; returning "
+                + "false there stores a lone home under the player's chosen name instead");
+    }
+
+    @Test
+    public void sethomeStoresTheNameLowercasedAndTheLookupIsCaseSensitive() throws Exception {
+        final PlayerMock player = newPlayer("caseSet");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> sethome(player, "Beta"), "essence.sethome.multiple");
+
+        assertEquals(Collections.singletonList("beta"), user.getHomes(),
+            "Commandsethome lowercases the name with Locale.ENGLISH before setHome; keeping the typed case stores "
+                + "'Beta' and makes /home beta miss");
+        assertNotNull(user.getHome("beta"), "the stored home must be reachable under its lowercased name");
+        assertNull(user.getHome("BETA"),
+            "UserData keys homes case-sensitively, which is why Commandsethome and Commanddelhome lowercase first; "
+                + "this assertion is what makes the lowercasing load-bearing rather than decorative");
+    }
+
+    @Test
+    public void deletingTheDefaultHomeLeavesTheRestAndHomeListsThem() throws Exception {
+        final PlayerMock player = newPlayer("delDefault");
+        final User user = ess.getUser(player);
+        user.setHome("home", safeLocation());
+        user.setHome("work", safeLocation());
+        user.setHome("farm", safeLocation());
+        drainMessages(player);
+
+        delhome(player, "home");
+
+        assertFalse(user.hasHome("home"),
+            "Commanddelhome#deleteHome calls UserData#delHome for the resolved name; the default home is not special");
+        assertTrue(user.hasHome("work") && user.hasHome("farm"), "deleting one home must leave the others");
+        assertEquals(2, user.getHomes().size(), "exactly the deleted home must be gone");
+
+        drainMessages(player);
+        homeCommand.run(server, user, "home", new String[0]);
+
+        final String listing = awaitMessageContaining(player, "Homes");
+        assertTrue(listing.contains("work"), "Commandhome lists what is left after the default home went: " + listing);
+        assertTrue(listing.contains("farm"), "Commandhome lists what is left after the default home went: " + listing);
+        assertFalse(listing.contains("home"),
+            "the deleted default home must not still be listed, which would mean /delhome never removed it: " + listing);
+    }
+
+    @Test
+    public void deletingAnUnknownHomeReportsItAndKeepsTheOthers() throws Exception {
+        final PlayerMock player = newPlayer("delUnknown");
+        final User user = ess.getUser(player);
+        user.setHome("cave", safeLocation());
+        drainMessages(player);
+
+        delhome(player, "nowhere");
+
+        final String message = awaitMessageContaining(player, "nowhere");
+        assertTrue(message.contains("exist"),
+            "Commanddelhome catches the TranslatableException from UserData#delHome and sends invalidHome; "
+                + "swallowing it deletes nothing and says nothing: " + message);
+        assertTrue(user.hasHome("cave"), "an unknown name must not take another home with it");
+    }
+
+    @Test
+    public void theWildcardDeletesEveryHome() throws Exception {
+        final PlayerMock player = newPlayer("delAll");
+        final User user = ess.getUser(player);
+        user.setHome("home", safeLocation());
+        user.setHome("work", safeLocation());
+        user.setHome("farm", safeLocation());
+        drainMessages(player);
+
+        delhome(player, "*");
+
+        assertTrue(user.getHomes().isEmpty(),
+            "Commanddelhome's '*' branch iterates getHomes() and deletes each entry; dropping the branch leaves "
+                + "the homes in place");
+    }
+
+    @Test
+    public void aHomeCanBeDeletedByItsIndex() throws Exception {
+        final PlayerMock player = newPlayer("delIndex");
+        final User user = ess.getUser(player);
+        user.setHome("cave", safeLocation());
+        drainMessages(player);
+
+        delhome(player, "1");
+
+        assertFalse(user.hasHome("cave"),
+            "UserData#getHomeName resolves a numeric argument through getHomes(), so /delhome 1 deletes the only "
+                + "home; without that resolution the command looks for a home literally named '1'");
+    }
+
+    @Test
+    public void delhomeLowercasesTheNameItLooksUp() throws Exception {
+        final PlayerMock player = newPlayer("delCase");
+        final User user = ess.getUser(player);
+        user.setHome("beta", safeLocation());
+        drainMessages(player);
+
+        delhome(player, "BETA");
+
+        assertFalse(user.hasHome("beta"),
+            "Commanddelhome lowercases the argument with Locale.ENGLISH before delHome; without that, UserData's "
+                + "case-sensitive lookup misses 'beta' and reports it as invalid");
+        final String message = awaitMessageContaining(player, "beta");
+        assertTrue(message.contains("removed"),
+            "/delhome reports the deletion by the name it actually removed: " + message);
+    }
+
+    @Test
+    public void anUnknownHomeNameFallsBackToTheListing() throws Exception {
+        final PlayerMock player = newPlayer("homeMissing");
+        final User user = ess.getUser(player);
+        user.setHome("work", safeLocation());
+        user.setHome("farm", safeLocation());
+        drainMessages(player);
+
+        homeCommand.run(server, user, "home", new String[]{"nowhere"});
+
+        final String listing = awaitMessageContaining(player, "Homes");
+        assertTrue(listing.contains("work") && listing.contains("farm"),
+            "Commandhome#goHome throws NotEnoughArgumentsException when the name resolves to nothing, and the "
+                + "catch answers with the homes the player does have rather than silence: " + listing);
+    }
+
+    @Test
+    public void aHomeInAVanishedWorldIsNotTeleportedTo() throws Exception {
+        final PlayerMock player = newPlayer("deadWorld");
+        final User user = ess.getUser(player);
+        final WorldMock doomed = server.addSimpleWorld("doomedWorld");
+        user.setHome("gone", new Location(doomed, 4.5, 64.0, 4.5));
+        user.setHome("live", safeLocation());
+
+        assertTrue(server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+        assertNull(user.getHome("gone"),
+            "LazyLocation#location resolves the stored world by uuid and then by name and answers null when "
+                + "neither is loaded; falling back to another world would make this home teleportable");
+        drainMessages(player);
+
+        homeCommand.run(server, user, "home", new String[]{"gone"});
+
+        final String listing = awaitMessageContaining(player, "Homes");
+        assertTrue(listing.contains("gone") && listing.contains("live"),
+            "a home in a removed world makes Commandhome#goHome throw, so /home answers with the home list - the "
+                + "stale home is still named, and no teleport happens: " + listing);
+    }
+
+    @Test
+    public void homesWithoutArgumentsListsEveryHome() throws Exception {
+        final PlayerMock player = newPlayer("listPlayer");
+        final User user = ess.getUser(player);
+        user.setHome("home", safeLocation());
+        user.setHome("work", safeLocation());
+        user.setHome("farm", safeLocation());
+        drainMessages(player);
+
+        homeCommand.run(server, user, "home", new String[0]);
+
+        final String listing = awaitMessageContaining(player, "Homes");
+        for (final String name : new String[]{"home", "work", "farm"}) {
+            assertTrue(listing.contains(name),
+                "Commandhome joins every name in getHomes() into the homes message; '" + name + "' is missing from: "
+                    + listing);
+        }
+    }
+}
