@@ -43,6 +43,34 @@ dependencies {
 
 test {
     testLogging.showStandardStreams = true
+    // The API surface tests have their own task so that a break in the published API fails a build in
+    // seconds instead of after this suite. See the apiSurface task below.
+    filter {
+        excludeTestsMatching 'dev.essence.core.api.*'
+    }
+}
+
+// Fails when a published API member is removed or changes shape. `test` depends on it, and Gradle stops
+// an invocation at the first failing task, so a surface break ends the build in about a minute rather
+// than after the seven-minute suite — which is the difference between a gate that is read and one that
+// is buried in a red build somebody else caused.
+tasks.register('apiSurface', Test) {
+    group = 'verification'
+    description = 'Fails when a published API member disappears or changes shape.'
+    useJUnitPlatform()
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    filter {
+        includeTestsMatching 'dev.essence.core.api.*'
+    }
+}
+
+tasks.named('test') {
+    dependsOn 'apiSurface'
+}
+
+tasks.named('check') {
+    dependsOn 'apiSurface'
 }
 
 tasks.register('versionData', VersionDataTask) {
@@ -92,6 +120,9 @@ tasks.register('recordIncidentalApiSurface', JavaExec) {
                 '--type', 'dev.essence.core.Jails',
                 '--type', 'dev.essence.core.Kits',
                 '--type', 'dev.essence.core.Warps',
+                '--type', 'dev.essence.core.User',
+                '--type', 'dev.essence.core.CommandSource',
+                '--type', 'dev.essence.core.I18n',
                 '--header', "Watch list: public utilities a plugin reaches by casting what a getter returned.",
                 '--header', 'Not a contract. A change here fails until it is declared in',
                 '--header', "incidental-accepted-breaks.txt. Pinned at the ${apiSurfaceBaseline.get()} shape.",
