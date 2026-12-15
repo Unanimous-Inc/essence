@@ -61,16 +61,23 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public final void reset() {
-        config.blockingSave();
-        if (!config.getFile().delete()) {
+        // Deleting through the configuration closes it under the monitor a queued write takes, so a write that was
+        // already scheduled cannot put the player's data back, and a save from an instance still in someone's hands
+        // is dropped instead of recreating the file.
+        if (!config.deleteFile()) {
             ess.getLogger().warning("Unable to delete data file for " + config.getFile().getName());
         }
         if (config.getUsername() != null) {
+            // The configuration behind this user is closed now, so no cache may hand the same instance out again:
+            // invalidate drops it from the user cache and removeCache from the online one.
             final ModernUserMap users = (ModernUserMap) ess.getUsers();
             users.invalidate(config.getUuid());
+            users.removeCache(config.getUuid());
             if (isNPC()) {
                 final String name = ess.getSettings().isSafeUsermap() ? StringUtil.safeString(config.getUsername()) : config.getUsername();
-                users.invalidate(UUID.nameUUIDFromBytes(("NPC:" + name).getBytes(Charsets.UTF_8)));
+                final UUID namedNpc = UUID.nameUUIDFromBytes(("NPC:" + name).getBytes(Charsets.UTF_8));
+                users.invalidate(namedNpc);
+                users.removeCache(namedNpc);
             }
         }
     }
