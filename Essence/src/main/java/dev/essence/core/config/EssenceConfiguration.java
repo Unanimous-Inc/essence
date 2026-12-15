@@ -57,7 +57,9 @@ public class EssenceConfiguration {
     /** Writes queued on {@link #getExecutor()} for one file, keyed by canonical path. The counter and the monitor a
      * write takes are per instance, but the file is not: a configuration built for a file another instance already
      * owns cannot see its queued writes, which is how a user record rebuilt after a cache eviction parsed bytes the
-     * evicted instance was about to replace. */
+     * evicted instance was about to replace. An entry lives only as long as it counts something, because a server
+     * touches a file for every player it has ever loaded and an entry that outlived its writes would be one per file
+     * for the life of the process. */
     private static final ConcurrentMap<String, FileWrites> FILE_WRITES = new ConcurrentHashMap<>();
     private static final ObjectMapper.Factory MAPPER_FACTORY = ObjectMapper.factoryBuilder()
             .addProcessor(DeleteOnEmpty.class, (data, value) -> new DeleteOnEmptyProcessor())
@@ -404,17 +406,40 @@ public class EssenceConfiguration {
         // between a write's decrement and its write, parse the file the write is about to replace, and take the
         // deleted entry back out of it. A server reload right after a store delete restored the deleted entry that
         // way; the fixture in ModerationCommandsTest saw it as a jail cell surviving its own teardown.
-        final FileWrites writes = this.writesFor();
-        synchronized (writes) {
-            // A write another instance queued for this file is not visible in this instance's counter, so without
-            // this wait the parse below reads the bytes that write is about to replace. Holding the file's entry
-            // across the parse also keeps a new write from starting under it. This instance's own writes are left to
-            // loadUnderFileMonitor, which aborts and keeps the node the write came from instead of waiting for it.
-            if (this.pendingWrites.get() == 0) {
-                writes.awaitSettled();
-            }
-            synchronized (this.loader) {
-                this.loadUnderFileMonitor();
+        while (true) {
+            final FileWrites writes = this.writesFor();
+            synchronized (writes) {
+                // An entry that counts nothing is dropped, so between writesFor() and this monitor the write this
+                // load would have waited for can have finished and taken the entry with it. The count on that entry
+                // then belongs to no write of this file, and waiting on it would let the load parse past a write that
+                // registered on the entry that replaced it.
+                if (FILE_WRITES.get(this.fileKey) != writes) {
+                    continue;
+                }
+                // A write another instance queued for this file is not visible in this instance's counter, so without
+                // this wait the parse below reads the bytes that write is about to replace. Holding the file's entry
+                // across the parse also keeps a new write from starting under it. This instance's own writes are left
+                // to loadUnderFileMonitor, which aborts and keeps the node the write came from instead of waiting for
+                // it.
+                if (this.pendingWrites.get() == 0) {
+                    writes.awaitSettled();
+                    // The write this load waited for may have been the last one counted, in which case it dropped the
+                    // entry on its way out and a later write has registered on its replacement, which this load has
+                    // never seen.
+                    if (FILE_WRITES.get(this.fileKey) != writes) {
+                        continue;
+                    }
+                }
+                synchronized (this.loader) {
+                    this.loadUnderFileMonitor();
+                }
+                // The parse is over and no write can register on this entry until the monitor is released, so an
+                // entry that still counts nothing is done with: a load for a file with no queued write creates one
+                // and nothing else would ever remove it.
+                if (writes.countsNothing()) {
+                    FILE_WRITES.remove(this.fileKey, writes);
+                }
+                return;
             }
         }
     }
@@ -425,7 +450,26 @@ public class EssenceConfiguration {
      * @return the shared write record for this configuration's file
      */
     private FileWrites writesFor() {
-        return FILE_WRITES.computeIfAbsent(this.fileKey, key -> new FileWrites());
+        return FILE_WRITES.computeIfAbsent(this.fileKey, FileWrites::new);
+    }
+
+    /**
+     * Counts a write about to be submitted against this file's entry, replacing an entry that was dropped between the
+     * lookup and the count so the load this write has to hold back is waiting on the entry the write registered on.
+     *
+     * @return the shared write record this write was counted on, to be ended when the write has run
+     */
+    private FileWrites registerWrite() {
+        while (true) {
+            final FileWrites writes = this.writesFor();
+            synchronized (writes) {
+                if (FILE_WRITES.get(this.fileKey) != writes) {
+                    continue;
+                }
+                writes.begin();
+                return writes;
+            }
+        }
     }
 
     private void loadUnderFileMonitor() {
@@ -574,8 +618,7 @@ public class EssenceConfiguration {
             this.saveHook.run();
         }
 
-        final FileWrites writes = this.writesFor();
-        writes.begin();
+        final FileWrites writes = this.registerWrite();
         this.pendingWrites.incrementAndGet();
         try {
             getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> this.configurationNode.copy(), this::isWritable, this.pendingWrites, writes::end));
@@ -621,13 +664,19 @@ public class EssenceConfiguration {
     /**
      * The writes queued for one file, by every {@link EssenceConfiguration} built over it. A load holds the entry
      * across its parse, so an entry is also the file's monitor: no write can register while a load is reading, and no
-     * load can read while a counted write is still to run.
+     * load can read while a counted write is still to run. The entry drops out of {@link #FILE_WRITES} as soon as it
+     * counts nothing, under the same monitor that guards the count.
      */
     private static final class FileWrites {
         /** How long one wait slice is, so a waiter rechecks the abandoned flag instead of sleeping through a release. */
         private static final long WAIT_SLICE_MILLIS = 1000L;
+        private final String key;
         private int queued;
         private boolean abandoned;
+
+        FileWrites(final String key) {
+            this.key = key;
+        }
 
         /** Counts a write that is about to be submitted, so a load that starts now waits for it. */
         synchronized void begin() {
@@ -643,8 +692,17 @@ public class EssenceConfiguration {
             }
             this.queued--;
             if (this.queued == 0) {
+                // Dropped here, inside the monitor that guards the count, so no thread can see this file as uncounted
+                // and as having an entry at the same time. Removing it after the notify would let a load parse on the
+                // strength of a zero count while a write registered on the entry that replaced this one.
+                FILE_WRITES.remove(this.key, this);
                 notifyAll();
             }
+        }
+
+        /** Whether this entry is still in the map with no write counted against it, which is when it is done. */
+        synchronized boolean countsNothing() {
+            return this.queued == 0;
         }
 
         /** Releases every waiter and stops counting, because the queue that would have run the writes is gone. */
