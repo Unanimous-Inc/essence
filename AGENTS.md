@@ -89,7 +89,19 @@ everything under `dev/essence/api/**` (suppressed everywhere else).
   user file; it is not proof that every userdata field persists.
 - A test that has never been seen to fail is a claim, not evidence: push the test alone,
   or revert the production change over a green head, and record the failing run before
-  the fix.
+  the fix. The red run only counts with the test present and the production change
+  absent: opening a PR from a working tree stages the test and the fix together, so the
+  first run comes out green and proves nothing. Stage the test by itself, or revert only
+  the production file over a green head, record that run, then put the file back.
+- PR checks build the merge ref (`refs/pull/<n>/merge`), not your head: the checkout is
+  `Merge <your head> into <main at that moment>`, so a run before and a run after
+  another PR lands are not comparable by their totals. Compare the failing test
+  **names**, not the counts.
+- A green build can still carry a note. `build-pr.yml` runs `./gradlew build`, which
+  runs the checkstyle tasks, and `.checkstyle/checkstyle.xml` declares
+  `AvoidEscapedUnicodeCharacters` at `info` severity: that violation logs an INFO line
+  and `Checkstyle violations by severity: [info:1]` in the build log without failing
+  the job. Grep the build log for `violation` before calling a diff clean.
 - All tests must pass before opening a PR.
 
 ## PR & commit conventions
