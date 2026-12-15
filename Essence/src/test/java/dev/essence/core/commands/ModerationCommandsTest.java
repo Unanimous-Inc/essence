@@ -325,7 +325,10 @@ public class ModerationCommandsTest {
     @Test
     public void kickDisconnectsTheTargetWithTheStatedReason() throws Exception {
         final PlayerMock target = this.player("kickTarget");
-        final PlayerMock admin = this.player("kickAdmin");
+        // The notice goes to the players holding essence.kick.notify, and Essence.TESTING denies every
+        // node, so the reader of the notice has to be granted it for the wording to be observable.
+        final PlayerMock admin = this.player("kickAdmin", "essence.kick.notify");
+        Essence.TESTING = false;
 
         this.runAsPlayer(admin, this.kick, "kickTarget", "spam", "in", "chat");
 
