@@ -183,12 +183,14 @@ public class PublicApiSurfaceTest {
     @Test
     public void noNewAbstractMemberOnATypeAPluginImplements() throws Exception {
         final List<String> pinned = ApiSurface.readManifest(PINNED);
+        final Map<String, String> accepted = ApiSurface.readAccepted(ACCEPTED);
         final Map<String, List<String>> live = describeLive(pinned);
         final TreeSet<String> pinnedValues = new TreeSet<>(pinned);
         final StringBuilder added = new StringBuilder();
         for (final List<String> entries : live.values()) {
             for (final String entry : entries) {
                 if (!ApiSurface.isAbstractMember(entry) || pinnedValues.contains(entry)
+                        || ApiSurface.acceptedReasonFor(accepted, entry) != null
                         || !isImplementablePackage(ApiSurface.ownerOf(entry))) {
                     continue;
                 }
