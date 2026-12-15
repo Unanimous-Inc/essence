@@ -92,7 +92,7 @@ public class Commandsethome extends EssenceCommand {
     private boolean checkHomeLimit(final User user, final User usersHome, final String name) throws Exception {
         if (!user.isAuthorized("essence.sethome.multiple.unlimited")) {
             final int limit = ess.getSettings().getHomeLimit(user);
-            if (usersHome.getHomes().size() > limit) {
+            if (usersHome.getHomes().size() >= limit) {
                 if (usersHome.getHomes().contains(name)) {
                     return false;
                 }
