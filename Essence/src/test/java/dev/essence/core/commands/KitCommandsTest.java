@@ -1,0 +1,485 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.commands;
+
+import dev.essence.core.Essence;
+import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.legacy.api.TranslatableException;
+import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Item;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.permissions.PermissionAttachment;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pins what {@code /kit} hands out, who it hands it to, when it refuses and what happens when the inventory
+ * cannot take the kit.
+ *
+ * <p>Four gates decide a claim, and each is exercised on its own so a change to one of them turns exactly one
+ * case red: {@code Kit#checkPerms} (the {@code essence.kits.<kit>} node), {@code Kit#checkDelay} (the per-kit
+ * {@code delay} in {@code kits.yml}), {@code Kits#getKit} (a name that is no longer configured), and
+ * {@code Inventories#hasSpace} together with {@code Settings#isDropItemsIfFull} for a full inventory.</p>
+ *
+ * <p>The cooldown is driven by moving the stored kit timestamp into the past rather than by sleeping, because
+ * {@code Kit#getNextUse} compares that timestamp against the current time and nothing else.</p>
+ *
+ * <p>{@code CommandkitresetTest} already pins that {@code /kitreset} normalises the kit name and clears the
+ * stored timestamp; this class only pins the end-to-end form of the same claim: a kit refused on cooldown is
+ * claimable again after the reset.</p>
+ */
+public class KitCommandsTest {
+
+    private static final long HOUR_MS = 60L * 60L * 1000L;
+
+    private static final int STORAGE_SIZE = 36;
+    private static final int OFFHAND_SLOT = 40;
+
+    private static ServerMock server;
+    private static World world;
+    private static Essence ess;
+    private static Commandkit kit;
+    private static Commandkitreset kitreset;
+
+    @BeforeAll
+    public static void setUp() {
+        server = MockBukkit.mock();
+        // The drop-items-if-full case puts the leftovers on the floor, which needs the player's world.
+        world = server.addSimpleWorld("kitworld");
+        Essence.TESTING = true;
+        ess = MockBukkit.load(Essence.class);
+        kit = new Commandkit();
+        kit.setEssence(ess);
+        kitreset = new Commandkitreset();
+        kitreset.setEssence(ess);
+    }
+
+    @AfterAll
+    public static void tearDown() {
+        Essence.TESTING = true;
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
+
+    /**
+     * Every case starts from the same three kits and from {@code drop-items-if-full} off, which is the shipped
+     * default, so a case that flips it cannot leak into the next one.
+     */
+    @BeforeEach
+    public void resetKits() throws Exception {
+        Essence.TESTING = true;
+        writeKitsYml();
+        ess.getKits().reloadConfig();
+        setDropItemsIfFull(false);
+        clearDroppedItems();
+        assertTrue(ess.getKits().getKitKeys().contains("starter"),
+                "kits.yml did not load a lowercased 'starter' key, so no case here is claiming the kit it names");
+    }
+
+    private static void writeKitsYml() throws IOException {
+        final File file = new File(ess.getDataFolder(), "kits.yml");
+        final String yaml = "kits:\n"
+            + "  Starter:\n"
+            + "    delay: 3600\n"
+            + "    items:\n"
+            + "    - stonesword 1\n"
+            + "    - stonepickaxe 1\n"
+            + "    - stone 16\n"
+            + "  Vip:\n"
+            + "    delay: 3600\n"
+            + "    items:\n"
+            + "    - diamond 3\n"
+            + "  Oneshot:\n"
+            + "    delay: -1\n"
+            + "    items:\n"
+            + "    - apple 1\n";
+        Files.write(file.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Flips {@code drop-items-if-full}, which {@code Settings} reads from its live configuration on every call,
+     * so the full-inventory branch can be exercised without reloading the plugin.
+     */
+    private static void setDropItemsIfFull(final boolean value) {
+        try {
+            final Field field = ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(ess.getSettings());
+            config.setProperty("drop-items-if-full", value);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field, so drop-items-if-full cannot be toggled", ex);
+        }
+    }
+
+    private static PlayerMock newPlayer(final String name) {
+        final PlayerMock player = server.addPlayer(name);
+        player.teleport(world.getSpawnLocation());
+        ess.getUser(player);
+        drainMessages(player);
+        return player;
+    }
+
+    /** A command body that is allowed to throw, so a permission-gated case can be driven from a lambda. */
+    private interface PermittedRun {
+        void run() throws Exception;
+    }
+
+    /**
+     * Runs the body with {@code Essence.TESTING} off and exactly these nodes granted to the player. TESTING denies
+     * every node whatever attachments the mock player holds, so the allowed path has to leave it off; the
+     * attachments are removed afterwards so no case inherits another's node.
+     */
+    private static void asPermitted(final PlayerMock player, final PermittedRun body, final String... nodes) throws Exception {
+        final PermissionAttachment[] attachments = new PermissionAttachment[nodes.length];
+        for (int i = 0; i < nodes.length; i++) {
+            attachments[i] = player.addAttachment(ess, nodes[i], true);
+        }
+        try {
+            Essence.TESTING = false;
+            body.run();
+        } finally {
+            Essence.TESTING = true;
+            for (final PermissionAttachment attachment : attachments) {
+                attachment.remove();
+            }
+        }
+    }
+
+    private static void claim(final PlayerMock player, final String... args) throws Exception {
+        kit.run(server, ess.getUser(player), "kit", args);
+    }
+
+    private static int count(final PlayerMock player, final Material material) {
+        int total = 0;
+        for (final ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && stack.getType() == material) {
+                total += stack.getAmount();
+            }
+        }
+        return total;
+    }
+
+    /** Fills the storage slots, and the offhand slot {@code Inventories} also counts as free space. */
+    private static void fillInventory(final PlayerMock player, final int filledStorageSlots) {
+        for (int slot = 0; slot < filledStorageSlots; slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Material.DIRT, 64));
+        }
+        player.getInventory().setItem(OFFHAND_SLOT, new ItemStack(Material.DIRT, 64));
+    }
+
+    private static List<Item> droppedItems() {
+        final List<Item> items = new ArrayList<>();
+        for (final Entity entity : world.getEntities()) {
+            if (entity instanceof Item) {
+                items.add((Item) entity);
+            }
+        }
+        return items;
+    }
+
+    private static void clearDroppedItems() {
+        for (final Item item : droppedItems()) {
+            item.remove();
+        }
+    }
+
+    private static String collectMessages(final PlayerMock player) {
+        final StringBuilder builder = new StringBuilder();
+        String message = player.nextMessage();
+        while (message != null) {
+            builder.append(message).append('\n');
+            message = player.nextMessage();
+        }
+        return builder.toString();
+    }
+
+    private static void drainMessages(final PlayerMock player) {
+        while (player.nextMessage() != null) {
+            // discard whatever the join flow queued
+        }
+    }
+
+    @Test
+    public void aClaimHandsOutEveryItemTheKitDeclares() throws Exception {
+        final PlayerMock player = newPlayer("kitclaimer");
+
+        asPermitted(player, () -> claim(player, "starter"), "essence.kits.starter");
+
+        assertEquals(1, count(player, Material.STONE_SWORD),
+                "the claim handed out no sword: if Kit#expandItems stopped adding a plain item from its list to itemList (or Commandkit#giveKits stopped calling expandItems), the kit is partial");
+        assertEquals(1, count(player, Material.STONE_PICKAXE),
+                "the claim dropped the second item of the kit: if Kit#expandItems short-circuited after the first entry, a two-item kit arrives half-full");
+        assertEquals(16, count(player, Material.STONE),
+                "the claim dropped the stack amount: if Kit#expandItems stopped passing Integer.parseInt(parts[1]) from 'stone 16' to IItemDb#get, the declared quantity is lost");
+        assertTrue(ess.getUser(player).getKitTimestamp("starter") > 0L,
+                "the claim handed out the items without recording when it happened: if Commandkit#giveKits stopped calling Kit#setTime after expandItems, the cooldown never starts");
+    }
+
+    @Test
+    public void aClaimWithoutTheKitNodeIsRefused() {
+        final PlayerMock player = newPlayer("kitoutsider");
+        final User user = ess.getUser(player);
+
+        final TranslatableException failure = assertThrows(TranslatableException.class, () -> claim(player, "starter"),
+                "a sender without essence.kits.starter got past the gate: if Kit#checkPerms stopped being called in Commandkit#giveKits, every kit is free");
+        assertEquals("noKitPermission", failure.getTlKey(),
+                "the refusal for a missing kit node is no longer the kit permission message: if Kit#checkPerms threw a different key, the sender is not told which node to ask for");
+        assertEquals(0, count(player, Material.STONE_SWORD),
+                "items were handed out to a player without the kit node: if Commandkit#giveKits moved expandItems ahead of checkPerms, the permission no longer gates the giveaway");
+        assertEquals(0L, user.getKitTimestamp("starter"),
+                "the refused claim still started the cooldown: if giveKits wrote the timestamp before checkPerms, a player without the node is locked out after one try");
+    }
+
+    @Test
+    public void anotherKitsNodeDoesNotUnlockThisKit() throws Exception {
+        final PlayerMock player = newPlayer("kitviponly");
+
+        asPermitted(player, () -> {
+            final TranslatableException failure = assertThrows(TranslatableException.class, () -> claim(player, "starter"),
+                    "holding essence.kits.vip unlocked the starter kit: if Kit#checkPerms checked one shared 'essence.kits' node instead of 'essence.kits.<kit>', every kit shares a single permission");
+            assertEquals("noKitPermission", failure.getTlKey(), "the refusal for the wrong kit node is not the kit permission message");
+        }, "essence.kits.vip");
+
+        assertEquals(0, count(player, Material.STONE_SWORD),
+                "the starter kit was handed out to a holder of the vip node: if the per-kit node lost its kit name (or giveKits passed the first kit's name to every check), permissions cross over between kits");
+    }
+
+    @Test
+    public void aSecondClaimInsideTheCooldownIsRefusedAndAllowedAgainAfterIt() throws Exception {
+        final PlayerMock player = newPlayer("kitcooldown");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            claim(player, "starter");
+            assertThrows(NoChargeException.class, () -> claim(player, "starter"),
+                    "a second claim straight after the first was allowed: if Kit#getNextUse stopped returning delayTime when it is still in the future (or Commandkit#giveKits stopped calling checkDelay), the per-kit delay does nothing");
+        }, "essence.kits.starter");
+
+        assertEquals(1, count(player, Material.STONE_SWORD),
+                "the refused second claim still handed out a kit: if expandItems ran before checkDelay in giveKits, the cooldown is cosmetic");
+        assertEquals(16, count(player, Material.STONE),
+                "the refused second claim still handed out the stone: the cooldown has to stop the whole kit, not just its first entry");
+
+        // Drive the clock: getKitTimestamp is what getNextUse compares against, so an old timestamp is a claim
+        // that happened an hour and a second ago.
+        final long longAgo = System.currentTimeMillis() - HOUR_MS - 1000L;
+        user.setKitTimestamp("starter", longAgo);
+        asPermitted(player, () -> claim(player, "starter"), "essence.kits.starter");
+
+        assertEquals(2, count(player, Material.STONE_SWORD),
+                "the claim after the delay elapsed was refused: if Kit#getNextUse stopped returning 0 when delayTime is in the past (a flipped delayTime.before(now)), the cooldown never expires");
+        assertEquals(32, count(player, Material.STONE),
+                "the claim after the delay elapsed handed out a partial kit: the second claim has to deliver the same items as the first");
+        assertTrue(user.getKitTimestamp("starter") > longAgo,
+                "the allowed claim did not move the timestamp forward: if Kit#setTime wrote nothing, the cooldown restarts from the old value and the next claim is wrong");
+    }
+
+    @Test
+    public void aOneTimeKitStaysRefusedHoweverMuchTimePasses() throws Exception {
+        final PlayerMock player = newPlayer("kitoneshot");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> claim(player, "oneshot"), "essence.kits.oneshot");
+        assertEquals(1, count(player, Material.APPLE),
+                "the one-time kit handed out nothing on its first claim: if Kit#getNextUse read a delay of -1 as a cooldown in the past, even the first claim is refused");
+
+        user.setKitTimestamp("oneshot", System.currentTimeMillis() - 365L * 24L * HOUR_MS);
+        asPermitted(player, () -> assertThrows(NoChargeException.class, () -> claim(player, "oneshot"),
+                "a kit with delay -1 was claimed a second time a year later: if the delay < 0 branch of Kit#getNextUse stopped returning -1, 'one-time' kits become ordinary cooldown kits"),
+            "essence.kits.oneshot");
+
+        assertEquals(1, count(player, Material.APPLE),
+                "the refused second claim of the one-time kit still handed out an apple: the -1 branch has to stop the claim before expandItems runs");
+    }
+
+    @Test
+    public void aKitRemovedFromTheConfigIsRefusedAsNotFound() throws Exception {
+        ess.getKits().removeKit("starter");
+        assertFalse(ess.getKits().getKitKeys().contains("starter"),
+                "the kit store still lists the removed kit, so this case is not testing what it says");
+
+        final PlayerMock player = newPlayer("kitremoved");
+        final TranslatableException failure = assertThrows(TranslatableException.class, () -> claim(player, "starter"),
+                "a kit that is no longer configured crashed the claim instead of being refused: if Kit's constructor stopped throwing kitNotFound for a null kit map entry, the command hits a NullPointerException");
+        assertEquals("kitNotFound", failure.getTlKey(),
+                "the removed kit is refused with the wrong message: if Commandkit#giveKits stopped constructing Kit (which owns the kitNotFound refusal) and read Kits#getKit directly, the sender gets no usable error");
+        assertEquals(0, count(player, Material.STONE_SWORD),
+                "the removed kit still handed out items: if Kit#expandItems read the kit map instead of throwing when the kit is gone, a deleted kit is still claimable");
+    }
+
+    @Test
+    public void theListingNamesTheKitsTheSenderMayClaim() throws Exception {
+        final PlayerMock player = newPlayer("kitlister");
+
+        asPermitted(player, () -> assertThrows(NoChargeException.class,
+                () -> kit.run(server, ess.getUser(player), "kit", new String[0])), "essence.kits.starter");
+
+        final String messages = collectMessages(player);
+        assertTrue(messages.contains("Starter"),
+                "the listing omitted the kit the sender is allowed to claim: if Kits#listKits stopped appending a kit whose essence.kits.<kit> node the user holds, /kit shows an empty list to a permitted player; messages were: " + messages);
+        assertFalse(messages.contains("Vip"),
+                "the listing advertised a kit the sender may not claim: if Kits#listKits stopped checking essence.kits.<kit>, /kit names every kit on the server and the permission looks optional; messages were: " + messages);
+    }
+
+    @Test
+    public void theListingIsEmptyForASenderWithoutAnyKitNode() {
+        final PlayerMock player = newPlayer("kitnobody");
+
+        assertThrows(NoChargeException.class, () -> kit.run(server, ess.getUser(player), "kit", new String[0]),
+                "the listing command no longer stops after printing, which is how it avoids charging for a bare /kit");
+
+        final String messages = collectMessages(player);
+        assertTrue(messages.contains("no kits available"),
+                "a sender with no kit permission got the 'no kits' notice missing: if Commandkit#run stopped choosing noKits when the filtered list is empty, a player without nodes is shown an empty 'Kits:' header; messages were: " + messages);
+        assertFalse(messages.contains("Starter"),
+                "/kit named a kit the sender cannot claim, so the filter in Kits#listKits is gone; messages were: " + messages);
+    }
+
+    @Test
+    public void kitResetMakesAClaimRefusedOnCooldownPossibleAgain() throws Exception {
+        final PlayerMock player = newPlayer("kitresetter");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            claim(player, "starter");
+            assertThrows(NoChargeException.class, () -> claim(player, "starter"),
+                    "the cooldown did not refuse the second claim, so the reset below would prove nothing");
+        }, "essence.kits.starter");
+
+        kitreset.run(server, user, "kitreset", new String[]{"Starter"});
+        assertEquals(0L, user.getKitTimestamp("starter"),
+                "/kitreset left the stored timestamp in place: if Commandkitreset#run stopped calling setKitTimestamp(kitName, 0), the command reports a reset it did not do");
+
+        asPermitted(player, () -> claim(player, "starter"), "essence.kits.starter");
+
+        assertEquals(2, count(player, Material.STONE_SWORD),
+                "the claim after /kitreset was still refused: if Commandkitreset wrote a different key than Kit#getNextUse reads (any casing difference), the cooldown survives a reset that claims to have cleared it");
+        assertEquals(32, count(player, Material.STONE),
+                "the post-reset claim delivered less than a full kit: the reset has to reopen the same claim path, not a partial one");
+    }
+
+    @Test
+    public void aFullInventoryRefusesTheKitInsteadOfLosingIt() throws Exception {
+        final PlayerMock player = newPlayer("kitfullinv");
+        fillInventory(player, STORAGE_SIZE);
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> claim(player, "starter"), "essence.kits.starter");
+
+        final String messages = collectMessages(player);
+        assertTrue(messages.contains("not enough room"),
+                "a claim into a full inventory was not refused with the no-room message: if Kit#expandItems stopped consulting Inventories#hasSpace (or the isDropItemsIfFull guard flipped), the items go nowhere and the sender is never told; messages were: " + messages);
+        assertEquals(0, count(player, Material.STONE_SWORD),
+                "the kit was added to a full inventory, which means later slots were overwritten: if the addItem call no longer returned its leftovers, player items disappear");
+        assertEquals(0, count(player, Material.STONE),
+                "the kit's stack landed in a full inventory: the refusal has to happen before any item is added");
+        assertEquals(0L, user.getKitTimestamp("starter"),
+                "the refused claim still started the cooldown: if giveKits set the timestamp even when expandItems returned false, a full inventory costs the player their cooldown");
+        assertTrue(droppedItems().isEmpty(),
+                "items were dropped while drop-items-if-full is false: if the spill loop stopped being guarded by that setting, /kit drops kits for players who asked for the refusal");
+    }
+
+    @Test
+    public void aNearlyFullInventoryIsRefusedWhenTheKitNeedsMoreSlotsThanAreFree() throws Exception {
+        final PlayerMock player = newPlayer("kitnearlyfull");
+        fillInventory(player, STORAGE_SIZE - 1);
+
+        asPermitted(player, () -> claim(player, "starter"), "essence.kits.starter");
+
+        final String messages = collectMessages(player);
+        assertTrue(messages.contains("not enough room"),
+                "a two-item kit was not refused with one free slot: if Inventories#hasSpace stopped counting every item in the kit and only checked that one slot was free, the second item is lost by the claim; messages were: " + messages);
+        assertEquals(0, count(player, Material.STONE_SWORD),
+                "part of the kit was added to the one free slot while the rest was dropped: if the hasSpace guard was skipped for a nearly full inventory, the claim is all-or-nothing broken and items are silently lost");
+        assertEquals(0, count(player, Material.STONE_PICKAXE),
+                "the second item of the kit was placed over an existing stack: if addItem's leftover map was ignored for the non-drop path, a full inventory overwrites player items");
+        assertEquals(0L, ess.getUser(player).getKitTimestamp("starter"),
+                "the refused claim still started the cooldown: a refusal has to leave the kit claimable once there is room");
+    }
+
+    @Test
+    public void dropItemsIfFullSendsTheWholeKitToTheFloor() throws Exception {
+        setDropItemsIfFull(true);
+        final PlayerMock player = newPlayer("kitdrop");
+        fillInventory(player, STORAGE_SIZE);
+
+        asPermitted(player, () -> claim(player, "starter"), "essence.kits.starter");
+
+        final String messages = collectMessages(player);
+        assertTrue(messages.contains("on the floor"),
+                "a claim into a full inventory with drop-items-if-full on did not tell the sender the kit was dropped: if the spew branch stopped sending kitInvFull, the player has no idea where the kit went; messages were: " + messages);
+
+        final List<Item> dropped = droppedItems();
+        assertEquals(3, dropped.size(),
+                "the dropped kit does not have one entity per declared item: if the leftover loop dropped only the first entry, the rest of the kit is swallowed; dropped: " + describe(dropped));
+        assertTrue(containsMaterial(dropped, Material.STONE_SWORD) && containsMaterial(dropped, Material.STONE_PICKAXE) && containsMaterial(dropped, Material.STONE),
+                "an item of the kit is missing from the floor: the spill loop has to drop every leftover stack, not just some; dropped: " + describe(dropped));
+        assertEquals(16, amountOf(dropped, Material.STONE),
+                "the dropped stack lost its declared quantity: if the spill loop set the amount from the max stack size instead of the leftover, players receive less than the kit says");
+        assertTrue(ess.getUser(player).getKitTimestamp("starter") > 0L,
+                "the dropped claim did not start the cooldown: if giveKits skipped setTime when expandItems spilled the kit, a full inventory gives a free kit every time");
+    }
+
+    private static boolean containsMaterial(final List<Item> items, final Material material) {
+        for (final Item item : items) {
+            if (item.getItemStack().getType() == material) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int amountOf(final List<Item> items, final Material material) {
+        int total = 0;
+        for (final Item item : items) {
+            if (item.getItemStack().getType() == material) {
+                total += item.getItemStack().getAmount();
+            }
+        }
+        return total;
+    }
+
+    private static String describe(final List<Item> items) {
+        final List<String> described = new ArrayList<>();
+        for (final Item item : items) {
+            described.add(item.getItemStack().getType() + " x" + item.getItemStack().getAmount());
+        }
+        return described.toString();
+    }
+}
