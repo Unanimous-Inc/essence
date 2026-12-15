@@ -21,6 +21,7 @@ import dev.essence.api.v2.events.UserTeleportSpawnEvent;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
@@ -37,6 +38,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -82,6 +84,7 @@ public class SpawnCommandTest {
             userdata.mkdirs();
         }
 
+        this.setNewbieSpawn("none");
         this.world = this.server.addSimpleWorld("spawnWorld");
         this.recorder = new TeleportRecorder();
         this.server.getPluginManager().registerEvents(this.recorder, this.ess);
@@ -120,7 +123,7 @@ public class SpawnCommandTest {
     public void setSpawnCreatesTheWarpNamedSpawnAtTheSendersLocation() throws Exception {
         final Location standing = this.player.getLocation().clone();
 
-        this.runAsPlayer(this.setspawn, "setspawn");
+        this.runAsPlayer(this.setspawn);
 
         assertTrue(this.ess.getWarps().isWarp("spawn"),
                 "/setspawn stored no warp named 'spawn': if Commandsetspawn stopped delegating to Commandsetwarp#setWarp with Commandspawn.SPAWN_WARP, /spawn still reports spawn as unset after an admin sets it");
@@ -132,7 +135,7 @@ public class SpawnCommandTest {
 
     @Test
     public void setSpawnIgnoresItsArguments() throws Exception {
-        this.runAsPlayer(this.setspawn, "setspawn", "elsewhere");
+        this.runAsPlayer(this.setspawn, "elsewhere");
 
         assertTrue(this.ess.getWarps().isWarp("spawn"),
                 "/setspawn with an argument no longer defines the warp named 'spawn': if Commandsetspawn#run started passing args[0] to setWarp, the spawn point is whatever the argument names");
@@ -145,7 +148,7 @@ public class SpawnCommandTest {
         this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
 
         final TranslatableException thrown = assertThrows(TranslatableException.class,
-                () -> this.runAsPlayer(this.setspawn, "setspawn"));
+                () -> this.runAsPlayer(this.setspawn));
 
         assertEquals("warpOverwrite", thrown.getTlKey(),
                 "/setspawn no longer refuses to move an existing spawn warp without essence.warp.overwrite.spawn: if the overwrite check in Commandsetwarp#setWarp was bypassed for /setspawn, any admin with /setspawn can relocate spawn for every player on every death");
@@ -161,7 +164,7 @@ public class SpawnCommandTest {
         final Location moved = this.at(90.5, 71.0, -55.5);
         this.player.teleport(moved);
 
-        this.runAsPlayer(this.setspawn, "setspawn");
+        this.runAsPlayer(this.setspawn);
 
         this.assertSameBlock(moved, this.ess.getWarps().getWarp("spawn"),
                 "/setspawn did not move the spawn warp for an admin holding essence.warp.overwrite.spawn: if the overwrite node was spelled from something other than StringUtil.safeString('spawn'), the permission never matches and spawn can only ever be set once");
@@ -172,7 +175,7 @@ public class SpawnCommandTest {
     @Test
     public void spawnWithoutASpawnWarpTellsThePlayerSpawnIsNotSet() throws Exception {
         final TranslatableException thrown = assertThrows(TranslatableException.class,
-                () -> this.runAsPlayer(this.spawn, "spawn"));
+                () -> this.runAsPlayer(this.spawn));
 
         assertEquals("spawnNotSet", thrown.getTlKey(),
                 "/spawn on a server with no spawn warp no longer reports spawnNotSet: if Commandspawn#requireSpawnWarp was dropped, the player gets the generic missing-warp error from the teleport future instead of the spawn-specific one");
@@ -188,7 +191,7 @@ public class SpawnCommandTest {
         this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
         this.ess.getWarps().setWarp("market", this.at(-40.5, 62.0, 8.5));
 
-        this.runAsPlayer(this.spawn, "spawn");
+        this.runAsPlayer(this.spawn);
 
         final PreTeleportEvent teleport = this.recorder.onlyPreTeleport();
         this.assertSameBlock(this.at(10.5, 64.0, 20.5), teleport.getTarget().getLocation(),
@@ -207,7 +210,7 @@ public class SpawnCommandTest {
         Essence.TESTING = false;
         this.player.addAttachment(this.ess, "essence.spawn.others", true);
 
-        this.runAsPlayer(this.spawn, "spawn", this.traveller.getName());
+        this.runAsPlayer(this.spawn, this.traveller.getName());
 
         final PreTeleportEvent teleport = this.recorder.onlyPreTeleport();
         assertEquals(this.traveller.getName(), teleport.getTeleportee().getName(),
@@ -221,7 +224,7 @@ public class SpawnCommandTest {
         this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
 
         final TranslatableException thrown = assertThrows(TranslatableException.class,
-                () -> this.runAsPlayer(this.spawn, "spawn", this.traveller.getName()));
+                () -> this.runAsPlayer(this.spawn, this.traveller.getName()));
 
         assertEquals("noAccessCommand", thrown.getTlKey(),
                 "/spawn <player> no longer requires essence.spawn.others: if the gate in Commandspawn#run was dropped, any player can teleport anyone");
@@ -247,9 +250,37 @@ public class SpawnCommandTest {
         return new Location(this.world, x, y, z);
     }
 
-    private void removeAllWarps() throws Exception {
-        for (final String name : new ArrayList<>(this.ess.getWarps().getList())) {
-            this.ess.getWarps().removeWarp(name);
+    /**
+     * Empties the warp store between tests by deleting the warp files and reloading, rather than through
+     * {@code Warps#removeWarp}: the file for a warp set moments ago may still be queued for writing, and going
+     * through the store would make every test depend on that write having landed.
+     */
+    private void removeAllWarps() {
+        final File warpsFolder = new File(this.ess.getDataFolder(), "warps");
+        final File[] files = warpsFolder.listFiles();
+        if (files != null) {
+            for (final File file : files) {
+                file.delete();
+            }
+        }
+        this.ess.getWarps().reloadConfig();
+    }
+
+    /**
+     * Sets {@code newbies.spawnpoint}, which decides where first join sends a player and is read live from the
+     * configuration. This class does not test first join, so it is set to {@code none} and a real join handled in
+     * the background cannot add a teleport of its own to the recorded events.
+     *
+     * @param name the warp name first join resolves, or {@code none}
+     */
+    private void setNewbieSpawn(final String name) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
+            config.setProperty("newbies.spawnpoint", name);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field, so newbies.spawnpoint cannot be set for the test", ex);
         }
     }
 

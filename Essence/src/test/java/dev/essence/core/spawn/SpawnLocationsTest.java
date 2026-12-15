@@ -20,6 +20,7 @@ package dev.essence.core.spawn;
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -42,6 +43,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -100,6 +102,7 @@ public class SpawnLocationsTest {
     public void resetWarpsAndPlayer() throws Exception {
         Essence.TESTING = true;
         this.setSpawnOnJoinGroups(Collections.<String>emptyList());
+        this.setNewbieSpawn("none");
         this.removeAllWarps();
         this.recorder.clear();
         this.player.teleport(this.at(70.5, 68.0, -20.5));
@@ -172,27 +175,25 @@ public class SpawnLocationsTest {
     @Test
     public void firstJoinSendsThePlayerToTheWarpBackedSpawn() throws Exception {
         this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
+        this.setNewbieSpawn("newbies");
 
         new SpawnListener(this.ess).onUserDataLoad(new AsyncUserDataLoadEvent(this.user, null, true));
         this.server.getScheduler().performTicks(3L);
 
-        final PreTeleportEvent teleport = this.recorder.only();
-        this.assertSameBlock(this.at(10.5, 64.0, 20.5), teleport.getTarget().getLocation(),
-                "first join did not send the new player to the warp named spawn: the configured newbie spawn is 'newbies', so if SpawnListener#NewPlayerTeleport stopped resolving it through SpawnLocations#getSpawn (which falls back to the spawn warp), a fresh player lands at the world spawn instead");
+        this.assertEveryTeleportTargets(this.at(10.5, 64.0, 20.5),
+                "first join did not send the new player to the warp named spawn: newbies.spawnpoint names a warp that does not exist here, so if SpawnListener#NewPlayerTeleport stopped resolving it through SpawnLocations#getSpawn (which falls back to the spawn warp), a fresh player lands at the world spawn instead");
     }
 
     @Test
     public void firstJoinPrefersAWarpNamedAfterTheConfiguredNewbieSpawn() throws Exception {
-        assertEquals("newbies", this.ess.getSettings().getNewbieSpawn(),
-                "the bundled config no longer points newbies.spawnpoint at a warp named 'newbies', so this case no longer describes the shipped first-join behaviour");
         this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
         this.ess.getWarps().setWarp("newbies", this.at(-200.5, 71.0, 90.5));
+        this.setNewbieSpawn("newbies");
 
         new SpawnListener(this.ess).onUserDataLoad(new AsyncUserDataLoadEvent(this.user, null, true));
         this.server.getScheduler().performTicks(3L);
 
-        final PreTeleportEvent teleport = this.recorder.only();
-        this.assertSameBlock(this.at(-200.5, 71.0, 90.5), teleport.getTarget().getLocation(),
+        this.assertEveryTeleportTargets(this.at(-200.5, 71.0, 90.5),
                 "first join ignored the warp named after newbies.spawnpoint: if SpawnListener#NewPlayerTeleport passed a constant group name instead of ess.getSettings().getNewbieSpawn(), a server's configured first-join spawn warp is never used");
     }
 
@@ -200,9 +201,37 @@ public class SpawnLocationsTest {
         return new Location(this.world, x, y, z);
     }
 
-    private void removeAllWarps() throws Exception {
-        for (final String name : new ArrayList<>(this.ess.getWarps().getList())) {
-            this.ess.getWarps().removeWarp(name);
+    /**
+     * Empties the warp store between tests by deleting the warp files and reloading, rather than through
+     * {@code Warps#removeWarp}: the file for a warp set moments ago may still be queued for writing, and going
+     * through the store would make every test depend on that write having landed.
+     */
+    private void removeAllWarps() {
+        final File warpsFolder = new File(this.ess.getDataFolder(), "warps");
+        final File[] files = warpsFolder.listFiles();
+        if (files != null) {
+            for (final File file : files) {
+                file.delete();
+            }
+        }
+        this.ess.getWarps().reloadConfig();
+    }
+
+    /**
+     * Sets {@code newbies.spawnpoint}, the name first join resolves as a warp. It is read live from the
+     * configuration, so setting it here is what the join path sees, and setting it to {@code none} keeps a real join
+     * handled in the background from adding a teleport of its own to the recorded events.
+     *
+     * @param name the warp name first join resolves, or {@code none}
+     */
+    private void setNewbieSpawn(final String name) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
+            config.setProperty("newbies.spawnpoint", name);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field, so newbies.spawnpoint cannot be set for the test", ex);
         }
     }
 
@@ -219,6 +248,22 @@ public class SpawnLocationsTest {
             field.set(this.ess.getSettings(), groups);
         } catch (final ReflectiveOperationException ex) {
             throw new AssertionError("Settings no longer caches spawn-on-join groups in a spawnOnJoinGroups field, so spawn-on-join cannot be driven in a test", ex);
+        }
+    }
+
+    /**
+     * Asserts at least one teleport was attempted and that every recorded one targeted {@code expected}. A real join
+     * handled in the background can add its own first-join teleport, which resolves through the same lookup and so
+     * lands on the same warp; a run of zero teleports, or one aimed anywhere else, fails.
+     *
+     * @param expected the location every teleport must target
+     * @param message what a mismatch means in production terms
+     */
+    private void assertEveryTeleportTargets(final Location expected, final String message) {
+        final List<PreTeleportEvent> teleports = this.recorder.preTeleports();
+        assertFalse(teleports.isEmpty(), "no teleport was attempted at all, so nothing resolved the spawn: " + message);
+        for (final PreTeleportEvent teleport : teleports) {
+            this.assertSameBlock(expected, teleport.getTarget().getLocation(), "a teleport was aimed somewhere else: " + message);
         }
     }
 
@@ -247,9 +292,8 @@ public class SpawnLocationsTest {
             this.preTeleports.clear();
         }
 
-        public PreTeleportEvent only() {
-            assertEquals(1, this.preTeleports.size(), "expected exactly one first-join teleport so the resolved spawn can be read: if the new-player teleport stopped going through AsyncTeleport, there is no target to check");
-            return this.preTeleports.get(0);
+        public List<PreTeleportEvent> preTeleports() {
+            return new ArrayList<>(this.preTeleports);
         }
     }
 }

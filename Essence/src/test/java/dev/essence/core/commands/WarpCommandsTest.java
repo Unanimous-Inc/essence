@@ -21,6 +21,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.utils.StringUtil;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
@@ -88,6 +89,7 @@ public class WarpCommandsTest {
             userdata.mkdirs();
         }
 
+        this.setNewbieSpawn("none");
         this.world = this.server.addSimpleWorld("warpWorld");
         this.recorder = new TeleportRecorder();
         this.server.getPluginManager().registerEvents(this.recorder, this.ess);
@@ -177,6 +179,7 @@ public class WarpCommandsTest {
     @Test
     public void delWarpRemovesTheWarp() throws Exception {
         this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+        this.awaitWarpFile("market");
 
         this.runDelWarp("market");
 
@@ -283,9 +286,58 @@ public class WarpCommandsTest {
         return new Location(this.world, x, y, z);
     }
 
-    private void removeAllWarps() throws Exception {
-        for (final String name : new ArrayList<>(this.ess.getWarps().getList())) {
-            this.ess.getWarps().removeWarp(name);
+    /**
+     * Empties the warp store between tests by deleting the warp files and reloading, rather than through
+     * {@code Warps#removeWarp}: the file for a warp set moments ago may still be queued for writing, and going
+     * through the store would make every test depend on that write having landed.
+     */
+    private void removeAllWarps() {
+        final File warpsFolder = new File(this.ess.getDataFolder(), "warps");
+        final File[] files = warpsFolder.listFiles();
+        if (files != null) {
+            for (final File file : files) {
+                file.delete();
+            }
+        }
+        this.ess.getWarps().reloadConfig();
+    }
+
+    /**
+     * Waits for the warp file {@code Warps#setWarp} schedules through {@code EssenceConfiguration#save}, which
+     * writes on a background thread, so a delete that follows the write sees the file it is asked to remove.
+     *
+     * @param name the warp name
+     */
+    private void awaitWarpFile(final String name) {
+        final File file = new File(new File(this.ess.getDataFolder(), "warps"), StringUtil.sanitizeFileName(name) + ".yml");
+        final long deadline = System.currentTimeMillis() + 10_000L;
+        while (!file.isFile() && System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(10L);
+            } catch (final InterruptedException ex) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        assertTrue(file.isFile(),
+                "the warp file " + file + " never appeared after /setwarp: Warps#setWarp only schedules its write through EssenceConfiguration#save, so a delete or reload that follows immediately reads a folder the write has not reached yet");
+    }
+
+    /**
+     * Sets {@code newbies.spawnpoint}, which decides where first join sends a player and is read live from the
+     * configuration. The classes that do not test first join set it to {@code none} so a real join handled in the
+     * background cannot add a teleport of its own to the recorded events.
+     *
+     * @param name the warp name first join resolves, or {@code none}
+     */
+    private void setNewbieSpawn(final String name) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
+            config.setProperty("newbies.spawnpoint", name);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field, so newbies.spawnpoint cannot be set for the test", ex);
         }
     }
 
