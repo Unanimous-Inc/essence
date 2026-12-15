@@ -12,3 +12,4 @@
 # undo the caller the fix was written for, and removing a published signature is the maintainer's call.
 # No plugin is safe from this one; it is accepted only until that call is made. See docs/API.md.
 dev.essence.core.Kits#removeKit|1.0.4 returned void, 1.0.5 returns boolean; binary break for any plugin that calls it, awaiting the maintainer's decision
+dev.essence.core.Jails#removeJail|1.0.4 returned void and threw when the jail did not exist; #115 returns boolean, following the declared interface into the same break

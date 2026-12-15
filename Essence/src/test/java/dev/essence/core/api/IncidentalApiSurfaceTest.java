@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -82,7 +81,7 @@ public class IncidentalApiSurfaceTest {
     @Test
     public void everyWatchedMemberStillExistsOrIsDeclared() throws Exception {
         final List<String> pinned = ApiSurface.readManifest(PINNED);
-        final Map<String, String> accepted = readAccepted();
+        final Map<String, String> accepted = ApiSurface.readAccepted(ACCEPTED);
         final Map<String, List<String>> live = describeLive(pinned);
         final StringBuilder undeclared = new StringBuilder();
         final StringBuilder tolerated = new StringBuilder();
@@ -122,7 +121,7 @@ public class IncidentalApiSurfaceTest {
     @Test
     public void acceptedBreaksDoNotGoStale() throws Exception {
         final List<String> pinned = ApiSurface.readManifest(PINNED);
-        final Map<String, String> accepted = readAccepted();
+        final Map<String, String> accepted = ApiSurface.readAccepted(ACCEPTED);
         final Map<String, List<String>> live = describeLive(pinned);
         final StringBuilder stale = new StringBuilder();
         for (final String key : accepted.keySet()) {
@@ -145,18 +144,6 @@ public class IncidentalApiSurfaceTest {
                     + " the code, so they would hide the next real break in the same member. Delete them"
                     + " and, if the pin is out of date, re-record it:" + stale);
         }
-    }
-
-    private static Map<String, String> readAccepted() throws IOException {
-        final Map<String, String> accepted = new LinkedHashMap<>();
-        for (final String line : ApiSurface.readManifest(ACCEPTED)) {
-            final int separator = line.indexOf('|');
-            if (separator < 1) {
-                throw new IOException("an accepted break needs a reason: " + line);
-            }
-            accepted.put(line.substring(0, separator).trim(), line.substring(separator + 1).trim());
-        }
-        return accepted;
     }
 
     private static Map<String, List<String>> describeLive(final List<String> pinned) throws ClassNotFoundException {

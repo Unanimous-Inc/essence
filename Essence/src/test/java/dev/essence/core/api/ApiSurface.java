@@ -30,8 +30,10 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -212,6 +214,40 @@ public final class ApiSurface {
             }
             return lines;
         }
+    }
+
+    /**
+     * Reads an accepted-deviation file: one {@code <owner>#<member>|<reason>} line per declared break.
+     *
+     * @param resource the classpath path of the file
+     * @return the reasons, keyed by member
+     * @throws IOException if the resource is missing, cannot be read, or has a line without a reason
+     */
+    public static Map<String, String> readAccepted(final String resource) throws IOException {
+        final Map<String, String> accepted = new LinkedHashMap<>();
+        for (final String line : readManifest(resource)) {
+            final int separator = line.indexOf('|');
+            if (separator < 1) {
+                throw new IOException("an accepted break needs a reason after a '|': " + line);
+            }
+            accepted.put(line.substring(0, separator).trim(), line.substring(separator + 1).trim());
+        }
+        return accepted;
+    }
+
+    /**
+     * Names the accepted reason that covers a member of the pinned manifest, if any.
+     *
+     * @param accepted the reasons keyed by member
+     * @param entry    a pinned manifest line
+     * @return the reason, or null when the member's shape is not declared as different
+     */
+    public static String acceptedReasonFor(final Map<String, String> accepted, final String entry) {
+        final String key = keyOf(entry);
+        if (accepted.containsKey(key)) {
+            return accepted.get(key);
+        }
+        return null;
     }
 
     /**

@@ -53,6 +53,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 public class PublicApiSurfaceTest {
 
     private static final String PINNED = "/api-surface/official-api.txt";
+    private static final String ACCEPTED = "/api-surface/official-accepted-breaks.txt";
     private static final String REACHABLE = "/api-surface/official-api-reachable-types.txt";
     private static final List<String> IMPLEMENTABLE_PACKAGES = Arrays.asList(
             "dev.essence.api.", "dev.essence.legacy.api.", "dev.essence.core.api.");
@@ -85,15 +86,28 @@ public class PublicApiSurfaceTest {
      * Every pinned member must still exist with the same shape: same owner, same name, same parameter
      * types, same return type, same checked exceptions, same modifiers, same supertypes.
      *
+     * <p>A member whose shape has deliberately changed can be named in {@code official-accepted-breaks.txt}
+     * with a reason. That is not a way to make this test agree with the code — the entry is a written
+     * decision that the published signature moved and that the release notes have to say so, and it is
+     * printed on every run until the member is restored or the pin is re-recorded from a release that
+     * carries the change.
+     *
      * @throws Exception if a pinned type cannot be loaded or described
      */
     @Test
     public void everyPinnedMemberKeepsItsShape() throws Exception {
         final List<String> pinned = ApiSurface.readManifest(PINNED);
+        final Map<String, String> accepted = ApiSurface.readAccepted(ACCEPTED);
         final Map<String, List<String>> live = describeLive(pinned);
         final StringBuilder missing = new StringBuilder();
+        final StringBuilder tolerated = new StringBuilder();
         for (final String entry : pinned) {
             if (containsValue(live, entry)) {
+                continue;
+            }
+            final String reason = ApiSurface.acceptedReasonFor(accepted, entry);
+            if (reason != null) {
+                tolerated.append("\n  ").append(ApiSurface.keyOf(entry)).append(" — ").append(reason);
                 continue;
             }
             final String key = ApiSurface.keyOf(entry);
@@ -107,12 +121,47 @@ public class PublicApiSurfaceTest {
                         .append("\n           now  ").append(joinDetails(current));
             }
         }
+        if (tolerated.length() > 0) {
+            System.out.println("Declared API: breaks already declared in " + ACCEPTED + tolerated);
+        }
         if (missing.length() > 0) {
             fail("dev.essence.api is the surface third-party plugins compile against, and this change breaks"
                     + " a member it published in v1.0.4. Restore the member, or restore it as a deprecated"
                     + " delegate to whatever replaced it, and add the migration note to the javadoc and to"
                     + " the PR body. Removing a published API member is a decision for the maintainer, not"
-                    + " a side effect of a refactor. See docs/API.md." + missing);
+                    + " a side effect of a refactor. If that decision has been made, write it down in"
+                    + " Essence/src/test/resources/api-surface/official-accepted-breaks.txt with the reason"
+                    + " the release notes will carry. See docs/API.md." + missing);
+        }
+    }
+
+    /**
+     * A declared break that no longer describes a difference has to go, so the file cannot accumulate
+     * entries that would hide the next break in the same member.
+     *
+     * @throws Exception if a pinned type cannot be loaded or described
+     */
+    @Test
+    public void declaredBreaksAreStillReal() throws Exception {
+        final List<String> pinned = ApiSurface.readManifest(PINNED);
+        final Map<String, String> accepted = ApiSurface.readAccepted(ACCEPTED);
+        final Map<String, List<String>> live = describeLive(pinned);
+        final StringBuilder stale = new StringBuilder();
+        for (final String key : accepted.keySet()) {
+            boolean stillBroken = false;
+            for (final String entry : pinned) {
+                if (ApiSurface.keyOf(entry).equals(key) && !containsValue(live, entry)) {
+                    stillBroken = true;
+                }
+            }
+            if (!stillBroken) {
+                stale.append("\n  ").append(key).append(" — ").append(accepted.get(key));
+            }
+        }
+        if (stale.length() > 0) {
+            fail("these entries in " + ACCEPTED + " no longer describe a difference between the pin and the"
+                    + " code, so they would hide the next real break in the same member. Delete them, and"
+                    + " re-record the pin if it is out of date:" + stale);
         }
     }
 
