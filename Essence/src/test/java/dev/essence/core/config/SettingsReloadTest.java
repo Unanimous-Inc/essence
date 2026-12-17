@@ -166,7 +166,7 @@ public class SettingsReloadTest {
                 "the usable value next to an unusable one was not applied");
         assertEquals("1.50", ess.getSettings().getCurrencyFormat().format(new BigDecimal("1.5")),
                 "the unusable currency pattern did not fall back to the default");
-        assertTrue(this.said("currency-format") && this.said("\"[\""),
+        assertTrue(this.said("currency-format") && this.said("'['"),
                 "the dropped value was not reported with its key and the value seen, got "
                         + this.loggedMessages());
     }
