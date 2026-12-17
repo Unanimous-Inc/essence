@@ -357,6 +357,17 @@ public final class GuiCommandRegistry {
         "delete|{target}|deljail||true||essence.deljail"
     };
 
+    /** The viewer's own toggles, each gated on the node its command checks. */
+    public static final String[] SETTINGS_ACTIONS = {"paytoggle||paytoggle|GOLD_INGOT|false||essence.paytoggle",
+        "payconfirmtoggle||payconfirmtoggle|EMERALD|false||essence.payconfirmtoggle",
+        "msgtoggle||msgtoggle|PAPER|false||essence.msgtoggle",
+        "tptoggle||tptoggle|ENDER_PEARL|false||essence.tptoggle",
+        "rtoggle||rtoggle|ARROW|false||essence.rtoggle",
+        "socialspy||socialspy|SPYGLASS|false||essence.socialspy",
+        "toggleshout||toggleshout|NOTE_BLOCK|false||essence.toggleshout",
+        "ignore||ignore|GRAY_DYE|false||essence.ignore"
+    };
+
     private static final Map<String, GuiCommand> BY_ID = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_CATEGORY = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_SCREEN = new LinkedHashMap<>();
@@ -413,6 +424,7 @@ public final class GuiCommandRegistry {
         screen("kit-screen", KIT_SCREEN_ACTIONS);
         screen("exp", EXP_ACTIONS);
         screen("jail-detail", JAIL_DETAIL_ACTIONS);
+        screen("settings", SETTINGS_ACTIONS);
     }
 
     private static void screen(final String screen, final String[] actions) {
