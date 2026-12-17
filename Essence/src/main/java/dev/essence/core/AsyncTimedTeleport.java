@@ -125,13 +125,16 @@ public class AsyncTimedTeleport implements Runnable {
                         } else {
                             teleport.nowAsync(teleportUser, timer_teleportTarget, timer_cause, parentFuture);
                         }
-                        parentFuture.thenAccept(success -> {
-                            if (timer_chargeFor != null) {
-                                try {
-                                    timer_chargeFor.charge(teleportOwner);
-                                } catch (final ChargeException ex) {
-                                    ess.showError(teleportOwner.getSource(), ex, "\\ teleport");
-                                }
+                        parentFuture.whenComplete((success, throwable) -> {
+                            // A failure travels through this future to whoever started the teleport, which
+                            // reports it; charging here is for a teleport that actually happened.
+                            if (throwable != null || !Boolean.TRUE.equals(success) || timer_chargeFor == null) {
+                                return;
+                            }
+                            try {
+                                timer_chargeFor.charge(teleportOwner);
+                            } catch (final ChargeException ex) {
+                                ess.showError(teleportOwner.getSource(), ex, "\\ teleport");
                             }
                         });
 

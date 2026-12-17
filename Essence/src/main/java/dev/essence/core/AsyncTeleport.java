@@ -242,6 +242,17 @@ public class AsyncTeleport implements IAsyncTeleport {
         }
     }
 
+    /**
+     * Whether the future already holds a teleport that did not happen, which is one another plugin
+     * cancelled as well as one that failed. Nothing is charged for either.
+     *
+     * @param future the future the teleport was started with
+     * @return true when the teleport is already known not to have happened
+     */
+    private static boolean teleportRefused(final CompletableFuture<Boolean> future) {
+        return future.isDone() && (future.isCompletedExceptionally() || !Boolean.TRUE.equals(future.getNow(Boolean.FALSE)));
+    }
+
     @Override
     public void teleport(final Location loc, final Trade chargeFor, final TeleportCause cause, final CompletableFuture<Boolean> future) {
         teleport(teleportOwner, new LocationTarget(loc), chargeFor, cause, future);
@@ -305,7 +316,11 @@ public class AsyncTeleport implements IAsyncTeleport {
                 future.complete(false);
                 return;
             }
-            nowAsync(teleportee, target, cause, future);            if (cashCharge != null) {
+            nowAsync(teleportee, target, cause, future);
+            if (teleportRefused(future)) {
+                return;
+            }
+            if (cashCharge != null) {
                 cashCharge.charge(teleportOwner, future);
                 if (future.isCompletedExceptionally()) {
                     return;
@@ -356,7 +371,11 @@ public class AsyncTeleport implements IAsyncTeleport {
                 return;
             }
 
-            nowAsync(teleportee, target, cause, future);            if (teleporter != null && cashCharge != null) {
+            nowAsync(teleportee, target, cause, future);
+            if (teleportRefused(future)) {
+                return;
+            }
+            if (teleporter != null && cashCharge != null) {
                 cashCharge.charge(teleporter, future);
                 if (future.isCompletedExceptionally()) {
                     return;
@@ -395,7 +414,11 @@ public class AsyncTeleport implements IAsyncTeleport {
             if (cooldown(false, future)) {
                 return;
             }
-            respawnNow(teleportOwner, cause, future);            if (chargeFor != null) {
+            respawnNow(teleportOwner, cause, future);
+            if (teleportRefused(future)) {
+                return;
+            }
+            if (chargeFor != null) {
                 chargeFor.charge(teleportOwner, future);
             }
             future.complete(true);
