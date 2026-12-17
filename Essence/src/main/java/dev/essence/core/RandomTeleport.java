@@ -23,6 +23,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -40,11 +41,10 @@ public class RandomTeleport implements IConf {
     private static final int HIGHEST_BLOCK_Y_OFFSET = VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_15_R01) ? 1 : 0;
     private final IEssence ess;
     private final EssenceConfiguration config;
-    private final Map<String, ConcurrentLinkedQueue<Location>> cachedLocations = new HashMap<>();
-    /** The default centre of a group that has none configured, kept for this run only and never written to tpr.yml. */
-    private final Map<String, Location> defaultCenters = new ConcurrentHashMap<>();
-    /** Groups already reported as pointing at an unloaded world, so one broken entry logs once per load. */
-    private final Set<String> reportedUnloadedWorlds = ConcurrentHashMap.newKeySet();
+    /** The settings being served, parsed whole by a swap and published with one assignment. */
+    private volatile Settings settings = Settings.EMPTY;
+    /** The locations cached for this run, dropped wholesale so a reload never hands out a half-cleared cache. */
+    private volatile Caches caches = new Caches();
     private WorldInfoProvider worldInfoProvider;
 
     public RandomTeleport(final IEssence essence) {
@@ -59,9 +59,68 @@ public class RandomTeleport implements IConf {
 
     @Override
     public void reloadConfig() {
-        worldInfoProvider = ess.provider(WorldInfoProvider.class);
-        config.load();
-        this.clearDerived();
+        this.worldInfoProvider = this.ess.provider(WorldInfoProvider.class);
+        this.config.load();
+        this.settings = parse(this.config.getRootNode());
+        this.caches = new Caches();
+    }
+
+    /** Parses a node into the settings one swap publishes, copying it so a later edit cannot change a published set. */
+    private static Settings parse(final CommentedConfigurationNode root) {
+        final Set<String> excluded = new HashSet<>();
+        for (final String key : strings(root.node("excluded-biomes"))) {
+            excluded.add(key.toLowerCase());
+        }
+        final CommentedConfigurationNode snapshot = root.copy();
+        return new Settings(snapshot,
+                snapshot.node("find-attempts").getInt(10),
+                snapshot.node("cache-threshold").getInt(10),
+                string(snapshot.node("default-location"), "{world}"),
+                snapshot.node("per-location-permission").getBoolean(false),
+                Collections.unmodifiableSet(excluded));
+    }
+
+    private static List<String> strings(final CommentedConfigurationNode node) {
+        try {
+            final List<String> list = node.getList(String.class);
+            return list == null ? Collections.<String>emptyList() : list;
+        } catch (final SerializationException notText) {
+            return Collections.emptyList();
+        }
+    }
+
+    private static String string(final CommentedConfigurationNode node, final String def) {
+        if (node.virtual()) {
+            return def;
+        }
+        final String value = node.getString();
+        return value == null ? def : value;
+    }
+
+    private static CommentedConfigurationNode node(final Settings settings, final String path) {
+        return settings.root == null ? null : settings.root.node(path.split("\\."));
+    }
+
+    private static double number(final CommentedConfigurationNode node, final double def) {
+        return node == null || node.virtual() ? def : node.getDouble(def);
+    }
+
+    private static LazyLocation location(final Settings settings, final String path) {
+        final CommentedConfigurationNode node = node(settings, path);
+        if (node == null || node.virtual()) {
+            return null;
+        }
+        try {
+            return node.get(LazyLocation.class);
+        } catch (final SerializationException unreadable) {
+            Essence.getWrappedLogger().log(Level.SEVERE, unreadable.getMessage(), unreadable);
+            return null;
+        }
+    }
+
+    private static boolean present(final Settings settings, final String path) {
+        final CommentedConfigurationNode node = node(settings, path);
+        return node != null && !node.isNull();
     }
 
     /**
@@ -75,7 +134,7 @@ public class RandomTeleport implements IConf {
      * @throws ConfigCandidateException when the file does not parse or an entry cannot be read as written
      */
     public CommentedConfigurationNode readCandidate() throws ConfigCandidateException {
-        final CommentedConfigurationNode candidate = this.config.readCandidate();
+        final CommentedConfigurationNode candidate = this.config.readCandidateOrEmpty();
         final List<ConfigProblem> problems = new ArrayList<>();
         final CommentedConfigurationNode locations = candidate.node("locations");
         if (!locations.virtual() && locations.raw() != null && !locations.isMap()) {
@@ -124,7 +183,8 @@ public class RandomTeleport implements IConf {
     public ChangeCounts applyCandidate(final CommentedConfigurationNode candidate) {
         final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate);
         this.config.swap(candidate);
-        this.clearDerived();
+        this.settings = parse(candidate);
+        this.caches = new Caches();
         return counts;
     }
 
@@ -149,15 +209,8 @@ public class RandomTeleport implements IConf {
         problems.add(ConfigProblem.of(file, path, "a number", ConfigNodes.describe(node)));
     }
 
-    /** Drops everything derived from the last load, so cached centres never outlive the file that named them. */
-    private void clearDerived() {
-        cachedLocations.clear();
-        defaultCenters.clear();
-        reportedUnloadedWorlds.clear();
-    }
-
     public boolean hasLocation(final String name) {
-        return config.hasProperty("locations." + name);
+        return present(this.settings, "locations." + name);
     }
 
     /**
@@ -173,125 +226,145 @@ public class RandomTeleport implements IConf {
      * @return the centre, or {@code null} when the configured centre names a world this server does not have
      */
     public Location getCenter(final String name) {
-        final LazyLocation configured = config.getLocation(locationKey(name, "center"));
+        return this.getCenter(this.settings, name);
+    }
+
+    private Location getCenter(final Settings current, final String name) {
+        final LazyLocation configured = location(current, locationKey(name, "center"));
         if (configured != null) {
             final Location center = configured.location();
             if (center != null) {
                 return center;
             }
-            this.reportUnloadedWorld(name);
+            this.reportUnloadedWorld(current, name);
             return null;
         }
-        if (config.hasProperty(locationKey(name, "center"))) {
+        if (present(current, locationKey(name, "center"))) {
             // An entry that will not parse names no usable world either.
-            this.reportUnloadedWorld(name);
+            this.reportUnloadedWorld(current, name);
             return null;
         }
         return this.getDefaultCenter(name);
     }
 
     private Location getDefaultCenter(final String name) {
-        Location center = this.defaultCenters.get(name);
+        final Caches current = this.caches;
+        Location center = current.defaultCenters.get(name);
         if (center != null) {
             return center;
         }
-        center = ess.getServer().getWorlds().get(0).getWorldBorder().getCenter();
+        center = this.ess.getServer().getWorlds().get(0).getWorldBorder().getCenter();
         center.setY(center.getWorld().getHighestBlockYAt(center) + HIGHEST_BLOCK_Y_OFFSET);
-        this.defaultCenters.put(name, center);
+        current.defaultCenters.put(name, center);
         return center;
     }
 
     /** Names the broken entry in the log once per load, so an admin can see which location and world disagree. */
-    private void reportUnloadedWorld(final String name) {
-        if (!this.reportedUnloadedWorlds.add(name)) {
+    private void reportUnloadedWorld(final Settings current, final String name) {
+        if (!this.caches.reportedUnloadedWorlds.add(name)) {
             return;
         }
-        ess.getLogger().log(Level.WARNING, "Random teleport location '" + name + "' is set up for world '"
-                + this.getConfiguredCenterWorld(name) + "', which is not loaded: /tpr " + name
+        this.ess.getLogger().log(Level.WARNING, "Random teleport location '" + name + "' is set up for world '"
+                + this.getConfiguredCenterWorld(current, name) + "', which is not loaded: /tpr " + name
                 + " will refuse until that world is available.");
     }
 
     /** The world a location's centre is configured for, as it is written in {@code tpr.yml}. */
-    private String getConfiguredCenterWorld(final String name) {
-        final String worldName = config.getString(locationKey(name, "world-name"), "");
-        if (worldName != null && !worldName.isEmpty()) {
+    private String getConfiguredCenterWorld(final Settings current, final String name) {
+        final CommentedConfigurationNode worldNameNode = node(current, locationKey(name, "world-name"));
+        final String worldName = worldNameNode == null ? "" : string(worldNameNode, "");
+        if (!worldName.isEmpty()) {
             return worldName;
         }
-        final String world = config.getString(locationKey(name, "world"), "");
-        return world == null || world.isEmpty() ? "unknown" : world;
+        final CommentedConfigurationNode worldNode = node(current, locationKey(name, "world"));
+        final String world = worldNode == null ? "" : string(worldNode, "");
+        return world.isEmpty() ? "unknown" : world;
     }
 
     public void setCenter(final String name, final Location center) {
-        config.setProperty(locationKey(name, "center"), center);
-        config.save();
-        this.defaultCenters.remove(name);
-        this.reportedUnloadedWorlds.remove(name);
+        this.config.setProperty(locationKey(name, "center"), center);
+        this.config.save();
+        this.settings = parse(this.config.getRootNode());
+        this.caches.defaultCenters.remove(name);
+        this.caches.reportedUnloadedWorlds.remove(name);
         // Clear cached locations since center changed
         this.getCachedLocations(name).clear();
     }
 
     public double getMinRange(final String name) {
-        return config.getDouble(locationKey(name, "min-range"), 0d);
+        return this.getMinRange(this.settings, name);
+    }
+
+    private double getMinRange(final Settings current, final String name) {
+        return number(node(current, locationKey(name, "min-range")), 0d);
     }
 
     public void setMinRange(final String name, final double minRange) {
-        config.setProperty(locationKey(name, "min-range"), minRange);
-        config.save();
+        this.config.setProperty(locationKey(name, "min-range"), minRange);
+        this.config.save();
+        this.settings = parse(this.config.getRootNode());
         // Clear cached locations since min range changed
         this.getCachedLocations(name).clear();
     }
 
     public double getMaxRange(final String name) {
-        final Location center = this.getCenter(name);
+        return this.getMaxRange(this.settings, name);
+    }
+
+    private double getMaxRange(final Settings current, final String name) {
+        final Location center = this.getCenter(current, name);
         if (center == null) {
-            return config.getDouble(locationKey(name, "max-range"), 0d);
+            return number(node(current, locationKey(name, "max-range")), 0d);
         }
-        return config.getDouble(locationKey(name, "max-range"), center.getWorld().getWorldBorder().getSize() / 2);
+        return number(node(current, locationKey(name, "max-range")),
+                center.getWorld().getWorldBorder().getSize() / 2);
     }
 
     public void setMaxRange(final String name, final double maxRange) {
-        config.setProperty(locationKey(name, "max-range"), maxRange);
-        config.save();
+        this.config.setProperty(locationKey(name, "max-range"), maxRange);
+        this.config.save();
+        this.settings = parse(this.config.getRootNode());
         // Clear cached locations since max range changed
         this.getCachedLocations(name).clear();
     }
 
     public String getDefaultLocation() {
-        return config.getString("default-location", "{world}");
+        return this.settings.defaultLocation;
     }
 
     public boolean isPerLocationPermission() {
-        return config.getBoolean("per-location-permission", false);
+        return this.settings.perLocationPermission;
     }
 
     public Set<String> getExcludedBiomes() {
-        final Set<String> excludedBiomes = new HashSet<>();
-        for (final String key : config.getList("excluded-biomes", String.class)) {
-            excludedBiomes.add(key.toLowerCase());
-        }
-        return excludedBiomes;
+        return new HashSet<>(this.settings.excludedBiomes);
     }
 
     public int getFindAttempts() {
-        return config.getInt("find-attempts", 10);
+        return this.settings.findAttempts;
     }
 
     public int getCacheThreshold() {
-        return config.getInt("cache-threshold", 10);
+        return this.settings.cacheThreshold;
     }
 
     public List<String> listLocations() {
-        return new ArrayList<>(ConfigurateUtil.getKeys(config.getRootNode().node("locations")));
+        final CommentedConfigurationNode locations = node(this.settings, "locations");
+        return new ArrayList<>(ConfigurateUtil.getKeys(locations));
     }
 
     public Queue<Location> getCachedLocations(final String name) {
-        this.cachedLocations.computeIfAbsent(name, x -> new ConcurrentLinkedQueue<>());
-        return cachedLocations.get(name);
+        final Caches current = this.caches;
+        current.cachedLocations.computeIfAbsent(name, x -> new ConcurrentLinkedQueue<>());
+        return current.cachedLocations.get(name);
     }
 
     // Get a named random teleport location; cached if possible, otherwise on demand.
     public CompletableFuture<Location> getRandomLocation(final String name) {
-        final Location center = this.getCenter(name);
+        // One snapshot for the whole request: a reload that lands while this is being served cannot mix a centre from
+        // the file before the swap with a range from the file after it.
+        final Settings current = this.settings;
+        final Location center = this.getCenter(current, name);
         if (center == null) {
             final CompletableFuture<Location> failed = new CompletableFuture<>();
             failed.completeExceptionally(new TranslatableException("tprWorldNotLoaded", name));
@@ -299,15 +372,15 @@ public class RandomTeleport implements IConf {
         }
         final Queue<Location> cached = this.getCachedLocations(name);
         // Try to build up the cache if it is below the threshold
-        if (cached.size() < this.getCacheThreshold()) {
+        if (cached.size() < current.cacheThreshold) {
             cacheRandomLocations(name);
         }
         final CompletableFuture<Location> future = new CompletableFuture<>();
         // Return a random location immediately if one is available, otherwise try to find one now
         if (cached.isEmpty()) {
-            final int findAttempts = this.getFindAttempts();
-            final double minRange = this.getMinRange(name);
-            final double maxRange = this.getMaxRange(name);
+            final int findAttempts = current.findAttempts;
+            final double minRange = this.getMinRange(current, name);
+            final double maxRange = this.getMaxRange(current, name);
             attemptRandomLocation(findAttempts, center, minRange, maxRange).thenAccept(future::complete);
         } else {
             future.complete(cached.poll());
@@ -317,19 +390,20 @@ public class RandomTeleport implements IConf {
 
     // Get a random location with specific parameters (note: not cached).
     public CompletableFuture<Location> getRandomLocation(final Location center, final double minRange, final double maxRange) {
-        return attemptRandomLocation(this.getFindAttempts(), center, minRange, maxRange);
+        return attemptRandomLocation(this.settings.findAttempts, center, minRange, maxRange);
     }
 
     // Prompts caching random valid locations, up to a maximum number of attempts.
     public void cacheRandomLocations(final String name) {
-        ess.getServer().getScheduler().scheduleSyncDelayedTask(ess, () -> {
-            final Location center = this.getCenter(name);
+        this.ess.getServer().getScheduler().scheduleSyncDelayedTask(this.ess, () -> {
+            final Settings current = this.settings;
+            final Location center = this.getCenter(current, name);
             if (center == null) {
                 return;
             }
-            final double minRange = this.getMinRange(name);
-            final double maxRange = this.getMaxRange(name);
-            for (int i = 0; i < this.getFindAttempts(); ++i) {
+            final double minRange = this.getMinRange(current, name);
+            final double maxRange = this.getMaxRange(current, name);
+            for (int i = 0; i < current.findAttempts; ++i) {
                 calculateRandomLocation(center, minRange, maxRange).thenAccept(location -> {
                     if (isValidRandomLocation(location)) {
                         this.getCachedLocations(name).add(location);
@@ -445,6 +519,38 @@ public class RandomTeleport implements IConf {
     }
 
     public File getFile() {
-        return config.getFile();
+        return this.config.getFile();
+    }
+
+    /** The settings one swap publishes, as one immutable unit. */
+    private static final class Settings {
+        private static final Settings EMPTY = new Settings(null, 10, 10, "{world}", false,
+                Collections.<String>emptySet());
+        private final CommentedConfigurationNode root;
+        private final int findAttempts;
+        private final int cacheThreshold;
+        private final String defaultLocation;
+        private final boolean perLocationPermission;
+        private final Set<String> excludedBiomes;
+
+        private Settings(final CommentedConfigurationNode root, final int findAttempts, final int cacheThreshold,
+                         final String defaultLocation, final boolean perLocationPermission,
+                         final Set<String> excludedBiomes) {
+            this.root = root;
+            this.findAttempts = findAttempts;
+            this.cacheThreshold = cacheThreshold;
+            this.defaultLocation = defaultLocation;
+            this.perLocationPermission = perLocationPermission;
+            this.excludedBiomes = excludedBiomes;
+        }
+    }
+
+    /** The locations cached for this run, replaced wholesale by a reload. */
+    private static final class Caches {
+        private final Map<String, ConcurrentLinkedQueue<Location>> cachedLocations = new HashMap<>();
+        /** The default centre of a group that has none configured, kept for this run only and never written to tpr.yml. */
+        private final Map<String, Location> defaultCenters = new ConcurrentHashMap<>();
+        /** Groups already reported as pointing at an unloaded world, so one broken entry logs once per load. */
+        private final Set<String> reportedUnloadedWorlds = ConcurrentHashMap.newKeySet();
     }
 }
