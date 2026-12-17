@@ -129,7 +129,8 @@ per combination of targets, and a line above the cap is refused.
 - `GuiCommandRegistry` is a static catalogue: a pipe-delimited `TABLE` of 177 command
   entries across 9 categories (Economy, Moderation, Teleport, Items, Chat, Utilities,
   World, Fun, Admin), 30 `PLAYER_ACTIONS` for the per-player detail menu, and
-  `HOME_DETAIL_ACTIONS` / `WARP_DETAIL_ACTIONS` for the per-home and per-warp screens.
+  `HOME_DETAIL_ACTIONS` / `WARP_DETAIL_ACTIONS` / `KIT_DETAIL_ACTIONS` for the per-item
+  screens and `KIT_SCREEN_ACTIONS` for the kits screen's own build-from-inventory button.
   Entry format is `id|arguments|command|material|confirm|description`; lines beginning
   with `@` start a category, and a screen action adds a seventh `permission` field naming
   the node its command checks. `{target}` in an action is the home or warp the screen was
@@ -140,12 +141,17 @@ per combination of targets, and a line above the cap is refused.
 - `canUse()` requires `essence.<cmd>`, plus `essence.<cmd>.others` and `essence.<cmd>.<sub>`
   when those nodes exist in `plugin.yml`; an entry that names its own node is checked
   against that node alone — so players only see what they may run. A screen that lists
-  gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`) is refused at open time with
+  gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `KITS`, `KIT_DETAIL`) is
+  refused at open time with
   the command dispatch's own `noPerm` line, and the main menu omits it while the node is
   missing. With `per-warp-permission` on, the warps list hides a warp the player's
-  `essence.warps.<name>` does not cover and a click repeats the check.
+  `essence.warps.<name>` does not cover and a click repeats the check; the kits list
+  hides a kit whose `essence.kits.<name>` is missing and its claim/delete actions repeat
+  that check.
 - Clicks: homes left-click teleports, right-click opens the home detail screen (teleport,
-  set here, rename, delete); warps behave the same way. Entries flagged `confirm` need a
+  set here, rename, delete); warps behave the same way; kits left-click claims, right-click
+  opens claim/preview/reset/delete, and slot 48 builds a kit from the inventory when
+  `essence.createkit` is held. Entries flagged `confirm` need a
   second confirming click; commands needing arguments create a `PendingInput` and call
   `prompt()`.
 - `prompt()` uses a real temporary sign on Paper, else a chat prompt with a 30 s timeout
