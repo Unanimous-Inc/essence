@@ -344,7 +344,6 @@ public final class GuiCommandRegistry {
     /** The action the kits screen itself offers: build a kit from this inventory. */
     public static final String[] KIT_SCREEN_ACTIONS = {"create|<name> <delay>|createkit||false||essence.createkit"};
 
-
     /** Actions shown on the experience screen. */
     public static final String[] EXP_ACTIONS = {"show||exp|exp||false||essence.exp",
         "give|<amount>|exp||false||essence.exp.give",
