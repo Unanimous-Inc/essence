@@ -135,8 +135,10 @@ public class CommandAuditBatch02Test {
             this.dispatch(this.server.getConsoleSender(), name);
 
             final String said = this.drainConsole();
-            assertFalse(said.isEmpty(),
-                    "/" + name + " with no arguments answered the console with nothing at all");
+            assertTrue(said.contains(this.expected("commandHelpLine1", name)),
+                    "/" + name + " with no arguments answered " + said + " instead of the help block. The block is "
+                            + "sent only when EssenceCommand collected at least one usage string, and it collects "
+                            + name + "CommandUsage1 upwards");
             assertFalse(said.contains(this.expected("internalError")),
                     "/" + name + " with no arguments arrived as an internal error: " + said);
             final String usage = this.usageLine(name);
