@@ -18,6 +18,7 @@
 package dev.essence.api.v2.services;
 
 import dev.essence.core.IConf;
+import org.bukkit.World;
 
 import java.util.Collections;
 import java.util.Map;
@@ -77,5 +78,19 @@ public interface IWorlds extends IConf {
     default WorldSettings getSettings(final String worldName) {
         final WorldEntry entry = this.getEntry(worldName);
         return entry == null ? WorldSettings.UNCHANGED : entry.settings();
+    }
+
+    /**
+     * Applies the settings this file names for a world to the world that is loaded.
+     *
+     * <p>Only what the file names is touched, so an unlisted world - and a listed world with no settings - keeps
+     * every value its operator set. The default answers nothing so an implementation compiled against an older
+     * release keeps working; a caller that cannot tell whether a setting was applied must not assume it was.</p>
+     *
+     * @param world the loaded world to apply to
+     * @return whether anything was changed
+     */
+    default boolean apply(final World world) {
+        return false;
     }
 }

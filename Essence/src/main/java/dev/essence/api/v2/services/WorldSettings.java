@@ -27,6 +27,10 @@ import org.bukkit.GameMode;
  * distance and the pvp flag the server operator set on that world, so nothing here carries a default value a caller
  * could mistake for an instruction. A null {@link #gamemode()}, a null {@link #difficulty()}, a null {@link #pvp()},
  * a {@link #viewDistance()} of {@code -1} and a null {@link #spawn()} each mean "leave that alone".</p>
+ *
+ * <p>The gamemode is the exception to world state: it is player state, so a world naming one changes nobody's play
+ * unless {@link #gamemodeEnforced()} is true. That switch is what keeps an upgrade that already carried a
+ * {@code gamemode} value from silently rewriting how players play.</p>
  */
 public final class WorldSettings {
 
@@ -34,6 +38,7 @@ public final class WorldSettings {
     public static final WorldSettings UNCHANGED = new WorldSettings(null, null, null, -1, null);
 
     private final GameMode gamemode;
+    private final boolean gamemodeEnforced;
     private final Difficulty difficulty;
     private final Boolean pvp;
     private final int viewDistance;
@@ -50,7 +55,23 @@ public final class WorldSettings {
      */
     public WorldSettings(final GameMode gamemode, final Difficulty difficulty, final Boolean pvp, final int viewDistance,
                           final WorldSpawn spawn) {
+        this(gamemode, false, difficulty, pvp, viewDistance, spawn);
+    }
+
+    /**
+     * Describes the settings named for one world, including whether its gamemode is enforced on the players in it.
+     *
+     * @param gamemode the gamemode players are given, or null when the file does not name one
+     * @param gamemodeEnforced whether entering the world sets that gamemode, which is off unless the file says so
+     * @param difficulty the world difficulty, or null to leave it alone
+     * @param pvp whether players may fight each other, or null to leave it alone
+     * @param viewDistance the view distance in chunks, or -1 to leave it alone
+     * @param spawn the world's spawn point, or null to leave it alone
+     */
+    public WorldSettings(final GameMode gamemode, final boolean gamemodeEnforced, final Difficulty difficulty,
+                         final Boolean pvp, final int viewDistance, final WorldSpawn spawn) {
         this.gamemode = gamemode;
+        this.gamemodeEnforced = gamemodeEnforced;
         this.difficulty = difficulty;
         this.pvp = pvp;
         this.viewDistance = viewDistance;
@@ -64,6 +85,16 @@ public final class WorldSettings {
      */
     public GameMode gamemode() {
         return this.gamemode;
+    }
+
+    /**
+     * Returns whether entering this world sets the player's gamemode.
+     *
+     * @return true only when the file names a gamemode and switches enforcement on; false by default, because a
+     *     server that starts changing how players play without being asked to is a surprise, not a feature
+     */
+    public boolean gamemodeEnforced() {
+        return this.gamemodeEnforced;
     }
 
     /**
@@ -108,13 +139,14 @@ public final class WorldSettings {
      * @return true when the file names no setting for this world
      */
     public boolean isUnchanged() {
-        return this.gamemode == null && this.difficulty == null && this.pvp == null && this.viewDistance < 0
-                && this.spawn == null;
+        return this.gamemode == null && !this.gamemodeEnforced && this.difficulty == null && this.pvp == null
+                && this.viewDistance < 0 && this.spawn == null;
     }
 
     @Override
     public String toString() {
-        return "WorldSettings{gamemode=" + this.gamemode + ", difficulty=" + this.difficulty + ", pvp=" + this.pvp
-                + ", view-distance=" + this.viewDistance + ", spawn=" + this.spawn + '}';
+        return "WorldSettings{gamemode=" + this.gamemode + ", gamemode-enforced=" + this.gamemodeEnforced
+                + ", difficulty=" + this.difficulty + ", pvp=" + this.pvp + ", view-distance=" + this.viewDistance
+                + ", spawn=" + this.spawn + '}';
     }
 }

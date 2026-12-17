@@ -33,7 +33,7 @@ public final class WorldEntry {
     private final World.Environment type;
     private final String generator;
     private final Long seed;
-    private final boolean keepSpawnLoaded;
+    private final Boolean keepSpawnLoaded;
     private final WorldSettings settings;
 
     /**
@@ -48,6 +48,21 @@ public final class WorldEntry {
      */
     public WorldEntry(final String name, final World.Environment type, final String generator, final Long seed,
                       final boolean keepSpawnLoaded, final WorldSettings settings) {
+        this(name, type, generator, seed, Boolean.valueOf(keepSpawnLoaded), settings);
+    }
+
+    /**
+     * Records one world, with the spawn-chunk setting left out when the file does not name it.
+     *
+     * @param name the world name as it is spelled in the file
+     * @param type the kind of world this is, which is {@link World.Environment#NORMAL} when the file does not say
+     * @param generator the generator the world would be created with, or null for the server's own generation
+     * @param seed the seed the world would be created with, or null when the file does not name one
+     * @param keepSpawnLoaded whether the world's spawn chunk is held loaded, or null to leave it alone
+     * @param settings the settings this world is held to
+     */
+    public WorldEntry(final String name, final World.Environment type, final String generator, final Long seed,
+                      final Boolean keepSpawnLoaded, final WorldSettings settings) {
         this.name = name;
         this.type = type;
         this.generator = generator;
@@ -93,12 +108,21 @@ public final class WorldEntry {
     }
 
     /**
+     * Gets the spawn-chunk setting as the file holds it.
+     *
+     * @return true or false as the file says, or null when it does not say
+     */
+    public Boolean keepSpawnLoadedSetting() {
+        return this.keepSpawnLoaded;
+    }
+
+    /**
      * Returns whether this world's spawn chunk is held loaded.
      *
      * @return true when the file asks for it
      */
     public boolean keepSpawnLoaded() {
-        return this.keepSpawnLoaded;
+        return Boolean.TRUE.equals(this.keepSpawnLoaded);
     }
 
     /**
