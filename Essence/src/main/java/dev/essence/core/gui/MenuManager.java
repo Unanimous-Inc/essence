@@ -63,6 +63,7 @@ public final class MenuManager {
             "exp", "warn", "mute", "unmute", "togglejail", "setjail", "kick", "ban", "tempban",
             "kill", "sudo", "sudo chat", "sudo silent", "mail send");
     private static final Pattern SAFE_ENTRY = Pattern.compile("[A-Za-z0-9_.: -]{1,64}");
+    private static final String PERMISSION_PREFIX = "essence.";
     private static final long CONFIRM_WINDOW_MS = 5000L;
     private static final long INPUT_TIMEOUT_MS = 30000L;
 
@@ -648,12 +649,12 @@ public final class MenuManager {
         if (command.getPermissionNode() != null) {
             return user.isAuthorized(command.getPermissionNode());
         }
-        final String base = command.getCommand().split(" ")[0].toLowerCase(Locale.ENGLISH);
-        if (!user.isAuthorized("essence." + base)) {
+        final String base = baseName(command);
+        if (!user.isAuthorized(commandNode(user, command))) {
             return false;
         }
-        if (target != null && definedPermissions.contains("essence." + base + ".others")
-                && !user.isAuthorized("essence." + base + ".others")) {
+        if (target != null && definedPermissions.contains(PERMISSION_PREFIX + base + ".others")
+                && !user.isAuthorized(PERMISSION_PREFIX + base + ".others")) {
             return false;
         }
         // The command's own gate is the authority for a sub-command: ask for the node
@@ -663,6 +664,16 @@ public final class MenuManager {
             return false;
         }
         return true;
+    }
+
+    /** The node the dispatcher checks for this entry's command, which is {@code essence.<command>}. */
+    private static String commandNode(final User user, final GuiCommand command) {
+        return user.getPermissionNode(baseName(command), PERMISSION_PREFIX);
+    }
+
+    /** The Bukkit command an entry runs, lower-cased, which is the dispatcher's authorization name. */
+    private static String baseName(final GuiCommand command) {
+        return command.getCommand().split(" ")[0].toLowerCase(Locale.ENGLISH);
     }
 
     /**
