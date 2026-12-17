@@ -63,6 +63,11 @@ public class Commandclearinventory extends EssenceCommand {
         }
 
         if (players.size() < 1) {
+            if (!sender.isPlayer() && args.length == 0) {
+                // The console has no inventory of its own, so a bare /clearinventory is a missing target
+                // rather than a player it could not find.
+                throw new NotEnoughArgumentsException();
+            }
             throw new PlayerNotFoundException();
         }
 
