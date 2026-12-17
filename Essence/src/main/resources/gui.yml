@@ -139,6 +139,8 @@ items:
   action-world-delete: BARRIER
   permission: PAPER
   permissions-offline: BARRIER
+  action-permission-grant: WRITABLE_BOOK
+  permission-view-only: BOOK
   action-moderation-warnings: WRITABLE_BOOK
   action-moderation-mutes: BELL
   action-warnings-detail-add: WRITABLE_BOOK
@@ -337,4 +339,11 @@ messages:
   permissions-source-default: 'a default'
   permissions-offline-title: 'Not online'
   permissions-offline-hint: '&7{player} is not online, so the server reports no effective permissions.'
+  action-permission-grant: 'Grant a node'
+  permission-grant-hint: '&7Type an Essence node to grant to &e{player}'
+  permission-grant-command: '&7Node to grant to &e{player}'
+  permission-revoke-hint: '&cRight-click to revoke'
+  permission-view-only-title: 'View only'
+  permission-view-only-no-plugin: '&7No permissions plugin Essence can write through is installed, so permissions can be shown but not changed.'
+  permission-view-only-hint: '&7You may read these permissions, but not change them.'
   reloaded: '&aEssence menu configuration reloaded.'
