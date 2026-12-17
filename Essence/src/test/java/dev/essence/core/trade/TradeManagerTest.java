@@ -97,15 +97,27 @@ public class TradeManagerTest {
      * Waits for the work this test handed to a background thread, so no test ends with a save still running.
      * <p>
      * A disconnect fires {@code PlayerQuitEvent}, whose handler calls {@code User.dispose()}: that saves the player's
-     * data on the scheduler's async pool, and the save copies and serialises a live configuration node. MockBukkit
-     * disables the plugin - shutting down {@code EssenceConfiguration}'s write queue under that save - and only then
-     * waits for async tasks, so a save still in flight belongs to a disabled plugin, and the class fails from
-     * {@code MockBukkit.unmock()} rather than from an assertion. That is how it failed on main at {@code 08ec6f00}:
-     * an {@code AsyncTaskException} wrapping a {@code ConcurrentModificationException} from an ArrayList iterator,
-     * read at {@code TradeManagerTest.java:72}. Waiting here keeps every task inside the test that started it.
+     * data on the scheduler's async pool, and the save serialises a live configuration node. MockBukkit disables the
+     * plugin - shutting {@code EssenceConfiguration}'s write queue down under that save - before it waits for async
+     * tasks, so a save still in flight runs against a disabled plugin and the class fails from
+     * {@code MockBukkit.unmock()} instead of from an assertion.
+     * <p>
+     * Polls the pool's own counters instead of calling {@code waitAsyncTasksFinished()}: that method also ticks the
+     * live plugin's pending synchronous tasks, and the spawn teleport this class's extra players queue re-queues
+     * itself every tick, so it never returns.
      */
     private void settlePendingWork() {
-        this.server.getScheduler().waitAsyncTasksFinished();
+        final long deadline = System.currentTimeMillis() + 10000L;
+        while (System.currentTimeMillis() < deadline
+                && (this.server.getScheduler().getNumberOfQueuedAsyncTasks() > 0
+                        || !this.server.getScheduler().getActiveWorkers().isEmpty())) {
+            try {
+                Thread.sleep(10L);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
         EssenceConfiguration.flushPendingWrites();
     }
 

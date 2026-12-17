@@ -10,7 +10,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 /**
  * TEMPORARY probe, not for commit: measures how often a player disconnect - the only thing in
  * {@link TradeManagerTest} that hands work to the async pool - is still running when the test that made it ends, and
- * that the drain this branch adds leaves nothing behind.
+ * that the wait this branch adds leaves nothing behind.
  */
 public class TradeFlakeProbe {
 
@@ -22,28 +22,41 @@ public class TradeFlakeProbe {
         Essence.TESTING = true;
         final Essence ess = MockBukkit.load(Essence.class);
         int inFlight = 0;
-        int stillQueuedAfterDrain = 0;
+        int stillBusyAfterWait = 0;
         for (int i = 0; i < ITERATIONS; i++) {
             final PlayerMock player = server.addPlayer("Probe" + i);
             ess.getUser(player);
             player.disconnect();
-            final int queued = server.getScheduler().getNumberOfQueuedAsyncTasks();
-            final int running = server.getScheduler().getActiveWorkers().size();
-            if (queued + running > 0) {
+            final int queued = busy(server);
+            if (queued > 0) {
                 inFlight++;
             }
-            server.getScheduler().waitAsyncTasksFinished();
+            waitForPool(server);
             EssenceConfiguration.flushPendingWrites();
-            stillQueuedAfterDrain += server.getScheduler().getNumberOfQueuedAsyncTasks()
-                    + server.getScheduler().getActiveWorkers().size();
-            System.out.println("PROBE iteration " + i + ": queued right after the disconnect = " + queued
-                    + ", running = " + running + ", after the drain = "
-                    + (server.getScheduler().getNumberOfQueuedAsyncTasks() + server.getScheduler().getActiveWorkers().size()));
+            stillBusyAfterWait += busy(server);
+            System.out.println("PROBE iteration " + i + ": busy right after the disconnect = " + queued
+                    + ", busy after the wait = " + busy(server));
         }
         System.out.println("PROBE TEST RESULT: " + inFlight + "/" + ITERATIONS
-                + " disconnects left async work in flight at the end of the test, " + stillQueuedAfterDrain
-                + " left anything after the drain");
+                + " disconnects left async work in flight at the end of the test, " + stillBusyAfterWait
+                + " left anything after the wait");
         MockBukkit.unmock();
         Essence.TESTING = false;
+    }
+
+    private static int busy(final ServerMock server) {
+        return server.getScheduler().getNumberOfQueuedAsyncTasks() + server.getScheduler().getActiveWorkers().size();
+    }
+
+    private static void waitForPool(final ServerMock server) {
+        final long deadline = System.currentTimeMillis() + 10000L;
+        while (System.currentTimeMillis() < deadline && busy(server) > 0) {
+            try {
+                Thread.sleep(10L);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 }
