@@ -20,6 +20,7 @@ package dev.essence.core.commands;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.Worlds;
+import dev.essence.core.worlds.ViewDistanceWorld;
 import dev.essence.core.worlds.WorldFactory;
 import dev.essence.core.worlds.WorldLifecycle;
 import dev.essence.legacy.api.TranslatableException;
@@ -88,6 +89,10 @@ public class WorldCommandsTest {
     @BeforeAll
     public void loadServerAndPlugin() {
         this.server = MockBukkit.mock();
+        // The world exists before the plugin does, so enable sees it like a world the server started with, and
+        // mockbukkit's unimplemented view distance is replaced by one that records what the settings set.
+        this.world = new ViewDistanceWorld(WORLD);
+        this.server.addWorld(this.world);
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
 
@@ -96,7 +101,6 @@ public class WorldCommandsTest {
             userdata.mkdirs();
         }
 
-        this.world = this.server.addSimpleWorld(WORLD);
         this.command = new Commandworld();
         this.command.setEssence(this.ess);
         this.player = this.server.addPlayer("worldadmin");

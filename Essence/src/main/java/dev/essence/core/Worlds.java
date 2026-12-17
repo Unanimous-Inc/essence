@@ -207,7 +207,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             try {
                 world.setDifficulty(settings.difficulty());
                 changed = true;
-            } catch (final RuntimeException refused) {
+            } catch (final IllegalArgumentException | IllegalStateException refused) {
                 this.reportRefused(world.getName(), "difficulty", settings.difficulty().name(), refused);
             }
         }
@@ -215,7 +215,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             try {
                 world.setPVP(settings.pvp());
                 changed = true;
-            } catch (final RuntimeException refused) {
+            } catch (final IllegalArgumentException | IllegalStateException refused) {
                 this.reportRefused(world.getName(), "pvp", String.valueOf(settings.pvp()), refused);
             }
         }
@@ -223,7 +223,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             try {
                 world.setViewDistance(settings.viewDistance());
                 changed = true;
-            } catch (final RuntimeException refused) {
+            } catch (final IllegalArgumentException | IllegalStateException refused) {
                 this.reportRefused(world.getName(), "view-distance", String.valueOf(settings.viewDistance()), refused);
             }
         }
@@ -231,7 +231,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             try {
                 world.setSpawnLocation(settings.spawn().toLocation(world));
                 changed = true;
-            } catch (final RuntimeException refused) {
+            } catch (final IllegalArgumentException | IllegalStateException refused) {
                 this.reportRefused(world.getName(), "spawn", settings.spawn().toString(), refused);
             }
         }
@@ -240,7 +240,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             try {
                 world.setKeepSpawnInMemory(keepSpawnLoaded);
                 changed = true;
-            } catch (final RuntimeException refused) {
+            } catch (final IllegalArgumentException | IllegalStateException refused) {
                 this.reportRefused(world.getName(), "keep-spawn-loaded", String.valueOf(keepSpawnLoaded), refused);
             }
         }
