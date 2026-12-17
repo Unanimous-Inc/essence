@@ -134,7 +134,7 @@ public class MenuManagerTest {
         final Inventory top = player.getOpenInventory().getTopInventory();
         assertEquals(MenuHolder.Type.MAIN, holder.getType());
         assertEquals(0, holder.getPage());
-        assertEquals(10, holder.getEntries().size());
+        assertEquals(11, holder.getEntries().size());
         assertEquals(54, top.getSize());
 
         final String title = player.getOpenInventory().getTitle();
@@ -155,8 +155,8 @@ public class MenuManagerTest {
                 filled++;
             }
         }
-        // 54 slots - 9 entries - Back - Close; a menu of one page shows no page buttons.
-        assertEquals(42, filled, "the filler covers everything the entries and the footer do not");
+        // 54 slots - 11 entries - Back - Close; a menu of one page shows no page buttons.
+        assertEquals(41, filled, "the filler covers everything the entries and the footer do not");
         assertEquals(this.colored("&c&lBack"), this.name(top.getItem(MenuHolder.SLOT_BACK)));
         assertEquals(this.colored("&7&lClose"), this.name(top.getItem(MenuHolder.SLOT_CLOSE)));
         assertTrue(this.isFiller(top.getItem(MenuHolder.SLOT_PREVIOUS)), "no previous button on the first page");
@@ -1375,6 +1375,56 @@ public class MenuManagerTest {
 
         assertEquals(commandReleased, !clickedUser.isJailed(),
                 "the click left the player exactly as /togglejail " + clicked.getName() + " would");
+    }
+
+    @Test
+    public void theSettingsScreenOffersOnlyTheTogglesTheViewerMayRun() {
+        final PlayerMock player = this.player("Toggler");
+        player.addAttachment(this.ess, "essence.paytoggle", true);
+        player.addAttachment(this.ess, "essence.msgtoggle", true);
+
+        this.menus.open(player, MenuHolder.Type.SETTINGS, 0, player.getName(), null, MenuHolder.Type.MAIN);
+
+        assertEquals(Arrays.asList("paytoggle", "msgtoggle"), this.holder(player).getEntries(),
+                "the settings screen lists the toggles whose nodes the viewer holds");
+    }
+
+    @Test
+    public void aSettingClickRunsItsToggleCommand() {
+        final PlayerMock player = this.player("Toggler");
+        player.addAttachment(this.ess, "essence.paytoggle", true);
+        final PlayerMock expected = this.player("Expected");
+        expected.addAttachment(this.ess, "essence.paytoggle", true);
+        this.server.dispatchCommand(expected, "paytoggle");
+        final String commandSays = expected.nextMessage();
+        assertNotNull(commandSays, "/paytoggle answers the player who may run it");
+
+        this.menus.open(player, MenuHolder.Type.SETTINGS, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        final MenuHolder holder = this.holder(player);
+        this.menus.handleClick(player, holder, holder.getEntries().indexOf("paytoggle"), ClickType.LEFT);
+
+        assertEquals(this.colored(commandSays), this.colored(player.nextMessage()),
+                "the click runs /paytoggle, which answers in its own words");
+    }
+
+    @Test
+    public void aStaleSettingClickRefusesInTheCommandsOwnWords() {
+        final PlayerMock player = this.player("Lapsed");
+        final PlayerMock refused = this.player("Refused");
+        this.server.dispatchCommand(refused, "paytoggle");
+        final String commandSays = refused.nextMessage();
+        assertNotNull(commandSays, "/paytoggle refuses the player who lacks essence.paytoggle");
+
+        final org.bukkit.permissions.PermissionAttachment attachment =
+                player.addAttachment(this.ess, "essence.paytoggle", true);
+        this.menus.open(player, MenuHolder.Type.SETTINGS, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        final MenuHolder holder = this.holder(player);
+        attachment.remove();
+
+        this.menus.handleClick(player, holder, holder.getEntries().indexOf("paytoggle"), ClickType.LEFT);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "a toggle whose node went away refuses with the command's noPerm line");
     }
 
     /**
