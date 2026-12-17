@@ -746,10 +746,10 @@ public final class MenuManager {
                     }
                     if (user.isAuthorized("essence.tpacancel")) {
                         for (final Player online : Bukkit.getOnlinePlayers()) {
-                            final User target = ess.getUser(online);
-                            if (target != null && !target.equals(user)
-                                    && (target.hasOutstandingTpaRequest(user.getName(), false)
-                                    || target.hasOutstandingTpaRequest(user.getName(), true))) {
+                            final User other = ess.getUser(online);
+                            if (other != null && !other.equals(user)
+                                    && (other.hasOutstandingTpaRequest(user.getName(), false)
+                                    || other.hasOutstandingTpaRequest(user.getName(), true))) {
                                 requests.add("out:" + online.getName());
                             }
                         }
