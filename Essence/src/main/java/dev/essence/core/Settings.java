@@ -865,6 +865,22 @@ public class Settings implements dev.essence.legacy.api.ISettings {
      */
     public CommentedConfigurationNode readCandidate() throws ConfigCandidateException {
         final CommentedConfigurationNode candidate = this.config.readCandidate();
+        final List<ConfigProblem> problems = this.problemsIn(candidate);
+        if (!problems.isEmpty()) {
+            throw new ConfigCandidateException(problems);
+        }
+        return candidate;
+    }
+
+    /**
+     * The checks {@link #readCandidate()} applies, split out so an editor can run them over a value it has not written
+     * yet: a key this class reads as a list or a section has to hold one, and the currency pattern has to be one
+     * {@link DecimalFormat} accepts.
+     *
+     * @param candidate the tree a write would produce
+     * @return the problems, empty when this class would accept the tree
+     */
+    public List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate) {
         final List<ConfigProblem> problems = new ArrayList<>();
         for (final String key : LIST_KEYS) {
             final CommentedConfigurationNode node = candidate.node(key.split("\\."));
@@ -885,10 +901,7 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             problems.add(ConfigProblem.of(this.config.getFile(), "currency-format",
                     "a decimal pattern such as #,##0.00", "'" + pattern + "' (" + refused.getMessage() + ")"));
         }
-        if (!problems.isEmpty()) {
-            throw new ConfigCandidateException(problems);
-        }
-        return candidate;
+        return problems;
     }
 
     /**
