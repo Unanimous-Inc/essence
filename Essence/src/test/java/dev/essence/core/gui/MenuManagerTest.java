@@ -503,7 +503,7 @@ public class MenuManagerTest {
         final PermissionAttachment granted = player.addAttachment(this.ess, "essence.eco", true);
 
         this.menus.open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, target.getName(), null,
-                MenuHolder.Type.ECONOMY);
+                MenuHolder.Type.PLAYERS);
         final MenuHolder holder = this.holder(player);
         assertTrue(holder.getEntries().contains("give"), "the page offers the action while essence.eco is held");
 
@@ -522,7 +522,7 @@ public class MenuManagerTest {
         assertSame(holder, this.holder(player), "the refused click leaves the page open");
 
         this.menus.open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, target.getName(), null,
-                MenuHolder.Type.ECONOMY);
+                MenuHolder.Type.PLAYERS);
         assertEquals(commandSays, player.nextMessage(), "the page does not even open without the node");
         assertSame(holder, this.holder(player), "the refused open leaves the stale page in place");
     }
@@ -537,7 +537,7 @@ public class MenuManagerTest {
 
         this.menus.openEconomy(player, MenuHolder.Type.MAIN);
         final MenuHolder picker = this.holder(player);
-        assertEquals(MenuHolder.Type.ECONOMY, picker.getType(), "the family opens on the picker");
+        assertEquals(MenuHolder.Type.PLAYERS, picker.getType(), "the family opens on the picker");
         assertTrue(picker.getEntries().contains(listed.getName()), "the picker lists the players, not the commands");
 
         String chosen = null;
@@ -601,7 +601,7 @@ public class MenuManagerTest {
         this.setBalance(account, "250");
 
         this.menus.open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, target.getName(), null,
-                MenuHolder.Type.ECONOMY);
+                MenuHolder.Type.PLAYERS);
         final MenuHolder first = this.holder(player);
         final String before = this.loreOf(first, "balance");
         assertTrue(before.contains(this.money("250")), "the card shows the balance the account holds: " + before);
