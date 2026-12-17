@@ -118,7 +118,7 @@ public class Commandmute extends EssenceCommand {
                         tlKey = "muteNotifyForReason";
                         objects = new Object[]{sender.getSender().getName(), user.getName(), muteTime, user.getMuteReason()};
                     } else {
-                        tlKey = "muteNotify";
+                        tlKey = "muteNotifyReason";
                         objects = new Object[]{sender.getSender().getName(), user.getName(), user.getMuteReason()};
                     }
                 } else {
