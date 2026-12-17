@@ -59,7 +59,7 @@ public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation",
-            "info", "commands", "warnings");
+            "info", "exp", "commands", "warnings");
     private static final List<String> PLAYER_ACTION_IDS = Arrays.asList(
             "whois", "seen", "playtime", "getpos", "balance", "pay", "eco give", "eco take",
             "invsee", "enderchest", "clearinventory", "tphere", "tp", "gamemode", "heal", "feed",
@@ -287,6 +287,19 @@ public final class MenuManager {
                 player.performCommand(click == ClickType.RIGHT ? "tp " + entry : "tpa " + entry);
                 player.closeInventory();
                 break;
+            case EXP: {
+                final GuiCommand action = GuiCommandRegistry.get("exp:" + entry);
+                if (action != null) {
+                    final User user = ess.getUser(player);
+                    final String node = expNode(action.getId());
+                    if (user != null && !user.isAuthorized(node)) {
+                        user.sendTl("noAccessSubCommand", "/exp " + action.getId());
+                        break;
+                    }
+                    startCommand(player, action, holder.getTarget(), click);
+                }
+                break;
+            }
             case REQUESTS: {
                 final String action = requestAction(entry, click);
                 final String target = requestName(entry);
@@ -365,6 +378,10 @@ public final class MenuManager {
             openEconomy(player, MenuHolder.Type.MAIN);
             return;
         }
+        if ("exp".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+            return;
+        }
         for (final MenuHolder.Type type : MenuHolder.Type.values()) {
             if (type.name().equalsIgnoreCase(entry) && isPlayerListOrDynamic(type)) {
                 open(player, type, 0);
@@ -377,7 +394,8 @@ public final class MenuManager {
     private static boolean isPlayerListOrDynamic(final MenuHolder.Type type) {
         return type == MenuHolder.Type.HOMES || type == MenuHolder.Type.WARPS
                 || type == MenuHolder.Type.KITS || type == MenuHolder.Type.TELEPORT
-                || type == MenuHolder.Type.INFO || type == MenuHolder.Type.WARNINGS;
+                || type == MenuHolder.Type.INFO || type == MenuHolder.Type.WARNINGS
+                || type == MenuHolder.Type.EXP;
     }
 
     /**
@@ -636,6 +654,11 @@ public final class MenuManager {
         return false;
     }
 
+    /** The node /exp checks for one of its sub-commands. */
+    private static String expNode(final String action) {
+        return "show".equals(action) ? "essence.exp" : "essence.exp." + action;
+    }
+
     /** The command a request entry runs for this click, or null when it has none. */
     private static String requestAction(final String entry, final ClickType click) {
         if (entry.startsWith("in:")) {
@@ -709,6 +732,8 @@ public final class MenuManager {
                 return "essence.warp";
             case TELEPORT:
                 return "essence.tpa";
+            case EXP:
+                return "essence.exp";
             case REQUESTS:
                 return "essence.tpaccept";
             case ECONOMY_PLAYER:
@@ -734,6 +759,9 @@ public final class MenuManager {
         }
         if ("kits".equals(entry)) {
             return "essence.kit";
+        }
+        if ("exp".equals(entry)) {
+            return "essence.exp";
         }
         return null;
     }
@@ -876,6 +904,15 @@ public final class MenuManager {
                 final List<String> actions = new ArrayList<>();
                 for (final GuiCommand action : GuiCommandRegistry.forScreen("warp-detail")) {
                     if (canUse(user, action, target) && (!"teleport".equals(action.getId()) || warpPermitted(user, target))) {
+                        actions.add(action.getId());
+                    }
+                }
+                return actions;
+            }
+            case EXP: {
+                final List<String> actions = new ArrayList<>();
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("exp")) {
+                    if (canUse(user, action, target)) {
                         actions.add(action.getId());
                     }
                 }
@@ -1156,6 +1193,16 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "info-hint"));
                 itemKey = "player";
                 break;
+            case EXP: {
+                final GuiCommand action = GuiCommandRegistry.get("exp:" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-exp-" + entry)));
+                lore = commandLore(player, action, holder.getTarget());
+                itemKey = "action-exp-" + entry;
+                break;
+            }
             case REQUESTS: {
                 final String name = requestName(entry);
                 display = colorize("&b&l" + (name == null ? entry : name));
