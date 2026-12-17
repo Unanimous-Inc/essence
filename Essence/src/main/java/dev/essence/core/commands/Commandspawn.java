@@ -159,15 +159,19 @@ public class Commandspawn extends EssenceCommand {
     }
 
     private void warpUser(final User owner, final User user, final String commandLabel) throws Exception {
+        // requireSpawnWarp has already proved a spawn warp exists, but the store matches names case-insensitively
+        // while the per-warp node is spelled the way it holds the warp: a spawn warp stored as "Spawn" is authorized
+        // as essence.warps.Spawn, the node /warp lists for it, so the constant alone would ask for a node nobody saw.
+        final String warpName = ess.getWarps().canonicalName(SPAWN_WARP);
         final Trade chargeWarp = new Trade("warp-" + SPAWN_WARP, ess);
         final Trade chargeCmd = new Trade(this.getName(), ess);
         final BigDecimal fullCharge = chargeWarp.getCommandCost(user).add(chargeCmd.getCommandCost(user));
         final Trade charge = new Trade(fullCharge, ess);
         charge.isAffordableFor(owner);
-        if (ess.getSettings().getPerWarpPermission() && !owner.isAuthorized("essence.warps." + SPAWN_WARP)) {
+        if (ess.getSettings().getPerWarpPermission() && !owner.isAuthorized("essence.warps." + warpName)) {
             throw new TranslatableException("warpUsePermission");
         }
-        owner.getAsyncTeleport().warp(user, SPAWN_WARP, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        owner.getAsyncTeleport().warp(user, warpName, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
         MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "spawn");
     }
 }
