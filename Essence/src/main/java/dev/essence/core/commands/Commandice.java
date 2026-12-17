@@ -5,6 +5,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.utils.VersionUtil;
 import dev.essence.legacy.api.IUser;
+import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.MaxMoneyException;
 import org.bukkit.Server;
 
@@ -27,7 +28,12 @@ public class Commandice extends EssenceLoopCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        if (args.length > 0 && sender.isAuthorized("essence.ice.others")) {
+        if (args.length > 0) {
+            if (!sender.isAuthorized("essence.ice.others")) {
+                // Falling through froze the sender: a player who typed /ice SomeoneElse iced themselves and
+                // was told nothing about why the target was ignored.
+                throw new TranslatableException("noPerm", "essence.ice.others");
+            }
             loopOnlinePlayers(server, sender, false, true, args[0], null);
             return;
         }
