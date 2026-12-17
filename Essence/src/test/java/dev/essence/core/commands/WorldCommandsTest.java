@@ -198,16 +198,6 @@ public class WorldCommandsTest {
 
     @Test
     public void deletingAWorldMovesItsFolderIntoTheTrashInsteadOfRemovingIt() throws Exception {
-        try {
-            this.deleteCase();
-        } catch (final Throwable failed) {
-            System.err.println("DELETE-CASE-ABORT: " + failed);
-            failed.printStackTrace();
-            throw failed;
-        }
-    }
-
-    private void deleteCase() throws Exception {
         final WorldMock spare = this.server.addSimpleWorld(SPARE);
         this.authorize(this.player);
         final File folder = new File(this.server.getWorldContainer(), SPARE);
