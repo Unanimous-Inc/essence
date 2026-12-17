@@ -48,6 +48,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -1508,7 +1509,7 @@ public class MenuManagerTest {
     @Test
     public void aPlayerWithoutTheBanNodeCannotOpenTheBansScreen() {
         final PlayerMock player = this.player("NoBan");
-        this.server.getBanList(org.bukkit.BanList.Type.NAME).addBan("Griefer", "spam", null, "Console");
+        this.server.getBanList(org.bukkit.BanList.Type.NAME).addBan("Griefer", "spam", (Date) null, "Console");
 
         this.server.dispatchCommand(player, "ban Someone spam");
         final String commandSays = player.nextMessage();
@@ -1525,7 +1526,7 @@ public class MenuManagerTest {
     public void aBannedNameIsListedAndUnbannedThroughTheCommand() {
         final PlayerMock warden = this.player("Warden");
         warden.setOp(true);
-        this.server.getBanList(org.bukkit.BanList.Type.NAME).addBan("Griefer", "spam", null, "Console");
+        this.server.getBanList(org.bukkit.BanList.Type.NAME).addBan("Griefer", "spam", (Date) null, "Console");
 
         this.menus.open(warden, MenuHolder.Type.BANS, 0);
         final MenuHolder bans = this.holder(warden);
