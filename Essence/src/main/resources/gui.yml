@@ -38,6 +38,7 @@ titles:
   worlds: '&6&lEssence &8- &7Worlds {page}'
   world-detail: '&6&lEssence &8- &7World {target} {page}'
   permissions: '&6&lEssence &8- &7Permissions of {target} {page}'
+  config-live: '&6&lEssence &8- &7{file} {page}'
 
 items:
   main-homes: CHEST
@@ -346,4 +347,12 @@ messages:
   permission-view-only-title: 'View only'
   permission-view-only-no-plugin: '&7No permissions plugin Essence can write through is installed, so permissions can be shown but not changed.'
   permission-view-only-hint: '&7You may read these permissions, but not change them.'
+  config-read-hint: '&8Right-click to read the live values'
+  config-live-value: '&7&o{value}'
+  config-live-type: '&8type: &7{type}'
+  config-state-clean: '&aClean'
+  config-state-changed: '&eChanged since the last reload'
+  config-state-refused: '&cFailed to parse'
+  config-state-failed: '&cThe reload failed'
+  config-state-detail: '&8{detail}'
   reloaded: '&aEssence menu configuration reloaded.'

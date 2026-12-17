@@ -147,11 +147,13 @@ public final class MenuManager {
     private final Map<UUID, ConfigDocument> documents = new HashMap<>();
     private final Map<UUID, PendingEdit> pendingEdits = new HashMap<>();
     private final Set<String> definedPermissions = new HashSet<>();
+    private final ConfigBrowser configBrowser;
     private PermissionEditor permissionEditor;
 
     public MenuManager(final Essence ess) {
         this.ess = ess;
         this.permissionEditor = new LuckPermsEditor(ess);
+        this.configBrowser = new ConfigBrowser(ess);
         for (final Permission permission : ess.getDescription().getPermissions()) {
             definedPermissions.add(permission.getName().toLowerCase(Locale.ENGLISH));
         }
@@ -515,7 +517,11 @@ public final class MenuManager {
         final String entry = holder.getEntries().get(index);
         if (holder.getType() == MenuHolder.Type.CONFIG_FILES) {
             // A warp file is named by its folder, so its id carries a slash the command guard would refuse.
-            this.openConfigDocument(player, entry);
+            if (click == ClickType.RIGHT) {
+                this.openConfigLive(player, entry);
+            } else {
+                this.openConfigDocument(player, entry);
+            }
             return;
         }
         if (!SAFE_ENTRY.matcher(entry).matches()) {
@@ -741,6 +747,8 @@ public final class MenuManager {
                 }
                 break;
             }
+            case CONFIG_LIVE:
+                break;
             case CONFIG_LIST:
                 if (click == ClickType.RIGHT) {
                     this.removeEntry(player, holder, index);
@@ -791,8 +799,9 @@ public final class MenuManager {
      * walking back into the menus.</p>
      */
     private void reloadFromMenu(final Player player, final String entry) {
-        if (!ess.getUser(player).isAuthorized("essence.reload")) {
-            this.refuse(player, this.message(player, "no-config-permission"));
+        final User reloadUser = ess.getUser(player);
+        if (reloadUser == null || !reloadUser.isAuthorized("essence.reload")) {
+            this.refuseLikeCommand(player, reloadUser, "essence.reload", "essence");
             return;
         }
         final ConfigReloadService service = ess.getConfigReload();
@@ -893,11 +902,60 @@ public final class MenuManager {
     }
 
     private boolean mayEdit(final Player player, final String documentId) {
-        if (ess.getUser(player).isAuthorized(ess.getConfigEditor().node(documentId))) {
+        final User user = ess.getUser(player);
+        final String node = ess.getConfigEditor().node(documentId);
+        if (user != null && user.isAuthorized(node)) {
             return true;
         }
-        this.refuse(player, this.message(player, "no-config-permission"));
+        this.refuseLikeCommand(player, user, node, "essence");
         return false;
+    }
+
+    /**
+     * Opens the read-only view of one file: the keys the plugin is serving and their types, so an operator sees the
+     * running values rather than the bytes. Gated on the same per-file node the editor uses, and a refusal is the
+     * command layer's own.
+     *
+     * @param player who asked
+     * @param id the file as the reload names it
+     */
+    private void openConfigLive(final Player player, final String id) {
+        final User user = ess.getUser(player);
+        final String node = ess.getConfigEditor().node(id);
+        if (user == null || !user.isAuthorized(node)) {
+            this.refuseLikeCommand(player, user, node, "essence");
+            return;
+        }
+        this.open(player, MenuHolder.Type.CONFIG_LIVE, 0, id, null, MenuHolder.Type.CONFIG_FILES);
+    }
+
+    /** One file's state on the configs page, with the parser's own file-and-line when the last reload refused it. */
+    private String configStateLore(final Player player, final String id) {
+        final String state = colorizeFor(player, message(player, this.configBrowser.stateKey(id)));
+        final String detail = this.configBrowser.stateDetail(id);
+        if (detail.isEmpty()) {
+            return state;
+        }
+        return state + "\n" + colorizeFor(player, message(player, "config-state-detail"))
+                .replace("{detail}", this.condensed(detail));
+    }
+
+    /**
+     * A value short enough to read on an item without lying about it: a long one is cut at a word boundary and says
+     * how much was left out, so an operator knows the item is not showing the whole value.
+     */
+    private String condensed(final String value) {
+        final int limit = 96;
+        if (value == null) {
+            return "";
+        }
+        if (value.length() <= limit) {
+            return value;
+        }
+        final String head = value.substring(0, limit);
+        final int space = head.lastIndexOf(' ');
+        final String shown = space > limit / 2 ? head.substring(0, space) : head;
+        return shown + " (+" + (value.length() - shown.length()) + " chars)";
     }
 
     private void goBack(final Player player, final MenuHolder holder) {
@@ -2264,6 +2322,8 @@ public final class MenuManager {
                 final ConfigDocument document = this.documents.get(player.getUniqueId());
                 return document == null ? Collections.<String>emptyList() : document.paths();
             }
+            case CONFIG_LIVE:
+                return target == null ? Collections.<String>emptyList() : this.configBrowser.keys(target);
             case CONFIG_LIST: {
                 final ConfigDocument document = this.documents.get(player.getUniqueId());
                 return document == null ? Collections.<String>emptyList() : document.entries(category);
@@ -2704,16 +2764,30 @@ public final class MenuManager {
                 itemKey = "player";
                 break;
             }
-            case CONFIG:
+            case CONFIG: {
                 display = colorize("&b&l" + entry);
-                lore = colorizeFor(player, message(player, "all".equalsIgnoreCase(entry) ? "config-all-hint" : "config-hint"));
+                final String hint = colorizeFor(player,
+                        message(player, "all".equalsIgnoreCase(entry) ? "config-all-hint" : "config-hint"));
+                lore = "all".equalsIgnoreCase(entry) ? hint : hint + "\n" + this.configStateLore(player, entry);
                 itemKey = "all".equalsIgnoreCase(entry) ? "config-all" : "config";
                 break;
+            }
             case CONFIG_FILES:
                 display = colorize("&b&l" + entry);
-                lore = colorizeFor(player, message(player, "config-edit-hint"));
+                lore = colorizeFor(player, message(player, "config-edit-hint")) + "\n"
+                        + colorizeFor(player, message(player, "config-read-hint"));
                 itemKey = "config";
                 break;
+            case CONFIG_LIVE: {
+                final String file = holder.getTarget();
+                display = colorize("&e" + entry);
+                lore = colorizeFor(player, message(player, "config-live-value")
+                        .replace("{value}", this.condensed(this.configBrowser.value(file, entry))))
+                        + "\n" + colorizeFor(player, message(player, "config-live-type")
+                        .replace("{type}", this.configBrowser.type(file, entry)));
+                itemKey = "config";
+                break;
+            }
             case CONFIG_KEYS: {
                 final ConfigDocument document = this.documents.get(player.getUniqueId());
                 final boolean list = document != null && document.isList(entry);
