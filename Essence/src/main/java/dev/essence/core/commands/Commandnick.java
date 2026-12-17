@@ -23,7 +23,12 @@ public class Commandnick extends EssenceLoopCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        if (args.length > 1 && user.isAuthorized("essence.nick.others")) {
+        if (args.length > 1) {
+            if (!user.isAuthorized("essence.nick.others")) {
+                // Without the node this fell through to the self path and renamed the sender to the
+                // player's name, which reads to the sender as though the player had been renamed.
+                throw new TranslatableException("noPerm", "essence.nick.others");
+            }
             loopOfflinePlayers(server, user.getSource(), false, true, args[0], formatNickname(user, args[1]).split(" "));
             user.sendTl("nickChanged");
         } else {
