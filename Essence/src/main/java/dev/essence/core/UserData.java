@@ -1,10 +1,13 @@
 package dev.essence.core;
 
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceUserConfiguration;
 import dev.essence.core.config.entities.CommandCooldown;
 import dev.essence.core.config.entities.LazyLocation;
 import dev.essence.core.config.holders.UserConfigHolder;
+import dev.essence.core.config.reload.UserDataCandidate;
 import dev.essence.core.userstorage.ModernUserMap;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.core.utils.StringUtil;
@@ -18,6 +21,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
@@ -96,6 +100,50 @@ public abstract class UserData extends PlayerExtension implements IConf {
             holder = loadDefaultsFromCorruptFile(e);
         }
         money = _getMoney();
+    }
+
+    /**
+     * Parses this player's userdata file into a candidate the reload may swap in, without touching the record the
+     * server is running on and without writing, renaming or backing up the file.
+     *
+     * <p>A file that does not parse, or that the reader cannot map onto a record, is refused here with the file and
+     * line the parser names, so the player keeps the record they had and the file keeps the bytes it had. This is the
+     * path {@code /essence reload homes} uses; the startup path stays {@link #reloadConfig()}, which sets an
+     * unparseable file aside.</p>
+     *
+     * @return the parsed candidate, ready to apply
+     * @throws ConfigCandidateException when the file is missing, does not parse or cannot be mapped
+     */
+    public final UserDataCandidate readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode candidate = this.config.readCandidate();
+        try {
+            return new UserDataCandidate(this, candidate, candidate.get(UserConfigHolder.class));
+        } catch (final SerializationException unmappable) {
+            throw new ConfigCandidateException(ConfigProblem.of(this.config.getFile(), null,
+                    "a userdata file the reader can map", unmappable.getMessage()));
+        }
+    }
+
+    /**
+     * The record this player is running on, for a reload that wants to know whether a file it read would change
+     * anything.
+     *
+     * @return the running node
+     */
+    public final CommentedConfigurationNode liveNode() {
+        return this.config.getRootNode();
+    }
+
+    /**
+     * Makes a candidate this player's record. Called on the server thread with a candidate the reader accepted, so the
+     * only work left is the assignment: the balance is re-derived from the new record under the same rules a load uses.
+     *
+     * @param candidate what {@link #readCandidate()} returned for this player
+     */
+    public final void applyCandidate(final UserDataCandidate candidate) {
+        this.config.swap(candidate.node());
+        this.holder = candidate.holder();
+        this.money = _getMoney();
     }
 
     /**
