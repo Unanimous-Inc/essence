@@ -86,7 +86,11 @@ public class Commandclearinventory extends EssenceCommand {
         final Set<Item> items = new HashSet<>();
         int amount = -1;
 
-        if (args.length > (offset + 1) && NumberUtil.isInt(args[offset + 1])) {
+        if (args.length > (offset + 1)) {
+            if (!NumberUtil.isInt(args[offset + 1])) {
+                // Silently ignoring the amount cleared everything the player meant to keep part of.
+                throw new NotEnoughArgumentsException();
+            }
             amount = Integer.parseInt(args[offset + 1]);
         }
         if (args.length > offset) {
