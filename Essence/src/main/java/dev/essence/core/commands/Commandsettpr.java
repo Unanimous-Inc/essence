@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.RandomTeleport;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.World;
 
@@ -20,20 +21,28 @@ public class Commandsettpr extends EssenceCommand {
         if (args.length < 2) {
             throw new NotEnoughArgumentsException();
         }
+        // The first argument is the world the location is for. Writing an entry for a world this server does not
+        // have is how tpr.yml gets a location that /tpr can never use, so the typo is refused here.
+        if (ess.getWorld(args[0]) == null) {
+            throw new TranslatableException("invalidWorld");
+        }
         final RandomTeleport randomTeleport = ess.getRandomTeleport();
         if ("center".equalsIgnoreCase(args[1])) {
             randomTeleport.setCenter(args[0], user.getLocation());
             user.sendTl("settpr");
-        } else if (args.length > 2) {
-            if ("minrange".equalsIgnoreCase(args[1])) {
-                randomTeleport.setMinRange(args[0], Double.parseDouble(args[2]));
-            } else if ("maxrange".equalsIgnoreCase(args[1])) {
-                randomTeleport.setMaxRange(args[0], Double.parseDouble(args[2]));
-            }
-            user.sendTl("settprValue", args[1].toLowerCase(), args[2].toLowerCase());
+            return;
+        }
+        if (args.length < 3) {
+            throw new NotEnoughArgumentsException();
+        }
+        if ("minrange".equalsIgnoreCase(args[1])) {
+            randomTeleport.setMinRange(args[0], Double.parseDouble(args[2]));
+        } else if ("maxrange".equalsIgnoreCase(args[1])) {
+            randomTeleport.setMaxRange(args[0], Double.parseDouble(args[2]));
         } else {
             throw new NotEnoughArgumentsException();
         }
+        user.sendTl("settprValue", args[1].toLowerCase(), args[2].toLowerCase());
     }
 
     @Override
