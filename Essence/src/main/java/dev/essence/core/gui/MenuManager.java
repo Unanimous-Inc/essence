@@ -1849,10 +1849,16 @@ public final class MenuManager {
     /**
      * /warp refuses a warp the per-warp permission does not cover, so the screen
      * neither lists one nor teleports from a menu built while the node was held.
+     *
+     * <p>The node is spelled the way the store holds the warp, which is what the list shows and an operator
+     * grants, even when a menu entry names the target in another case.</p>
      */
     private boolean warpPermitted(final User user, final String warp) {
-        return !ess.getSettings().getPerWarpPermission()
-                || (user != null && user.isAuthorized("essence.warps." + warp));
+        if (!ess.getSettings().getPerWarpPermission()) {
+            return true;
+        }
+        final String stored = ess.getWarps().canonicalName(warp);
+        return user != null && stored != null && user.isAuthorized("essence.warps." + stored);
     }
 
     private boolean warpAllowed(final Player player, final String warp) {
