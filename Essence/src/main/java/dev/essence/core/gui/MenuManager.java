@@ -1222,7 +1222,6 @@ public final class MenuManager {
                 itemKey = "category-" + entry;
                 break;
             case COMMANDS:
-            case SEARCH:
             case MODERATION: {
                 final GuiCommand command = GuiCommandRegistry.get(entry);
                 if (command == null) {
