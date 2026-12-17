@@ -34,7 +34,7 @@ public final class MenuHolder implements InventoryHolder {
         PLAYERS, PLAYER_DETAIL, CATEGORIES, COMMANDS, WARNINGS, SEARCH,
         HOME_DETAIL, WARP_DETAIL, REQUESTS, CONFIG, KIT_DETAIL, EXP, JAILS,
         JAIL_DETAIL, JAILED_PLAYERS, SETTINGS, CONFIG_FILES, CONFIG_KEYS, CONFIG_LIST,
-        WARNINGS_DETAIL, MUTES
+        WARNINGS_DETAIL, MUTES, BANS
     }
 
     /** Slots reserved for the entries (6-row inventory). */
@@ -50,6 +50,8 @@ public final class MenuHolder implements InventoryHolder {
     /** Further screen tabs, e.g. the warnings and mutes lists on the moderation screen. */
     public static final int SLOT_ACTION_3 = 47;
     public static final int SLOT_ACTION_4 = 51;
+    /** The bans tab on the moderation screen. */
+    public static final int SLOT_ACTION_5 = 52;
 
     private final Type type;
     private final int page;
