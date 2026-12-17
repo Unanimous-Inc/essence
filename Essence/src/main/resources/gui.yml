@@ -84,6 +84,7 @@ items:
   economy-set: GOLD_BLOCK
   economy-commands: COMMAND_BLOCK
   action-teleport-requests: PAPER
+  action-kit-screen-create: ANVIL
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -145,7 +146,12 @@ messages:
   teleport-requests-hint: '&aClick &7to accept or deny the requests waiting for you'
   request-in-hint: '&aLeft-click &7to accept  |  &cRight-click &7to deny'
   request-out-hint: '&cLeft-click &7to cancel this request'
-  kit-hint: '&aLeft-click &7to claim this kit'
+  kit-hint: '&aLeft-click &7to claim this kit  |  &eRight-click &7to manage'
+  kit-create-hint: '&aClick &7to build a kit from this inventory'
+  kit-ready: '&aReady to claim'
+  kit-cooldown: '&eOn cooldown'
+  kit-once-used: '&cAlready claimed once'
+  action-kit-screen-create: 'Create kit'
   tpa-hint: '&aLeft-click &7to request teleport  |  &cRight-click &7to teleport directly'
   economy-hint: '&aLeft-click &7to see balance  |  &cRight-click &7to open the worth list'
   moderation-hint: '&aLeft-click &7to list jailed players'
