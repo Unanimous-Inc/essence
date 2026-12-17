@@ -38,11 +38,15 @@ import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.logging.Level;
 
 /**
@@ -51,7 +55,10 @@ import java.util.logging.Level;
  *
  * <p>Worlds stay the server's. Nothing here creates, loads or unloads one, and a world the server has loaded but the
  * file does not list is a world nothing changes about. What the file adds is the one thing Essence previously could not
- * be told - which world this server calls its spawn world - plus per-world settings that later releases apply.</p>
+ * be told - which world this server calls its spawn world - plus the settings a world is held to, applied by
+ * {@link #apply(World)} on load and after an edit. The gamemode is the one setting that is player state rather than
+ * world state: it is enforced on the players entering the world, and only while the entry's {@code enforce-gamemode}
+ * switch is on.</p>
  *
  * <p>The file is optional and stays untouched by this class unless it is absent and {@link #seed(File, String)} writes
  * it. A missing file, a file that does not parse and a file whose values cannot be used all leave the plugin on the
@@ -68,6 +75,8 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
     private static final String DEFAULT_WORLD = "default-world";
     private static final String WORLDS = "worlds";
     private static final String SETTINGS = "settings";
+    private static final String GAMEMODE = "gamemode";
+    private static final String GAMEMODE_ENFORCED = "enforce-gamemode";
     private static final String SPAWN = "spawn";
     private static final int MIN_VIEW_DISTANCE = 2;
     private static final int MAX_VIEW_DISTANCE = 32;
@@ -75,6 +84,10 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
     private final File file;
     private final YamlConfigurationLoader loader;
     private Map<String, WorldEntry> entries = Collections.emptyMap();
+    /** The settings values the file holds but Essence cannot use, keyed by the world they belong to. */
+    private Map<String, List<ConfigProblem>> skipped = Collections.emptyMap();
+    /** The skipped values already reported, so one broken file costs one line per setting rather than one per load. */
+    private final Set<String> reportedSkips = new HashSet<>();
     private String defaultWorldName;
     /** The last problem reported, so a reload of the same broken state does not repeat the line on every reload. */
     private String reportedProblem;
@@ -129,7 +142,8 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
      */
     public Candidate readCandidate() throws ConfigCandidateException {
         if (!this.file.isFile()) {
-            return new Candidate(Collections.<String, WorldEntry>emptyMap(), null, true);
+            return new Candidate(Collections.<String, WorldEntry>emptyMap(), null, true,
+                    Collections.<String, List<ConfigProblem>>emptyMap());
         }
         final CommentedConfigurationNode root;
         try {
@@ -153,12 +167,17 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
      */
     private Candidate parse(final CommentedConfigurationNode root) throws ConfigCandidateException {
         final Map<String, WorldEntry> parsed = new LinkedHashMap<>();
+        final Map<String, List<ConfigProblem>> skippedValues = new LinkedHashMap<>();
         for (final Map.Entry<String, CommentedConfigurationNode> entry
                 : ConfigurateUtil.getMap(root.node(WORLDS)).entrySet()) {
-            parsed.put(entry.getKey(), this.readEntry(entry.getKey(), entry.getValue()));
+            final List<ConfigProblem> problems = new ArrayList<>();
+            parsed.put(entry.getKey(), this.readEntry(entry.getKey(), entry.getValue(), problems));
+            if (!problems.isEmpty()) {
+                skippedValues.put(entry.getKey(), problems);
+            }
         }
         final String fromFile = this.text(root, DEFAULT_WORLD);
-        return new Candidate(parsed, fromFile == null || fromFile.isEmpty() ? null : fromFile, false);
+        return new Candidate(parsed, fromFile == null || fromFile.isEmpty() ? null : fromFile, false, skippedValues);
     }
 
     /**
@@ -181,29 +200,91 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         if (entry == null) {
             return false;
         }
+        this.reportSkipped(world.getName());
         final WorldSettings settings = entry.settings();
         boolean changed = false;
         if (settings.difficulty() != null && world.getDifficulty() != settings.difficulty()) {
-            world.setDifficulty(settings.difficulty());
-            changed = true;
+            try {
+                world.setDifficulty(settings.difficulty());
+                changed = true;
+            } catch (final RuntimeException refused) {
+                this.reportRefused(world.getName(), "difficulty", settings.difficulty().name(), refused);
+            }
         }
         if (settings.pvp() != null && world.getPVP() != settings.pvp()) {
-            world.setPVP(settings.pvp());
-            changed = true;
+            try {
+                world.setPVP(settings.pvp());
+                changed = true;
+            } catch (final RuntimeException refused) {
+                this.reportRefused(world.getName(), "pvp", String.valueOf(settings.pvp()), refused);
+            }
         }
         if (settings.viewDistance() >= 0 && world.getViewDistance() != settings.viewDistance()) {
-            world.setViewDistance(settings.viewDistance());
-            changed = true;
+            try {
+                world.setViewDistance(settings.viewDistance());
+                changed = true;
+            } catch (final RuntimeException refused) {
+                this.reportRefused(world.getName(), "view-distance", String.valueOf(settings.viewDistance()), refused);
+            }
         }
         if (settings.spawn() != null && !matches(settings.spawn(), world.getSpawnLocation())) {
-            world.setSpawnLocation(settings.spawn().toLocation(world));
-            changed = true;
+            try {
+                world.setSpawnLocation(settings.spawn().toLocation(world));
+                changed = true;
+            } catch (final RuntimeException refused) {
+                this.reportRefused(world.getName(), "spawn", settings.spawn().toString(), refused);
+            }
         }
-        if (entry.keepSpawnLoaded() && !world.getKeepSpawnInMemory()) {
-            world.setKeepSpawnInMemory(true);
-            changed = true;
+        final Boolean keepSpawnLoaded = entry.keepSpawnLoadedSetting();
+        if (keepSpawnLoaded != null && world.getKeepSpawnInMemory() != keepSpawnLoaded) {
+            try {
+                world.setKeepSpawnInMemory(keepSpawnLoaded);
+                changed = true;
+            } catch (final RuntimeException refused) {
+                this.reportRefused(world.getName(), "keep-spawn-loaded", String.valueOf(keepSpawnLoaded), refused);
+            }
         }
         return changed;
+    }
+
+    /**
+     * Reports every value of one world's entry that the file holds but Essence could not read, once per value.
+     *
+     * <p>The line names the world, the setting and the value found, because the operator's next move is to open the
+     * file and fix exactly that. It is emitted when the settings are applied rather than when the file is read: an
+     * entry for a world that is not loaded changes nothing yet, and a line at boot about a world nobody is in would
+     * be noise.</p>
+     *
+     * @param worldName the world whose entry is being applied
+     */
+    private void reportSkipped(final String worldName) {
+        final List<ConfigProblem> problems = this.skipped.get(worldName);
+        if (problems == null) {
+            return;
+        }
+        for (final ConfigProblem problem : problems) {
+            if (this.reportedSkips.add(problem.describe())) {
+                Essence.getWrappedLogger().log(Level.WARNING, "Essence left a worlds.yml setting alone: "
+                        + problem.describe());
+            }
+        }
+    }
+
+    /**
+     * Reports one setting the server would not take.
+     *
+     * @param worldName the world it belongs to
+     * @param setting the setting as the file spells it
+     * @param value the value that was refused
+     * @param refused what the server answered
+     */
+    private void reportRefused(final String worldName, final String setting, final String value,
+                               final RuntimeException refused) {
+        final String message = "Essence left the " + setting + " of the world '" + worldName + "' at "
+                + value + ": the server refused it (" + refused.getMessage() + ").";
+        if (this.reportedSkips.add(message)) {
+            Essence.getWrappedLogger().log(Level.WARNING, message);
+        }
     }
 
     /**
@@ -211,9 +292,10 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
      * holds - including the comments around it, which is why this reads the live tree instead of writing a fresh one.
      *
      * @param worldName the world the setting belongs to
-     * @param key the setting as {@code /world settings} spells it: {@code difficulty}, {@code pvp},
+     * @param key the setting as {@code /world settings} spells it: {@code gamemode}, {@code difficulty}, {@code pvp},
      *     {@code view-distance}, {@code keep-spawn-loaded} or {@code spawn}
-     * @param value the value to write; for {@code spawn} it is ignored, because the point comes from {@code spawnFrom}
+     * @param value the value to write; for {@code spawn} it is ignored, because the point comes from {@code spawnFrom};
+     *     for {@code gamemode} it is a gamemode name, or {@code off} to stop enforcing the one recorded
      * @param spawnFrom where a {@code spawn} setting takes its point from, or null
      * @throws ConfigCandidateException when the value, or the file after the value, is something Essence cannot use
      */
@@ -234,6 +316,17 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             this.set(spawn.node("pitch"), (double) spawnFrom.getPitch());
         } else if ("keep-spawn-loaded".equals(key)) {
             this.writeScalar(entry.node("keep-spawn-loaded"), value);
+        } else if (GAMEMODE.equals(key)) {
+            final String trimmed = value == null ? "" : value.trim();
+            if (trimmed.isEmpty() || "off".equalsIgnoreCase(trimmed) || UNCHANGED.equalsIgnoreCase(trimmed)) {
+                // The recorded mode stays, so turning enforcement back on is one command away from what it was.
+                this.set(entry.node(SETTINGS, GAMEMODE_ENFORCED), false);
+            } else {
+                final GameMode mode = this.readEnum(trimmed, WORLDS + '.' + worldName + '.' + SETTINGS + '.'
+                        + GAMEMODE, GameMode.class, false);
+                this.set(entry.node(SETTINGS, GAMEMODE), mode.name());
+                this.set(entry.node(SETTINGS, GAMEMODE_ENFORCED), true);
+            }
         } else if ("difficulty".equals(key) || "pvp".equals(key) || "view-distance".equals(key)) {
             if ("view-distance".equals(key) && !UNCHANGED.equalsIgnoreCase(value.trim())) {
                 final int distance;
@@ -256,7 +349,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
                     "one of difficulty, pvp, view-distance, keep-spawn-loaded or spawn", key));
         }
 
-        this.write(root);
+        this.write(root, worldName);
     }
 
     /**
@@ -275,7 +368,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         if (seed != null) {
             this.set(entry.node("seed"), seed);
         }
-        this.write(root);
+        this.write(root, worldName);
     }
 
     /**
@@ -285,8 +378,13 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
      * @param root the tree to write
      * @throws ConfigCandidateException when the tree holds a value Essence cannot use, or cannot be written
      */
-    private void write(final CommentedConfigurationNode root) throws ConfigCandidateException {
+    private void write(final CommentedConfigurationNode root, final String worldName)
+            throws ConfigCandidateException {
         final Candidate candidate = this.parse(root);
+        final List<ConfigProblem> problems = candidate.skippedValues.get(worldName);
+        if (problems != null) {
+            throw new ConfigCandidateException(problems);
+        }
         try {
             this.loader.save(root);
         } catch (final ConfigurateException | RuntimeException failed) {
@@ -399,6 +497,8 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             changed++;
         }
         this.entries = Collections.unmodifiableMap(new LinkedHashMap<>(candidate.entries));
+        this.skipped = new LinkedHashMap<>(candidate.skippedValues);
+        this.reportedSkips.clear();
         this.defaultWorldName = candidate.defaultWorldName;
         return ChangeCounts.of(added, changed, removed);
     }
@@ -440,8 +540,8 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         Essence.getWrappedLogger().log(level, message);
     }
 
-    private WorldEntry readEntry(final String name, final CommentedConfigurationNode node)
-            throws ConfigCandidateException {
+    private WorldEntry readEntry(final String name, final CommentedConfigurationNode node,
+                                 final List<ConfigProblem> skippedValues) throws ConfigCandidateException {
         final String key = WORLDS + '.' + name;
         final String typeText = this.text(node, "type");
         World.Environment type = World.Environment.NORMAL;
@@ -450,37 +550,68 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         }
         final String generator = this.text(node, "generator");
         final Long seed = this.number(node, "seed", key, Long.class, "a whole number");
-        final Boolean keepSpawnLoaded = this.flag(node, "keep-spawn-loaded", key);
+        final Boolean keepSpawnLoaded = this.optional(() -> this.flag(node, "keep-spawn-loaded", key), skippedValues);
         return new WorldEntry(name, type, generator == null || generator.isEmpty() ? null : generator, seed,
-                keepSpawnLoaded != null && keepSpawnLoaded, this.readSettings(node.node(SETTINGS), key));
+                keepSpawnLoaded, this.readSettings(node.node(SETTINGS), key, skippedValues));
     }
 
-    private WorldSettings readSettings(final CommentedConfigurationNode node, final String key)
-            throws ConfigCandidateException {
-        final GameMode gamemode = this.readEnum(this.text(node, "gamemode"), key + ".gamemode", GameMode.class, true);
-        final Difficulty difficulty = this.readEnum(this.text(node, "difficulty"), key + ".difficulty",
-                Difficulty.class, true);
-        final Boolean pvp = this.flag(node, "pvp", key);
-        final Integer viewDistance = this.number(node, "view-distance", key, Integer.class, "a whole number");
-        return new WorldSettings(gamemode, difficulty, pvp, viewDistance == null ? -1 : viewDistance,
-                this.readSpawn(node.node(SPAWN), key));
+    /**
+     * Reads a world's settings, keeping the ones Essence can use and recording the ones it cannot.
+     *
+     * <p>A value the reader cannot use is dropped rather than the whole entry: one mistyped difficulty must not leave
+     * a world without the view distance, the spawn point and the rest of what the operator did get right. The dropped
+     * value is reported when the settings are applied, which is the moment the operator's mistake would otherwise
+     * have taken effect silently.</p>
+     *
+     * @param node the {@code settings} node, virtual when the entry has none
+     * @param key the path of the entry, for the refusals
+     * @param skippedValues the problems found so far, which this adds to
+     * @return the settings Essence can use
+     */
+    private WorldSettings readSettings(final CommentedConfigurationNode node, final String key,
+                                       final List<ConfigProblem> skippedValues) {
+        final GameMode gamemode = this.optional(
+                () -> this.readEnum(this.text(node, GAMEMODE), key + '.' + GAMEMODE, GameMode.class, true),
+                skippedValues);
+        final Boolean gamemodeEnforced = this.optional(() -> this.flag(node, GAMEMODE_ENFORCED, key), skippedValues);
+        final Difficulty difficulty = this.optional(
+                () -> this.readEnum(this.text(node, "difficulty"), key + ".difficulty", Difficulty.class, true),
+                skippedValues);
+        final Boolean pvp = this.optional(() -> this.flag(node, "pvp", key), skippedValues);
+        final Integer viewDistance = this.optional(
+                () -> this.number(node, "view-distance", key, Integer.class, "a whole number"), skippedValues);
+        int appliedViewDistance = viewDistance == null ? -1 : viewDistance;
+        if (appliedViewDistance >= 0 && (appliedViewDistance < MIN_VIEW_DISTANCE
+                || appliedViewDistance > MAX_VIEW_DISTANCE)) {
+            skippedValues.add(ConfigProblem.of(this.file, key + ".view-distance",
+                    MIN_VIEW_DISTANCE + " to " + MAX_VIEW_DISTANCE + ", or " + UNCHANGED,
+                    String.valueOf(appliedViewDistance)));
+            appliedViewDistance = -1;
+        }
+        return new WorldSettings(gamemode, gamemodeEnforced != null && gamemodeEnforced, difficulty, pvp,
+                appliedViewDistance, this.readSpawn(node.node(SPAWN), key, skippedValues));
     }
 
-    private WorldSpawn readSpawn(final CommentedConfigurationNode node, final String key)
-            throws ConfigCandidateException {
+    private WorldSpawn readSpawn(final CommentedConfigurationNode node, final String key,
+                                 final List<ConfigProblem> skippedValues) {
         if (node.virtual()) {
             return null;
         }
-        final Double x = this.number(node, "x", key + ".spawn", Double.class, "a number");
-        final Double y = this.number(node, "y", key + ".spawn", Double.class, "a number");
-        final Double z = this.number(node, "z", key + ".spawn", Double.class, "a number");
-        if (x == null || y == null || z == null) {
-            throw new ConfigCandidateException(ConfigProblem.of(this.file, key + ".spawn", "x, y and z",
-                    "one of x, y and z is missing"));
+        try {
+            final Double x = this.number(node, "x", key + ".spawn", Double.class, "a number");
+            final Double y = this.number(node, "y", key + ".spawn", Double.class, "a number");
+            final Double z = this.number(node, "z", key + ".spawn", Double.class, "a number");
+            if (x == null || y == null || z == null) {
+                throw new ConfigCandidateException(ConfigProblem.of(this.file, key + ".spawn", "x, y and z",
+                        "one of x, y and z is missing"));
+            }
+            final Double yaw = this.number(node, "yaw", key + ".spawn", Double.class, "a number");
+            final Double pitch = this.number(node, "pitch", key + ".spawn", Double.class, "a number");
+            return new WorldSpawn(x, y, z, yaw == null ? 0.0D : yaw, pitch == null ? 0.0D : pitch);
+        } catch (final ConfigCandidateException refused) {
+            skippedValues.addAll(refused.problems());
+            return null;
         }
-        final Double yaw = this.number(node, "yaw", key + ".spawn", Double.class, "a number");
-        final Double pitch = this.number(node, "pitch", key + ".spawn", Double.class, "a number");
-        return new WorldSpawn(x, y, z, yaw == null ? 0.0D : yaw, pitch == null ? 0.0D : pitch);
     }
 
     /**
@@ -521,6 +652,39 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         return node.node(key).getString();
     }
 
+    /**
+     * Reads one value, recording the refusal instead of failing the whole entry.
+     *
+     * @param reading the strict read to attempt
+     * @param skippedValues the problems found so far, which this adds to
+     * @param <T> the value type
+     * @return the value, or null when Essence cannot use what the file holds
+     */
+    private <T> T optional(final Reading<T> reading, final List<ConfigProblem> skippedValues) {
+        try {
+            return reading.read();
+        } catch (final ConfigCandidateException refused) {
+            skippedValues.addAll(refused.problems());
+            return null;
+        }
+    }
+
+    /**
+     * One setting read that may be refused, so {@link #optional(Reading, List)} can record the reason and move on.
+     *
+     * @param <T> the value type
+     */
+    @FunctionalInterface
+    private interface Reading<T> {
+        /**
+         * Reads the value.
+         *
+         * @return the value
+         * @throws ConfigCandidateException when the file holds a value Essence cannot use
+         */
+        T read() throws ConfigCandidateException;
+    }
+
     private Boolean flag(final CommentedConfigurationNode node, final String key, final String parent)
             throws ConfigCandidateException {
         final String value = this.text(node, key);
@@ -558,12 +722,14 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
     private static boolean same(final WorldEntry left, final WorldEntry right) {
         return left.name().equals(right.name()) && left.type() == right.type()
                 && Objects.equals(left.generator(), right.generator()) && Objects.equals(left.seed(), right.seed())
-                && left.keepSpawnLoaded() == right.keepSpawnLoaded() && same(left.settings(), right.settings());
+                && Objects.equals(left.keepSpawnLoadedSetting(), right.keepSpawnLoadedSetting())
+                && same(left.settings(), right.settings());
     }
 
     private static boolean same(final WorldSettings left, final WorldSettings right) {
-        if (left.gamemode() != right.gamemode() || left.difficulty() != right.difficulty()
-                || !Objects.equals(left.pvp(), right.pvp()) || left.viewDistance() != right.viewDistance()) {
+        if (left.gamemode() != right.gamemode() || left.gamemodeEnforced() != right.gamemodeEnforced()
+                || left.difficulty() != right.difficulty() || !Objects.equals(left.pvp(), right.pvp())
+                || left.viewDistance() != right.viewDistance()) {
             return false;
         }
         if (left.spawn() == null || right.spawn() == null) {
@@ -581,11 +747,14 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         private final Map<String, WorldEntry> entries;
         private final String defaultWorldName;
         private final boolean absent;
+        private final Map<String, List<ConfigProblem>> skippedValues;
 
-        Candidate(final Map<String, WorldEntry> entries, final String defaultWorldName, final boolean absent) {
+        Candidate(final Map<String, WorldEntry> entries, final String defaultWorldName, final boolean absent,
+                  final Map<String, List<ConfigProblem>> skippedValues) {
             this.entries = Collections.unmodifiableMap(new LinkedHashMap<>(entries));
             this.defaultWorldName = defaultWorldName;
             this.absent = absent;
+            this.skippedValues = skippedValues;
         }
 
         /**
@@ -631,6 +800,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             "    keep-spawn-loaded: false",
             "    settings:",
             "      gamemode: UNCHANGED     # SURVIVAL, CREATIVE, ADVENTURE, SPECTATOR or UNCHANGED",
+            "      enforce-gamemode: false # true to give this gamemode to players entering the world; off by default",
             "      difficulty: UNCHANGED   # PEACEFUL, EASY, NORMAL, HARD or UNCHANGED",
             "      pvp: UNCHANGED          # true, false or UNCHANGED",
             "      view-distance: UNCHANGED # 2 to 32, or UNCHANGED",
@@ -642,7 +812,9 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             "        pitch: 0.0",
             "",
             "UNCHANGED is the default for every setting: Essence applies only what is named here, so a server that",
-            "never edits this file keeps the difficulty, view distance and pvp flag its operator set.",
+            "never edits this file keeps the difficulty, view distance and pvp flag its operator set. A value",
+            "Essence cannot use is skipped with one line saying which world, which setting and which value, and the",
+            "rest of the entry still applies.",
             "",
             "default-world names the world Essence treats as this server's spawn world. Leave it out and spawn",
             "resolution stays exactly the server's own: the spawn warp, then the first normal world.");
