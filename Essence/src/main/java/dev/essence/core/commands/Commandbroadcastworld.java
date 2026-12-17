@@ -28,10 +28,14 @@ public class Commandbroadcastworld extends EssenceCommand {
         String message = getFinalArg(args, 0);
         if (ess.getSettings().isAllowWorldInBroadcastworld()) {
             final World argWorld = ess.getWorld(args[0]);
-            if (argWorld != null) {
-                world = argWorld;
-                message = getFinalArg(args, 1);
+            if (argWorld == null) {
+                // The setting says the first word names a world, so a word that names none is a typo. Sending
+                // the broadcast to the sender's own world with the typo in the message is the one answer they
+                // cannot tell from the one they asked for.
+                throw new NotEnoughArgumentsException();
             }
+            world = argWorld;
+            message = getFinalArg(args, 1);
         }
 
         sendBroadcast(world, user.getDisplayName(), message);
