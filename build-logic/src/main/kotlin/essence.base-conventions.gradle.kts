@@ -34,6 +34,36 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    maxHeapSize = "2048m"
+    val gcLog = layout.buildDirectory.file("heap-diag-gc.log")
+    jvmArgs("-Xlog:gc:file=${gcLog.get().asFile.absolutePath}")
+    doLast {
+        val log = gcLog.get().asFile
+        if (!log.exists()) {
+            println("HeapDiag: no gc log written")
+            return@doLast
+        }
+        val pattern = Regex("""(\d+)M->(\d+)M\((\d+)M\)""")
+        var peakUsed = 0L
+        var peakAfter = 0L
+        var peakCapacity = 0L
+        var collections = 0
+        var fullCollections = 0
+        log.readLines().forEach { line ->
+            val match = pattern.find(line) ?: return@forEach
+            collections++
+            peakUsed = maxOf(peakUsed, match.groupValues[1].toLong())
+            peakAfter = maxOf(peakAfter, match.groupValues[2].toLong())
+            peakCapacity = maxOf(peakCapacity, match.groupValues[3].toLong())
+            if (line.contains("Pause Full")) {
+                fullCollections++
+            }
+        }
+        println(
+            "HeapDiag: cap=2048M peakUsed=${peakUsed}M maxPostGc=${peakAfter}M " +
+                "peakCapacity=${peakCapacity}M collections=$collections full=$fullCollections"
+        )
+    }
     testLogging {
         events("PASSED", "SKIPPED", "FAILED")
     }
