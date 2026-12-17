@@ -165,7 +165,7 @@ public class CommandAuditBatch03Test {
                         "essence.clearinventory.all"),
                 "/clearinventory * notanitem resolved no item, cleared nothing and said nothing");
 
-        assertEquals(this.expected("unknownItemInList", "notanitem", "clear"), thrown.getMessage());
+        assertEquals(this.expected("unknownItemInList", "notanitem", "clear"), plain(thrown.getMessage()));
         assertEquals(16, this.countStone(player), "a refused item list must not have cleared anything");
     }
 
