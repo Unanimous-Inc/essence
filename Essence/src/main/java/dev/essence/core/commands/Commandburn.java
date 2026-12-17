@@ -24,7 +24,9 @@ public class Commandburn extends EssenceCommand {
         final int fireTicks = (int) Math.max(0L, Math.min((long) seconds * 20, Integer.MAX_VALUE));
 
         user.getBase().setFireTicks(fireTicks);
-        sender.sendTl("burnMsg", user.getDisplayName(), Math.max(0, seconds));
+        // Report the duration the world was given: 214748365 seconds is 4294967300 ticks, which clamps into
+        // the int range, so naming the request would name a burn nobody received.
+        sender.sendTl("burnMsg", user.getDisplayName(), fireTicks / 20);
     }
 
     @Override
