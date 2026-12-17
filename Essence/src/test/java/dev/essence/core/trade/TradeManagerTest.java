@@ -2,6 +2,7 @@ package dev.essence.core.trade;
 
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
 import org.bukkit.event.inventory.ClickType;
@@ -89,6 +90,23 @@ public class TradeManagerTest {
             this.trades.forget(player.getUniqueId());
         }
         this.created.clear();
+        this.settlePendingWork();
+    }
+
+    /**
+     * Waits for the work this test handed to a background thread, so no test ends with a save still running.
+     * <p>
+     * A disconnect fires {@code PlayerQuitEvent}, whose handler calls {@code User.dispose()}: that saves the player's
+     * data on the scheduler's async pool, and the save copies and serialises a live configuration node. MockBukkit
+     * disables the plugin - shutting down {@code EssenceConfiguration}'s write queue under that save - and only then
+     * waits for async tasks, so a save still in flight belongs to a disabled plugin, and the class fails from
+     * {@code MockBukkit.unmock()} rather than from an assertion. That is how it failed on main at {@code 08ec6f00}:
+     * an {@code AsyncTaskException} wrapping a {@code ConcurrentModificationException} from an ArrayList iterator,
+     * read at {@code TradeManagerTest.java:72}. Waiting here keeps every task inside the test that started it.
+     */
+    private void settlePendingWork() {
+        this.server.getScheduler().waitAsyncTasksFinished();
+        EssenceConfiguration.flushPendingWrites();
     }
 
     /** A player with a name of their own, tracked so every test starts from an empty trade manager. */
