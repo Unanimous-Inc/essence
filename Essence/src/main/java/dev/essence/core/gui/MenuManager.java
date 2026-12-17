@@ -18,6 +18,7 @@
 package dev.essence.core.gui;
 
 import dev.essence.api.v2.services.mail.MailMessage;
+import dev.essence.api.v2.services.WorldEntry;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.Kit;
@@ -40,6 +41,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -68,7 +70,7 @@ import java.util.regex.Pattern;
 public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
-            "homes", "warps", "kits", "teleport", "economy", "moderation",
+            "homes", "warps", "kits", "teleport", "economy", "moderation", "worlds",
             "info", "exp", "commands", "warnings", "mail", "settings");
     private static final List<String> PLAYER_ACTION_IDS = Arrays.asList(
             "whois", "seen", "playtime", "getpos", "balance", "pay", "eco give", "eco take",
@@ -137,6 +139,10 @@ public final class MenuManager {
     public void open(final Player player, final MenuHolder.Type type, final int page, final String target,
                      final String category, final MenuHolder.Type parent) {
         final User user = ess.getUser(player);
+        if (isWorldScreen(type) && (user == null || !user.isAuthorized("essence.world"))) {
+            this.refuseWorldBase(player, user);
+            return;
+        }
         if (!canOpen(user, type)) {
             return;
         }
@@ -675,6 +681,10 @@ public final class MenuManager {
             open(player, MenuHolder.Type.MAIL, 0, null, null, MenuHolder.Type.MAIN);
             return;
         }
+        if ("worlds".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.WORLDS, 0, null, null, MenuHolder.Type.MAIN);
+            return;
+        }
         for (final MenuHolder.Type type : MenuHolder.Type.values()) {
             if (type.name().equalsIgnoreCase(entry) && isPlayerListOrDynamic(type)) {
                 open(player, type, 0);
@@ -811,6 +821,79 @@ public final class MenuManager {
     private boolean mayManageEconomy(final User user) {
         final GuiCommand action = GuiCommandRegistry.get("player:" + ECONOMY_ACTION_IDS.get(0));
         return action != null && canUse(user, action, null);
+    }
+
+    /** The worlds the server has loaded and the ones whose entry the file records, as /world list names them. */
+    private List<String> worldNames() {
+        final List<String> names = new ArrayList<>();
+        for (final World world : this.ess.getServer().getWorlds()) {
+            names.add(world.getName());
+        }
+        for (final String recorded : this.ess.getWorlds().getEntries().keySet()) {
+            if (!names.contains(recorded)) {
+                names.add(recorded);
+            }
+        }
+        Collections.sort(names);
+        return names;
+    }
+
+    /** A world's lore on the list: its kind, whether it is loaded, who is in it, and whether it is the default. */
+    private String worldLore(final Player player, final String worldName) {
+        final World world = ess.getServer().getWorld(worldName);
+        final WorldEntry entry = this.ess.getWorlds().getEntry(worldName);
+        final World.Environment type = world != null ? world.getEnvironment()
+                : entry == null ? World.Environment.NORMAL : entry.type();
+        final List<String> lines = new ArrayList<>();
+        lines.add(colorizeFor(player, message(player, "world-list-type")).replace("{type}", type.name()));
+        lines.add(colorizeFor(player, message(player, world == null ? "world-list-unloaded" : "world-list-loaded")));
+        lines.add(colorizeFor(player, message(player, "world-list-players"))
+                .replace("{count}", Integer.toString(world == null ? 0 : world.getPlayers().size())));
+        if (worldName.equals(this.ess.getWorlds().getDefaultWorldName())) {
+            lines.add(colorizeFor(player, message(player, "world-list-default")));
+        }
+        lines.add(colorizeFor(player, message(player, "world-list-hint")));
+        final StringBuilder lore = new StringBuilder();
+        for (final String line : lines) {
+            if (lore.length() > 0) {
+                lore.append('\n');
+            }
+            lore.append(line);
+        }
+        return lore.toString();
+    }
+
+    /**
+     * Whether a screen shows the world data, which sits behind {@code /world} as well as its own command's node:
+     * the dispatcher asks for {@code essence.world} before any sub-command runs, so a screen that opened without it
+     * would refuse every click it offers.
+     */
+    private static boolean isWorldScreen(final MenuHolder.Type type) {
+        return type == MenuHolder.Type.WORLDS;
+    }
+
+    /**
+     * Refuses a world screen to a viewer who may not run {@code /world} at all, in the line the dispatcher sends for
+     * that node - which is not the {@code Error:} form a sub-command's own require produces.
+     */
+    private void refuseWorldBase(final Player player, final User user) {
+        if (user == null) {
+            refuse(player, colorizeFor(player, message(player, "no-permission")));
+            return;
+        }
+        user.sendTl("noPerm", "essence.world");
+    }
+
+    /**
+     * Refuses a world action in the words {@code /world} itself uses: a TranslatableException sent through the same
+     * error path as the command's own noPerm, so the two read identically character for character.
+     */
+    private void refuseLikeWorld(final Player player, final User user, final String node) {
+        if (user == null) {
+            refuse(player, colorizeFor(player, message(player, "no-permission")));
+            return;
+        }
+        ess.showError(user.getSource(), new TranslatableException("noPerm", node), "world");
     }
 
     private void startCommand(final Player player, final GuiCommand command, final String target, final ClickType click) {
@@ -1284,6 +1367,9 @@ public final class MenuManager {
         if ("mail".equals(entry)) {
             return "essence.mail";
         }
+        if ("worlds".equals(entry)) {
+            return "essence.world";
+        }
         return null;
     }
 
@@ -1614,6 +1700,9 @@ public final class MenuManager {
                 }
                 return entries;
             }
+            case WORLDS:
+                // The same union /world list shows: what the server has loaded and what the file records.
+                return this.worldNames();
             case MODERATION:
                 return commandEntries(user, GuiCommandRegistry.MODERATION);
             default:
@@ -1916,6 +2005,11 @@ public final class MenuManager {
                 display = colorize("&c&l" + entry);
                 lore = colorizeFor(player, message(player, "jailed-hint"));
                 itemKey = "player";
+                break;
+            case WORLDS:
+                display = colorize("&e&l" + entry);
+                lore = this.worldLore(player, entry);
+                itemKey = "world";
                 break;
             case SETTINGS: {
                 final GuiCommand action = GuiCommandRegistry.get("settings:" + entry);
