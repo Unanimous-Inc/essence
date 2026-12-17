@@ -76,9 +76,12 @@ public class Commandfireball extends EssenceCommand {
         if (args.length > 1) {
             try {
                 speed = FloatUtil.parseDouble(args[1]);
-                speed = Double.max(0, Double.min(speed, ess.getSettings().getMaxProjectileSpeed()));
-            } catch (final Exception ignored) {
+            } catch (final Exception ex) {
+                // A speed that does not parse used to be replaced by the default in silence, so the ball
+                // flew at a speed nobody typed.
+                throw new NotEnoughArgumentsException(ex);
             }
+            speed = Double.max(0, Double.min(speed, ess.getSettings().getMaxProjectileSpeed()));
         }
 
         if (!user.isAuthorized("essence.fireball." + type)) {
