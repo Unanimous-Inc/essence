@@ -24,6 +24,7 @@ titles:
   warnings: '&6&lEssence &8- &7Warnings {page}'
   warnings_detail: '&6&lEssence &8- &7Warnings for {target} {page}'
   mutes: '&6&lEssence &8- &7Muted players {page}'
+  bans: '&6&lEssence &8- &7Banned players {page}'
   config: '&6&lEssence &8- &7Configs {page}'
   config_files: '&6&lEssence &8- &7Files {page}'
   config_keys: '&6&lEssence &8- &7{file} {page}'
@@ -126,6 +127,7 @@ items:
   action-warnings-detail-list: BOOK
   action-warnings-detail-clear: BARRIER
   warn: PAPER
+  action-moderation-bans: BARRIER
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -179,6 +181,11 @@ messages:
   action-warnings-detail-add: 'Add a warning'
   action-warnings-detail-list: 'Read them out'
   action-warnings-detail-clear: 'Clear the list'
+  action-moderation-bans: 'Banned players'
+  moderation-bans-hint: '&7Names banned on this server'
+  ban-hint: '&aLeft-click &7to unban  |  &eRight-click &7to inspect'
+  ban-detail-hint: '&7By &f{issuer}&7: &f{reason}&7  |  &7until &f{expires}'
+  ban-permanent: 'forever'
   teleport-hint: '&aLeft-click &7to teleport  |  &eRight-click &7to manage'
   warp-hint: '&aLeft-click &7to teleport  |  &eRight-click &7to manage'
   action-home-detail-teleport: 'Teleport'
