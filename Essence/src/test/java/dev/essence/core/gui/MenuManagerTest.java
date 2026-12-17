@@ -750,6 +750,110 @@ public class MenuManagerTest {
                 "the info action appears with essence.warpinfo");
     }
 
+    @Test
+    public void aPlayerWithoutTheTpaNodeCannotOpenTheTeleportScreen() {
+        final PlayerMock player = this.player("NoTpa");
+        final PlayerMock other = this.player("Other");
+
+        this.server.dispatchCommand(player, "tpa " + other.getName());
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/tpa refuses the player who lacks essence.tpa");
+
+        this.menus.open(player, MenuHolder.Type.TELEPORT, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aPlayerWithoutTheTpacceptNodeCannotOpenTheRequestsScreen() {
+        final PlayerMock player = this.player("NoAccept");
+
+        this.server.dispatchCommand(player, "tpaccept");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/tpaccept refuses the player who lacks essence.tpaccept");
+
+        this.menus.open(player, MenuHolder.Type.REQUESTS, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aPlayerWithoutTheTpaNodeCannotOpenTheTeleportScreen() {
+        final PlayerMock player = this.player("NoTpa");
+        final PlayerMock other = this.player("Other");
+
+        this.server.dispatchCommand(player, "tpa " + other.getName());
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/tpa refuses the player who lacks essence.tpa");
+
+        this.menus.open(player, MenuHolder.Type.TELEPORT, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aPlayerWithoutTheTpacceptNodeCannotOpenTheRequestsScreen() {
+        final PlayerMock player = this.player("NoAccept");
+
+        this.server.dispatchCommand(player, "tpaccept");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/tpaccept refuses the player who lacks essence.tpaccept");
+
+        this.menus.open(player, MenuHolder.Type.REQUESTS, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void anIncomingRequestIsListedAndDeniedThroughTheCommand() {
+        final PlayerMock player = this.player("Target");
+        final PlayerMock requester = this.player("Requester");
+        player.addAttachment(this.ess, "essence.tpaccept", true);
+        player.addAttachment(this.ess, "essence.tpdeny", true);
+        final User target = this.ess.getUser(player);
+        target.requestTeleport(this.ess.getUser(requester), false);
+
+        this.menus.open(player, MenuHolder.Type.REQUESTS, 0);
+        final MenuHolder requests = this.holder(player);
+        final int slot = requests.getEntries().indexOf("in:" + requester.getName());
+        assertTrue(slot >= 0, "the request waiting for this player is listed");
+
+        this.menus.handleClick(player, requests, slot, ClickType.RIGHT);
+
+        assertTrue(target.getPendingTpaKeys().isEmpty(), "the right click ran /tpdeny for that requester");
+    }
+
+    @Test
+    public void anOutgoingRequestAppearsOnlyWithTheCancelNode() {
+        final PlayerMock player = this.player("Requester");
+        final PlayerMock other = this.player("Target");
+        player.addAttachment(this.ess, "essence.tpaccept", true);
+        this.ess.getUser(other).requestTeleport(this.ess.getUser(player), false);
+
+        this.menus.open(player, MenuHolder.Type.REQUESTS, 0);
+        assertFalse(this.holder(player).getEntries().contains("out:" + other.getName()),
+                "a request this player may not cancel is not offered");
+
+        player.addAttachment(this.ess, "essence.tpacancel", true);
+        this.menus.open(player, MenuHolder.Type.REQUESTS, 0);
+        final MenuHolder requests = this.holder(player);
+        final int slot = requests.getEntries().indexOf("out:" + other.getName());
+        assertTrue(slot >= 0, "the sent request is listed once it can be cancelled");
+
+        this.menus.handleClick(player, requests, slot, ClickType.LEFT);
+
+        assertTrue(this.ess.getUser(other).getPendingTpaKeys().isEmpty(),
+                "the click ran /tpacancel for that target");
+    }
+
     /**
      * Asserts the page holds one item per entry of that page starting at slot 0, and filler over
      * every entry slot the page does not use.
