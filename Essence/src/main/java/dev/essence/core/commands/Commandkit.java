@@ -27,7 +27,10 @@ public class Commandkit extends EssenceCommand {
             final String kitList = ess.getKits().listKits(ess, user);
             user.sendTl(kitList.length() > 0 ? "kits" : "noKits", AdventureUtil.parsed(kitList));
             throw new NoChargeException();
-        } else if (args.length > 1 && user.isAuthorized("essence.kit.others")) {
+        } else if (args.length > 1) {
+            if (!user.isAuthorized("essence.kit.others")) {
+                throw new TranslatableException("noPerm", "essence.kit.others");
+            }
             giveKits(getPlayer(server, user, args, 1), user, StringUtil.sanitizeString(args[0].toLowerCase(Locale.ENGLISH)).trim());
         } else {
             giveKits(user, user, StringUtil.sanitizeString(args[0].toLowerCase(Locale.ENGLISH)).trim());
