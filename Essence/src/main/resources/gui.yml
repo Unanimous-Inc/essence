@@ -15,6 +15,7 @@ titles:
   economy-player: '&6&lEssence &8- &7{player} &8- &e{balance}'
   moderation: '&6&lEssence &8- &7Moderation {page}'
   info: '&6&lEssence &8- &7Players {page}'
+  exp: '&6&lEssence &8- &7Experience of {player} {page}'
   players: '&6&lEssence &8- &7Players {page}'
   warnings: '&6&lEssence &8- &7Warnings {page}'
   config: '&6&lEssence &8- &7Configs {page}'
@@ -90,6 +91,11 @@ items:
   action-kit-detail-preview: BOOK
   action-kit-detail-reset: CLOCK
   action-kit-detail-delete: BARRIER
+  action-exp-show: EXPERIENCE_BOTTLE
+  action-exp-give: EXPERIENCE_BOTTLE
+  action-exp-take: GLASS_BOTTLE
+  action-exp-set: ENCHANTED_BOOK
+  action-exp-reset: BARRIER
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -108,6 +114,7 @@ messages:
   menu-economy: '&7Pick a player and manage their balance.'
   menu-moderation: '&7Ban, mute, jail and inspect players.'
   menu-info: '&7Inspect online players and moderate them directly.'
+  menu-exp: '&7See and change experience.'
   menu-commands: '&7Browse every Essence command by category.'
   menu-warnings: '&7Review players with active warnings.'
   menu-configs: '&7Reload a configuration file.'
@@ -148,6 +155,11 @@ messages:
   economy-take-hint: '&7Take an amount from &e{player}'
   economy-set-hint: '&7Set &e{player}&7''s balance to an amount'
   action-teleport-requests: 'Requests'
+  action-exp-show: 'Show experience'
+  action-exp-give: 'Give experience'
+  action-exp-take: 'Take experience'
+  action-exp-set: 'Set experience'
+  action-exp-reset: 'Reset experience'
   teleport-requests-hint: '&aClick &7to accept or deny the requests waiting for you'
   request-in-hint: '&aLeft-click &7to accept  |  &cRight-click &7to deny'
   request-out-hint: '&cLeft-click &7to cancel this request'
