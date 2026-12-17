@@ -352,6 +352,12 @@ public final class GuiCommandRegistry {
         "reset||exp reset||true||essence.exp.reset"
     };
 
+    /** Actions shown on a jail's detail screen. */
+    public static final String[] JAIL_DETAIL_ACTIONS = {
+        "set|{target}|setjail||false||essence.setjail",
+        "delete|{target}|deljail||true||essence.deljail"
+    };
+
     private static final Map<String, GuiCommand> BY_ID = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_CATEGORY = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_SCREEN = new LinkedHashMap<>();
@@ -407,6 +413,7 @@ public final class GuiCommandRegistry {
         screen("kit-detail", KIT_DETAIL_ACTIONS);
         screen("kit-screen", KIT_SCREEN_ACTIONS);
         screen("exp", EXP_ACTIONS);
+        screen("jail-detail", JAIL_DETAIL_ACTIONS);
     }
 
     private static void screen(final String screen, final String[] actions) {

@@ -182,6 +182,17 @@ public final class MenuManager {
             open(player, holder.getType(), holder.getPage() + 1, holder.getTarget(), holder.getCategory(), holder.getParent());
             return;
         }
+        if (holder.getType() == MenuHolder.Type.COMMANDS && GuiCommandRegistry.MODERATION.equals(holder.getCategory())) {
+            final User tabUser = ess.getUser(player);
+            if (slot == MenuHolder.SLOT_ACTION && tabUser != null && tabUser.isAuthorized("essence.jails")) {
+                open(player, MenuHolder.Type.JAILS, 0, null, GuiCommandRegistry.MODERATION, MenuHolder.Type.COMMANDS);
+                return;
+            }
+            if (slot == MenuHolder.SLOT_ACTION_2 && tabUser != null && tabUser.isAuthorized("essence.jailedplayers")) {
+                open(player, MenuHolder.Type.JAILED_PLAYERS, 0, null, GuiCommandRegistry.MODERATION, MenuHolder.Type.COMMANDS);
+                return;
+            }
+        }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.TELEPORT) {
             open(player, MenuHolder.Type.REQUESTS, 0, null, null, MenuHolder.Type.TELEPORT);
             return;
@@ -348,6 +359,29 @@ public final class MenuManager {
             case CONFIG:
                 this.reloadFromMenu(player, entry);
                 break;
+            case JAILS:
+                open(player, MenuHolder.Type.JAIL_DETAIL, 0, entry, holder.getCategory(), MenuHolder.Type.JAILS);
+                break;
+            case JAIL_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("jail-detail:" + entry);
+                if (action != null) {
+                    startCommand(player, action, holder.getTarget(), click);
+                }
+                break;
+            }
+            case JAILED_PLAYERS:
+                if (click == ClickType.RIGHT) {
+                    openPlayerDetail(player, entry, MenuHolder.Type.JAILED_PLAYERS);
+                } else {
+                    final User user = ess.getUser(player);
+                    if (user != null && !user.isAuthorized("essence.togglejail")) {
+                        user.sendTl("noPerm", "essence.togglejail");
+                        break;
+                    }
+                    player.performCommand("togglejail " + entry);
+                    player.closeInventory();
+                }
+                break;
             default:
                 break;
         }
@@ -378,7 +412,7 @@ public final class MenuManager {
         if (parent == MenuHolder.Type.CATEGORIES) {
             open(player, MenuHolder.Type.CATEGORIES, 0);
         } else {
-            open(player, parent, 0);
+            open(player, parent, 0, null, holder.getCategory(), MenuHolder.Type.MAIN);
         }
     }
 
@@ -860,6 +894,11 @@ public final class MenuManager {
                 return "essence.tpa";
             case EXP:
                 return "essence.exp";
+            case JAILS:
+            case JAIL_DETAIL:
+                return "essence.jails";
+            case JAILED_PLAYERS:
+                return "essence.jailedplayers";
             case REQUESTS:
                 return "essence.tpaccept";
             case ECONOMY_PLAYER:
@@ -1035,6 +1074,33 @@ public final class MenuManager {
                 }
                 return actions;
             }
+            case JAILS: {
+                final List<String> jails = new ArrayList<>();
+                try {
+                    jails.addAll(ess.getJails().getList());
+                } catch (final Exception ex) {
+                    return jails;
+                }
+                Collections.sort(jails, String.CASE_INSENSITIVE_ORDER);
+                return jails;
+            }
+            case JAIL_DETAIL: {
+                final List<String> actions = new ArrayList<>();
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("jail-detail")) {
+                    if (canUse(user, action, target)) {
+                        actions.add(action.getId());
+                    }
+                }
+                return actions;
+            }
+            case JAILED_PLAYERS: {
+                final List<String> names = new ArrayList<>();
+                for (final Player jailed : ess.getJailedPlayers()) {
+                    names.add(jailed.getName());
+                }
+                Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+                return names;
+            }
             case EXP: {
                 final List<String> actions = new ArrayList<>();
                 final String scope = player.getName().equalsIgnoreCase(target) ? null : target;
@@ -1182,6 +1248,19 @@ public final class MenuManager {
         if ((holder.getPage() + 1) * MenuHolder.PAGE_SIZE < entries.size()) {
             inventory.setItem(MenuHolder.SLOT_NEXT, item("next", colorize("&f&lNext »"), null));
         }
+        if (holder.getType() == MenuHolder.Type.COMMANDS && GuiCommandRegistry.MODERATION.equals(holder.getCategory())) {
+            final User tabUser = ess.getUser(player);
+            if (tabUser != null && tabUser.isAuthorized("essence.jails")) {
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("action-moderation-jails",
+                        colorize("&a&l" + colorizeFor(player, message(player, "action-moderation-jails"))),
+                        colorizeFor(player, message(player, "moderation-jails-hint"))));
+            }
+            if (tabUser != null && tabUser.isAuthorized("essence.jailedplayers")) {
+                inventory.setItem(MenuHolder.SLOT_ACTION_2, item("action-moderation-jailed",
+                        colorize("&c&l" + colorizeFor(player, message(player, "action-moderation-jailed"))),
+                        colorizeFor(player, message(player, "moderation-jailed-hint"))));
+            }
+        }
         if (holder.getType() == MenuHolder.Type.TELEPORT) {
             final User user = ess.getUser(player);
             if (user != null && user.isAuthorized("essence.tpaccept")) {
@@ -1297,6 +1376,26 @@ public final class MenuManager {
                 itemKey = "action-kit-detail-" + entry;
                 break;
             }
+            case JAILS:
+                display = colorize("&e&l" + entry);
+                lore = colorizeFor(player, message(player, "jail-hint"));
+                itemKey = "warp";
+                break;
+            case JAIL_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("jail-detail:" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-jail-detail-" + entry)));
+                lore = commandLore(player, action, holder.getTarget());
+                itemKey = "action-jail-detail-" + entry;
+                break;
+            }
+            case JAILED_PLAYERS:
+                display = colorize("&c&l" + entry);
+                lore = colorizeFor(player, message(player, "jailed-hint"));
+                itemKey = "player";
+                break;
             case TELEPORT:
                 display = colorize("&b" + entry);
                 lore = colorizeFor(player, message(player, "tpa-hint"));
