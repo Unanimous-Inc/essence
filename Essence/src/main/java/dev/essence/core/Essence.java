@@ -198,6 +198,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient Kits kits;
     private transient RandomTeleport randomTeleport;
     private transient dev.essence.core.config.reload.ConfigReloadService configReload;
+    private transient dev.essence.core.config.reload.ConfigWatcher configWatcher;
     private transient dev.essence.core.config.reload.HomesReload homesReload;
     private transient dev.essence.core.config.edit.ConfigEditor configEditor;
     private transient UpdateChecker updateChecker;
@@ -378,6 +379,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             homesReload = new dev.essence.core.config.reload.HomesReload(this);
             registerReloadTargets();
             configEditor = new dev.essence.core.config.edit.ConfigEditor(this, configReload);
+            configWatcher = new dev.essence.core.config.reload.ConfigWatcher(this);
+            startConfigWatcher();
             execTimer.mark("Init(ConfigReload)");
 
             EconomyLayers.onEnable(this);
@@ -725,6 +728,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         EssenceConfiguration.shutdownExecutor();
         PasteUtil.shutdownExecutor();
+        if (configWatcher != null) {
+            configWatcher.stop();
+        }
         getServer().getScheduler().cancelTasks(this);
 
         HandlerList.unregisterAll(this);
@@ -754,6 +760,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         final PluginManager pm = getServer().getPluginManager();
         registerListeners(pm);
 
+        // The watch list is one of the settings a reload applies, so the watcher is rebuilt from it rather than left
+        // as it was: a file added to the list starts being watched, a file taken out stops, and the start replaces the
+        // old watch, thread and task instead of adding a second set beside them.
+        startConfigWatcher();
+
         // The worlds the server already had loaded never fired a WorldLoadEvent this plugin could hear, and an edited
         // worlds.yml is only useful once it is in force: apply the record to every loaded world, which is the same call
         // a later load makes. Applying is idempotent and never writes to the file.
@@ -768,6 +779,16 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      * Registers the files {@code /essence reload <file>} accepts, each with the store that reads it and the rule that
      * refuses it, so a reload never swaps a file the store itself could not use.
      */
+    /**
+     * Watches the files config.yml opted into, which starts nothing at all when the list is empty.
+     */
+    private void startConfigWatcher() {
+        if (configWatcher == null) {
+            return;
+        }
+        configWatcher.start(((Settings) this.settings).getWatchedConfigFiles());
+    }
+
     private void registerReloadTargets() {
         // The settings field is typed as the legacy interface, which predates the candidate reader and cannot grow a
         // method without breaking every plugin compiled against it.
