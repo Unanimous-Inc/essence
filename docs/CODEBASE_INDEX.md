@@ -140,7 +140,8 @@ per combination of targets, and a line above the cap is refused.
 - `canUse()` requires `essence.<cmd>`, plus `essence.<cmd>.others` and `essence.<cmd>.<sub>`
   when those nodes exist in `plugin.yml`; an entry that names its own node is checked
   against that node alone — so players only see what they may run. A screen that lists
-  gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`) is refused at open time with
+  gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `TELEPORT` on
+  `essence.tpa`, `REQUESTS` on `essence.tpaccept`) is refused at open time with
   the command dispatch's own `noPerm` line, and the main menu omits it while the node is
   missing. With `per-warp-permission` on, the warps list hides a warp the player's
   `essence.warps.<name>` does not cover and a click repeats the check.
