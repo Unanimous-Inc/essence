@@ -41,6 +41,13 @@ import java.util.function.Consumer;
 public final class ConfigReloadService {
     private final IEssence ess;
     private final Map<String, ReloadTarget<?>> targets = new LinkedHashMap<>();
+    /**
+     * The last outcome per file, so a screen can say what state a file is in without reading it again. Registration
+     * counts as a load: a file untouched since the plugin started is clean.
+     */
+    private final Map<String, ReloadResult> lastResults = new LinkedHashMap<>();
+    /** When each file's configuration was last applied, which is what "changed since the last reload" is measured from. */
+    private final Map<String, Long> lastApplied = new LinkedHashMap<>();
 
     public ConfigReloadService(final IEssence ess) {
         this.ess = ess;
@@ -57,6 +64,29 @@ public final class ConfigReloadService {
     public <C> void register(final String id, final ReloadTarget.Reader<C> reader,
                              final ReloadTarget.Applier<C> applier) {
         this.targets.put(id, new SimpleTarget<>(id, reader, applier));
+        this.lastApplied.put(id, Long.valueOf(System.currentTimeMillis()));
+    }
+
+    /**
+     * The last outcome of one file's reload, for a screen that reports the file's state rather than reloading it.
+     *
+     * @param id the name after {@code /essence reload}
+     * @return the last result, or null when nothing has reloaded that file since it was registered
+     */
+    public ReloadResult lastResult(final String id) {
+        return this.lastResults.get(id);
+    }
+
+    /**
+     * When one file's configuration was last applied. A file whose bytes changed after this was written is a file the
+     * plugin is not serving as the disk has it.
+     *
+     * @param id the name after {@code /essence reload}
+     * @return the time in milliseconds, or 0 when the file is not registered
+     */
+    public long lastAppliedAt(final String id) {
+        final Long applied = this.lastApplied.get(id);
+        return applied == null ? 0L : applied.longValue();
     }
 
     /**
@@ -137,20 +167,26 @@ public final class ConfigReloadService {
             results.add(result);
             swaps.add(new PendingSwap<>(target, candidate, result));
         } catch (final ConfigCandidateException refused) {
-            results.add(ReloadResult.refused(target.id(), refused.problems()));
+            final ReloadResult result = ReloadResult.refused(target.id(), refused.problems());
+            this.lastResults.put(target.id(), result);
+            results.add(result);
         } catch (final RuntimeException defect) {
             // A reader that throws where it should report a problem is a defect in the store, not a bad file: it is
             // reported as one file's failure instead of escaping the command that asked for the reload.
-            results.add(ReloadResult.defective(target.id(), defect));
+            final ReloadResult result = ReloadResult.defective(target.id(), defect);
+            this.lastResults.put(target.id(), result);
+            results.add(result);
         }
     }
 
     private <C> void swap(final PendingSwap<C> swap) {
         try {
             swap.result.applied(swap.target.apply(swap.candidate));
+            this.lastApplied.put(swap.target.id(), Long.valueOf(System.currentTimeMillis()));
         } catch (final RuntimeException defect) {
             swap.result.failed(defect);
         }
+        this.lastResults.put(swap.target.id(), swap.result);
     }
 
     /** One accepted candidate waiting for the tick that swaps it. */
