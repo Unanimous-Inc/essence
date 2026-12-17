@@ -148,8 +148,8 @@ per combination of targets, and a line above the cap is refused.
   gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `KITS`, `KIT_DETAIL` on
   `essence.kit`, `TELEPORT` on `essence.tpa`, `REQUESTS` on `essence.tpaccept`, `EXP` on
   `essence.exp`, `JAILS`/`JAIL_DETAIL` on `essence.jails`, `JAILED_PLAYERS` on
-  `essence.jailedplayers`, `WARNINGS_DETAIL` on `essence.warn`, `MUTES` on `essence.mute`) is
-  refused at open time with
+  `essence.jailedplayers`, `WARNINGS_DETAIL` on `essence.warn`, `MUTES` on `essence.mute`, `BANS` on
+  `essence.ban`) is refused at open time with
   the command dispatch's own `noPerm` line, and the main menu omits it while the node is
   missing. With `per-warp-permission` on, the warps list hides a warp the player's
   `essence.warps.<name>` does not cover and a click repeats the check; the kits list
@@ -167,7 +167,9 @@ per combination of targets, and a line above the cap is refused.
   warnings tab at slot 47 and a muted-players tab at slot 51. A warned player opens a detail
   screen that lists each warning with its issuer and date and offers `/warn <player> <reason>`,
   `/warn list` and a confirming `/warn clear`; a muted player in the mutes list is unmuted by
-  left-click through `/mute <player>`, right-click opening the player. The main menu's settings
+  left-click through `/mute <player>`, right-click opening the player, and a bans tab at slot 52 listing every banned name with its
+  reason, issuer and expiry, where left-click unbans through `/unban <name>` behind
+  `essence.unban` and right-click opens the player. The main menu's settings
   entry opens the viewer's own toggles, each shown only while its node is held and each click
   dispatched as that command.
   second confirming click; commands needing arguments create a `PendingInput` and call
