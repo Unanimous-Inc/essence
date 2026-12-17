@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.I18n;
 import dev.essence.core.User;
 import org.bukkit.World;
 import org.junit.jupiter.api.AfterAll;
@@ -26,6 +27,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
+import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,6 +43,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * becomes 4294967300 ticks, which is 4 ticks once wrapped, and 200000000 seconds becomes -294967296 ticks.
  * {@link Commandburn} already clamps the same arithmetic into {@code [0, Integer.MAX_VALUE]}, so the weather
  * duration follows that convention instead of inventing a rejection of its own.</p>
+ *
+ * <p>The console form takes a world before the weather type, so an invocation without one has to answer with the
+ * {@code weatherConsoleUsage} line: {@code Commandweather}'s console guard throws that as a
+ * {@link NotEnoughArgumentsException}, which the dispatcher renders as usage text, instead of the bare
+ * {@code Exception} that used to arrive as "That command failed before it could start". A duration that does not
+ * parse is reported from the same place, as the command's {@code plugin.yml} usage line.</p>
  *
  * <p>The plugin is loaded once for the whole class, as in {@link dev.essence.core.MailTest}, because a per-test
  * MockBukkit load costs more memory than the CI worker has.</p>
@@ -106,6 +115,16 @@ public class CommandWeatherTest {
         return said.toString();
     }
 
+    private static String drainMessages(final MessageTarget target) {
+        final StringBuilder said = new StringBuilder();
+        String next = target.nextMessage();
+        while (next != null) {
+            said.append(next).append('\n');
+            next = target.nextMessage();
+        }
+        return said.toString();
+    }
+
     @Test
     public void durationThatOverflowsTheTickProductIsClamped() throws Exception {
         final PlayerMock player = addPlayer("weatherOverflowPlayer");
@@ -164,5 +183,64 @@ public class CommandWeatherTest {
         final String message = messages(player);
         assertTrue(message.contains("/weather <storm/sun> [duration]"), message);
         assertFalse(message.contains("For input string"), "raw Java must not reach the player: " + message);
+    }
+
+    @Test
+    public void consoleWithoutArgumentsAnswersWithTheConsoleUsage() {
+        final NotEnoughArgumentsException thrown = assertThrows(NotEnoughArgumentsException.class,
+                () -> runAsConsole());
+        assertEquals(I18n.tlLiteral("weatherConsoleUsage", "weather"), thrown.getMessage());
+    }
+
+    @Test
+    public void consoleWithOnlyTheWeatherTypeAnswersWithTheConsoleUsage() {
+        final NotEnoughArgumentsException thrown = assertThrows(NotEnoughArgumentsException.class,
+                () -> runAsConsole("storm"));
+        assertEquals(I18n.tlLiteral("weatherConsoleUsage", "weather"), thrown.getMessage());
+    }
+
+    @Test
+    public void consoleWithoutAWorldNeverReachesTheInternalError() {
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        drainMessages(console);
+
+        assertTrue(server.dispatchCommand(console, "weather storm"), "the console reaches /weather");
+
+        final String said = drainMessages(console);
+        assertTrue(said.contains("From the console, name the world first"), said);
+        assertFalse(said.contains("That command failed before it could start"),
+                "a missing world argument is not a plugin fault: " + said);
+    }
+
+    @Test
+    public void consoleNonNumericDurationIsNotAppliedAndReadsAsUsage() throws Exception {
+        final World world = server.getWorld("world");
+        world.setStorm(false);
+        world.setWeatherDuration(1);
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        drainMessages(console);
+
+        final NumberFormatException thrown = assertThrows(NumberFormatException.class,
+                () -> runAsConsole("world", "storm", "abc"));
+        assertFalse(world.hasStorm(), "a duration that did not parse must change nothing in the world");
+        assertEquals(1, world.getWeatherDuration(), "a duration that did not parse must change nothing in the world");
+
+        ess.showError(new CommandSource(ess, console), thrown, "weather");
+
+        final String said = drainMessages(console);
+        assertTrue(said.contains("/weather <storm/sun> [duration]"), said);
+        assertFalse(said.contains("For input string"), "raw Java must not reach the console: " + said);
+    }
+
+    @Test
+    public void playerStormStillSetsTheWorld() throws Exception {
+        final PlayerMock player = addPlayer("weatherPlayerBranchTarget");
+        final World world = player.getWorld();
+        world.setStorm(false);
+
+        runAsPlayer(player, "storm");
+
+        assertTrue(world.hasStorm(), "the player form still sets the weather with no world argument");
+        assertTrue(messages(player).contains("storm"), "the sender is told which weather it set");
     }
 }
