@@ -35,10 +35,18 @@ public class Commandsettpr extends EssenceCommand {
         if (args.length < 3) {
             throw new NotEnoughArgumentsException();
         }
+        final double value;
+        try {
+            value = Double.parseDouble(args[2]);
+        } catch (final NumberFormatException ex) {
+            // A range that is not a number used to surface as an internal error rather than as the
+            // usage line this command answers every other bad argument with.
+            throw new NotEnoughArgumentsException(ex);
+        }
         if ("minrange".equalsIgnoreCase(args[1])) {
-            randomTeleport.setMinRange(args[0], Double.parseDouble(args[2]));
+            randomTeleport.setMinRange(args[0], value);
         } else if ("maxrange".equalsIgnoreCase(args[1])) {
-            randomTeleport.setMaxRange(args[0], Double.parseDouble(args[2]));
+            randomTeleport.setMaxRange(args[0], value);
         } else {
             throw new NotEnoughArgumentsException();
         }
