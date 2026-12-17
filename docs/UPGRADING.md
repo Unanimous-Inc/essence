@@ -17,6 +17,27 @@ beside a file, that copy is now reported at startup and never replaced; it is sa
 have compared it. A reload (`/essence reload <file>`) refuses a file that does not parse and keeps the
 running values, as before.
 
+## A `worlds.yml` appears, and nothing changes
+
+`plugins/Essence/worlds.yml` is new: it records the world this server calls its spawn world and,
+for each world it lists, the settings that world is held to. The first start after the upgrade
+writes it for you, with `default-world` set to the world your server already spawns players in -
+the world the warp named `spawn` points at, or the first normal world - and with no world listed.
+
+Nothing is applied from it on that upgrade: the default world is the one spawn already landed in,
+and a world that is not listed is a world Essence changes nothing about. Edit it to name a
+different default world, to move spawn into it, or to add a world entry.
+
+Two states stay harmless, and both say so in one line in the log naming the file and why:
+
+- no file at all - no default world is set and no per-world setting is applied;
+- a file that does not parse - the same, and the file is left exactly as you wrote it, so the
+  bytes to fix are the bytes you find. It is not renamed and not overwritten.
+
+`/essence reload worlds.yml` reads it from a candidate and refuses a file it cannot parse
+instead of swapping it in. `UNCHANGED` - the value the file documents for every setting - means
+"leave the server's own value alone", so a file filled in as documented changes nothing.
+
 ## Destructive `/essence` sub-commands need their own node
 
 `/essence cleanup`, `/essence homes delete`, `/essence reload`, `/essence debug` and

@@ -42,12 +42,13 @@ Gradle extension points: `essence { injectBukkitApi, injectBstats }` (providers 
 
 | Package | Files | Responsibility | Key classes |
 |---|---|---|---|
-| `core` | 55 | Plugin singleton + domain services | `Essence`, `User` (~1380 lines), `UserData`, `Settings`, `I18n`, `EssenceUpgrade`, `Warnings`, `Warps`, `Worth`, `Kits`, `Jails`, `ProviderFactory`, `EssenceTimer`, `Backup` |
+| `core` | 55 | Plugin singleton + domain services | `Essence`, `User` (~1380 lines), `UserData`, `Settings`, `I18n`, `EssenceUpgrade`, `Warnings`, `Warps`, `Worth`, `Kits`, `Jails`, `Worlds`, `ProviderFactory`, `EssenceTimer`, `Backup` |
 | `core.commands` | 174 | One `Command<name>` class per Bukkit command | `EssenceCommand` (base), `EssenceLoopCommand`, `EssenceTreeCommand`, `EssenceTreeNode`, `Commandsudo`, `Commandwarn`, `Commandessence` |
 | `core.commands.essentials` | 11 | `/essence` subcommand tree | `ReloadCommand`, `VersionCommand`, `DebugCommand`, `DumpCommand` |
 | `core.commands.essence` | 2 | `/essence menu`, `/essence metrics` | `MenuNode`, `MetricsCommand` |
 | `core.gui` | 8 | **Essence-specific** command GUI | `MenuManager` (819 lines), `GuiCommandRegistry`, `GuiCommand`, `MenuHolder`, `MenuListener`, `MenuInputListener`, `GuiSignListener`, `SignInputSupport` |
 | `core.selectors` | 1 | **Essence-specific** native `@a/@p/@r/@s` | `NativeSelectors` (312 lines) |
+| `api.v2.services` | 5 | Public services registered for plugins | `IWorlds`, `WorldEntry`, `WorldSettings`, `WorldSpawn`, `BalanceTop` |
 | `core.config` (+ `annotations`, `entities`, `holders`, `processors`, `serializers`) | ~17 | Configurate YAML config | `EssenceConfiguration`, `EssenceUserConfiguration`, `GuiConfig`, `ConfigurateUtil`, `ConfigurationSaveTask` |
 | `core.userstorage` | 3 | User registry + UUID cache | `ModernUserMap`, `ModernUUIDCache`, `IUserMap` |
 | `core.economy` (+ `layers`, `vault`) | 4 | Economy abstraction over Vault | `EconomyLayers`, `EconomyLayer`, `VaultLayer`, `VaultEconomyProvider` |
@@ -276,7 +277,10 @@ Per-module compile API and examples: `BaseProviders` (spigot-api 1.21.5, `Modern
   - `Commandsetspawn` is shorthand for `/setwarp spawn`; it reuses `Commandsetwarp.setWarp`.
   - `SpawnLocations` resolves a spawn point from warps: warp named after the configured group,
     then the warp `spawn`, then the first normal world's spawn point. `spawn.yml` is gone, so a
-    server that used `/setspawn <group>` needs a warp of that name.
+    server that used `/setspawn <group>` needs a warp of that name. A `default-world` in
+    `worlds.yml` is consulted first and settles which world spawn is in: the `spawn` warp answers
+    only while it points into that world, and the default world's own spawn point answers
+    otherwise. A group's own warp is left alone.
   - `SpawnListener` keeps respawn handling (`respawn-at-home`, bed/anchor, random respawn),
     spawn-on-join and first-join announce/kit/teleport. It is registered from
     `Essence.registerSpawnListeners` at the configured priorities, so `respawn-listener-priority`
@@ -332,6 +336,7 @@ What is durable is the shape of the coverage: which area each subpackage tests.
 | root | `EconomyTest`, `UserTest`, `StorageTest`, `BalanceTransitionTest`, `BountiesTest` | NPC create/remove, balance math and formatting, min/max clamps, the balance event on every write, loan-node `canAfford`, user identity after a re-fetch, homes and money surviving a blocking save and cache eviction, bounties accumulating per player |
 | root | `WorthTest`, `WorthKeysTest`, `AmountArgumentTest`, `PayCommandTest`, `CommandDispatchTest`, `WorldLookupTest` | `worth.yml` parsing (scalar and metadata forms, wildcard-vs-metadata precedence, negatives unset), every material-key spelling, `/sell` and `/sell hand` against a live inventory, `-1` as "everything", stack suffixes against the real max stack size, `/pay` self-payment and refusal paths, alias-vs-primary dispatch and the console exemption, world index and name resolution at its bounds |
 | root | `UtilTest`, `MatchUserTest`, `MessagingTest`, `I18nFallbackTest`, `MessageBundleParityTest`, `WarningsTest`, `MailTest`, `CorruptUserDataTest`, `FailureMessageTest` | safe-location resolution and logical height, `matchUser` precedence and vanished/hidden rules, reply-recipient resolution, missing-translation fallback and one warning per key, bundle mirroring across locales, warning-record round-trips, mail expiry and unread counting, a corrupt user file kept aside with defaults loaded, denial messages naming the node and usage line |
+| root | `WorldsTest` | `worlds.yml` seeding (the spawn warp's world as the default, never over an operator's file, once), an absent file and an unparseable one each leaving no default world with one log line and the file's bytes intact, and every setting parsing with `UNCHANGED` as an absent value |
 | root | `ToggleTest`, `ReloadListenerTest` | `/fly` and `/god` through player and console with their aliases, repeated reloads keeping one registered plugin listener |
 | `commands/` | `HomeCommandsTest`, `WarpCommandsTest`, `SpawnCommandTest`, `ModerationCommandsTest`, `CommandecoTest`, `CommandmailTest`, `CommandkitresetTest`, `CommandcustomtextTest`, `CommandWeatherTest`, `CommandtpposTest`, `CommandxTest`, `CommandDateArgumentTest`, `CommandAmountCompletionTest` | thirteen command families: homes and warps, spawn and overwrite gating, mute/kick/ban/jail with their reasons and broadcasts, `eco` malformed amounts, `mail` from player and console, kit-cooldown reset by any casing, custom-text paging, weather duration clamping, `tppos` argument validation, chat-vs-command parsing, date-argument fallback, amount tab completion |
 | `utils/` | `FormatUtilTest`, `StringUtilTest`, `NumberUtilTest`, `NumberUtilIsIntTest`, `DateUtilTest`, `DescParseTickFormatTest`, `ModernPaperEnvironmentTest` | permission-aware colour and RGB formatting, string abbreviate/strip, BigDecimal parsing across locales and the integer-only sibling, duration suffixes and both time-format quirks, year-version sync-vs-async teleport and chunk-load selection |
