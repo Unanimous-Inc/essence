@@ -317,6 +317,16 @@ public final class GuiCommandRegistry {
         "delete|{target}|delhome||true||essence.delhome"
     };
 
+    /**
+     * Actions shown on a player's economy screen. {target} is the player the screen was opened for,
+     * and the trailing field names the node /eco itself is authorized on, so the screen and the
+     * command agree on who may act.
+     */
+    public static final String[] ECONOMY_DETAIL_ACTIONS = {"give|give {target} <amount>|eco||false||essence.eco",
+        "take|take {target} <amount>|eco||false||essence.eco",
+        "set|set {target} <amount>|eco||false||essence.eco"
+    };
+
     /** Actions shown on a warp's detail screen. */
     public static final String[] WARP_DETAIL_ACTIONS = {"teleport|{target}|warp||false||essence.warp",
         "info|{target}|warpinfo||false||essence.warpinfo",
@@ -375,6 +385,7 @@ public final class GuiCommandRegistry {
         }
         screen("home-detail", HOME_DETAIL_ACTIONS);
         screen("warp-detail", WARP_DETAIL_ACTIONS);
+        screen("economy-detail", ECONOMY_DETAIL_ACTIONS);
     }
 
     private static void screen(final String screen, final String[] actions) {
