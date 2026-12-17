@@ -17,9 +17,12 @@
  */
 package dev.essence.core.gui;
 
+import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ConfigReloadService;
+import dev.essence.core.config.reload.ReloadReport;
 import dev.essence.core.placeholders.PlaceholderSupport;
 import dev.essence.legacy.api.TranslatableException;
 import net.kyori.adventure.text.Component;
@@ -274,9 +277,28 @@ public final class MenuManager {
             case MODERATION:
                 openCategory(player, GuiCommandRegistry.MODERATION);
                 break;
+            case CONFIG:
+                this.reloadFromMenu(player, entry);
+                break;
             default:
                 break;
         }
+    }
+
+    /**
+     * Reloads one file, or every file, from the configs page.
+     *
+     * <p>The reload parses and validates on this thread and swaps on the next tick, so the click returns at once and
+     * the report arrives when the swap has run. The page is reopened so the admin can reload the next file without
+     * walking back into the menus.</p>
+     */
+    private void reloadFromMenu(final Player player, final String entry) {
+        final ConfigReloadService service = ess.getConfigReload();
+        final List<String> ids = "all".equalsIgnoreCase(entry) ? service.ids() : Collections.singletonList(entry);
+        service.reload(ids, results -> {
+            ReloadReport.send(new CommandSource(ess, player), results, service.ids());
+            this.open(player, MenuHolder.Type.CONFIG, 0);
+        });
     }
 
     private void goBack(final Player player, final MenuHolder holder) {
