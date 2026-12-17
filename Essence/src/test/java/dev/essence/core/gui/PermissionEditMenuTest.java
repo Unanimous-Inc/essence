@@ -155,7 +155,8 @@ public class PermissionEditMenuTest {
         this.menus.runPermissionWrite(viewer, target.getName(), "essence.notDeclaredAnywhere", true);
 
         final String said = this.drain(viewer).toString();
-        assertTrue(said.contains("essence.notDeclaredAnywhere"), "the refusal names the node: " + said);
+        // Nodes are matched as the server matches them - lowercased - so the refusal names that form.
+        assertTrue(said.contains("essence.notdeclaredanywhere"), "the refusal names the node: " + said);
         assertTrue(said.contains("does not declare"), "and says why: " + said);
         assertNull(editor.lastNode, "an undeclared node never reaches the permissions plugin");
     }
