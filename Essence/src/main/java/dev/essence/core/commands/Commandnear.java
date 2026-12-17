@@ -86,7 +86,9 @@ public class Commandnear extends EssenceCommand {
         final Location loc = user.getLocation();
         final World world = loc.getWorld();
         final StringBuilder output = new StringBuilder();
-        final long radiusSquared = radius * radius;
+        // Squaring in a long wraps above this to a negative, and a negative square answers "nobody
+        // nearby" for a radius that is meant to mean everyone. This is the widest radius that fits.
+        final long radiusSquared = radius > 3_037_000_499L ? Long.MAX_VALUE : radius * radius;
         final boolean showHidden = user.canInteractVanished();
 
         final Queue<User> nearbyPlayers = new PriorityQueue<>((o1, o2) -> (int) (o1.getLocation().distanceSquared(loc) - o2.getLocation().distanceSquared(loc)));
