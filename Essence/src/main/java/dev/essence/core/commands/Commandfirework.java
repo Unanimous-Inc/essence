@@ -60,6 +60,11 @@ public class Commandfirework extends EssenceCommand {
             final FireworkMeta fmeta = (FireworkMeta) stack.getItemMeta();
             try {
                 final int power = Integer.parseInt(args[1]);
+                if (power < 0) {
+                    // A flight time below zero is not a power; Bukkit's setPower refuses it and the refusal
+                    // arrived as an internal error.
+                    throw new TranslatableException("invalidFireworkFormat", args[1], args[0]);
+                }
                 fmeta.setPower(power > 3 ? 4 : power);
             } catch (final NumberFormatException e) {
                 throw new TranslatableException("invalidFireworkFormat", args[1], args[0]);
@@ -72,6 +77,10 @@ public class Commandfirework extends EssenceCommand {
                 if (NumberUtil.isInt(args[1])) {
                     final int serverLimit = ess.getSettings().getSpawnMobLimit();
                     amount = Integer.parseInt(args[1]);
+                    if (amount < 1) {
+                        // Not a number of rockets: the loop would run no times and say nothing.
+                        throw new NotEnoughArgumentsException();
+                    }
                     if (amount > serverLimit) {
                         amount = serverLimit;
                         user.sendTl("mobSpawnLimit");
