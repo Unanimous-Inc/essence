@@ -1324,6 +1324,21 @@ permissions:
   essence.reload:
     description: Allows reloading one Essence configuration file, or all of them, from the configs page
     default: op
+  essence.config.config.yml:
+    description: Allows editing config.yml from the menus
+    default: op
+  essence.config.kits.yml:
+    description: Allows editing kits.yml from the menus
+    default: op
+  essence.config.messages:
+    description: Allows editing the message bundle from the menus
+    default: op
+  essence.config.tpr.yml:
+    description: Allows editing tpr.yml from the menus
+    default: op
+  essence.config.warps:
+    description: Allows editing a warp file from the menus
+    default: op
   essence.remove:
     description: Allows access to the /remove command
   essence.repair:
