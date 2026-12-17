@@ -13,6 +13,11 @@ public class ReloadCommand extends EssenceTreeNode {
 
     @Override
     protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+        if (!sender.isAuthorized("essence.essence.reload")) {
+            sender.sendTl("noPerm", "essence.essence.reload");
+            return;
+        }
+
         ess.reload();
         final File unparseable = ess.getSettings().getUnparseableConfigBackup();
         if (unparseable == null) {

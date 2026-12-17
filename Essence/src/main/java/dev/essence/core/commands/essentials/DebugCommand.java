@@ -14,6 +14,11 @@ public class DebugCommand extends EssenceTreeNode {
 
     @Override
     protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
+        if (!sender.isAuthorized("essence.essence.debug")) {
+            sender.sendTl("noPerm", "essence.essence.debug");
+            return;
+        }
+
         final boolean newDebugState;
 
         if (args.length > 0) {

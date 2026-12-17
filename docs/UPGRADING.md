@@ -4,6 +4,37 @@ Operator notes for changes that an existing server can notice after an update. E
 section says what changed and what to do about it; a server that is happy with the new
 behaviour has nothing to change.
 
+## Destructive `/essence` sub-commands need their own node
+
+`/essence cleanup`, `/essence homes delete`, `/essence reload`, `/essence debug` and
+`/essence dump` used to check nothing but `essence.essence`, the node that only says
+"may use `/essence`". A helper granted that node so they could read `/essence version`
+could therefore run `/essence cleanup 30`, which deletes every dormant userdata file
+on the server, or `/essence homes delete`, which deletes every home of every user.
+Each of the five now also checks a node of its own, all `default: op`:
+
+| Node | What it allows |
+| --- | --- |
+| `essence.essence.cleanup` | `/essence cleanup` — deletes dormant user data |
+| `essence.essence.homes.delete` | `/essence homes delete` — deletes every home of every user |
+| `essence.essence.reload` | `/essence reload` |
+| `essence.essence.debug` | `/essence debug` |
+| `essence.essence.dump` | `/essence dump` |
+
+Operators keep all five. A group that was granted `essence.essence` still reaches
+`/essence version`, `/essence metrics`, `/essence usermap` and the rest of the tree,
+but loses these five until the specific node is granted. `essence.essence` is still
+checked on its own, so both nodes are needed; the grant below assumes the group
+already has `essence.essence`, which is why this section applies to it. For example,
+for a group that may clean dormant accounts and nothing else:
+
+```
+lp group helper permission set essence.essence.cleanup true
+```
+
+The refusals name the missing node, so an operator can read the node to grant from
+the sender's own message.
+
 ## Target selectors are now staff-only
 
 `@a`, `@p`, `@r` and `@s` used to work for every player on a stock server: all five
