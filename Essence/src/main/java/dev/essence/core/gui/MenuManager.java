@@ -104,6 +104,8 @@ public final class MenuManager {
     /** The per-world page's settings, each of which is the key {@code /world settings} takes except the last. */
     private static final List<String> WORLD_SETTING_IDS = Arrays.asList(
             "difficulty", "pvp", "view-distance", "keep-spawn-loaded", "spawn", "gamemode", "gamemode-enforce");
+    /** The per-world page's action that asks for the world's name before deleting it. */
+    private static final String WORLD_DELETE_ENTRY = "delete";
     /** What the store calls the gamemode a world enforces, which both gamemode entries write through. */
     private static final String WORLD_GAMEMODE = "gamemode";
     /** The enforce switch, which is not a setting of its own: it writes "off", or the mode it turns back on. */
@@ -943,6 +945,10 @@ public final class MenuManager {
         if (worldName == null) {
             return;
         }
+        if (WORLD_DELETE_ENTRY.equals(entry)) {
+            this.openWorldDelete(player, worldName);
+            return;
+        }
         final String command = this.worldSettingCommand(player, worldName, entry, click);
         if (command == null) {
             return;
@@ -1179,6 +1185,54 @@ public final class MenuManager {
             return;
         }
         player.performCommand("world create " + trimmed + " " + WORLD_CREATE_TYPE);
+        open(player, MenuHolder.Type.WORLDS, 0);
+    }
+
+    /**
+     * Asks for the world's name to be typed back before deleting it: a delete that ran on one click is a mis-click
+     * away from moving a world's folder into the trash.
+     *
+     * @param player who clicked delete
+     * @param worldName the world the page is about
+     */
+    void openWorldDelete(final Player player, final String worldName) {
+        final User user = ess.getUser(player);
+        if (user == null || !user.isAuthorized("essence.world.delete")) {
+            this.refuseLikeWorld(player, user, "essence.world.delete");
+            return;
+        }
+        final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
+        final boolean useSign = SignInputSupport.isAvailable();
+        final String hint = colorizeFor(player, message(player, "world-delete-command")).replace("{world}", worldName);
+        final PendingInput input = new PendingInput(null, worldName, null, prompts, new ArrayList<String>(),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0), hint,
+                new PromptAnswer() {
+                    @Override
+                    public void accept(final Player deleter, final List<String> answers) {
+                        runWorldDelete(deleter, worldName, answers.get(0));
+                    }
+                });
+        pendingInputs.put(player.getUniqueId(), input);
+        prompt(player, input, prompts.get(0));
+    }
+
+    /**
+     * Deletes the world whose name was typed back, through {@code /world delete}, so the refusals (the default
+     * world, players standing in it, a home or warp still pointing at it) and the move into the worlds-trash folder
+     * stay the command's. The menu never passes {@code -f}: an operator who has cleared a refusal runs it there.
+     *
+     * @param player who answered the prompt
+     * @param worldName the world the page was about
+     * @param typed what was typed, which must be that world's name
+     */
+    void runWorldDelete(final Player player, final String worldName, final String typed) {
+        final String answer = typed == null ? "" : typed.trim();
+        if (!worldName.equals(answer)) {
+            refuse(player, colorizeFor(player, message(player, "world-delete-mismatch")).replace("{world}", worldName));
+            open(player, MenuHolder.Type.WORLD_DETAIL, 0, worldName, null, MenuHolder.Type.WORLDS);
+            return;
+        }
+        player.performCommand("world delete " + worldName);
         open(player, MenuHolder.Type.WORLDS, 0);
     }
 
@@ -1994,6 +2048,9 @@ public final class MenuManager {
                 return this.worldNames();
             case WORLD_DETAIL: {
                 final List<String> entries = new ArrayList<>(WORLD_SETTING_IDS);
+                if (user != null && user.isAuthorized("essence.world.delete")) {
+                    entries.add(WORLD_DELETE_ENTRY);
+                }
                 return entries;
             }
             case MODERATION:
