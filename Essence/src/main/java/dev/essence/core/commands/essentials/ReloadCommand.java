@@ -36,12 +36,17 @@ public class ReloadCommand extends EssenceTreeNode {
 
         if (args.length == 0) {
             ess.reload();
-            final File unparseable = ess.getSettings().getUnparseableConfigBackup();
-            if (unparseable == null) {
+            final ConfigProblem problem = ess.getSettings().getParseProblem();
+            if (problem == null) {
                 sender.sendTl("essenceReload", ess.getDescription().getVersion());
-                return;
+            } else {
+                sender.sendTl("failedToParseConfigInPlace", ess.getSettings().getConfigFile().toString(),
+                        problem.describe());
             }
-            sender.sendTl("failedToParseConfig", ess.getSettings().getConfigFile().toString(), unparseable.toString());
+            final File legacy = ess.getSettings().getUnparseableConfigBackup();
+            if (legacy != null) {
+                sender.sendTl("legacyConfigBackupFound", ess.getSettings().getConfigFile().toString(), legacy.getName());
+            }
             return;
         }
 

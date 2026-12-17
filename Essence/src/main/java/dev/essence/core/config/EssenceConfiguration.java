@@ -93,6 +93,7 @@ public class EssenceConfiguration {
     private final String header;
     private CommentedConfigurationNode configurationNode;
     private volatile File unparseableBackup;
+    private volatile ConfigProblem parseProblem;
     private Runnable saveHook;
     /** Guarded by {@link #loader}: a write that already holds that monitor and one that has to wait for it disagree about
      * whether this configuration's file still belongs to it. */
@@ -171,14 +172,27 @@ public class EssenceConfiguration {
     }
 
     /**
-     * Returns where the last {@link #load()} put the file that could not be parsed, or {@code null} when that load
-     * parsed cleanly. The file is moved out of the way so the load that follows reads defaults, and this is the path
-     * the admin has to fix.
+     * Returns a {@code <file>.broken.<epoch>} copy an older Essence version left beside this file when it could not be
+     * parsed, or {@code null} when there is none.
+     * <p>
+     * This version never moves an unparseable file: a file that does not parse stays exactly where the operator put
+     * it, and {@link #getParseProblem()} says why it was not read. The method survives its old purpose only so the
+     * copy an older version already made can still be reported, and that copy is the one file that is gone from the
+     * path the operator is editing.
      *
-     * @return the copy the unparseable file was renamed to, the file itself when it could not be moved, or null
+     * @return the legacy copy beside this file, or null when this version is the only one that has run here
      */
     public File getUnparseableConfigBackup() {
         return this.unparseableBackup;
+    }
+
+    /**
+     * Returns why the last {@link #load()} could not read this file, or {@code null} when it read it.
+     *
+     * @return the failure the last load hit, naming the file and the line, column and expectation the parser gave
+     */
+    public ConfigProblem getParseProblem() {
+        return this.parseProblem;
     }
 
     public void setProperty(String path, final Location location) {
@@ -610,15 +624,25 @@ public class EssenceConfiguration {
 
         try {
             this.unparseableBackup = null;
+            this.parseProblem = null;
             configurationNode = loader.load();
         } catch (final ParsingException e) {
-            final File broken = new File(configFile.getAbsolutePath() + ".broken." + System.currentTimeMillis());
-            this.unparseableBackup = configFile.renameTo(broken) ? broken : configFile;
-            // The node still holds the settings of the last successful load; replace it so the server really runs on
-            // the defaults the admin is about to be told about instead of silently keeping the old values.
+            // The file stays exactly where the operator put it. Moving it aside is half of the damage rather than the
+            // safety net: their file disappears from the path they are editing, so their next save writes a fresh
+            // file that looks correct and is empty. The node is still replaced so the server runs on the defaults it
+            // is about to be told about instead of silently keeping the values of the last good load.
+            this.parseProblem = ConfigProblem.parseFailure(configFile, e);
             configurationNode = loader.createNode();
             Essence.getWrappedLogger().log(Level.SEVERE, AdventureUtil.getAdventureFacet().miniToLegacy(
-                    tlLiteral("failedToParseConfig", configFile.toString(), this.unparseableBackup.toString())), e.getCause());
+                    tlLiteral("failedToParseConfigInPlace", configFile.toString(), this.parseProblem.describe())),
+                    e.getCause());
+            // This version makes no copy, and only a file that failed is worth looking beside: scanning every folder
+            // on every load would cost one listing per player record.
+            this.unparseableBackup = legacyBackupBeside(configFile);
+            if (this.unparseableBackup != null) {
+                Essence.getWrappedLogger().log(Level.WARNING, AdventureUtil.getAdventureFacet().miniToLegacy(
+                        tlLiteral("legacyConfigBackupFound", configFile.toString(), this.unparseableBackup.getName())));
+            }
             return;
         } catch (final ConfigurateException e) {
             Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
@@ -628,6 +652,33 @@ public class EssenceConfiguration {
                 configurationNode = loader.createNode();
             }
         }
+    }
+
+    /**
+     * Finds a {@code <file>.broken.<epoch>} copy an older version left beside this file, to report it without deleting
+     * it. This version makes no new copies.
+     *
+     * @param file the file that was just loaded
+     * @return the copy an older version made, or null when there is none
+     */
+    private static File legacyBackupBeside(final File file) {
+        final File folder = file.getParentFile();
+        if (folder == null) {
+            return null;
+        }
+        final File[] siblings = folder.listFiles();
+        if (siblings == null) {
+            return null;
+        }
+        final String prefix = file.getName() + ".broken.";
+        File newest = null;
+        for (final File sibling : siblings) {
+            if (sibling.isFile() && sibling.getName().startsWith(prefix)
+                    && (newest == null || sibling.getName().compareTo(newest.getName()) > 0)) {
+                newest = sibling;
+            }
+        }
+        return newest;
     }
 
     public boolean legacyFileExists() {

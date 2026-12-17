@@ -4,6 +4,19 @@ Operator notes for changes that an existing server can notice after an update. E
 section says what changed and what to do about it; a server that is happy with the new
 behaviour has nothing to change.
 
+## An unreadable config file is never moved aside
+
+Starting with this version, a file Essence cannot parse at startup is left **exactly where it is and
+byte-identical**. The console names the file, the line the parser stopped at and what it expected, and
+the plugin runs on the built-in defaults for that file until it is fixed.
+
+The old behaviour renamed the file to `<file>.broken.<epoch>` and started on defaults. That was worse
+than it looked: the file disappeared from the path the operator was editing, so their next save wrote a
+fresh file that looked correct and was empty. If an older version already left a `<file>.broken.<epoch>`
+beside a file, that copy is now reported at startup and never replaced; it is safe to delete once you
+have compared it. A reload (`/essence reload <file>`) refuses a file that does not parse and keeps the
+running values, as before.
+
 ## Destructive `/essence` sub-commands need their own node
 
 `/essence cleanup`, `/essence homes delete`, `/essence reload`, `/essence debug` and
