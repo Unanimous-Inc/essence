@@ -31,6 +31,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.math.BigDecimal;
@@ -846,51 +847,108 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     /**
      * Parses and validates {@code config.yml} into a candidate, leaving the running settings untouched.
      *
-     * <p>The checks are the ones the readers below apply silently: a key this class reads as a list or a section has
-     * to hold one, and the currency pattern has to be one {@link DecimalFormat} accepts, because that is the only
-     * reader here that throws instead of falling back.</p>
+     * <p>Only a file that does not parse refuses the whole reload. A file that parses but holds a value no reader here
+     * can use costs exactly that value: it is dropped from the candidate with one log line naming the key and what was
+     * seen, and every other value in the file is still applied. The rules are the ones the readers below apply — a key
+     * read as a list or a section has to hold one, the currency pattern has to be one {@link DecimalFormat} accepts,
+     * {@code teleport-when-freed} has to name a policy, and {@code minimum-pay-amount} has to be a number — because
+     * those are the values whose readers throw instead of falling back to a default.</p>
      *
-     * @return the candidate node
-     * @throws ConfigCandidateException when the file does not parse or an entry cannot be read as written
+     * @return the candidate node, with every unusable value already dropped
+     * @throws ConfigCandidateException when the file does not parse, naming file, line and expectation
      */
     public CommentedConfigurationNode readCandidate() throws ConfigCandidateException {
         final CommentedConfigurationNode candidate = this.config.readCandidate();
-        final List<ConfigProblem> problems = new ArrayList<>();
         for (final String key : LIST_KEYS) {
             final CommentedConfigurationNode node = candidate.node(key.split("\\."));
             if (!node.virtual() && node.raw() != null && !node.isList()) {
-                problems.add(ConfigProblem.of(this.config.getFile(), key, "a list", ConfigNodes.describe(node)));
+                this.drop(candidate, key, "a list", node);
             }
         }
         for (final String key : MAP_KEYS) {
             final CommentedConfigurationNode node = candidate.node(key.split("\\."));
             if (!node.virtual() && node.raw() != null && !node.isMap()) {
-                problems.add(ConfigProblem.of(this.config.getFile(), key, "a section of keys", ConfigNodes.describe(node)));
+                this.drop(candidate, key, "a section of keys", node);
             }
         }
-        final String pattern = candidate.node("currency-format").getString("#,##0.00");
-        try {
-            new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(Locale.US));
-        } catch (final IllegalArgumentException refused) {
-            problems.add(ConfigProblem.of(this.config.getFile(), "currency-format",
-                    "a decimal pattern such as #,##0.00", "'" + pattern + "' (" + refused.getMessage() + ")"));
+        final CommentedConfigurationNode format = candidate.node("currency-format");
+        if (isSet(format)) {
+            if (!(format.raw() instanceof String)) {
+                this.drop(candidate, "currency-format", "a decimal pattern such as #,##0.00", format);
+            } else {
+                try {
+                    new DecimalFormat((String) format.raw(), DecimalFormatSymbols.getInstance(Locale.US));
+                } catch (final IllegalArgumentException refused) {
+                    this.drop(candidate, "currency-format", "a decimal pattern such as #,##0.00", format);
+                }
+            }
         }
-        if (!problems.isEmpty()) {
-            throw new ConfigCandidateException(problems);
+        final CommentedConfigurationNode freed = candidate.node("teleport-when-freed");
+        if (isSet(freed)) {
+            if (!(freed.raw() instanceof String)) {
+                this.drop(candidate, "teleport-when-freed", "back, off or a policy name", freed);
+            } else {
+                final String policy = ((String) freed.raw()).replace("false", "off").toUpperCase(Locale.ROOT);
+                try {
+                    TeleportWhenFreePolicy.valueOf(policy);
+                } catch (final IllegalArgumentException refused) {
+                    this.drop(candidate, "teleport-when-freed", "back, off or a policy name", freed);
+                }
+            }
+        }
+        final CommentedConfigurationNode minimumPay = candidate.node("minimum-pay-amount");
+        if (isSet(minimumPay)) {
+            try {
+                new BigDecimal(String.valueOf(minimumPay.raw()).trim());
+            } catch (final NumberFormatException refused) {
+                this.drop(candidate, "minimum-pay-amount", "a number", minimumPay);
+            }
         }
         return candidate;
     }
 
+    /** Whether a key is present with a value at all, which a reload leaves alone when it is not. */
+    private static boolean isSet(final CommentedConfigurationNode node) {
+        return !node.virtual() && node.raw() != null;
+    }
+
     /**
-     * Makes a candidate this class already validated the settings the plugin runs on.
+     * Drops one unusable value from a candidate and says so once.
+     *
+     * <p>The file itself is left alone: the operator's edit stays where they made it, and only the running settings
+     * fall back to the default for that key. A reload of the same file says the same thing again, which is what makes
+     * the line findable rather than a one-off in a log nobody kept.</p>
+     */
+    private void drop(final CommentedConfigurationNode candidate, final String key, final String expected,
+                      final CommentedConfigurationNode node) {
+        Essence.getWrappedLogger().warning(this.config.getFile().getName() + ": '" + key + "' should be " + expected
+                + " but is " + ConfigNodes.describe(node) + "; that value is ignored and its default applies");
+        try {
+            candidate.node(key.split("\\.")).set(null);
+        } catch (final SerializationException impossible) {
+            throw new IllegalStateException("could not drop the unusable value at " + key, impossible);
+        }
+    }
+
+    /**
+     * Makes a candidate this class already validated the settings the plugin runs on, by merging it into the live node.
+     *
+     * <p>The running {@link EssenceConfiguration} and its node are the same objects before and after, so every holder
+     * of {@link ISettings} — and any reference to this instance — observes the new values; nothing is replaced.</p>
      *
      * @param candidate what {@link #readCandidate()} returned
      * @return how many values the candidate changed
      */
     public ChangeCounts applyCandidate(final CommentedConfigurationNode candidate) {
         final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate);
-        this.config.swap(candidate);
+        this.config.merge(candidate);
         this.applyLoadedConfig();
+        // The message bundle is the one part of config.yml whose application is a load rather than an assignment:
+        // 'locale' has to be re-resolved or every player keeps the text of the language that was live before the
+        // merge. It runs last, so a failure there cannot leave a setting unapplied.
+        if (this.ess instanceof Essence) {
+            ((Essence) this.ess).getI18n().updateLocale(getLocale());
+        }
         return counts;
     }
 
@@ -1897,7 +1955,14 @@ public class Settings implements dev.essence.legacy.api.ISettings {
                 }
                 final String cmd = cmdEntry
                         .replaceAll("\\*", ".*"); // Wildcards are accepted as asterisk * as known universally.
-                pattern = Pattern.compile(cmd + "( .*)?"); // This matches arguments, if present, to "ignore" them from the feature.
+                try {
+                    // This matches arguments, if present, to "ignore" them from the feature.
+                    pattern = Pattern.compile(cmd + "( .*)?");
+                } catch (final PatternSyntaxException invalid) {
+                    ess.getLogger().warning("Command cooldown error: '" + cmdEntry + "' is not a command pattern ("
+                            + invalid.getDescription() + ")");
+                    continue;
+                }
             }
 
             /* ================================
@@ -1979,7 +2044,19 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             decimalFormatSymbols = DecimalFormatSymbols.getInstance(Locale.US);
         }
 
-        final DecimalFormat currencyFormat = new DecimalFormat(currencyFormatString, decimalFormatSymbols);
+        final DecimalFormat currencyFormat;
+        try {
+            currencyFormat = new DecimalFormat(currencyFormatString, decimalFormatSymbols);
+        } catch (final IllegalArgumentException refused) {
+            // The validated reload drops this key, but the bare path and the startup read still come through here: one
+            // bad pattern must not leave the rest of config.yml unapplied.
+            Essence.getWrappedLogger().warning("currency-format '" + currencyFormatString
+                    + "' is not a decimal pattern; using #,##0.00");
+            final DecimalFormat fallback = new DecimalFormat("#,##0.00", decimalFormatSymbols);
+            fallback.setRoundingMode(RoundingMode.FLOOR);
+            NumberUtil.internalSetPrettyFormat(fallback);
+            return fallback;
+        }
         currencyFormat.setRoundingMode(RoundingMode.FLOOR);
 
         // Updates NumberUtil#PRETTY_FORMAT field so that all of Essence can follow a single format.
