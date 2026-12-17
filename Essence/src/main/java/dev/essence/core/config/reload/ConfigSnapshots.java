@@ -147,13 +147,17 @@ final class ConfigSnapshots {
      */
     static Map<String, String> ofRandomTeleport(final RandomTeleport randomTeleport) {
         final Map<String, String> entries = new TreeMap<>();
-        for (final String name : randomTeleport.listLocations()) {
-            try {
-                entries.put(name, describe(randomTeleport.getCenter(name)) + ' '
-                        + randomTeleport.getMinRange(name) + "-" + randomTeleport.getMaxRange(name));
-            } catch (final RuntimeException unreadable) {
-                entries.put(name, "unreadable");
+        try {
+            for (final String name : randomTeleport.listLocations()) {
+                try {
+                    entries.put(name, describe(randomTeleport.getCenter(name)) + ' '
+                            + randomTeleport.getMinRange(name) + "-" + randomTeleport.getMaxRange(name));
+                } catch (final RuntimeException unreadable) {
+                    entries.put(name, "unreadable");
+                }
             }
+        } catch (final RuntimeException unlistable) {
+            return entries;
         }
         return entries;
     }

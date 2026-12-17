@@ -135,7 +135,6 @@ public final class ConfigReloader {
             refused.put(file, rejection);
         }
 
-        final boolean explicitlyRequested = requested != null && !requested.isEmpty();
         final List<ConfigReloadReport.FileReport> reports = new ArrayList<>();
         for (final ConfigFile file : selected) {
             final EssenceConfiguration.ParseFailure rejection = refused.get(file);
@@ -144,14 +143,6 @@ public final class ConfigReloader {
                 continue;
             }
             final EssenceConfiguration primary = file.getPrimaryConfiguration();
-            if (primary != null && !primary.getFile().isFile()) {
-                // A store whose file was never written has nothing to re-read. Naming it on every full reload would be
-                // noise on a fresh server, where a jail or boss bar file only appears once something is saved.
-                if (explicitlyRequested) {
-                    reports.add(ConfigReloadReport.FileReport.skipped(file.getLabel()));
-                }
-                continue;
-            }
             final boolean countable = file.isCountable();
             final Map<String, String> before = countable ? file.snapshot() : Collections.emptyMap();
             try {

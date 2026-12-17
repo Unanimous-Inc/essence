@@ -132,9 +132,17 @@ public final class ConfigFile {
         return this.snapshot == null ? Collections.emptyMap() : this.snapshot.get();
     }
 
-    /** Whether a reply about this file can say how many entries were added, removed or changed. */
+    /**
+     * Whether a reply about this file can say how many entries were added, removed or changed.
+     * <p>
+     * A store that has not read its file yet has nothing to compare against, so the first reload of one reports only
+     * that it was applied: counting from an empty store said every entry had been added.
+     *
+     * @return true when this file has a snapshot and its store has a node to count from
+     */
     public boolean isCountable() {
-        return this.snapshot != null;
+        final EssenceConfiguration primary = getPrimaryConfiguration();
+        return this.snapshot != null && (primary == null || primary.getRootNode() != null);
     }
 
     /** Checks a file for the mistakes a YAML parse cannot see: an entry of the wrong shape, a number that is not one. */

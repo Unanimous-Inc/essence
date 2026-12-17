@@ -72,8 +72,6 @@ public class ReloadCommand extends EssenceTreeNode {
 
     private String summary(final CommandSource sender, final ConfigReloadReport.FileReport file) {
         switch (file.getState()) {
-            case SKIPPED:
-                return sender.tl("essenceReloadFileSkipped");
             case FAILED:
                 return sender.tl("essenceReloadFileFailed", file.getRefusal() == null
                         ? file.getError()

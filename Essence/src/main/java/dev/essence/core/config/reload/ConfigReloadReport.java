@@ -35,10 +35,8 @@ public final class ConfigReloadReport {
 
     /** What became of one requested file. */
     public enum State {
-        /** The store was reloaded from the file on disk. */
+        /** The store was reloaded from the file on disk, which its owner created first when it was not there yet. */
         APPLIED,
-        /** The file is not on disk, so there was nothing to read. The store keeps its values. */
-        SKIPPED,
         /** The file passed validation but the store threw while applying it. */
         FAILED
     }
@@ -88,10 +86,6 @@ public final class ConfigReloadReport {
                 }
             }
             return new FileReport(label, State.APPLIED, after.size(), added, removed, changed, null, null);
-        }
-
-        static FileReport skipped(final String label) {
-            return new FileReport(label, State.SKIPPED, -1, -1, -1, -1, null, null);
         }
 
         static FileReport failed(final String label, final Throwable error) {
