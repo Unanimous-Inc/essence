@@ -65,7 +65,7 @@ public class EssenceTreeCommand extends EssenceCommand {
     }
 
     @Override
-    protected final void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+    protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (args.length == 0) {
             if (sender.isPlayer() && sender.getUser() != null) {
                 runDefault((User) sender.getUser(), commandLabel);
