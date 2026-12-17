@@ -262,7 +262,7 @@ public class CommandAuditBatch01Test {
                 "/banip tree banned the literal string \"tree\" as an IP address, which can never match a "
                         + "player, so the command reported success for a ban that does nothing");
 
-        assertEquals(this.expected("invalidIpAddress", "tree"), thrown.getMessage());
+        assertEquals(this.expected("invalidIpAddress", "tree"), plain(thrown.getMessage()));
         assertFalse(this.server.getBanList(org.bukkit.BanList.Type.IP).isBanned("tree"),
                 "a rejected address must not be added to the IP ban list");
     }
