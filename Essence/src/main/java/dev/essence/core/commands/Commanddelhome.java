@@ -54,9 +54,11 @@ public class Commanddelhome extends EssenceCommand {
             expandedArg = args;
         }
 
+        boolean namedPlayer = false;
         if (expandedArg.length > 1 && (user == null || user.isAuthorized("essence.delhome.others"))) {
             user = getPlayer(server, expandedArg, 0, true, true);
             name = expandedArg[1].toLowerCase(Locale.ENGLISH);
+            namedPlayer = true;
         } else if (user == null) {
             throw new NotEnoughArgumentsException();
         } else {
@@ -68,6 +70,11 @@ public class Commanddelhome extends EssenceCommand {
                 throw new TranslatableException("invalidHomeName");
             case "*":
                 final List<String> homes = user.getHomes();
+                if (namedPlayer && !confirmed(args)) {
+                    // /delhome <player> * is one typo away from /delhome <player> <home> and one tab
+                    // completion away from every home that player has, so it asks first and names the count.
+                    throw new TranslatableException("delHomeWildcardConfirm", homes.size(), user.getName());
+                }
                 for (String home : homes) {
                     deleteHome(sender, user, home);
                 }
@@ -76,6 +83,11 @@ public class Commanddelhome extends EssenceCommand {
                 deleteHome(sender, user, name);
                 break;
         }
+    }
+
+    /** Whether the invocation ended in {@code confirm}, the word the wildcard form asks for. */
+    private static boolean confirmed(final String[] args) {
+        return args.length > 1 && "confirm".equalsIgnoreCase(args[args.length - 1]);
     }
 
     @Override
