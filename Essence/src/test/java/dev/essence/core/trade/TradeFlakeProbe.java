@@ -17,7 +17,7 @@ public class TradeFlakeProbe {
     private static final int ITERATIONS = 120;
 
     @Test
-    public void repeatTeardownUntilAnAsyncTaskFails() {
+    public void repeatTeardownUntilAnAsyncTaskFails() throws Exception {
         int failures = 0;
         final long started = System.currentTimeMillis();
         for (int i = 0; i < ITERATIONS; i++) {
@@ -44,7 +44,7 @@ public class TradeFlakeProbe {
                 ess.getUser(alex).setIgnoredPlayer(ess.getUser(steve), false);
                 steve.disconnect();
                 alex.disconnect();
-            } catch (final RuntimeException e) {
+            } catch (final Exception e) {
                 System.out.println("PROBE flow failure on iteration " + i);
                 e.printStackTrace(System.out);
             }
