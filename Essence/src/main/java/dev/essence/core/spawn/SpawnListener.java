@@ -204,6 +204,12 @@ public class SpawnListener implements Listener {
         }
         ess.getRandomTeleport().getRandomLocation(name).thenAccept(location -> {
             final CompletableFuture<Boolean> future = new CompletableFuture<>();
+            // The teleport is the last step of a join nobody is waiting on, so its failure has to be
+            // reported here: the async teleport hands it to this future and to nothing else.
+            future.exceptionally(e -> {
+                ess.showError(user.getSource(), e, "\\ spawn");
+                return false;
+            });
             user.getAsyncTeleport().now(location, false, PlayerTeleportEvent.TeleportCause.PLUGIN, future);
         }).exceptionally(e -> {
             // The lookup is asynchronous, so the callers above have already handed the spawn to this method;
