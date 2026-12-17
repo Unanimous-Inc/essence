@@ -75,7 +75,17 @@ public class WorldSettingsTest {
     private final List<LogRecord> records = new ArrayList<>();
 
     @BeforeAll
-    public void loadServerAndPlugin() {
+    public void loadServerAndPlugin() throws Throwable {
+        try {
+            this.startServer();
+        } catch (final Throwable failed) {
+            System.err.println("WORLD-FIXTURE-ABORT-BEFORE-ALL: " + failed);
+            failed.printStackTrace();
+            throw failed;
+        }
+    }
+
+    private void startServer() {
         this.server = MockBukkit.mock();
         // The world exists before the plugin does, so plugin enable sees it like every other world a server starts
         // with and no listener runs while this class is still setting the server up.
@@ -111,7 +121,17 @@ public class WorldSettingsTest {
     }
 
     @BeforeEach
-    public void startFromAPlainWorld() {
+    public void startFromAPlainWorld() throws Throwable {
+        try {
+            this.resetWorld();
+        } catch (final Throwable failed) {
+            System.err.println("WORLD-FIXTURE-ABORT-BEFORE-EACH: " + failed);
+            failed.printStackTrace();
+            throw failed;
+        }
+    }
+
+    private void resetWorld() {
         Essence.TESTING = true;
         this.records.clear();
         this.world.setDifficulty(Difficulty.NORMAL);
