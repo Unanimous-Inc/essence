@@ -49,6 +49,10 @@ public class Commandbook extends EssenceCommand {
                 } else {
                     throw new TranslatableException("denyChangeTitle");
                 }
+            } else if (args.length == 1 && (args[0].equalsIgnoreCase("author") || args[0].equalsIgnoreCase("title"))) {
+                // /book author with no name used to fall through to the sign/unsign below and hand back a
+                // writable copy of the book, which is not what was asked for.
+                throw new NotEnoughArgumentsException();
             } else {
                 if (isAuthor(bmeta, player) || user.isAuthorized("essence.book.others")) {
                     final ItemStack newItem = new ItemStack(WRITABLE_BOOK, item.getAmount());
