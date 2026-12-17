@@ -90,6 +90,23 @@ public interface IWarps extends IConf {
     boolean isEmpty();
 
     /**
+     * Gets the name of the world a warp is recorded in, whether or not that world is currently loaded.
+     *
+     * <p>{@link #getWarp(String)} cannot answer this: it resolves the recorded location, so a warp whose world is
+     * not loaded reads as a warp that does not exist. A caller that has to tell "<i>that warp is not set</i>" from
+     * "<i>that warp is set up for a world that is not loaded</i>" needs the name without resolving it.</p>
+     *
+     * <p>The default answers {@code null}, which a store that cannot say uses so a caller falls back to a message
+     * that names no world rather than one that names a wrong one.</p>
+     *
+     * @param warp - Name of warp
+     * @return the recorded world name, or {@code null} when the warp does not exist
+     */
+    default String getWarpWorld(String warp) {
+        return null;
+    }
+
+    /**
      * @deprecated This method relates to the abandoned 3.x storage refactor and is not implemented.
      */
     @Deprecated

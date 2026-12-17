@@ -36,6 +36,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -61,6 +62,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class SpawnCommandTest {
+
+    /** A world the spawn warp is set up for, created per test and removed before the command runs. */
+    private static final String GONE_WORLD = "goneWorld";
 
     private ServerMock server;
     private Essence ess;
@@ -184,6 +188,30 @@ public class SpawnCommandTest {
         final String guidance = I18n.tlLiteral("spawnNotSet");
         assertTrue(guidance.contains("/setwarp spawn"),
                 "the spawnNotSet message no longer tells the admin how to fix it: it must name '/setwarp spawn', the only command that defines a spawn point since the spawn module was removed; text was: " + guidance);
+    }
+
+    @Test
+    public void spawnWarpInAnUnloadedWorldIsRefusedByNamingTheWorld() throws Exception {
+        final WorldMock doomed = this.server.addSimpleWorld(GONE_WORLD);
+        this.ess.getWarps().setWarp("spawn", new Location(doomed, 10.5, 64.0, 20.5));
+        assertTrue(this.server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(this.spawn));
+
+        assertEquals("spawnWorldNotLoaded", thrown.getTlKey(),
+                "Commandspawn#requireSpawnWarp answered /spawn with something other than spawnWorldNotLoaded when the "
+                        + "spawn warp exists but its world does not: before this change it answered spawnNotSet, which "
+                        + "sends the operator looking for a missing warp that is in fact there");
+        assertEquals(GONE_WORLD, thrown.getArgs()[0],
+                "Commandspawn#spawnWorldNotLoaded must name the world the spawn warp is recorded in "
+                        + "(Warps#getWarpWorld), because that name is the only thing that tells the operator which world "
+                        + "to load");
+        assertTrue(thrown.getMessage().contains(GONE_WORLD),
+                "the refusal must carry the world name through to the player-facing text: " + thrown.getMessage());
+        assertTrue(this.recorder.preTeleports().isEmpty(),
+                "/spawn attempted a teleport after refusing: nothing may move the player, and in particular nothing may "
+                        + "answer with another world's spawn");
     }
 
     @Test

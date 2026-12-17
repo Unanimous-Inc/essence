@@ -105,6 +105,36 @@ public class Commandspawn extends EssenceCommand {
         if (!ess.getWarps().isWarp(SPAWN_WARP)) {
             throw new TranslatableException("spawnNotSet");
         }
+        if (!isSpawnWorldLoaded()) {
+            throw spawnWorldNotLoaded();
+        }
+    }
+
+    /**
+     * Answers whether the spawn warp is set up for a world this server has loaded.
+     *
+     * <p>{@code Warps#getWarp} resolves the recorded world and reports an unloadable warp as missing, which is why
+     * {@code requireSpawnWarp} checks the warp's existence first: only a warp that exists can be unloadable.</p>
+     */
+    private boolean isSpawnWorldLoaded() {
+        try {
+            ess.getWarps().getWarp(SPAWN_WARP);
+            return true;
+        } catch (final WarpNotFoundException notLoaded) {
+            return false;
+        }
+    }
+
+    /**
+     * The refusal for a spawn warp whose world is not loaded, naming that world.
+     *
+     * <p>"Spawn has not been set" is the wrong diagnosis here: the warp is there and only its world is missing, so
+     * an operator looking for a missing warp finds nothing to fix. The two situations need different repairs, so
+     * they get different messages.</p>
+     */
+    private TranslatableException spawnWorldNotLoaded() {
+        final String world = ess.getWarps().getWarpWorld(SPAWN_WARP);
+        return new TranslatableException("spawnWorldNotLoaded", world == null || world.isEmpty() ? "unknown" : world);
     }
 
     /**
@@ -119,7 +149,8 @@ public class Commandspawn extends EssenceCommand {
         try {
             target = ess.getWarps().getWarp(SPAWN_WARP);
         } catch (final WarpNotFoundException e) {
-            throw new TranslatableException("spawnNotSet");
+            // requireSpawnWarp already proved the warp exists, so the only way the read fails is its world.
+            throw spawnWorldNotLoaded();
         }
 
         final UserTeleportSpawnEvent event = new UserTeleportSpawnEvent(teleportee, controller, SPAWN_WARP, target);

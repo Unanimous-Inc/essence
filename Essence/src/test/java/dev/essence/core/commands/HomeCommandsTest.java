@@ -435,7 +435,7 @@ public class HomeCommandsTest {
     }
 
     @Test
-    public void aHomeInAVanishedWorldIsNotTeleportedTo() throws Exception {
+    public void aHomeInAVanishedWorldIsRefusedByNamingTheWorld() throws Exception {
         final PlayerMock player = newPlayer("deadWorld");
         final User user = ess.getUser(player);
         final WorldMock doomed = server.addSimpleWorld("doomedWorld");
@@ -448,12 +448,16 @@ public class HomeCommandsTest {
                 + "neither is loaded; falling back to another world would make this home teleportable");
         drainMessages(player);
 
-        runHome(user, "gone");
+        final TranslatableException refusal = assertThrows(TranslatableException.class, () -> runHome(user, "gone"));
 
-        final String listing = awaitMessageContaining(player, "Homes");
-        assertTrue(listing.contains("gone") && listing.contains("live"),
-            "a home in a removed world makes Commandhome#goHome throw, so /home answers with the home list - the "
-                + "stale home is still named, and no teleport happens: " + listing);
+        assertEquals("homeWorldNotLoaded", refusal.getTlKey(),
+            "Commandhome#goHome answered a set-but-unloadable home with the usage line before this change, which sends "
+                + "the player looking for a home that is still set: it has to refuse with a message that names the world");
+        assertEquals("doomedWorld", refusal.getArgs()[1],
+            "Commandhome#goHome passes the world its home is recorded in (UserData#getHomeWorld) as the second "
+                + "argument, because that name is the only thing that tells the player which world is missing");
+        assertTrue(refusal.getMessage().contains("doomedWorld"),
+            "the refusal must carry the world name through to the player-facing text: " + refusal.getMessage());
     }
 
     @Test

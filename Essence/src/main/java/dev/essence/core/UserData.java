@@ -183,6 +183,25 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return loc != null ? loc.location() : null;
     }
 
+    /**
+     * The world a home is recorded in, whether or not that world is currently loaded.
+     *
+     * <p>{@link #getHome(String)} cannot answer this: it resolves the recorded location, so a home whose world is
+     * not loaded reads as a home that is not set. A caller that has to tell "<i>that home is not set</i>" from
+     * "<i>that home is set up for a world that is not loaded</i>" needs the name without resolving it.</p>
+     *
+     * @param name the home name, or the one-based index into the player's homes
+     * @return the recorded world name, or {@code null} when no home by that name exists
+     */
+    public String getHomeWorld(final String name) {
+        final LazyLocation loc = holder.homes().get(getHomeName(name));
+        if (loc == null) {
+            return null;
+        }
+        final String worldName = loc.worldName();
+        return worldName == null || worldName.isEmpty() ? loc.world() : worldName;
+    }
+
     public boolean hasValidHomes() {
         for (final LazyLocation loc : holder.homes().values()) {
             if (loc != null && loc.location() != null) {

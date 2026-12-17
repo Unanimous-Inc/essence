@@ -91,7 +91,14 @@ public class SpawnListener implements Listener {
         if (tryRandomTeleport(user, ess.getSettings().getRandomRespawnLocation())) {
             return;
         }
-        event.setRespawnLocation(spawns.getSpawn(user.getGroup()));
+        final Location spawn = spawns.getSpawn(user.getGroup());
+        if (spawn == null) {
+            // The spawn warp is set up for a world this server does not have; SpawnLocations has already logged
+            // which one. Leaving the event alone keeps the player in the server's own respawn world instead of
+            // answering with a spawn point from a world nobody configured for them.
+            return;
+        }
+        event.setRespawnLocation(spawn);
     }
 
     public void onUserDataLoad(final AsyncUserDataLoadEvent event) {
@@ -110,6 +117,11 @@ public class SpawnListener implements Listener {
                 if (ess.getSettings().isUserInSpawnOnJoinGroup(user) && !user.isAuthorized("essence.spawn-on-join.exempt")) {
                     ess.scheduleSyncDelayedTask(() -> {
                         final Location spawn = spawns.getSpawn(user.getGroup());
+                        if (spawn == null) {
+                            // SpawnLocations logged the world it refused; a join without the teleport is the
+                            // server's own join location, not a spawn from a world nobody configured.
+                            return;
+                        }
                         final CompletableFuture<Boolean> future = new CompletableFuture<>();
                         future.exceptionally(e -> {
                             ess.showError(user.getSource(), e, "spawn-on-join");
@@ -173,6 +185,10 @@ public class SpawnListener implements Listener {
             }
 
             final Location spawn = spawns.getSpawn(ess.getSettings().getNewbieSpawn());
+            if (spawn == null) {
+                // SpawnLocations logged the world it refused; the new player keeps the server's own join location.
+                return;
+            }
             final CompletableFuture<Boolean> future = new CompletableFuture<>();
             future.exceptionally(e -> {
                 ess.getLogger().log(Level.WARNING, tlLiteral("teleportNewPlayerError"), e);
