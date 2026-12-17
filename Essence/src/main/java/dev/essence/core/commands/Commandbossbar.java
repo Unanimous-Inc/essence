@@ -84,11 +84,17 @@ public class Commandbossbar extends EssenceCommand {
         final List<String> words = new ArrayList<>();
         for (int i = 2; i < args.length; i++) {
             final String arg = args[i];
-            if ("-g".equalsIgnoreCase(arg) && i + 1 < args.length) {
+            if (("-g".equalsIgnoreCase(arg) || "-c".equalsIgnoreCase(arg) || "-s".equalsIgnoreCase(arg))
+                    && i + 1 >= args.length) {
+                // A flag with no value is a wrong-argument shape: taking the flag itself as text invents a bar
+                // whose label is "-g".
+                throw new NotEnoughArgumentsException();
+            }
+            if ("-g".equalsIgnoreCase(arg)) {
                 gradient = args[++i];
-            } else if ("-c".equalsIgnoreCase(arg) && i + 1 < args.length) {
+            } else if ("-c".equalsIgnoreCase(arg)) {
                 colour = args[++i];
-            } else if ("-s".equalsIgnoreCase(arg) && i + 1 < args.length) {
+            } else if ("-s".equalsIgnoreCase(arg)) {
                 style = args[++i];
             } else {
                 words.add(arg);
