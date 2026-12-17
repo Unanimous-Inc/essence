@@ -860,7 +860,7 @@ public class Settings implements dev.essence.legacy.api.ISettings {
      * <p>Only a file that does not parse refuses the whole reload. A file that parses but holds a value no reader here
      * can use costs exactly that value: it is dropped from the candidate with one log line naming the key and what was
      * seen, and every other value in the file is still applied. The rules are the ones the readers below apply — a key
-     * read as a list or a section has to hold one, the currency pattern has to be one {@link DecimalFormat} accepts,
+     * read as a list or a section has to hold one, the currency pattern has to be able to carry a number,
      * {@code teleport-when-freed} has to name a policy, and {@code minimum-pay-amount} has to be a number — because
      * those are the values whose readers throw instead of falling back to a default.</p>
      *
@@ -882,16 +882,8 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             }
         }
         final CommentedConfigurationNode format = candidate.node("currency-format");
-        if (isSet(format)) {
-            if (!(format.raw() instanceof String)) {
-                this.drop(candidate, "currency-format", "a decimal pattern such as #,##0.00", format);
-            } else {
-                try {
-                    new DecimalFormat((String) format.raw(), DecimalFormatSymbols.getInstance(Locale.US));
-                } catch (final IllegalArgumentException refused) {
-                    this.drop(candidate, "currency-format", "a decimal pattern such as #,##0.00", format);
-                }
-            }
+        if (isSet(format) && !isUsablePattern(format.raw() instanceof String ? (String) format.raw() : null)) {
+            this.drop(candidate, "currency-format", "a decimal pattern such as #,##0.00", format);
         }
         final CommentedConfigurationNode freed = candidate.node("teleport-when-freed");
         if (isSet(freed)) {
@@ -915,6 +907,33 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             }
         }
         return candidate;
+    }
+
+    /**
+     * Whether a pattern can carry a currency number at all.
+     *
+     * <p>{@link DecimalFormat} accepts more than it can express: a pattern with no digit placeholder, such as
+     * {@code "["}, is not refused, it just formats every amount as the literal. A pattern the plugin cannot render a
+     * number with is no more usable than one it refuses outright, so both are treated the same way.</p>
+     */
+    private static boolean isUsablePattern(final String pattern) {
+        if (pattern == null || pattern.trim().isEmpty()) {
+            return false;
+        }
+        boolean placeholder = false;
+        for (int i = 0; i < pattern.length() && !placeholder; i++) {
+            final char c = pattern.charAt(i);
+            placeholder = c == '0' || c == '#' || c == '@';
+        }
+        if (!placeholder) {
+            return false;
+        }
+        try {
+            new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(Locale.US));
+            return true;
+        } catch (final IllegalArgumentException refused) {
+            return false;
+        }
     }
 
     /** Whether a key is present with a value at all, which a reload leaves alone when it is not. */
@@ -2055,18 +2074,17 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         }
 
         final DecimalFormat currencyFormat;
-        try {
-            currencyFormat = new DecimalFormat(currencyFormatString, decimalFormatSymbols);
-        } catch (final IllegalArgumentException refused) {
+        if (!isUsablePattern(currencyFormatString)) {
             // The validated reload drops this key, but the bare path and the startup read still come through here: one
-            // bad pattern must not leave the rest of config.yml unapplied.
+            // bad pattern must not leave the rest of config.yml unapplied or the currency rendered as a literal.
             Essence.getWrappedLogger().warning("currency-format '" + currencyFormatString
-                    + "' is not a decimal pattern; using #,##0.00");
+                    + "' cannot format a number; using #,##0.00");
             final DecimalFormat fallback = new DecimalFormat("#,##0.00", decimalFormatSymbols);
             fallback.setRoundingMode(RoundingMode.FLOOR);
             NumberUtil.internalSetPrettyFormat(fallback);
             return fallback;
         }
+        currencyFormat = new DecimalFormat(currencyFormatString, decimalFormatSymbols);
         currencyFormat.setRoundingMode(RoundingMode.FLOOR);
 
         // Updates NumberUtil#PRETTY_FORMAT field so that all of Essence can follow a single format.
