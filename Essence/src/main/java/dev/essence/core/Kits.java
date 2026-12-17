@@ -15,6 +15,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import java.io.File;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,8 +29,8 @@ import static dev.essence.core.I18n.capitalCase;
 public class Kits implements IConf {
     private final IEssence ess;
     private final EssenceConfiguration rootConfig;
-    private Map<String, EssenceConfiguration> kitToConfigMap = new HashMap<>();
-    private Map<String, Map<String, Object>> kitMap = new HashMap<>();
+    /** The kits being served, built whole and published with one assignment. */
+    private volatile Snapshot snapshot = Snapshot.EMPTY;
 
     public Kits(final IEssence essence) {
         this.ess = essence;
@@ -56,7 +57,7 @@ public class Kits implements IConf {
      * @throws ConfigCandidateException when a file does not parse or a kit cannot be read as written
      */
     public Candidate readCandidate() throws ConfigCandidateException {
-        final CommentedConfigurationNode rootCandidate = this.rootConfig.readCandidate();
+        final CommentedConfigurationNode rootCandidate = this.rootConfig.readCandidateOrEmpty();
         final Map<String, EssenceConfiguration> sources = new HashMap<>();
         final Map<String, Map<String, Object>> kits = new LinkedHashMap<>();
         final List<ConfigProblem> problems = new ArrayList<>();
@@ -94,8 +95,7 @@ public class Kits implements IConf {
     public ChangeCounts applyCandidate(final Candidate candidate) {
         final ChangeCounts counts = ConfigDiff.between(this.rootConfig.getRootNode(), candidate.root);
         this.rootConfig.swap(candidate.root);
-        this.kitToConfigMap = candidate.sources;
-        this.kitMap = candidate.kits;
+        this.snapshot = new Snapshot(candidate.sources, candidate.kits);
         return counts;
     }
 
@@ -152,7 +152,7 @@ public class Kits implements IConf {
      */
     private Map<String, EssenceConfiguration> liveConfigurations() {
         final Map<String, EssenceConfiguration> live = new HashMap<>();
-        for (final EssenceConfiguration source : this.kitToConfigMap.values()) {
+        for (final EssenceConfiguration source : this.snapshot.sources.values()) {
             live.put(source.getFile().getName(), source);
         }
         return live;
@@ -167,6 +167,20 @@ public class Kits implements IConf {
         private Candidate(final CommentedConfigurationNode root, final Map<String, EssenceConfiguration> sources,
                           final Map<String, Map<String, Object>> kits) {
             this.root = root;
+            this.sources = Collections.unmodifiableMap(sources);
+            this.kits = Collections.unmodifiableMap(kits);
+        }
+    }
+
+    /** One immutable set of kits, built whole and published with a single assignment. */
+    private static final class Snapshot {
+        private static final Snapshot EMPTY = new Snapshot(Collections.<String, EssenceConfiguration>emptyMap(),
+                Collections.<String, Map<String, Object>>emptyMap());
+        private final Map<String, EssenceConfiguration> sources;
+        private final Map<String, Map<String, Object>> kits;
+
+        private Snapshot(final Map<String, EssenceConfiguration> sources,
+                         final Map<String, Map<String, Object>> kits) {
             this.sources = sources;
             this.kits = kits;
         }
@@ -176,47 +190,49 @@ public class Kits implements IConf {
         return rootConfig.getFile();
     }
 
-    private void parseKit(final String kitName, final CommentedConfigurationNode kitSection, final EssenceConfiguration parentConfig) {
+    private static void parseKit(final String kitName, final CommentedConfigurationNode kitSection,
+                                 final EssenceConfiguration parentConfig,
+                                 final Map<String, EssenceConfiguration> sources,
+                                 final Map<String, Map<String, Object>> kits) {
         if (kitSection.isMap()) {
             final String effectiveKitName = kitName.toLowerCase(Locale.ENGLISH);
-            kitToConfigMap.put(effectiveKitName, parentConfig);
-            kitMap.put(effectiveKitName, ConfigurateUtil.getRawMap(kitSection));
+            sources.put(effectiveKitName, parentConfig);
+            kits.put(effectiveKitName, ConfigurateUtil.getRawMap(kitSection));
         }
     }
 
     private void parseKits() {
-        kitToConfigMap.clear();
-        kitMap.clear();
+        final Map<String, EssenceConfiguration> sources = new HashMap<>();
+        final Map<String, Map<String, Object>> kits = new LinkedHashMap<>();
 
         // Kits from kits.yml file
-        final CommentedConfigurationNode fileKits = rootConfig.getSection("kits");
+        final CommentedConfigurationNode fileKits = this.rootConfig.getSection("kits");
         if (fileKits != null) {
             for (final Map.Entry<String, CommentedConfigurationNode> kitEntry : ConfigurateUtil.getMap(fileKits).entrySet()) {
-                parseKit(kitEntry.getKey(), kitEntry.getValue(), rootConfig);
+                parseKit(kitEntry.getKey(), kitEntry.getValue(), this.rootConfig, sources, kits);
             }
         }
 
         // Kits from kits subdirectory
         final File kitsFolder = new File(this.ess.getDataFolder(), "kits");
-        if (!kitsFolder.exists() || !kitsFolder.isDirectory()) {
-            return;
-        }
+        if (kitsFolder.exists() && kitsFolder.isDirectory()) {
+            final File[] kitsFiles = kitsFolder.listFiles();
 
-        final File[] kitsFiles = kitsFolder.listFiles();
-
-        //noinspection ConstantConditions - will not be null, conditions checked above.
-        for (final File kitFile : kitsFiles) {
-            if (kitFile.getName().endsWith(".yml")) {
-                final EssenceConfiguration kitConfig = new EssenceConfiguration(kitFile);
-                kitConfig.load();
-                final CommentedConfigurationNode kits = kitConfig.getSection("kits");
-                if (kits != null) {
-                    for (final Map.Entry<String, CommentedConfigurationNode> kitEntry : ConfigurateUtil.getMap(kits).entrySet()) {
-                        parseKit(kitEntry.getKey(), kitEntry.getValue(), kitConfig);
+            //noinspection ConstantConditions - will not be null, conditions checked above.
+            for (final File kitFile : kitsFiles) {
+                if (kitFile.getName().endsWith(".yml")) {
+                    final EssenceConfiguration kitConfig = new EssenceConfiguration(kitFile);
+                    kitConfig.load();
+                    final CommentedConfigurationNode subFolderKits = kitConfig.getSection("kits");
+                    if (subFolderKits != null) {
+                        for (final Map.Entry<String, CommentedConfigurationNode> kitEntry : ConfigurateUtil.getMap(subFolderKits).entrySet()) {
+                            parseKit(kitEntry.getKey(), kitEntry.getValue(), kitConfig, sources, kits);
+                        }
                     }
                 }
             }
         }
+        this.snapshot = new Snapshot(Collections.unmodifiableMap(sources), Collections.unmodifiableMap(kits));
     }
 
     /**
@@ -227,12 +243,12 @@ public class Kits implements IConf {
     }
 
     public Set<String> getKitKeys() {
-        return kitMap.keySet();
+        return this.snapshot.kits.keySet();
     }
 
     public Map<String, Object> getKit(final String name) {
         if (name != null) {
-            return kitMap.get(name.replace('.', '_').replace('/', '_'));
+            return this.snapshot.kits.get(name.replace('.', '_').replace('/', '_'));
         }
         return null;
     }
@@ -240,7 +256,7 @@ public class Kits implements IConf {
     // Tries to find an existing kit name that matches the given name, ignoring case. Returns null if no match.
     public String matchKit(final String name) {
         if (name != null) {
-            for (final String kitName : kitMap.keySet()) {
+            for (final String kitName : this.snapshot.kits.keySet()) {
                 if (kitName.equalsIgnoreCase(name)) {
                     return kitName;
                 }
@@ -252,10 +268,10 @@ public class Kits implements IConf {
     public void addKit(String name, final List<String> lines, final long delay) {
         name = name.replace('.', '_').replace('/', '_').toLowerCase(Locale.ENGLISH);
         // Will overwrite but w/e
-        rootConfig.setProperty("kits." + name + ".delay", delay);
-        rootConfig.setProperty("kits." + name + ".items", lines);
+        this.rootConfig.setProperty("kits." + name + ".delay", delay);
+        this.rootConfig.setProperty("kits." + name + ".items", lines);
         parseKits();
-        rootConfig.save();
+        this.rootConfig.save();
     }
 
     /**
@@ -301,7 +317,7 @@ public class Kits implements IConf {
             return false;
         }
 
-        final EssenceConfiguration config = kitToConfigMap.get(kitName);
+        final EssenceConfiguration config = this.snapshot.sources.get(kitName);
         if (config == null) {
             return false;
         }
@@ -340,7 +356,7 @@ public class Kits implements IConf {
     public String listKits(final dev.essence.legacy.api.IEssence ess, final User user) throws Exception {
         try {
             final StringBuilder list = new StringBuilder();
-            for (final String kitItem : kitMap.keySet()) {
+            for (final String kitItem : this.snapshot.kits.keySet()) {
                 if (user == null) {
                     list.append(" ").append(capitalCase(kitItem));
                 } else if (user.isAuthorized("essence.kits." + kitItem.toLowerCase(Locale.ENGLISH))) {

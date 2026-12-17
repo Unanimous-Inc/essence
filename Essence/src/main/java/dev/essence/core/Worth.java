@@ -1,8 +1,11 @@
 package dev.essence.core;
 
 import dev.essence.core.commands.NotEnoughArgumentsException;
+import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.core.craftbukkit.Inventories;
 import dev.essence.core.utils.VersionUtil;
 import dev.essence.legacy.api.TranslatableException;
@@ -35,18 +38,12 @@ public class Worth implements IConf {
     private static final int WARNING_EXAMPLES = 5;
 
     private final EssenceConfiguration config;
-    private final Map<String, CommentedConfigurationNode> prices;
-    private final Map<String, String> spellings;
-    private final Set<String> unresolved;
-    private final Set<String> duplicates;
+    /** The prices being served, built whole and published with one assignment. */
+    private volatile Snapshot snapshot = Snapshot.EMPTY;
 
     public Worth(final File dataFolder) {
-        config = new EssenceConfiguration(new File(dataFolder, "worth.yml"), "/worth.yml");
-        prices = new LinkedHashMap<>();
-        spellings = new HashMap<>();
-        unresolved = new LinkedHashSet<>();
-        duplicates = new LinkedHashSet<>();
-        config.load();
+        this.config = new EssenceConfiguration(new File(dataFolder, "worth.yml"), "/worth.yml");
+        this.config.load();
         this.indexPrices(true);
     }
 
@@ -60,7 +57,7 @@ public class Worth implements IConf {
     public BigDecimal getPrice(final IEssence ess, final ItemStack itemStack) {
         // Config keys are indexed under the same normalised form, so 'oak_log', 'oaklog' and
         // 'OAK_LOG' all land on OAK_LOG without the operator having to pick one spelling.
-        final CommentedConfigurationNode entry = prices.get(normalize(itemStack.getType().toString()));
+        final CommentedConfigurationNode entry = this.snapshot.prices.get(normalize(itemStack.getType().toString()));
         if (entry == null) {
             return null;
         }
@@ -233,7 +230,7 @@ public class Worth implements IConf {
         final String itemname = normalize(itemStack.getType().toString());
         // Reuse whatever spelling the file already uses for this item, so a '/setworth' never
         // leaves a second key behind that the lookup would then have to arbitrate between.
-        String path = "worth." + spellings.getOrDefault(itemname, itemname);
+        String path = "worth." + this.snapshot.spellings.getOrDefault(itemname, itemname);
 
         // Spigot 1.13+ throws an exception if a 1.13+ plugin even *attempts* to do set data.
         if (VersionUtil.PRE_FLATTENING && itemStack.getType().getData() == null) {
@@ -241,8 +238,8 @@ public class Worth implements IConf {
             path = path + "." + itemStack.getDurability();
         }
 
-        config.setProperty(path, price);
-        config.save();
+        this.config.setProperty(path, price);
+        this.config.save();
         this.indexPrices(false);
     }
 
@@ -252,17 +249,54 @@ public class Worth implements IConf {
      * @return The keys exactly as they are spelled in the file.
      */
     Set<String> getUnresolvedKeys() {
-        return Collections.unmodifiableSet(unresolved);
+        return Collections.unmodifiableSet(this.snapshot.unresolved);
+    }
+
+    /**
+     * Parses {@code worth.yml} into a candidate without touching the prices the plugin is serving.
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when the file does not parse, naming file, line and expectation
+     */
+    public Candidate readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode root = this.config.readCandidateOrEmpty();
+        return new Candidate(root, index(root));
+    }
+
+    /**
+     * Makes a candidate this store already parsed the prices the plugin serves, with one assignment so a reader that
+     * took the previous set never sees a half-built one.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final Candidate candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
+        this.config.swap(candidate.root);
+        this.snapshot = candidate.snapshot;
+        report(candidate.snapshot);
+        return counts;
     }
 
     private void indexPrices(final boolean report) {
-        prices.clear();
-        spellings.clear();
-        unresolved.clear();
-        duplicates.clear();
+        final Snapshot next = index(this.config.getRootNode());
+        this.snapshot = next;
+        if (report) {
+            report(next);
+        }
+    }
+
+    /** Reads every price in a node into an immutable set, copying the node so a later edit cannot change it. */
+    private static Snapshot index(final CommentedConfigurationNode root) {
+        final CommentedConfigurationNode copied = root.copy();
+        final Map<String, CommentedConfigurationNode> prices = new LinkedHashMap<>();
+        final Map<String, String> spellings = new HashMap<>();
+        final Set<String> unresolved = new LinkedHashSet<>();
+        final Set<String> duplicates = new LinkedHashSet<>();
 
         final Set<String> materials = materialNames();
-        for (final Map.Entry<String, CommentedConfigurationNode> entry : ConfigurateUtil.getMap(config.getSection("worth")).entrySet()) {
+        for (final Map.Entry<String, CommentedConfigurationNode> entry
+                : ConfigurateUtil.getMap(copied.node("worth")).entrySet()) {
             final String key = entry.getKey();
             final String itemname = normalize(key);
             if (itemname.isEmpty()) {
@@ -278,18 +312,20 @@ public class Worth implements IConf {
                 unresolved.add(key);
             }
         }
+        return new Snapshot(Collections.unmodifiableMap(prices), Collections.unmodifiableMap(spellings),
+                Collections.unmodifiableSet(unresolved), Collections.unmodifiableSet(duplicates));
+    }
 
-        if (!report) {
-            return;
-        }
+    /** Says which keys a reload could not use, once, from the set it just published. */
+    private static void report(final Snapshot indexed) {
         // The plugin logger drops the parameters of a formatted record, so the text is built here.
-        if (!unresolved.isEmpty()) {
-            Essence.getWrappedLogger().warning("worth.yml: " + unresolved.size()
-                    + " entries name no material on this server and never price an item: " + summarize(unresolved));
+        if (!indexed.unresolved.isEmpty()) {
+            Essence.getWrappedLogger().warning("worth.yml: " + indexed.unresolved.size()
+                    + " entries name no material on this server and never price an item: " + summarize(indexed.unresolved));
         }
-        if (!duplicates.isEmpty()) {
-            Essence.getWrappedLogger().warning("worth.yml: " + duplicates.size()
-                    + " entries repeat an earlier spelling of the same item and are ignored: " + summarize(duplicates));
+        if (!indexed.duplicates.isEmpty()) {
+            Essence.getWrappedLogger().warning("worth.yml: " + indexed.duplicates.size()
+                    + " entries repeat an earlier spelling of the same item and are ignored: " + summarize(indexed.duplicates));
         }
     }
 
@@ -336,12 +372,42 @@ public class Worth implements IConf {
     }
 
     public File getFile() {
-        return config.getFile();
+        return this.config.getFile();
     }
 
     @Override
     public void reloadConfig() {
-        config.load();
+        this.config.load();
         this.indexPrices(true);
+    }
+
+    /** One immutable set of prices, built whole and published with a single assignment. */
+    private static final class Snapshot {
+        private static final Snapshot EMPTY = new Snapshot(Collections.<String, CommentedConfigurationNode>emptyMap(),
+                Collections.<String, String>emptyMap(), Collections.<String>emptySet(),
+                Collections.<String>emptySet());
+        private final Map<String, CommentedConfigurationNode> prices;
+        private final Map<String, String> spellings;
+        private final Set<String> unresolved;
+        private final Set<String> duplicates;
+
+        private Snapshot(final Map<String, CommentedConfigurationNode> prices, final Map<String, String> spellings,
+                         final Set<String> unresolved, final Set<String> duplicates) {
+            this.prices = prices;
+            this.spellings = spellings;
+            this.unresolved = unresolved;
+            this.duplicates = duplicates;
+        }
+    }
+
+    /** A parsed {@code worth.yml} and the prices it holds, waiting for the tick that swaps it in. */
+    public static final class Candidate {
+        private final CommentedConfigurationNode root;
+        private final Snapshot snapshot;
+
+        private Candidate(final CommentedConfigurationNode root, final Snapshot snapshot) {
+            this.root = root;
+            this.snapshot = snapshot;
+        }
     }
 }
