@@ -1427,6 +1427,84 @@ public class MenuManagerTest {
                 "a toggle whose node went away refuses with the command's noPerm line");
     }
 
+    @Test
+    public void aPlayerWithoutTheWarnNodeCannotOpenTheWarningsDetailScreen() {
+        final PlayerMock player = this.player("NoWarn");
+        this.ess.getWarnings().add("Warned", "Console", "spam");
+
+        this.server.dispatchCommand(player, "warn Warned look at this");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/warn refuses the player who lacks essence.warn");
+
+        this.menus.open(player, MenuHolder.Type.WARNINGS_DETAIL, 0, "Warned", null, MenuHolder.Type.WARNINGS);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aWarningsDetailListsEachWarningAndClearsThroughTheCommand() {
+        final PlayerMock player = this.player("Warden");
+        player.setOp(true);
+        this.ess.getWarnings().clear("warned");
+        this.ess.getWarnings().add("warned", "Console", "spam");
+        this.ess.getWarnings().add("warned", "Console", "again");
+
+        this.menus.open(player, MenuHolder.Type.WARNINGS_DETAIL, 0, "warned", null, MenuHolder.Type.WARNINGS);
+        final MenuHolder detail = this.holder(player);
+        assertEquals(Arrays.asList("w0", "w1", "add", "list", "clear"), detail.getEntries(),
+                "each warning the player carries is listed, then every action the commands offer");
+
+        final int clearSlot = detail.getEntries().indexOf("clear");
+        this.menus.handleClick(player, detail, clearSlot, ClickType.LEFT);
+        assertFalse(this.ess.getWarnings().get("warned").isEmpty(), "the first click only confirms");
+        this.menus.handleClick(player, detail, clearSlot, ClickType.LEFT);
+
+        assertTrue(this.ess.getWarnings().get("warned").isEmpty(),
+                "the confirmed clear ran /warn clear warned");
+    }
+
+    @Test
+    public void aPlayerWithoutTheMuteNodeCannotOpenTheMutesScreen() {
+        final PlayerMock player = this.player("NoMute");
+
+        this.server.dispatchCommand(player, "mute Someone");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/mute refuses the player who lacks essence.mute");
+
+        this.menus.open(player, MenuHolder.Type.MUTES, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aMutedPlayerIsUnmutedThroughTheMuteCommand() {
+        final PlayerMock warden = this.player("Warden");
+        warden.addAttachment(this.ess, "essence.mute", true);
+        final PlayerMock control = this.player("Control");
+        final PlayerMock clicked = this.player("Clicked");
+        final User controlUser = this.ess.getUser(control);
+        final User clickedUser = this.ess.getUser(clicked);
+        controlUser.setMuted(true);
+        clickedUser.setMuted(true);
+
+        this.server.dispatchCommand(warden, "mute " + control.getName());
+        final boolean commandLifted = !controlUser.isMuted();
+
+        this.menus.open(warden, MenuHolder.Type.MUTES, 0);
+        final MenuHolder holder = this.holder(warden);
+        final int slot = holder.getEntries().indexOf(clicked.getName());
+        assertTrue(slot >= 0, "the muted player is listed");
+
+        this.menus.handleClick(warden, holder, slot, ClickType.LEFT);
+
+        assertEquals(commandLifted, !clickedUser.isMuted(),
+                "the click left the player exactly as /mute " + clicked.getName() + " would");
+    }
+
     /**
      * Asserts the page holds one item per entry of that page starting at slot 0, and filler over
      * every entry slot the page does not use.
