@@ -17,6 +17,7 @@
  */
 package dev.essence.core.spawn;
 
+import dev.essence.api.v2.services.IWorlds;
 import dev.essence.core.api.IWarps;
 import dev.essence.core.commands.WarpNotFoundException;
 import dev.essence.legacy.api.IEssence;
@@ -42,6 +43,15 @@ import java.util.logging.Level;
  * another world's spawn point, moving a player into a world nobody configured for them with no
  * message and no log line. Here it stops the chain instead: the world is named in the log, and the
  * caller is told to leave the player where the server itself would put them.</p>
+ *
+ * <p>{@code default-world} in {@code worlds.yml} is consulted first, and it settles which world
+ * spawn is in rather than adding another fallback to the chain. Once an operator names a default
+ * world, the default spawn warp may only answer while it points into that world; a warp pointing
+ * out of it means two settings disagree, so the default world's own spawn point is used and the
+ * disagreement is named once in the log. A default world that is not loaded is a refusal like any
+ * other - the world is named and the caller leaves the player alone. With no {@code default-world}
+ * set, which is the state of every server without the file and of every file that does not name
+ * one, resolution below is exactly what it was.</p>
  */
 public class SpawnLocations {
     public static final String DEFAULT_WARP = "spawn";
@@ -49,6 +59,8 @@ public class SpawnLocations {
     private final transient IEssence ess;
     /** Warps already reported as set up for a world that is not loaded, so one broken spawn logs once per load. */
     private final transient Set<String> reportedUnloadedWorlds = ConcurrentHashMap.newKeySet();
+    /** Default-world problems already reported, so one broken default world logs once per load rather than per player. */
+    private final transient Set<String> reportedDefaultWorld = ConcurrentHashMap.newKeySet();
 
     public SpawnLocations(final IEssence ess) {
         this.ess = ess;
@@ -58,15 +70,20 @@ public class SpawnLocations {
      * Resolves the spawn location of a group.
      *
      * @param group the group name from the configuration, or null for the default spawn
-     * @return the spawn location for the group, or {@code null} when the warp it resolves to is set up for a world
-     *     that is not loaded; the caller must then leave the player where the server itself would put them rather
-     *     than answer with a spawn point from another world
+     * @return the spawn location for the group, or {@code null} when the world the spawn belongs to is not loaded -
+     *     the warp's world, or the {@code default-world} in {@code worlds.yml}; the caller must then leave the player
+     *     where the server itself would put them rather than answer with a spawn point from another world
      */
     public Location getSpawn(final String group) {
         for (final String warpName : new String[] {group, DEFAULT_WARP}) {
             final Location warp = this.readWarp(warpName);
             if (warp != null) {
-                return warp;
+                if (!DEFAULT_WARP.equalsIgnoreCase(warpName) || this.isInTheDefaultWorld(warp)) {
+                    return warp;
+                }
+
+                this.reportSpawnWarpOutsideTheDefaultWorld(warp.getWorld().getName());
+                return this.getDefaultWorldSpawn();
             }
 
             if (this.isSetUpForAnUnloadedWorld(warpName)) {
@@ -75,7 +92,49 @@ public class SpawnLocations {
             }
         }
 
+        if (this.getDefaultWorldName() != null) {
+            return this.getDefaultWorldSpawn();
+        }
+
         return this.getWorldSpawn();
+    }
+
+    /**
+     * @param location a warp's resolved location
+     * @return true when no default world is set, or when the location is in it
+     */
+    private boolean isInTheDefaultWorld(final Location location) {
+        final String defaultWorld = this.getDefaultWorldName();
+        return defaultWorld == null || location.getWorld() == null
+                || defaultWorld.equals(location.getWorld().getName());
+    }
+
+    /**
+     * @return the world {@code worlds.yml} names as this server's default, or null when it names none
+     */
+    private String getDefaultWorldName() {
+        final IWorlds worlds = this.ess.getWorlds();
+        return worlds == null ? null : worlds.getDefaultWorldName();
+    }
+
+    /**
+     * Resolves the spawn point of the configured default world.
+     *
+     * @return that world's spawn location, or null when the world is not loaded; the caller must then leave the player
+     *     where the server itself would put them rather than answer with another world's spawn point
+     */
+    private Location getDefaultWorldSpawn() {
+        final String worldName = this.getDefaultWorldName();
+        if (worldName == null) {
+            return null;
+        }
+        final World world = this.ess.getServer().getWorld(worldName);
+        if (world == null) {
+            this.reportDefaultWorldNotLoaded(worldName);
+            return null;
+        }
+
+        return world.getSpawnLocation();
     }
 
     private Location readWarp(final String name) {
@@ -133,6 +192,37 @@ public class SpawnLocations {
         this.ess.getLogger().log(Level.WARNING, "The warp '" + warpName + "' behind " + origin
                 + " is set up for world '" + this.getWarpWorld(warpName) + "', which is not loaded: players will not "
                 + "be sent to spawn until that world is available.");
+    }
+
+    /**
+     * Names the spawn warp and the default world it disagrees with once per load, so an operator can see which of the
+     * two settings to change.
+     *
+     * @param warpWorld the world the spawn warp is set up for
+     */
+    private void reportSpawnWarpOutsideTheDefaultWorld(final String warpWorld) {
+        final String defaultWorld = this.getDefaultWorldName();
+        if (!this.reportedDefaultWorld.add("disagreement:" + defaultWorld + ':' + warpWorld)) {
+            return;
+        }
+
+        this.ess.getLogger().log(Level.WARNING, "The warp '" + DEFAULT_WARP + "' is set up for world '" + warpWorld
+                + "', but worlds.yml names '" + defaultWorld + "' as the default world: spawn uses " + defaultWorld
+                + "'s spawn point until the warp and the default world agree.");
+    }
+
+    /**
+     * Names a default world that is not loaded once per load, so an operator can see why nobody is being sent to spawn.
+     *
+     * @param worldName the world {@code worlds.yml} names as the default, or null when it names one that cannot be read
+     */
+    private void reportDefaultWorldNotLoaded(final String worldName) {
+        if (!this.reportedDefaultWorld.add("unloaded:" + worldName)) {
+            return;
+        }
+
+        this.ess.getLogger().log(Level.WARNING, "worlds.yml names '" + worldName + "' as the default world, which is not "
+                + "loaded: players will not be sent to spawn until that world is available.");
     }
 
     /** The world a warp is recorded in, with a fallback for a store that cannot name it. */

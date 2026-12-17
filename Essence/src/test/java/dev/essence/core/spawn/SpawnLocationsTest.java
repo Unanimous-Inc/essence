@@ -20,6 +20,7 @@ package dev.essence.core.spawn;
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.Worlds;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
@@ -38,6 +39,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -66,6 +68,9 @@ public class SpawnLocationsTest {
 
     /** A world a spawn warp is set up for, created per test and removed before the spawn is resolved. */
     private static final String GONE_WORLD = "goneWorld";
+
+    /** A second normal world, so a default world other than the room's own can be named. */
+    private static final String OTHER_WORLD = "spareWorld";
 
     private ServerMock server;
     private Essence ess;
@@ -110,6 +115,7 @@ public class SpawnLocationsTest {
         this.setNewbieSpawn("none");
         this.removeAllWarps();
         this.removeGoneWorldIfPresent();
+        this.removeWorldsFile();
         this.recorder.clear();
         this.player.teleport(this.at(70.5, 68.0, -20.5));
         this.player.clearTeleported();
@@ -289,6 +295,122 @@ public class SpawnLocationsTest {
 
         this.assertEveryTeleportTargets(this.at(-200.5, 71.0, 90.5),
                 "first join ignored the warp named after newbies.spawnpoint: if SpawnListener#NewPlayerTeleport passed a constant group name instead of ess.getSettings().getNewbieSpawn(), a server's configured first-join spawn warp is never used");
+    }
+
+    @Test
+    public void theDefaultWorldAnswersWithoutASpawnWarp() {
+        final World other = this.otherWorld();
+        this.world.setSpawnLocation(-321, 65, 123);
+        other.setSpawnLocation(-100, 70, 55);
+        this.setDefaultWorld(OTHER_WORLD);
+
+        final Location spawn = this.locations.getSpawn(null);
+
+        this.assertSameBlock(new Location(other, -100, 70, 55), spawn,
+                "worlds.yml names " + OTHER_WORLD + " as the default world and there is no spawn warp, so spawn has "
+                        + "to be that world's spawn point: falling through to the first normal world on the server "
+                        + "instead puts every respawning player in a world nobody named");
+    }
+
+    @Test
+    public void aSpawnWarpInsideTheDefaultWorldStillAnswers() throws Exception {
+        final World other = this.otherWorld();
+        this.world.setSpawnLocation(-321, 65, 123);
+        other.setSpawnLocation(-100, 70, 55);
+        this.setDefaultWorld(this.world.getName());
+        this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
+
+        this.assertSameBlock(this.at(10.5, 64.0, 20.5), this.locations.getSpawn(null),
+                "the default world is the one the spawn warp is already set up for - the state the upgrade writes - "
+                        + "so the warp has to keep answering with its own location: anything else moves every player "
+                        + "who respawns after the upgrade, which is the invisible migration this file must be");
+    }
+
+    @Test
+    public void aSpawnWarpOutsideTheDefaultWorldLosesToIt() throws Exception {
+        final World other = this.otherWorld();
+        other.setSpawnLocation(-100, 70, 55);
+        this.setDefaultWorld(OTHER_WORLD);
+        this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
+
+        final Location spawn = this.locations.getSpawn(null);
+
+        this.assertSameBlock(new Location(other, -100, 70, 55), spawn,
+                "the spawn warp is set up for " + this.world.getName() + " while worlds.yml names " + OTHER_WORLD
+                        + " as the default world: the default world has to win and the disagreement is logged, "
+                        + "because the operator named the world spawn belongs in and the warp was left behind");
+    }
+
+    @Test
+    public void aGroupSpawnWarpOutsideTheDefaultWorldStillAnswers() throws Exception {
+        final World other = this.otherWorld();
+        other.setSpawnLocation(-100, 70, 55);
+        this.setDefaultWorld(OTHER_WORLD);
+        this.ess.getWarps().setWarp("spawn", new Location(other, -100.0, 70.0, 55.0));
+        this.ess.getWarps().setWarp("guests", this.at(-200.5, 71.0, 90.5));
+
+        this.assertSameBlock(this.at(-200.5, 71.0, 90.5), this.locations.getSpawn("guests"),
+                "a group's own spawn warp is the operator's explicit choice for that group and has to keep answering "
+                        + "even when it points out of the default world: applying the default world to group warps "
+                        + "would silently overwrite every per-group spawn a server has configured");
+    }
+
+    @Test
+    public void aDefaultWorldThatIsNotLoadedIsRefused() {
+        final WorldMock doomed = this.server.addSimpleWorld(GONE_WORLD);
+        this.setDefaultWorld(GONE_WORLD);
+        for (final World loaded : this.server.getWorlds()) {
+            loaded.setSpawnLocation(-321, 65, 123);
+        }
+        assertTrue(this.server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+
+        assertNull(this.locations.getSpawn(null),
+                "worlds.yml names " + GONE_WORLD + " as the default world and that world is gone: spawn has to be "
+                        + "refused and named, not answered with the first normal world's spawn point at -321,65,123, "
+                        + "which would send players into a world nobody named");
+    }
+
+    /**
+     * The second normal world of this test class, created on first use.
+     *
+     * @return the world
+     */
+    private World otherWorld() {
+        final World existing = this.server.getWorld(OTHER_WORLD);
+        return existing != null ? existing : this.server.addSimpleWorld(OTHER_WORLD);
+    }
+
+    /**
+     * Writes a worlds.yml naming one default world and reloads the store, which is the state an operator has after
+     * creating the file by hand.
+     *
+     * @param worldName the world to record as the default
+     */
+    private void setDefaultWorld(final String worldName) {
+        try {
+            Worlds.seed(new File(this.ess.getDataFolder(), Worlds.FILE_NAME), worldName);
+        } catch (final IOException failed) {
+            throw new AssertionError("the worlds.yml this case needs could not be written", failed);
+        }
+        this.ess.getWorlds().reloadConfig();
+        assertEquals(worldName, this.ess.getWorlds().getDefaultWorldName(),
+                "worlds.yml was written with default-world " + worldName + " and the store did not read it back, so "
+                        + "the case below would pass for the wrong reason");
+    }
+
+    /**
+     * Takes worlds.yml away between tests, so a default world one case writes cannot answer for the next one.
+     */
+    private void removeWorldsFile() {
+        final File file = new File(this.ess.getDataFolder(), Worlds.FILE_NAME);
+        if (file.exists()) {
+            assertTrue(file.delete(), "worlds.yml could not be removed between tests, so the next case starts with a "
+                    + "default world it did not set");
+        }
+        this.ess.getWorlds().reloadConfig();
+        assertNull(this.ess.getWorlds().getDefaultWorldName(),
+                "the store still names a default world after worlds.yml was removed, so the next case starts with one "
+                        + "it did not set");
     }
 
     private Location at(final double x, final double y, final double z) {
