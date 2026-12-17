@@ -42,8 +42,16 @@ public class SignWarp extends EssenceSign {
 
     @Override
     protected boolean onSignInteract(final ISign sign, final User player, final String username, final IEssence ess) throws SignException, ChargeException {
-        final String warpName = sign.getLine(1);
+        final String typedName = sign.getLine(1);
         final String group = sign.getLine(2);
+
+        // The warp may have been deleted or renamed since the sign was written, and the store's own "does not exist"
+        // says so where a permission denial for a warp that is gone would send the player to an operator who can fix
+        // nothing.
+        if (!ess.getWarps().isWarp(typedName)) {
+            throw new SignException("warpNotExist");
+        }
+        final String warpName = ess.getWarps().canonicalName(typedName);
 
         if (!group.isEmpty()) {
             if (!"§2Everyone".equals(group) && !player.inGroup(group)) {
