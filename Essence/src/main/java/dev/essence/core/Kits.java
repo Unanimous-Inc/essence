@@ -32,6 +32,16 @@ public class Kits implements IConf {
     /** The kits being served, built whole and published with one assignment. */
     private volatile Snapshot snapshot = Snapshot.EMPTY;
 
+    /**
+     * The configuration this store is serving right now, which is what a config browser shows rather than the bytes on
+     * disk.
+     *
+     * @return the live configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.rootConfig;
+    }
+
     public Kits(final IEssence essence) {
         this.ess = essence;
         this.rootConfig = new EssenceConfiguration(new File(essence.getDataFolder(), "kits.yml"), "/kits.yml");
