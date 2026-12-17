@@ -20,6 +20,8 @@ package dev.essence.core.config;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.adventure.AdventureUtil;
+import dev.essence.core.config.reload.ReloadResult;
+import dev.essence.legacy.api.ISettings;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -35,10 +37,12 @@ import org.mockbukkit.mockbukkit.command.MessageTarget;
 
 import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.logging.Handler;
 import java.util.logging.Level;
@@ -50,6 +54,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -240,6 +245,68 @@ public class UnparseableConfigTest {
         assertArrayEquals(brokenBytes, Files.readAllBytes(dataConfig.toPath()),
                 dataConfig + " has to be byte-identical after a reload that could not read it");
         assertEquals(0, countBackupsOf(dataConfig), "the reload must not add a .broken copy beside " + dataConfig);
+    }
+
+    @Test
+    @DisplayName("/essence reload config.yml refuses a broken file through the service and names the line")
+    public void theReloadServiceRefusesAFileThatDoesNotParseAndKeepsEveryValue() throws IOException {
+        Files.write(dataConfig.toPath(),
+                originalConfig.replace("respawn-at-home: false", "respawn-at-home: true")
+                        .getBytes(StandardCharsets.UTF_8));
+        assertEquals(ReloadResult.Status.QUEUED, reloadThroughTheService().get(0).status(),
+                "the edited file was refused, so the broken file below proves nothing");
+        assertTrue(ess.getSettings().getRespawnAtHome(), "the edited value was not applied");
+
+        Files.write(dataConfig.toPath(),
+                originalConfig.replace("respawn-at-home: false", "respawn-at-home: [true")
+                        .getBytes(StandardCharsets.UTF_8));
+        final ReloadResult refused = reloadThroughTheService().get(0);
+
+        assertEquals(ReloadResult.Status.REFUSED, refused.status(), "a config.yml that does not parse was accepted");
+        assertFalse(refused.problems().isEmpty(), "the refusal has to carry the parser's reason");
+        assertTrue(refused.problems().get(0).describe().contains("line "),
+                "the refusal has to name the line, got: " + refused.problems().get(0).describe());
+        assertTrue(ess.getSettings().getRespawnAtHome(),
+                "a config.yml that does not parse changed the value the plugin runs on");
+    }
+
+    @Test
+    @DisplayName("/essence reload config.yml is visible through the holder taken before it")
+    public void aReloadedValueIsVisibleThroughTheHolderTakenBeforeIt() throws IOException {
+        final ISettings holder = ess.getSettings();
+        Files.write(dataConfig.toPath(),
+                originalConfig.replace("respawn-at-home: false", "respawn-at-home: true")
+                        .getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(ReloadResult.Status.QUEUED, reloadThroughTheService().get(0).status(), "the edited file was refused");
+
+        assertSame(holder, ess.getSettings(), "the reload replaced the settings holder instead of merging into it");
+        assertTrue(holder.getRespawnAtHome(),
+                "the holder taken before the reload does not observe the value the reload applied");
+    }
+
+    @Test
+    @DisplayName("/essence reload config.yml drops one unusable value and applies the rest")
+    public void oneUnusableValueCostsOnlyItself() throws IOException {
+        Files.write(dataConfig.toPath(), (originalConfig.replace("respawn-at-home: false", "respawn-at-home: true")
+                + "\ncurrency-format: \"[\"\n").getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(ReloadResult.Status.QUEUED, reloadThroughTheService().get(0).status(),
+                "one unusable value refused the whole file instead of costing only itself");
+
+        assertTrue(ess.getSettings().getRespawnAtHome(), "the usable value next to an unusable one was not applied");
+        assertEquals("1.50", ess.getSettings().getCurrencyFormat().format(new BigDecimal("1.5")),
+                "the unusable currency pattern did not fall back to the default");
+        assertTrue(this.wasLogged("currency-format") && this.wasLogged("'['"),
+                "the dropped value was not reported with its key and the value seen, got " + this.loggedMessages());
+    }
+
+    /** Asks the reload service for {@code config.yml} and returns the result once the tick that applies it has run. */
+    private static List<ReloadResult> reloadThroughTheService() {
+        final List<ReloadResult> results = new ArrayList<>();
+        ess.getConfigReload().reload(Collections.singletonList("config.yml"), results::addAll);
+        server.getScheduler().performTicks(1L);
+        return results;
     }
 
     private static int countBackupsOf(final File file) {
