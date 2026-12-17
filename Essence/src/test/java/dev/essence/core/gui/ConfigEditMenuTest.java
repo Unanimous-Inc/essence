@@ -49,6 +49,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -177,6 +178,47 @@ public class ConfigEditMenuTest {
                 "a refused save left the refused value in the file, so the next reload would refuse the file itself");
     }
 
+    /**
+     * The one file whose store judges a draft: config.yml. What is asserted is that a value the store cannot read never
+     * reaches the disk at all — no restore, no backup of a file nothing wrote — because {@code Settings.problemsIn} ran
+     * before the backup and the write. The kits above keep the older order for now, which is why their refusal is
+     * proven by the file being put back.
+     */
+    @Test
+    public void aConfigValueTheStoreRefusesIsNeverWritten() throws Exception {
+        final PlayerMock player = this.editor("Checked");
+        final File file = this.configFile();
+        final byte[] original = Files.readAllBytes(file.toPath());
+        this.clearBackups(file);
+
+        this.openDocument(player, "config.yml");
+        this.clickEntry(player, "minimum-pay-amount");
+        this.answer(player, "soon");
+
+        final String said = this.messages(player);
+        assertTrue(said.contains("minimum-pay-amount") && said.contains("a number"),
+                "the refusal has to be the store's own reason: " + said);
+        assertArrayEquals(original, Files.readAllBytes(file.toPath()),
+                "a refused value reached config.yml, so the check did not run before the write");
+        assertTrue(this.backupsOf(file).isEmpty(),
+                "a refused value left a backup of a file nothing wrote: " + this.backupsOf(file));
+    }
+
+    @Test
+    public void aSettingChangedInConfigYmlIsLiveAfterTheSave() throws Exception {
+        final PlayerMock player = this.editor("Settings");
+        final boolean before = this.ess.getSettings().isTeleportSafetyEnabled();
+
+        this.openDocument(player, "config.yml");
+        this.clickEntry(player, "teleport-safety");
+        this.answer(player, String.valueOf(!before));
+
+        assertEquals(!before, this.ess.getSettings().isTeleportSafetyEnabled(),
+                "the plugin still serves the old teleport-safety after the menus saved the new one");
+        assertTrue(this.text(this.configFile()).contains("teleport-safety: " + !before),
+                "config.yml does not hold the value that was saved: " + this.text(this.configFile()));
+    }
+
     @Test
     public void withoutTheFilesNodeTheKeysPageDoesNotOpen() throws Exception {
         final PlayerMock player = this.server.addPlayer("NoEdit");
@@ -240,6 +282,7 @@ public class ConfigEditMenuTest {
         attachment.setPermission("essence.config.kits.yml", true);
         attachment.setPermission("essence.config.warps", true);
         attachment.setPermission("essence.config.messages", true);
+        attachment.setPermission("essence.config.config.yml", true);
         return player;
     }
 
@@ -269,23 +312,39 @@ public class ConfigEditMenuTest {
 
     /** Removes the backups the earlier cases in this class left: one save is one backup, counted from none. */
     private void clearBackups() {
-        for (final String name : this.backupNames()) {
+        this.clearBackups(this.kitsFile());
+    }
+
+    private void clearBackups(final File file) {
+        for (final String name : this.backupsOf(file)) {
             //noinspection ResultOfMethodCallIgnored
-            new File(this.kitsFile().getParentFile(), name).delete();
+            new File(file.getParentFile(), name).delete();
         }
     }
 
     /** The backups beside kits.yml, by name: the cases in this class share one data folder. */
     private Set<String> backupNames() {
+        return this.backupsOf(this.kitsFile());
+    }
+
+    private Set<String> backupsOf(final File file) {
         final Set<String> names = new TreeSet<>();
-        final File[] backups = this.kitsFile().getParentFile()
-                .listFiles((dir, name) -> name.startsWith("kits.yml.") && name.endsWith(".bak"));
+        final File[] backups = file.getParentFile()
+                .listFiles((dir, name) -> name.startsWith(file.getName() + ".") && name.endsWith(".bak"));
         if (backups != null) {
             for (final File backup : backups) {
                 names.add(backup.getName());
             }
         }
         return names;
+    }
+
+    private File configFile() {
+        return new File(this.ess.getDataFolder(), "config.yml");
+    }
+
+    private String text(final File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     private String messages(final PlayerMock player) {
