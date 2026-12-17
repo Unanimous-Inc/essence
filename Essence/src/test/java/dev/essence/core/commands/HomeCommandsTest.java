@@ -453,6 +453,47 @@ public class HomeCommandsTest {
     }
 
     @Test
+    public void homeBedIsRefusedWithTheBedNodeNamed() throws Exception {
+        final PlayerMock player = newPlayer("bedDenied");
+
+        final TranslatableException refusal = assertThrows(TranslatableException.class,
+            () -> runHome(ess.getUser(player), "bed"));
+
+        assertEquals("noPerm", refusal.getTlKey(),
+            "Commandhome.java:48 answers /home bed with noPerm naming the node the guard above it checks; "
+                + "reverting that line to TranslatableException(\"noAccessCommand\") leaves the admin with "
+                + "\"You do not have access to that command.\" and no node to grant");
+        assertEquals("essence.home.bed", refusal.getArgs()[0],
+            "Commandhome.java:48 passes essence.home.bed, the node isAuthorized(\"essence.home.bed\") just read; "
+                + "any other argument names a node this guard never checks");
+        assertTrue(refusal.getMessage().contains("essence.home.bed"),
+            "the refusal the sender receives must name essence.home.bed, not only the missing-permission "
+                + "sentence: " + refusal.getMessage());
+    }
+
+    @Test
+    public void theBedNodeCarriesTheBedBranchPastTheGuard() throws Exception {
+        final PlayerMock player = newPlayer("bedAllowed");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            try {
+                runHome(user, "bed");
+            } catch (final TranslatableException refused) {
+                fail("Commandhome.java:48 must refuse only a sender without essence.home.bed; this sender holds "
+                    + "it, so the guard has to let the bed branch run, but it answered " + refused.getTlKey()
+                    + ": " + refused.getMessage());
+            }
+        }, "essence.home.bed");
+
+        final String answer = awaitMessageContaining(player, "bed");
+        assertFalse(answer.contains("permission"),
+            "with essence.home.bed held, /home bed reaches the bed lookup and answers bedMissing when no bed is "
+                + "set; a message naming a permission means Commandhome.java:48 refused a sender who holds the "
+                + "node it checks: " + answer);
+    }
+
+    @Test
     public void homesWithoutArgumentsListsEveryHome() throws Exception {
         final PlayerMock player = newPlayer("listPlayer");
         final User user = ess.getUser(player);
