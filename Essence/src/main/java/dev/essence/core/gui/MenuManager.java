@@ -293,6 +293,10 @@ public final class MenuManager {
      * walking back into the menus.</p>
      */
     private void reloadFromMenu(final Player player, final String entry) {
+        if (!ess.getUser(player).isAuthorized("essence.reload")) {
+            this.refuse(player, this.message(player, "no-config-permission"));
+            return;
+        }
         final ConfigReloadService service = ess.getConfigReload();
         final List<String> ids = "all".equalsIgnoreCase(entry) ? service.ids() : Collections.singletonList(entry);
         service.reload(ids, results -> {
@@ -471,6 +475,14 @@ public final class MenuManager {
         } catch (final Throwable ignored) {
             player.sendMessage(message);
         }
+    }
+
+    /**
+     * Sends a refusal to chat rather than the action bar: a reason an admin has to act on cannot vanish after three
+     * seconds, and the action bar is where the menu puts acknowledgements.
+     */
+    private void refuse(final Player player, final String message) {
+        player.sendMessage(this.colorizeFor(player, message));
     }
 
     private void scheduleMessage(final Player player, final String message) {

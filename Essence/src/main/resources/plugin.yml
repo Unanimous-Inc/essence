@@ -1321,6 +1321,9 @@ permissions:
     description: Allows access to the /realname command
   essence.recipe:
     description: Allows access to the /recipe command
+  essence.reload:
+    description: Allows reloading one Essence configuration file, or all of them, from the configs page
+    default: op
   essence.remove:
     description: Allows access to the /remove command
   essence.repair:
