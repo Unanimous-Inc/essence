@@ -14,6 +14,9 @@ titles:
   economy: '&6&lEssence &8- &7Economy {page}'
   economy-player: '&6&lEssence &8- &7{player} &8- &e{balance}'
   moderation: '&6&lEssence &8- &7Moderation {page}'
+  jails: '&6&lEssence &8- &7Jails {page}'
+  jail-detail: '&6&lEssence &8- &7Jail {target} {page}'
+  jailed_players: '&6&lEssence &8- &7Jailed Players {page}'
   info: '&6&lEssence &8- &7Players {page}'
   exp: '&6&lEssence &8- &7Experience of {player} {page}'
   players: '&6&lEssence &8- &7Players {page}'
@@ -96,6 +99,10 @@ items:
   action-exp-take: GLASS_BOTTLE
   action-exp-set: ENCHANTED_BOOK
   action-exp-reset: BARRIER
+  action-moderation-jails: IRON_BARS
+  action-moderation-jailed: IRON_DOOR
+  action-jail-detail-set: IRON_BARS
+  action-jail-detail-delete: BARRIER
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -160,6 +167,14 @@ messages:
   action-exp-take: 'Take experience'
   action-exp-set: 'Set experience'
   action-exp-reset: 'Reset experience'
+  action-moderation-jails: 'Jails'
+  action-moderation-jailed: 'Jailed players'
+  action-jail-detail-set: 'Set jail here'
+  action-jail-detail-delete: 'Delete'
+  jail-hint: '&aClick &7to manage this jail'
+  jailed-hint: '&aLeft-click &7to release  |  &eRight-click &7to inspect'
+  moderation-jails-hint: '&7The jails this server defines'
+  moderation-jailed-hint: '&7Players held in a jail right now'
   teleport-requests-hint: '&aClick &7to accept or deny the requests waiting for you'
   request-in-hint: '&aLeft-click &7to accept  |  &cRight-click &7to deny'
   request-out-hint: '&cLeft-click &7to cancel this request'
