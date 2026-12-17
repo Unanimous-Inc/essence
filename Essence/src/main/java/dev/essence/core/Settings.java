@@ -74,7 +74,8 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     private static final List<String> LIST_KEYS = Arrays.asList(
             "afk-timeout-commands", "default-enabled-confirm-commands", "disabled-commands", "enabledSigns",
             "mute-commands", "nick-blacklist", "no-god-in-worlds", "overridden-commands", "player-commands",
-            "selectors.deny", "selectors.other-plugins", "socialspy-commands", "unprotected-sign-names");
+            "selectors.deny", "selectors.other-plugins", "socialspy-commands", "unprotected-sign-names",
+            "watched-config-files");
     /** The keys this class reads with {@code getSection}; a list or scalar there reads as an empty section. */
     private static final List<String> MAP_KEYS = Arrays.asList(
             "chat.world-aliases", "command-cooldowns", "command-costs", "kits", "list", "sell-multipliers",
@@ -157,6 +158,11 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     private List<EssenceSign> unprotectedSigns = Collections.emptyList();
     private List<String> defaultEnabledConfirmCommands;
     private TeleportWhenFreePolicy teleportWhenFreePolicy;
+    /**
+     * The files the plugin reloads by itself when they change on disk. Empty, which is the shipped value, means no
+     * watcher is started at all.
+     */
+    private List<String> watchedConfigFiles = Collections.emptyList();
     private boolean isCompassTowardsHomePerm;
     private boolean isAllowWorldInBroadcastworld;
     private String itemDbType; // #EasterEgg - admins can manually switch items provider if they want
@@ -987,6 +993,7 @@ public class Settings implements dev.essence.legacy.api.ISettings {
      * swap a node it parsed and validated without reading the file a second time.
      */
     private void applyLoadedConfig() {
+        watchedConfigFiles = config.getList("watched-config-files", String.class);
         noGodWorlds = new HashSet<>(config.getList("no-god-in-worlds", String.class));
         enabledSigns = _getEnabledSigns();
         teleportSafety = _isTeleportSafetyEnabled();
@@ -2465,6 +2472,20 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     @Override
     public long getBaltopMinPlaytime() {
         return config.getLong("baltop-requirements.minimum-playtime", 0);
+    }
+
+    /**
+     * The configuration files the plugin reloads by itself when they change on disk, named as {@code /essence reload}
+     * takes them.
+     *
+     * <p>Empty is the shipped value and the default for a config that does not name the key: nothing is watched and no
+     * thread, watch or task is started, so an operator who never asked for this gets exactly the behaviour of a server
+     * that reloads only when someone asks.</p>
+     *
+     * @return the file names, empty when nothing should be watched
+     */
+    public List<String> getWatchedConfigFiles() {
+        return this.watchedConfigFiles;
     }
 
     /** Commands where a target selector is never expanded, lower-cased. */
