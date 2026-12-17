@@ -47,6 +47,7 @@ public class Commandptime extends EssenceLoopCommand {
             for (final User player : ess.getOnlineUsers()) {
                 getUserTime(sender, player);
             }
+            return;
         }
 
         if (args.length > 1 && !sender.isAuthorized("essence.ptime.others") && !args[1].equalsIgnoreCase(sender.getSelfSelector())) {

@@ -46,7 +46,7 @@ public class Commandweather extends EssenceCommand {
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (args.length < 2) { //running from console means inserting a world arg before other args
-            throw new Exception("When running from console, usage is: /" + commandLabel + " <world> <storm/sun> [duration]");
+            throw new NotEnoughArgumentsException(sender.tl("weatherConsoleUsage", commandLabel));
         }
 
         final boolean isStorm = args[1].equalsIgnoreCase("storm");
