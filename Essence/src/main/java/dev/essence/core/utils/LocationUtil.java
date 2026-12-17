@@ -108,7 +108,7 @@ public final class LocationUtil {
         } catch (final NoSuchMethodError ignored) {
         } // failing now :(
         if (block == null) {
-            throw new Exception("Not targeting a block");
+            throw new TranslatableException("noBlockInSight");
         }
         return block.getLocation();
     }
