@@ -108,9 +108,14 @@ public class TradeManagerTest {
      */
     private void settlePendingWork() {
         final long deadline = System.currentTimeMillis() + 10000L;
-        while (System.currentTimeMillis() < deadline
-                && (this.server.getScheduler().getNumberOfQueuedAsyncTasks() > 0
-                        || !this.server.getScheduler().getActiveWorkers().isEmpty())) {
+        int idleChecks = 0;
+        while (System.currentTimeMillis() < deadline && idleChecks < 2) {
+            if (this.server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
+                    && this.server.getScheduler().getActiveWorkers().isEmpty()) {
+                idleChecks++;
+            } else {
+                idleChecks = 0;
+            }
             try {
                 Thread.sleep(10L);
             } catch (final InterruptedException interrupted) {
