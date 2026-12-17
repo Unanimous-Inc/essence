@@ -67,7 +67,15 @@ public class Commandenchant extends EssenceCommand {
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return new ArrayList<>(Enchantments.keySet());
+            // The run path applies an enchantment only for a sender holding essence.enchantments.<name>, so
+            // the completion offers the same set rather than every enchantment in the game.
+            final List<String> offerable = new ArrayList<>();
+            for (final Map.Entry<String, Enchantment> entry : Enchantments.entrySet()) {
+                if (user.isAuthorized("essence.enchantments." + Enchantments.getRealName(entry.getValue()))) {
+                    offerable.add(entry.getKey());
+                }
+            }
+            return offerable;
         } else if (args.length == 2) {
             final Enchantment enchantment = Enchantments.getByName(args[0]);
             if (enchantment == null) {
