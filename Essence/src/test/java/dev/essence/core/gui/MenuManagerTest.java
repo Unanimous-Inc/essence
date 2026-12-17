@@ -581,6 +581,37 @@ public class MenuManagerTest {
     }
 
     @Test
+    public void aHomeDetailRenameTakesItsNewNameFromThePromptAndRunsRenamehome() {
+        final PlayerMock player = this.player("Homey");
+        player.setOp(true);
+        final User user = this.ess.getUser(player);
+        user.setHome("h07", new Location(this.world, 7, 64, 7));
+
+        this.menus.open(player, MenuHolder.Type.HOME_DETAIL, 0, "h07", null, MenuHolder.Type.HOMES);
+        final MenuHolder detail = this.holder(player);
+        this.menus.handleClick(player, detail, detail.getEntries().indexOf("rename"), ClickType.LEFT);
+
+        assertTrue(this.menus.handleChat(player, "base"), "the prompt takes the new name");
+        assertTrue(user.getHomes().contains("base"), "the rename action ran /renamehome h07 base");
+        assertFalse(user.getHomes().contains("h07"), "the old name is gone");
+    }
+
+    @Test
+    public void aWarpDetailInfoRunsTheCommandTheScreenNames() {
+        final PlayerMock player = this.player("Warpy");
+        player.setOp(true);
+        this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
+
+        this.menus.open(player, MenuHolder.Type.WARP_DETAIL, 0, "market", null, MenuHolder.Type.WARPS);
+        final MenuHolder detail = this.holder(player);
+        this.menus.handleClick(player, detail, detail.getEntries().indexOf("info"), ClickType.LEFT);
+
+        final String first = player.nextMessage();
+        assertNotNull(first, "/warpinfo sends its header");
+        assertTrue(first.contains("market"), "the info action ran /warpinfo market: " + first);
+    }
+
+    @Test
     public void aHomeDetailActionRefusesWithTheCommandOwnMessage() {
         final PlayerMock player = this.player("Homey");
         player.setOp(true);
