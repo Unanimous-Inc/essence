@@ -139,6 +139,10 @@ public class CommandAuditBatch02Test {
                     "/" + name + " with no arguments answered the console with nothing at all");
             assertFalse(said.contains(this.expected("internalError")),
                     "/" + name + " with no arguments arrived as an internal error: " + said);
+            final String usage = this.usageLine(name);
+            assertTrue(said.contains(usage),
+                    "/" + name + " with no arguments did not answer with its usage line \"" + usage
+                            + "\". It said: " + said);
         }
     }
 
@@ -250,6 +254,24 @@ public class CommandAuditBatch02Test {
     /** The wording an admin reads for a translation key, rendered the way a sender renders it. */
     private String expected(final String key, final Object... args) {
         return plain(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
+    }
+
+    /**
+     * The usage line a wrong-argument shape is answered with. A command that declares no
+     * {@code <name>CommandUsage1} message takes the dispatcher's else branch and is answered with
+     * {@code plugin.yml}'s usage verbatim; the rest take the verbose help block, whose usage line is that
+     * message. The two agree for {@code broadcastworld} and {@code burn} but not for {@code broadcast},
+     * whose message reads {@code <message>} where {@code plugin.yml} says {@code <msg>}, so each side is read
+     * from the source that rendered it rather than assuming the pair is the same text.
+     */
+    private String usageLine(final String name) {
+        final String usageKey = name + "CommandUsage1";
+        final String usage = this.command(name).getUsageStrings().isEmpty()
+                ? plain(this.server.getPluginCommand(name).getUsage().replace("<command>", name))
+                : this.expected(usageKey).replace("<command>", name);
+        assertFalse(usage.isEmpty(),
+                "/" + name + " has no usage line to compare against, so the assertion would pass on nothing");
+        return usage;
     }
 
     /**
