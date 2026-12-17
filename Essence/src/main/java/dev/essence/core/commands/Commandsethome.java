@@ -38,11 +38,14 @@ public class Commandsethome extends EssenceCommand {
                 name = args[0].toLowerCase(Locale.ENGLISH);
             } else {
                 name = args[1].toLowerCase(Locale.ENGLISH);
-                if (user.isAuthorized("essence.sethome.others")) {
-                    usersHome = getPlayer(server, args[0], true, true);
-                    if (usersHome == null) {
-                        throw new PlayerNotFoundException();
-                    }
+                if (!user.isAuthorized("essence.sethome.others")) {
+                    // The player:home form used to keep the sender as the owner, so the sender's own
+                    // home was created and the named player never saw it.
+                    throw new TranslatableException("noPerm", "essence.sethome.others");
+                }
+                usersHome = getPlayer(server, args[0], true, true);
+                if (usersHome == null) {
+                    throw new PlayerNotFoundException();
                 }
             }
         }
