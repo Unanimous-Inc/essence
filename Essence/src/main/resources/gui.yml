@@ -127,6 +127,7 @@ items:
   action-settings-toggleshout: NOTE_BLOCK
   action-settings-ignore: GRAY_DYE
   world: GRASS_BLOCK
+  action-world-create: LIME_DYE
   action-world-difficulty: ROTTEN_FLESH
   action-world-pvp: DIAMOND_SWORD
   action-world-view-distance: SPYGLASS
@@ -293,6 +294,9 @@ messages:
   world-list-players: '&7Players: &e{count}'
   world-list-default: '&6The default world'
   world-list-hint: '&aLeft-click &7to open this world''s settings'
+  world-create-hint: '&7Create a normal world with the defaults'
+  world-create-command: '&7a new world''s name'
+  world-create-empty: '&cType a name with no spaces.'
   world-value-unchanged: 'unchanged'
   world-value-on: 'on'
   world-value-off: 'off'
@@ -310,6 +314,7 @@ messages:
   world-setting-gamemode-action: '&aLeft-click &7to cycle  |  &eRight-click &7to stop enforcing it'
   world-setting-gamemode-enforce-hint: '&7Enforce gamemode: &e{value}'
   world-setting-gamemode-enforce-action: '&aLeft-click &7to switch'
+  action-world-create: 'Create a world'
   action-world-difficulty: 'Difficulty'
   action-world-pvp: 'PvP'
   action-world-view-distance: 'View distance'
