@@ -12,6 +12,7 @@ titles:
   teleport: '&6&lEssence &8- &7Teleport {page}'
   economy: '&6&lEssence &8- &7Economy {page}'
   wallet: '&6&lEssence &8- &7Wallet {page}'
+  balance_top: '&6&lEssence &8- &7Balance Top {page}'
   moderation: '&6&lEssence &8- &7Moderation {page}'
   info: '&6&lEssence &8- &7Players {page}'
   players: '&6&lEssence &8- &7Players {page}'
@@ -84,7 +85,7 @@ items:
   action-wallet-bounty: IRON_SWORD
   action-wallet-paytoggle: LEVER
   action-wallet-payconfirmtoggle: LEVER
-
+  action-wallet-top: DIAMOND
   action-kit-detail-claim: CHEST
   action-kit-detail-preview: BOOK
   action-kit-detail-reset: CLOCK

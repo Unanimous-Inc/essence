@@ -274,12 +274,19 @@ public final class MenuManager {
                 player.closeInventory();
                 break;
             case WALLET: {
-                final GuiCommand action = GuiCommandRegistry.get("wallet:" + entry);
-                if (action != null) {
-                    startCommand(player, action, null, click);
+                if ("top".equals(entry)) {
+                    open(player, MenuHolder.Type.BALANCE_TOP, 0, null, null, MenuHolder.Type.WALLET);
+                } else {
+                    final GuiCommand action = GuiCommandRegistry.get("wallet:" + entry);
+                    if (action != null) {
+                        startCommand(player, action, null, click);
+                    }
                 }
                 break;
             }
+            case BALANCE_TOP:
+                openPlayerDetail(player, entry, MenuHolder.Type.BALANCE_TOP);
+                break;
             case ECONOMY:
                 openCategory(player, GuiCommandRegistry.ECONOMY);
                 break;
@@ -609,6 +616,8 @@ public final class MenuManager {
                 return "essence.kit";
             case WALLET:
                 return "essence.balance";
+            case BALANCE_TOP:
+                return "essence.balancetop";
             default:
                 return null;
         }
@@ -802,7 +811,17 @@ public final class MenuManager {
                         actions.add(action.getId());
                     }
                 }
+                if (user != null && user.isAuthorized("essence.balancetop")) {
+                    actions.add("top");
+                }
                 return actions;
+            }
+            case BALANCE_TOP: {
+                final List<String> names = new ArrayList<>();
+                for (final dev.essence.api.v2.services.BalanceTop.Entry entry : ess.getBalanceTop().getBalanceTopCache().values()) {
+                    names.add(entry.getDisplayName());
+                }
+                return names;
             }
             case ECONOMY:
             case MODERATION: {
@@ -941,13 +960,25 @@ public final class MenuManager {
                 break;
             }
             case WALLET: {
-                final GuiCommand action = GuiCommandRegistry.get("wallet:" + entry);
-                if (action == null) {
-                    return item("fallback", colorize("&e" + entry), null);
+                if ("top".equals(entry)) {
+                    display = colorize("&e&l" + colorizeFor(player, message(player, "action-wallet-top")));
+                    lore = colorizeFor(player, message(player, "wallet-top-hint"));
+                } else {
+                    final GuiCommand action = GuiCommandRegistry.get("wallet:" + entry);
+                    if (action == null) {
+                        return item("fallback", colorize("&e" + entry), null);
+                    }
+                    display = colorize("&e&l" + colorizeFor(player, message(player, "action-wallet-" + entry)));
+                    lore = commandLore(player, action);
                 }
-                display = colorize("&e&l" + colorizeFor(player, message(player, "action-wallet-" + entry)));
-                lore = commandLore(player, action);
                 itemKey = "action-wallet-" + entry;
+                break;
+            }
+            case BALANCE_TOP: {
+                display = colorize("&b&l" + entry);
+                lore = colorizeFor(player, message(player, "balance-top-hint")
+                        .replace("{balance}", balanceOf(entry)));
+                itemKey = "player";
                 break;
             }
             case TELEPORT:
@@ -992,6 +1023,16 @@ public final class MenuManager {
         } catch (final Exception ex) {
             return colorizeFor(player, message(player, "kit-hint"));
         }
+    }
+
+    /** The formatted balance the balancetop cache holds for a display name. */
+    private String balanceOf(final String name) {
+        for (final dev.essence.api.v2.services.BalanceTop.Entry entry : ess.getBalanceTop().getBalanceTopCache().values()) {
+            if (entry.getDisplayName().equals(name)) {
+                return NumberUtil.displayCurrency(entry.getBalance(), ess);
+            }
+        }
+        return "?";
     }
 
     private String commandLore(final Player player, final GuiCommand command) {

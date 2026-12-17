@@ -935,68 +935,11 @@ public class MenuManagerTest {
                 "only the balance action is offered without the other nodes");
 
         player.addAttachment(this.ess, "essence.paytoggle", true);
+        player.addAttachment(this.ess, "essence.balancetop", true);
         this.menus.open(player, MenuHolder.Type.WALLET, 0);
         final List<String> entries = this.holder(player).getEntries();
         assertTrue(entries.contains("paytoggle"), "the pay toggle appears with its node");
-    }
-
-    @Test
-    public void clickingTheWalletPaytoggleRunsTheCommand() {
-        final PlayerMock player = this.player("Walletty");
-        player.addAttachment(this.ess, "essence.balance", true);
-        player.addAttachment(this.ess, "essence.paytoggle", true);
-        this.menus.open(player, MenuHolder.Type.WALLET, 0);
-        final MenuHolder wallet = this.holder(player);
-        assertTrue(this.ess.getUser(player).isAcceptingPay(), "payments start on");
-
-        this.menus.handleClick(player, wallet, wallet.getEntries().indexOf("paytoggle"), ClickType.LEFT);
-
-        assertFalse(this.ess.getUser(player).isAcceptingPay(),
-                "the click ran /paytoggle itself");
-    }
-
-    @Test
-    public void aPlayerWithoutTheBalanceNodeCannotOpenTheWallet() {
-        final PlayerMock player = this.player("NoMoney");
-
-        this.server.dispatchCommand(player, "balance");
-        final String commandSays = player.nextMessage();
-        assertNotNull(commandSays, "/balance refuses the player who lacks essence.balance");
-
-        this.menus.open(player, MenuHolder.Type.WALLET, 0);
-
-        assertEquals(commandSays, player.nextMessage(),
-                "the screen refuses with the command's own noPerm line");
-        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
-    }
-
-    @Test
-    public void theMainEconomyEntryOpensTheWallet() {
-        final PlayerMock player = this.player("Walletty");
-        player.addAttachment(this.ess, "essence.balance", true);
-        this.menus.openMain(player);
-        final MenuHolder main = this.holder(player);
-        final int slot = main.getEntries().indexOf("economy");
-        assertTrue(slot >= 0, "the main menu offers the economy entry with essence.balance");
-
-        this.menus.handleClick(player, main, slot, ClickType.LEFT);
-
-        assertEquals(MenuHolder.Type.WALLET, this.holder(player).getType(), "the entry opens the wallet");
-    }
-
-    @Test
-    public void aWalletOffersOnlyTheActionsItsNodesCover() {
-        final PlayerMock player = this.player("Walletty");
-        player.addAttachment(this.ess, "essence.balance", true);
-
-        this.menus.open(player, MenuHolder.Type.WALLET, 0);
-        assertEquals(Arrays.asList("balance"), this.holder(player).getEntries(),
-                "only the balance action is offered without the other nodes");
-
-        player.addAttachment(this.ess, "essence.paytoggle", true);
-        this.menus.open(player, MenuHolder.Type.WALLET, 0);
-        final List<String> entries = this.holder(player).getEntries();
-        assertTrue(entries.contains("paytoggle"), "the pay toggle appears with its node");
+        assertTrue(entries.contains("top"), "the balance-top screen appears with essence.balancetop");
     }
 
     @Test

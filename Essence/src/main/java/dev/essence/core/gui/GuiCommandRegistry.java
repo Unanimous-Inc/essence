@@ -334,6 +334,17 @@ public final class GuiCommandRegistry {
     /** The action the kits screen itself offers: build a kit from this inventory. */
     public static final String[] KIT_SCREEN_ACTIONS = {"create|<name> <delay>|createkit||false||essence.createkit"};
 
+    /** Actions shown on the wallet screen. */
+    public static final String[] WALLET_ACTIONS = {
+        "balance||balance||false||essence.balance",
+        "pay|<player> <amount>|pay||false||essence.pay",
+        "worth||worth||false||essence.worth",
+        "sell||sell||false||essence.sell",
+        "bounty|list|bounty||false||essence.bounty",
+        "paytoggle||paytoggle||false||essence.paytoggle",
+        "payconfirmtoggle||payconfirmtoggle||false||essence.payconfirmtoggle"
+    };
+
     private static final Map<String, GuiCommand> BY_ID = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_CATEGORY = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_SCREEN = new LinkedHashMap<>();
@@ -386,6 +397,7 @@ public final class GuiCommandRegistry {
         screen("home-detail", HOME_DETAIL_ACTIONS);
         screen("warp-detail", WARP_DETAIL_ACTIONS);
         screen("kit-detail", KIT_DETAIL_ACTIONS);
+        screen("wallet", WALLET_ACTIONS);
         screen("kit-screen", KIT_SCREEN_ACTIONS);
     }
 
