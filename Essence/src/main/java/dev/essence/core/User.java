@@ -143,7 +143,19 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
      * @return the permission node required to run the command
      */
     public String getPermissionNode(final IEssenceCommand cmd, final String permissionPrefix) {
-        return permissionPrefix + (cmd.getName().equals("r") ? "msg" : cmd.getName());
+        return getPermissionNode(cmd.getName(), permissionPrefix);
+    }
+
+    /**
+     * The node the command named {@code commandName} is authorized on, for a caller that knows the name
+     * the dispatcher will check rather than the command class.
+     *
+     * @param commandName the command name, without the prefix
+     * @param permissionPrefix the prefix for the command group
+     * @return the permission node required to run that command
+     */
+    public String getPermissionNode(final String commandName, final String permissionPrefix) {
+        return permissionPrefix + ("r".equals(commandName) ? "msg" : commandName);
     }
 
     @Override
