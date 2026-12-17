@@ -135,8 +135,14 @@ public class CommandAuditBatch02Test {
             this.dispatch(this.server.getConsoleSender(), name);
 
             final String said = this.drainConsole();
-            assertFalse(said.isEmpty(),
-                    "/" + name + " with no arguments answered the console with nothing at all");
+            assertTrue(said.contains(this.expected("commandHelpLine1", name)),
+                    "/" + name + " with no arguments answered " + said + " instead of the help block. The block is "
+                            + "sent only when EssenceCommand collected at least one usage string, and it collects "
+                            + name + "CommandUsage1 upwards");
+            assertTrue(said.contains(this.canonicalUsage(name)),
+                    "/" + name + " answered the console with " + said + " but not with the plugin's own first "
+                            + "usage line, " + this.canonicalUsage(name)
+                            + "; the bare plugin.yml usage is the fallback, not this");
             assertFalse(said.contains(this.expected("internalError")),
                     "/" + name + " with no arguments arrived as an internal error: " + said);
         }
@@ -250,6 +256,15 @@ public class CommandAuditBatch02Test {
     /** The wording an admin reads for a translation key, rendered the way a sender renders it. */
     private String expected(final String key, final Object... args) {
         return plain(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
+    }
+
+    /**
+     * The first usage line the bundle gives a command, with the label substituted, as a plain-text reader sees it.
+     * For {@code /broadcast} this deliberately differs from {@code plugin.yml} ({@code <message>} against
+     * {@code <msg>}), so a run that fell through to the fallback branch cannot satisfy it by accident.
+     */
+    private String canonicalUsage(final String name) {
+        return this.expected(name + "CommandUsage1").replace("<command>", name);
     }
 
     /**
