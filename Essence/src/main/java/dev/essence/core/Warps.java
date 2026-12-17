@@ -3,6 +3,7 @@ package dev.essence.core;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.commands.WarpNotFoundException;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.entities.LazyLocation;
 import dev.essence.core.utils.StringUtil;
 import dev.essence.legacy.api.InvalidNameException;
 import dev.essence.legacy.api.TranslatableException;
@@ -64,6 +65,23 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
             throw new WarpNotFoundException();
         }
         return loc;
+    }
+
+    @Override
+    public String getWarpWorld(final String warp) {
+        final EssenceConfiguration conf = warpPoints.get(new StringIgnoreCase(warp));
+        if (conf == null) {
+            return null;
+        }
+        final LazyLocation recorded = conf.getLocation(null);
+        if (recorded == null) {
+            return null;
+        }
+        final String worldName = recorded.worldName();
+        if (worldName != null && !worldName.isEmpty()) {
+            return worldName;
+        }
+        return recorded.world();
     }
 
     @Override
