@@ -5,6 +5,7 @@ import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.EssenceUserConfiguration;
 import dev.essence.core.config.entities.LazyLocation;
 import dev.essence.core.craftbukkit.BanLookup;
+import dev.essence.core.spawn.SpawnLocations;
 import dev.essence.core.userstorage.ModernUUIDCache;
 import dev.essence.core.utils.StringUtil;
 import com.google.common.base.Charsets;
@@ -1100,6 +1101,78 @@ public class EssenceUpgrade {
             return;
         }
         generateUidCache();
+    }
+
+    /**
+     * Writes {@code worlds.yml} for a server that has never had one, naming the world this server already spawns in
+     * as its default and listing no world of its own.
+     *
+     * <p>That is what makes the upgrade invisible: the default world is the one spawn resolution already lands in, so
+     * a server that never opens the file keeps every behaviour it had, and every world stays unlisted, which means
+     * nothing changes anything about it. A file an operator already has is never written over.</p>
+     */
+    public void seedWorldsYml() {
+        if (Essence.TESTING) {
+            return;
+        }
+        final String defaultWorld = this.spawnWorldName();
+        if (!seedWorldsYmlOnce(ess.getDataFolder(), this.doneFile, defaultWorld)) {
+            return;
+        }
+        ess.getLogger().log(Level.INFO, "Created " + new File(ess.getDataFolder(), Worlds.FILE_NAME)
+                + " with " + (defaultWorld == null ? "no default world" : "default-world '" + defaultWorld + "'")
+                + " and no world entry: nothing about this server changes until the file is edited.");
+    }
+
+    /**
+     * The seeding step itself, separated from the plugin so the decision it makes - write once, never over an existing
+     * file - can be exercised without a running server.
+     *
+     * @param dataFolder the plugin's data folder, which holds {@code worlds.yml}
+     * @param doneFile the upgrade markers, which gain {@code worlds-yml-seeded}
+     * @param defaultWorldName the world to record as the default, or null to record none
+     * @return true when the file was written by this call
+     */
+    static boolean seedWorldsYmlOnce(final File dataFolder, final EssenceConfiguration doneFile,
+                                     final String defaultWorldName) {
+        if (doneFile.getBoolean("worlds-yml-seeded", false)) {
+            return false;
+        }
+        final File file = new File(dataFolder, Worlds.FILE_NAME);
+        if (!file.exists()) {
+            try {
+                Worlds.seed(file, defaultWorldName);
+            } catch (final IOException failed) {
+                // Left unmarked on purpose: the next start tries again rather than leaving the server with no file and
+                // a marker that says it has one.
+                Essence.getWrappedLogger().log(Level.WARNING, "Could not write " + file + ", so essence manages no "
+                        + "world and no default world is set: " + failed.getMessage());
+                return false;
+            }
+        }
+        doneFile.setProperty("worlds-yml-seeded", true);
+        doneFile.save();
+        return file.exists();
+    }
+
+    /**
+     * The world this server already sends players to at spawn, which is what {@code worlds.yml} records as its default
+     * so that writing the file changes nothing: the world the warp named {@code spawn} points at, else the first
+     * normal world, else nothing at all.
+     *
+     * @return the world name, or null when the server has neither
+     */
+    private String spawnWorldName() {
+        final String warpWorld = ess.getWarps().getWarpWorld(SpawnLocations.DEFAULT_WARP);
+        if (warpWorld != null && !warpWorld.isEmpty()) {
+            return warpWorld;
+        }
+        for (final World world : ess.getServer().getWorlds()) {
+            if (world.getEnvironment() == World.Environment.NORMAL) {
+                return world.getName();
+            }
+        }
+        return null;
     }
 
     public void afterSettings() {
