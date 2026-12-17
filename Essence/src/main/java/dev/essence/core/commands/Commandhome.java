@@ -14,7 +14,6 @@ import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -92,14 +91,8 @@ public class Commandhome extends EssenceCommand {
                     } else {
                         showError(user.getBase(), new TranslatableException("noHomeSetPlayer"), commandLabel);
                     }
-                } else if (homes.isEmpty()) {
+                } else if (homes.isEmpty() || !finalPlayer.hasValidHomes()) {
                     showError(user.getBase(), new TranslatableException("noHomeSetPlayer"), commandLabel);
-                } else if (!finalPlayer.hasValidHomes()) {
-                    // Every home the player has is set up for a world this server does not have loaded, so each one
-                    // resolves to nothing. "You have no home set" sends them to /sethome for a home they still have;
-                    // naming the homes and their worlds is the only answer they can act on.
-                    showError(user.getBase(), new TranslatableException("homesWorldNotLoaded",
-                            describeUnloadedHomes(finalPlayer, homes)), commandLabel);
                 } else if (homes.size() == 1 && finalPlayer.equals(user)) {
                     try {
                         goHome(user, finalPlayer, homes.get(0), charge, getNewExceptionFuture(user.getSource(), commandLabel));
@@ -135,25 +128,6 @@ public class Commandhome extends EssenceCommand {
             return "*";
         }
         return Integer.toString(ess.getSettings().getHomeLimit(player));
-    }
-
-    /**
-     * Names up to three of the player's homes together with the world each one is recorded in.
-     *
-     * <p>{@link User#getHome} answers null for a home whose world is not loaded, and the homes listing carries names
-     * only, so neither can tell the player which world has to come back. {@code UserData#getHomeWorld} reads the
-     * recorded name without resolving it, which is what this list is built from.</p>
-     */
-    private static String describeUnloadedHomes(final User player, final List<String> homes) {
-        final List<String> described = new ArrayList<>(3);
-        for (final String home : homes) {
-            if (described.size() == 3) {
-                break;
-            }
-            final String world = player.getHomeWorld(home);
-            described.add(world == null || world.isEmpty() ? home : home + " (" + world + ")");
-        }
-        return StringUtil.joinList(described);
     }
 
     private void goHome(final User user, final User player, final String home, final Trade charge, final CompletableFuture<Boolean> future) throws Exception {

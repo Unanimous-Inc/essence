@@ -33,19 +33,13 @@ public class Commandworld extends EssenceCommand {
                 }
             }
             if (nether == null) {
-                // There is nowhere to switch to. Answering with silence left the player unable to tell this apart
-                // from a teleport that had already happened, so the missing nether world is a refusal like any other.
-                throw new TranslatableException("worldNoNether");
+                return;
             }
             world = user.getWorld() == nether ? worlds.get(0) : nether;
         } else {
-            final String worldName = getFinalArg(args, 0);
-            world = ess.getWorld(worldName);
+            world = ess.getWorld(getFinalArg(args, 0));
             if (world == null) {
-                // Essence#getWorld answers nothing for a name this server does not have and for an index past the
-                // loaded list, and a world that exists on disk but is not loaded is indistinguishable from a typo
-                // here: name the argument so the sender can tell which of those they hit.
-                user.sendTl("worldNotFound", worldName);
+                user.sendTl("invalidWorld");
                 user.sendTl("possibleWorlds", server.getWorlds().size() - 1);
                 user.sendTl("typeWorldName");
                 throw new NoChargeException();

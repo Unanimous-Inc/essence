@@ -121,11 +121,11 @@ public class WorldCommandTest {
 
         final String messages = this.drainMessages();
         assertTrue(messages.contains("nowhere"),
-            "Commandworld.java:43-51 refused an argument Essence#getWorld could not resolve without naming it, so the "
+            "Commandworld.java:41-44 refused an argument Essence#getWorld could not resolve without naming it, so the "
                 + "sender cannot tell a typo from a world that exists on disk but is not loaded. The refusal has to "
                 + "carry the argument back: messages were: " + messages);
         assertFalse(this.player.hasTeleported(),
-            "Commandworld.java:51 ends the refusal with NoChargeException before the teleport at Commandworld.java:73; "
+            "Commandworld.java:45 ends the refusal with NoChargeException before the teleport at Commandworld.java:67; "
                 + "a moved player means the refusal was skipped");
         assertEquals(this.firstWorld.getName(), this.player.getWorld().getName(),
             "an unknown world must leave the sender where they were, not in whatever world the lookup fell back to");
@@ -144,10 +144,10 @@ public class WorldCommandTest {
 
         final String messages = this.drainMessages();
         assertTrue(messages.contains(index),
-            "Commandworld.java:43-51 has to answer an out-of-range index with a message that names the argument; a "
+            "Commandworld.java:41-44 has to answer an out-of-range index with a message that names the argument; a "
                 + "silent path here is the one that left the player unmatched to any world: messages were: " + messages);
         assertFalse(this.player.hasTeleported(),
-            "Commandworld.java:51 ends the refusal with NoChargeException; reaching Commandworld.java:73 with an "
+            "Commandworld.java:45 ends the refusal with NoChargeException; reaching Commandworld.java:67 with an "
                 + "unresolved index would move the player into a world they did not name");
         assertEquals(this.firstWorld.getName(), this.player.getWorld().getName(),
             "an index past the end of Server#getWorlds leaves the sender where they were");
@@ -163,7 +163,7 @@ public class WorldCommandTest {
 
         final PreTeleportEvent teleport = this.awaitPreTeleport();
         assertEquals(this.secondWorld.getName(), teleport.getTarget().getLocation().getWorld().getName(),
-            "Essence#getWorld reads an all-digit argument as an index into Server#getWorlds, and Commandworld.java:69 "
+            "Essence#getWorld reads an all-digit argument as an index into Server#getWorlds, and Commandworld.java:63 "
                 + "builds the target in the world that lookup answered; resolving the digits as a name instead would "
                 + "refuse a world the server has");
     }

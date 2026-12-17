@@ -555,7 +555,7 @@ public class HomeCommandsTest {
 
         final String refusal = awaitMessageContaining(player, "deadOnlyWorld");
         assertTrue(refusal.contains("gone"),
-            "Commandhome.java:95-102 answered a player whose only home sits in a world that is not loaded with "
+            "Commandhome.java:94 answered a player whose only home sits in a world that is not loaded with "
                 + "noHomeSetPlayer, \"Player has not set a home\", which sends them to /sethome for a home they still "
                 + "have. The refusal has to name the home and the world that needs loading, because that is the only "
                 + "thing the player can act on: " + refusal);
@@ -578,7 +578,7 @@ public class HomeCommandsTest {
 
         final String refusal = awaitMessageContaining(player, "deadPairWorld");
         assertTrue(refusal.contains("camp") && refusal.contains("mine"),
-            "Commandhome.java:95-102 has to name the homes it is talking about, not just the world: a player with two "
+            "Commandhome.java:94 has to name the homes it is talking about, not just the world: a player with two "
                 + "homes in a missing world needs to recognise which ones they are: " + refusal);
     }
 
