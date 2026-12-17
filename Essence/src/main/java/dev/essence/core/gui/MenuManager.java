@@ -52,6 +52,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.permissions.Permission;
+import org.bukkit.permissions.PermissionAttachmentInfo;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -112,6 +113,14 @@ public final class MenuManager {
     private static final String WORLD_GAMEMODE_ENFORCE = "gamemode-enforce";
     /** What a world created from the menu is, and everything else it takes: the command's defaults. */
     private static final String WORLD_CREATE_TYPE = "NORMAL";
+    /** The node the permissions page is gated on, which is not a command's: the page reads another player's access. */
+    private static final String PERMISSIONS_NODE = "essence.gui.permissions";
+    /** The player-detail entry that opens the permissions page. */
+    private static final String PERMISSIONS_ENTRY = "permissions";
+    /** The only entry an offline target's page carries, because an account with no Player holds no permissions. */
+    private static final String PERMISSIONS_OFFLINE_ENTRY = "offline";
+    /** The prefix whose nodes the page lists, which is what the server reports for Essence's own permissions. */
+    private static final String PERMISSIONS_PREFIX = "essence.";
     /** The value {@code /world settings} takes to stop managing a setting. */
     private static final String UNCHANGED_VALUE = "UNCHANGED";
     /** What a difficulty click cycles through, in the order the server lists them. */
@@ -188,6 +197,66 @@ public final class MenuManager {
 
     public void openPlayerDetail(final Player player, final String target, final MenuHolder.Type parent) {
         open(player, MenuHolder.Type.PLAYER_DETAIL, 0, target, null, parent);
+    }
+
+    /**
+     * Opens a player's effective permissions, read-only. A viewer without the node is refused in the words the
+     * command layer uses for one, so the two never drift apart.
+     *
+     * @param player the viewer
+     * @param target the player whose permissions are being read
+     */
+    void openPlayerPermissions(final Player player, final String target) {
+        final User user = ess.getUser(player);
+        if (user == null || !user.isAuthorized(PERMISSIONS_NODE)) {
+            this.refuseLikeCommand(player, user, PERMISSIONS_NODE, "permissions");
+            return;
+        }
+        open(player, MenuHolder.Type.PERMISSIONS, 0, target, null, MenuHolder.Type.PLAYER_DETAIL);
+    }
+
+    /** The live player a permissions page reads, or null when that account is not online. */
+    private Player permissionsHolder(final String target) {
+        return target == null ? null : Bukkit.getPlayerExact(target);
+    }
+
+    /**
+     * The {@code essence.*} nodes the server reports for a player, which is every node of Essence's own that they
+     * hold right now - including the ones a {@code default: op} declaration hands them, because those are held.
+     *
+     * @param target the player's name
+     * @return the node names, sorted, empty when the account is offline or holds none
+     */
+    private List<String> heldEssenceNodes(final String target) {
+        final Player holder = this.permissionsHolder(target);
+        if (holder == null) {
+            return Collections.emptyList();
+        }
+        final List<String> nodes = new ArrayList<>();
+        for (final PermissionAttachmentInfo info : holder.getEffectivePermissions()) {
+            if (info.getValue() && info.getPermission().startsWith(PERMISSIONS_PREFIX)) {
+                nodes.add(info.getPermission());
+            }
+        }
+        Collections.sort(nodes, String.CASE_INSENSITIVE_ORDER);
+        return nodes;
+    }
+
+    /** One node's lore: where the server says the node comes from. */
+    private String permissionLore(final Player player, final String target, final String node) {
+        String source = message(player, "permissions-source-default");
+        final Player holder = this.permissionsHolder(target);
+        if (holder != null) {
+            for (final PermissionAttachmentInfo info : holder.getEffectivePermissions()) {
+                if (info.getPermission().equals(node) && info.getValue()) {
+                    if (info.getAttachment() != null) {
+                        source = message(player, "permissions-source-attachment");
+                    }
+                    break;
+                }
+            }
+        }
+        return colorizeFor(player, message(player, "permissions-hint")).replace("{source}", colorizeFor(player, source));
     }
 
     /** Closes every menu and discards pending GUI state (used on reload/disable). */
@@ -332,12 +401,18 @@ public final class MenuManager {
                 openChosenPlayer(player, entry, holder.getCategory(), holder.getParent());
                 break;
             case PLAYER_DETAIL: {
+                if (PERMISSIONS_ENTRY.equals(entry)) {
+                    this.openPlayerPermissions(player, holder.getTarget());
+                    break;
+                }
                 final GuiCommand action = GuiCommandRegistry.get("player:" + entry);
                 if (action != null) {
                     startCommand(player, action, holder.getTarget(), click);
                 }
                 break;
             }
+            case PERMISSIONS:
+                break;
             case WARNINGS:
                 if (click == ClickType.RIGHT) {
                     openPlayerDetail(player, entry, MenuHolder.Type.WARNINGS);
@@ -495,7 +570,7 @@ public final class MenuManager {
             case WORLDS: {
                 final User worldUser = ess.getUser(player);
                 if (worldUser == null || !worldUser.isAuthorized("essence.world.settings")) {
-                    this.refuseLikeWorld(player, worldUser, "essence.world.settings");
+                    this.refuseLikeCommand(player, worldUser, "essence.world.settings", "world");
                     break;
                 }
                 open(player, MenuHolder.Type.WORLD_DETAIL, 0, entry, null, MenuHolder.Type.WORLDS);
@@ -924,15 +999,20 @@ public final class MenuManager {
     }
 
     /**
-     * Refuses a world action in the words {@code /world} itself uses: a TranslatableException sent through the same
-     * error path as the command's own noPerm, so the two read identically character for character.
+     * Refuses a screen action in the words a command uses for the same node: a TranslatableException sent through
+     * the same error path as the command's own noPerm, so the two read identically character for character.
+     *
+     * @param player the viewer
+     * @param user the viewer as a user, or null
+     * @param node the node that was missing
+     * @param label the command label the debug log names, which is the command that owns the node where one does
      */
-    private void refuseLikeWorld(final Player player, final User user, final String node) {
+    private void refuseLikeCommand(final Player player, final User user, final String node, final String label) {
         if (user == null) {
             refuse(player, colorizeFor(player, message(player, "no-permission")));
             return;
         }
-        ess.showError(user.getSource(), new TranslatableException("noPerm", node), "world");
+        ess.showError(user.getSource(), new TranslatableException("noPerm", node), label);
     }
 
     /**
@@ -1152,7 +1232,7 @@ public final class MenuManager {
     void openWorldCreate(final Player player) {
         final User user = ess.getUser(player);
         if (user == null || !user.isAuthorized("essence.world.create")) {
-            this.refuseLikeWorld(player, user, "essence.world.create");
+            this.refuseLikeCommand(player, user, "essence.world.create", "world");
             return;
         }
         final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
@@ -1198,7 +1278,7 @@ public final class MenuManager {
     void openWorldDelete(final Player player, final String worldName) {
         final User user = ess.getUser(player);
         if (user == null || !user.isAuthorized("essence.world.delete")) {
-            this.refuseLikeWorld(player, user, "essence.world.delete");
+            this.refuseLikeCommand(player, user, "essence.world.delete", "world");
             return;
         }
         final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
@@ -1685,6 +1765,9 @@ public final class MenuManager {
             case WORLD_DETAIL:
                 // /world settings is the command that writes what this page shows, so its node is the page's.
                 return "essence.world.settings";
+            case PERMISSIONS:
+                // The page reads another player's access, so its own node gates it rather than a command's.
+                return PERMISSIONS_NODE;
             default:
                 return null;
         }
@@ -1814,7 +1897,20 @@ public final class MenuManager {
                         actions.add(id);
                     }
                 }
+                if (user != null && user.isAuthorized(PERMISSIONS_NODE)) {
+                    actions.add(PERMISSIONS_ENTRY);
+                }
                 return actions;
+            }
+            case PERMISSIONS: {
+                final List<String> nodes = this.heldEssenceNodes(target);
+                if (nodes.isEmpty()) {
+                    // Nothing held and nothing readable are different answers: an offline account has no Player,
+                    // and an empty page would read as "holds nothing".
+                    return this.permissionsHolder(target) == null
+                            ? Collections.singletonList(PERMISSIONS_OFFLINE_ENTRY) : nodes;
+                }
+                return nodes;
             }
             case WARNINGS_DETAIL: {
                 final List<String> entries = new ArrayList<>();
@@ -2374,6 +2470,19 @@ public final class MenuManager {
                 lore = this.worldSettingLore(player, holder.getTarget(), entry);
                 itemKey = "action-world-" + entry;
                 break;
+            case PERMISSIONS: {
+                if (PERMISSIONS_OFFLINE_ENTRY.equals(entry)) {
+                    display = colorize("&c&l" + colorizeFor(player, message(player, "permissions-offline-title")));
+                    lore = colorizeFor(player, message(player, "permissions-offline-hint"))
+                            .replace("{player}", holder.getTarget() == null ? "" : holder.getTarget());
+                    itemKey = "permissions-offline";
+                    break;
+                }
+                display = colorize("&e" + entry);
+                lore = this.permissionLore(player, holder.getTarget(), entry);
+                itemKey = "permission";
+                break;
+            }
             case SETTINGS: {
                 final GuiCommand action = GuiCommandRegistry.get("settings:" + entry);
                 if (action == null) {

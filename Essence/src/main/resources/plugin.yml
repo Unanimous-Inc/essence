@@ -674,6 +674,9 @@ permissions:
   essence.gui.reload:
     description: Allows reloading the Essence menu configuration
     default: op
+  essence.gui.permissions:
+    description: Allows reading a player's effective Essence permissions from the menus
+    default: op
   essence.*:
     default: op
     description: Give players with op everything by default
