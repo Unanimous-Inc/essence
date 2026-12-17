@@ -9,6 +9,7 @@ titles:
   warp-detail: '&6&lEssence &8- &7Warp {warp} {page}'
   kits: '&6&lEssence &8- &7Kits {page}'
   teleport: '&6&lEssence &8- &7Teleport {page}'
+  requests: '&6&lEssence &8- &7Teleport Requests {page}'
   economy: '&6&lEssence &8- &7Economy {page}'
   moderation: '&6&lEssence &8- &7Moderation {page}'
   info: '&6&lEssence &8- &7Players {page}'
@@ -73,6 +74,7 @@ items:
   action-warp-detail-info: PAPER
   action-warp-detail-set: EMERALD_BLOCK
   action-warp-detail-delete: BARRIER
+  action-teleport-requests: PAPER
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -116,6 +118,10 @@ messages:
   action-warp-detail-info: 'Info'
   action-warp-detail-set: 'Set here'
   action-warp-detail-delete: 'Delete'
+  action-teleport-requests: 'Requests'
+  teleport-requests-hint: '&aClick &7to accept or deny the requests waiting for you'
+  request-in-hint: '&aLeft-click &7to accept  |  &cRight-click &7to deny'
+  request-out-hint: '&cLeft-click &7to cancel this request'
   kit-hint: '&aLeft-click &7to claim this kit'
   tpa-hint: '&aLeft-click &7to request teleport  |  &cRight-click &7to teleport directly'
   economy-hint: '&aLeft-click &7to see balance  |  &cRight-click &7to open the worth list'
