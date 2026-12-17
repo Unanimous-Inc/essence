@@ -77,9 +77,11 @@ public class WorldSettingsTest {
     @BeforeAll
     public void loadServerAndPlugin() {
         this.server = MockBukkit.mock();
+        // The world exists before the plugin does, so plugin enable sees it like every other world a server starts
+        // with and no listener runs while this class is still setting the server up.
+        this.world = this.server.addSimpleWorld(WORLD);
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
-        this.world = this.server.addSimpleWorld(WORLD);
 
         this.logger = Logger.getLogger("Essence");
         this.handler = new Handler() {
