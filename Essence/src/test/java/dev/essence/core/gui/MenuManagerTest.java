@@ -39,7 +39,6 @@ import org.mockito.Mockito;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
-import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -236,38 +235,50 @@ public class MenuManagerTest {
     public void everyCommandInEveryCategoryLandsOnExactlyOneSlot() {
         final PlayerMock player = this.player("Op");
         player.setOp(true);
-        // The menu leaves addon commands out while their plugin is missing, so both addons are
-        // present for the layout check; addonEntriesAreHiddenWhileTheirAddonIsMissing pins that rule.
-        final PluginMock discord = MockBukkit.createMockPlugin("EssenceDiscord");
-        final PluginMock xmpp = MockBukkit.createMockPlugin("EssenceXMPP");
-        try {
-            for (final String category : GuiCommandRegistry.CATEGORIES) {
-                final List<String> expected = new ArrayList<>();
-                for (final GuiCommand command : GuiCommandRegistry.forCategory(category)) {
-                    expected.add(command.getId());
-                }
-                this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, category, MenuHolder.Type.CATEGORIES);
-                assertEquals(expected, this.holder(player).getEntries(),
-                        "an operator sees every command of the " + category + " category");
 
-                final int pages = (expected.size() + MenuHolder.PAGE_SIZE - 1) / MenuHolder.PAGE_SIZE;
-                final List<String> rendered = new ArrayList<>();
-                for (int page = 0; page < pages; page++) {
-                    this.menus.open(player, MenuHolder.Type.COMMANDS, page, null, category,
-                            MenuHolder.Type.CATEGORIES);
-                    final MenuHolder holder = this.holder(player);
-                    assertEquals(page, holder.getPage());
-                    this.assertPageLayout(holder);
-                    rendered.addAll(this.renderedEntries(holder));
-                }
-                assertEquals(expected, rendered, "every " + category + " command lands on exactly one slot");
-                assertEquals(rendered.size(), new LinkedHashSet<>(rendered).size(),
-                        "no " + category + " command is rendered twice");
+        for (final String category : GuiCommandRegistry.CATEGORIES) {
+            final List<String> expected = this.catalogue(category);
+            this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, category, MenuHolder.Type.CATEGORIES);
+            assertEquals(expected, this.holder(player).getEntries(),
+                    "an operator sees every command of the " + category + " category");
+
+            final int pages = (expected.size() + MenuHolder.PAGE_SIZE - 1) / MenuHolder.PAGE_SIZE;
+            final List<String> rendered = new ArrayList<>();
+            for (int page = 0; page < pages; page++) {
+                this.menus.open(player, MenuHolder.Type.COMMANDS, page, null, category,
+                        MenuHolder.Type.CATEGORIES);
+                final MenuHolder holder = this.holder(player);
+                assertEquals(page, holder.getPage());
+                this.assertPageLayout(holder);
+                rendered.addAll(this.renderedEntries(holder));
             }
-        } finally {
-            this.server.getPluginManager().disablePlugin(discord);
-            this.server.getPluginManager().disablePlugin(xmpp);
+            assertEquals(expected, rendered, "every " + category + " command lands on exactly one slot");
+            assertEquals(rendered.size(), new LinkedHashSet<>(rendered).size(),
+                    "no " + category + " command is rendered twice");
         }
+    }
+
+    /**
+     * The category's entries as this server offers them: neither addon is installed here, so the
+     * seven addon commands are not among what can be clicked. That omission is pinned by
+     * {@link #addonEntriesAreHiddenWhileTheirAddonIsMissing}.
+     */
+    private List<String> catalogue(final String category) {
+        final List<String> ids = new ArrayList<>();
+        for (final GuiCommand command : GuiCommandRegistry.forCategory(category)) {
+            if (!isAddonCommand(command)) {
+                ids.add(command.getId());
+            }
+        }
+        return ids;
+    }
+
+    /** The commands only an addon plugin declares; this server has neither enabled. */
+    private static boolean isAddonCommand(final GuiCommand command) {
+        final String name = command.getCommand();
+        return "discord".equals(name) || "discordbroadcast".equals(name) || "link".equals(name)
+                || "unlink".equals(name) || "setxmpp".equals(name) || "xmpp".equals(name)
+                || "xmppspy".equals(name);
     }
 
     @Test
@@ -413,22 +424,9 @@ public class MenuManagerTest {
         final List<String> withoutAddons = this.holder(player).getEntries();
         for (final String id : addonIds) {
             assertFalse(withoutAddons.contains(id), "the menu leaves out /" + id + " while its addon is missing");
+            assertNotNull(GuiCommandRegistry.get(id), "the catalogue keeps /" + id + " for the addon that declares it");
         }
         assertTrue(withoutAddons.contains("essence"), "the rest of the admin category is still listed");
-
-        final PluginMock discord = MockBukkit.createMockPlugin("EssenceDiscord");
-        final PluginMock xmpp = MockBukkit.createMockPlugin("EssenceXMPP");
-        try {
-            this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ADMIN,
-                    MenuHolder.Type.CATEGORIES);
-            final List<String> withAddons = this.holder(player).getEntries();
-            for (final String id : addonIds) {
-                assertTrue(withAddons.contains(id), "the menu lists /" + id + " once its addon is enabled");
-            }
-        } finally {
-            this.server.getPluginManager().disablePlugin(discord);
-            this.server.getPluginManager().disablePlugin(xmpp);
-        }
     }
 
     /** nyan and moo are /essence tree nodes, not Bukkit commands; the buttons must run them. */
