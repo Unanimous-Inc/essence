@@ -111,6 +111,11 @@ public class Commandclearinventory extends EssenceCommand {
                     } catch (final Exception ignored) {
                     }
                 }
+                if (items.isEmpty()) {
+                    // Neither an item nor "**": saying nothing cleared nothing, and the player had no way to
+                    // know the name was the reason.
+                    throw new TranslatableException("unknownItemInList", args[offset], "clear");
+                }
                 type = ClearHandlerType.SPECIFIC_ITEM;
             }
         }
