@@ -126,7 +126,7 @@ public final class BossBars implements dev.essence.core.IConf {
         final CommentedConfigurationNode section = root.node("bars");
         for (final String key : ConfigurateUtil.getKeys(section)) {
             final CommentedConfigurationNode bar = section.node(key);
-            final String text = text(bar);
+            final String text = text(bar.node("text"));
             if (text.isEmpty()) {
                 continue;
             }
