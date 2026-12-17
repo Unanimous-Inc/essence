@@ -1466,16 +1466,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     @Override
     public BukkitTask runTaskAsynchronously(final Runnable run) {
-        new Throwable("ASYNC-PROBE submit").printStackTrace(System.out);
-        return this.getScheduler().runTaskAsynchronously(this, () -> {
-            try {
-                run.run();
-            } catch (final RuntimeException | Error thrown) {
-                System.out.println("ASYNC-PROBE failure: " + thrown);
-                thrown.printStackTrace(System.out);
-                throw thrown;
-            }
-        });
+        return this.getScheduler().runTaskAsynchronously(this, run);
     }
 
     @Override
