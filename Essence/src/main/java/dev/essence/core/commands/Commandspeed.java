@@ -4,6 +4,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.utils.FloatUtil;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
@@ -43,7 +44,12 @@ public class Commandspeed extends EssenceCommand {
         } else {
             isFly = flyPermCheck(user, isFlyMode(args[0]));
             speed = getMoveSpeed(args[1]);
-            if (args.length > 2 && user.isAuthorized("essence.speed.others")) {
+            if (args.length > 2) {
+                if (!user.isAuthorized("essence.speed.others")) {
+                    // A named player used to be swallowed here: the command fell through and set the
+                    // sender's own speed while saying nothing about the player they named.
+                    throw new TranslatableException("noPerm", "essence.speed.others");
+                }
                 if (args[2].trim().length() < 2) {
                     throw new PlayerNotFoundException();
                 }
