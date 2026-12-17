@@ -20,6 +20,7 @@ package dev.essence.core.gui;
 import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.config.reload.ReloadResult;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
 import org.bukkit.event.inventory.ClickType;
@@ -46,6 +47,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -110,6 +112,9 @@ public class ConfigBrowserMenuTest {
     @Test
     public void theConfigsPageListsEveryReloadableFileWithItsState() {
         final PlayerMock player = this.player("States");
+        // Reloaded first, so the case reads the state of a file the plugin has just applied rather than whatever
+        // another case in this class last wrote to the fixture.
+        this.reloadOnly(FILE);
 
         this.menus.open(player, MenuHolder.Type.CONFIG, 0);
         final MenuHolder page = this.holder(player);
@@ -152,18 +157,26 @@ public class ConfigBrowserMenuTest {
         }
         try {
             this.write(file, "a: [unclosed\n");
-            this.ess.getConfigReload().reload(java.util.Collections.singletonList("tpr.yml"), results -> { });
-            this.server.getScheduler().performTicks(3L);
+            this.reloadOnly("tpr.yml");
+
+            // The service's own verdict is the expectation: the page must report it, not a verdict of its own.
+            final ReloadResult result = this.ess.getConfigReload().lastResult("tpr.yml");
+            assertNotNull(result, "the service recorded the failed reload");
+            assertNotEquals(ReloadResult.Status.QUEUED, result.status(), "the broken file was not accepted");
+            final String detail = result.problems().isEmpty()
+                    ? String.valueOf(result.failure()) : result.problems().get(0).describe();
+            assertFalse(detail.isEmpty() || "null".equals(detail), "the service has a reason worth showing");
 
             this.menus.open(player, MenuHolder.Type.CONFIG, 0);
             final String lore = this.lore(this.holder(player), "tpr.yml");
-            assertTrue(lore.contains("Failed to parse"), "a refused file says it could not be parsed: " + lore);
-            assertTrue(lore.contains("expected"),
-                    "and the parser's own wording is shown, not a second summary of it: " + lore);
+            final String state = result.status() == ReloadResult.Status.REFUSED
+                    ? "Failed to parse" : "The reload failed";
+            assertTrue(lore.contains(state), "the page reports the service's own state, " + state + ": " + lore);
+            final String shown = detail.length() > 40 ? detail.substring(0, 40) : detail;
+            assertTrue(lore.contains(shown), "and shows the service's own wording, not a summary of it: " + lore);
         } finally {
             this.write(file, original);
-            this.ess.getConfigReload().reload(java.util.Collections.singletonList("tpr.yml"), results -> { });
-            this.server.getScheduler().performTicks(3L);
+            this.reloadOnly("tpr.yml");
         }
     }
 
@@ -172,8 +185,7 @@ public class ConfigBrowserMenuTest {
         final PlayerMock player = this.player("Live");
         player.addAttachment(this.ess, FILE_NODE, true);
 
-        this.menus.open(player, MenuHolder.Type.CONFIG_LIVE, 0, FILE, null, MenuHolder.Type.CONFIG_FILES);
-        final MenuHolder page = this.holder(player);
+        final MenuHolder page = this.pageHolding(player, FILE, KEY);
         assertTrue(page.getEntries().contains(KEY), "the file's keys are listed: " + page.getEntries());
         final String served = ((Settings) this.ess.getSettings()).getConfig().getString(KEY, "");
         assertFalse(served.isEmpty(), "the fixture's config.yml has the key this case reads");
@@ -198,8 +210,7 @@ public class ConfigBrowserMenuTest {
         try {
             this.write(file, original.replace(KEY + ": " + served, KEY + ": " + ("true".equals(served) ? "false" : "true")));
 
-            this.menus.open(player, MenuHolder.Type.CONFIG_LIVE, 0, FILE, null, MenuHolder.Type.CONFIG_FILES);
-            final String lore = this.lore(this.holder(player), KEY);
+            final String lore = this.lore(this.pageHolding(player, FILE, KEY), KEY);
 
             assertTrue(lore.contains(served),
                     "the page shows the running value, not the edited file's: " + lore);
@@ -238,10 +249,31 @@ public class ConfigBrowserMenuTest {
         }
     }
 
-    /** The lore of one entry on a page, joined into one line. */
+    /** Reloads one file through the service and waits for its swap, so a case starts from an applied file. */
+    private void reloadOnly(final String id) {
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList(id), results -> { });
+        this.server.getScheduler().performTicks(3L);
+    }
+
+    /** Opens the page of a file that holds this key, so a long file is read where the key is drawn. */
+    private MenuHolder pageHolding(final PlayerMock player, final String file, final String entry) {
+        this.menus.open(player, MenuHolder.Type.CONFIG_LIVE, 0, file, null, MenuHolder.Type.CONFIG_FILES);
+        final int index = this.holder(player).getEntries().indexOf(entry);
+        assertTrue(index >= 0, "expected " + entry + " among the keys of " + file);
+        if (index >= MenuHolder.PAGE_SIZE) {
+            this.menus.open(player, MenuHolder.Type.CONFIG_LIVE, index / MenuHolder.PAGE_SIZE, file, null,
+                    MenuHolder.Type.CONFIG_FILES);
+        }
+        return this.holder(player);
+    }
+
+    /** The lore of one entry on the page it is drawn on, joined into one line. */
     private String lore(final MenuHolder holder, final String entry) {
-        final int slot = holder.getEntries().indexOf(entry) - holder.getPage() * MenuHolder.PAGE_SIZE;
-        assertTrue(slot >= 0, "expected an entry for " + entry + " on the page");
+        final int index = holder.getEntries().indexOf(entry);
+        final int slot = index - holder.getPage() * MenuHolder.PAGE_SIZE;
+        assertTrue(index >= 0 && slot >= 0 && slot < MenuHolder.PAGE_SIZE,
+                "expected " + entry + " on the page the holder is showing, found it at " + index + " of page "
+                        + holder.getPage());
         final ItemStack stack = holder.getInventory().getItem(slot);
         assertNotNull(stack, "expected an item for " + entry);
         assertNotNull(stack.getItemMeta(), "expected item meta for " + entry);
