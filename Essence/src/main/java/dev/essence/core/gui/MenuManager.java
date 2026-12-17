@@ -863,14 +863,39 @@ public final class MenuManager {
         prompt(player, input, prompts.get(0));
     }
 
+    /**
+     * Removes one entry from the list the operator is looking at, and removes nothing when the file moved under it.
+     *
+     * <p>A removal is by position, so it is only safe against the list the page was drawn from: if the file has been
+     * written since, the entry at this index is not the entry that was clicked, and removing it would take out a
+     * neighbour the operator never saw. That is the corrupting mistake this screen can make, so it refuses, drops the
+     * stale draft and draws the list the file actually holds.</p>
+     */
     private void removeEntry(final Player player, final MenuHolder holder, final int index) {
         final ConfigDocument document = this.documents.get(player.getUniqueId());
         if (document == null || !this.mayEdit(player, document.id())) {
             return;
         }
-        document.removeEntry(holder.getCategory(), index);
-        this.saveDocument(player, document);
-        this.open(player, MenuHolder.Type.CONFIG_LIST, 0, document.id(), holder.getCategory(), MenuHolder.Type.CONFIG_KEYS);
+        final String path = holder.getCategory();
+        if (document.changedOnDisk()) {
+            this.say(player, "configEditFileMoved", document.id());
+            this.reopenList(player, document.id(), path);
+            return;
+        }
+        document.removeEntry(path, index);
+        if (!this.saveDocument(player, document, path)) {
+            this.open(player, MenuHolder.Type.CONFIG_LIST, 0, document.id(), path, MenuHolder.Type.CONFIG_KEYS);
+        }
+    }
+
+    /** Drops one player's draft and draws a list page again from the file as it now is. */
+    private void reopenList(final Player player, final String documentId, final String path) {
+        this.documents.remove(player.getUniqueId());
+        this.openConfigDocument(player, documentId);
+        final ConfigDocument reopened = this.documents.get(player.getUniqueId());
+        if (reopened != null && reopened.id().equals(documentId)) {
+            this.open(player, MenuHolder.Type.CONFIG_LIST, 0, documentId, path, MenuHolder.Type.CONFIG_KEYS);
+        }
     }
 
     /** Writes one answered prompt into the draft, saves it, and opens the keys again with the outcome. */
@@ -885,14 +910,43 @@ public final class MenuManager {
             return;
         }
         if (index == ADD_ENTRY) {
+            final String matched = existing(document.entries(path), text);
+            if (matched != null) {
+                this.say(player, "configEditDuplicate", matched);
+                this.open(player, MenuHolder.Type.CONFIG_LIST, 0, document.id(), path,
+                        MenuHolder.Type.CONFIG_KEYS);
+                return;
+            }
             document.addEntry(path, text);
         } else if (index >= 0) {
             document.setEntry(path, index, text);
         } else {
             document.setValue(path, text);
         }
-        if (!this.saveDocument(player, document)) {
-            this.open(player, MenuHolder.Type.CONFIG_KEYS, 0, document.id(), null, MenuHolder.Type.CONFIG_FILES);
+        // Only a scalar goes back to the file's live values; an entry stays on the list it belongs to.
+        final String listPath = index == -1 ? null : path;
+        if (!this.saveDocument(player, document, listPath)) {
+            final MenuHolder.Type page = listPath == null ? MenuHolder.Type.CONFIG_KEYS : MenuHolder.Type.CONFIG_LIST;
+            this.open(player, page, 0, document.id(), listPath, MenuHolder.Type.CONFIG_FILES);
+        }
+    }
+
+    /** The entry of a list that is the text already, which is what a duplicate add would double, or null. */
+    private static String existing(final List<String> entries, final String text) {
+        final String wanted = text == null ? "" : text.trim();
+        for (final String entry : entries) {
+            if (entry.trim().equals(wanted)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    /** Sends one translated message that carries a single argument the admin has to see verbatim. */
+    private void say(final Player player, final String key, final String argument) {
+        final User user = ess.getUser(player);
+        if (user != null) {
+            user.sendTl(key, argument);
         }
     }
 
@@ -900,9 +954,12 @@ public final class MenuManager {
      * Saves a draft and reports what happened. A refusal is the store's own verdict on the value before it was written,
      * so the message is the store's reason and the file was never touched.
      *
+     * @param player who is editing
+     * @param document the draft to save
+     * @param listPath the list to draw again once the value is live, or null to show the file's live values
      * @return true when the value was written, backed up and reloaded
      */
-    private boolean saveDocument(final Player player, final ConfigDocument document) {
+    private boolean saveDocument(final Player player, final ConfigDocument document, final String listPath) {
         final ConfigReloadService reload = ess.getConfigReload();
         final List<ConfigProblem> refused = document.save(reload, new CommandSource(ess, player), reload.ids());
         if (refused.isEmpty()) {
@@ -910,12 +967,19 @@ public final class MenuManager {
             if (user != null) {
                 user.sendTl("configEditWritten", document.id());
             }
-            // The swap runs a tick after the write, so the page is drawn from the store once it holds the new value.
+            // The swap runs a tick after the write, so the page is drawn from the store once it holds the new value: a
+            // scalar edit lands on the live view, an entry edit back on the list it changed.
             Bukkit.getScheduler().runTaskLater(ess, new Runnable() {
                 @Override
                 public void run() {
-                    if (player.isOnline()) {
+                    if (!player.isOnline()) {
+                        return;
+                    }
+                    if (listPath == null) {
                         openConfigLive(player, document.targetId());
+                    } else {
+                        open(player, MenuHolder.Type.CONFIG_LIST, 0, document.id(), listPath,
+                                MenuHolder.Type.CONFIG_KEYS);
                     }
                 }
             }, 3L);

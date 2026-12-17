@@ -28,6 +28,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -159,6 +160,23 @@ public abstract class ConfigDocument {
 
     public boolean isDirty() {
         return this.dirty;
+    }
+
+    /**
+     * Whether the file on disk is no longer the file this draft was opened from, which is what a removal by position
+     * has to know: an entry at index three is a different entry once somebody else has added one above it.
+     *
+     * <p>A file that cannot be read counts as changed. The editor can only remove by position from a list it has seen,
+     * so anything that stops it confirming what it saw has to refuse rather than guess.</p>
+     *
+     * @return true when the bytes on disk differ from the bytes the draft was read from
+     */
+    public boolean changedOnDisk() {
+        try {
+            return !Arrays.equals(Files.readAllBytes(this.file.toPath()), this.original);
+        } catch (final IOException unreadable) {
+            return true;
+        }
     }
 
     /** Marks the draft as changed, so a save knows there is something to write. */
