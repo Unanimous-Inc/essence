@@ -19,6 +19,7 @@ package dev.essence.core.gui;
 
 import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.api.v2.services.WorldEntry;
+import dev.essence.api.v2.services.WorldSpawn;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.Kit;
@@ -39,6 +40,8 @@ import org.bukkit.BanEntry;
 import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.Difficulty;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -98,6 +101,21 @@ public final class MenuManager {
     /** Entries of a search result, so a name that is not online reads as one at a glance. */
     private static final String OFFLINE_PREFIX = "offline:";
     private static final String SEARCH_TOKEN = "<name>";
+    /** The per-world page's settings, each of which is the key {@code /world settings} takes except the last. */
+    private static final List<String> WORLD_SETTING_IDS = Arrays.asList(
+            "difficulty", "pvp", "view-distance", "keep-spawn-loaded", "spawn", "gamemode", "gamemode-enforce");
+    /** What the store calls the gamemode a world enforces, which both gamemode entries write through. */
+    private static final String WORLD_GAMEMODE = "gamemode";
+    /** The enforce switch, which is not a setting of its own: it writes "off", or the mode it turns back on. */
+    private static final String WORLD_GAMEMODE_ENFORCE = "gamemode-enforce";
+    /** The value {@code /world settings} takes to stop managing a setting. */
+    private static final String UNCHANGED_VALUE = "UNCHANGED";
+    /** What a difficulty click cycles through, in the order the server lists them. */
+    private static final List<Difficulty> DIFFICULTIES =
+            Collections.unmodifiableList(Arrays.asList(Difficulty.values()));
+    /** What a view-distance click cycles through, which is every value the store accepts at useful steps. */
+    private static final List<Integer> VIEW_DISTANCES =
+            Collections.unmodifiableList(Arrays.asList(2, 4, 6, 8, 10, 12, 16, 24, 32));
     /** Footer slot the list page puts its add-entry button in. */
     private static final int SLOT_ADD_ENTRY = 52;
     /** The pending-edit index that means "append a new entry". */
@@ -466,6 +484,18 @@ public final class MenuManager {
                 }
                 break;
             }
+            case WORLDS: {
+                final User worldUser = ess.getUser(player);
+                if (worldUser == null || !worldUser.isAuthorized("essence.world.settings")) {
+                    this.refuseLikeWorld(player, worldUser, "essence.world.settings");
+                    break;
+                }
+                open(player, MenuHolder.Type.WORLD_DETAIL, 0, entry, null, MenuHolder.Type.WORLDS);
+                break;
+            }
+            case WORLD_DETAIL:
+                this.worldSettingClick(player, holder, entry, click);
+                break;
             case MODERATION:
                 openCategory(player, GuiCommandRegistry.MODERATION);
                 break;
@@ -869,7 +899,8 @@ public final class MenuManager {
      * would refuse every click it offers.
      */
     private static boolean isWorldScreen(final MenuHolder.Type type) {
-        return type == MenuHolder.Type.WORLDS;
+        return type == MenuHolder.Type.WORLDS
+                || type == MenuHolder.Type.WORLD_DETAIL;
     }
 
     /**
@@ -894,6 +925,212 @@ public final class MenuManager {
             return;
         }
         ess.showError(user.getSource(), new TranslatableException("noPerm", node), "world");
+    }
+
+    /**
+     * One click on a per-world page. Every setting is a {@code /world settings} line, so the value written, the
+     * refusal for a value the store will not take and the message afterwards are the command's own.
+     */
+    private void worldSettingClick(final Player player, final MenuHolder holder, final String entry,
+                                   final ClickType click) {
+        final String worldName = holder.getTarget();
+        if (worldName == null) {
+            return;
+        }
+        final String command = this.worldSettingCommand(player, worldName, entry, click);
+        if (command == null) {
+            return;
+        }
+        player.performCommand(command);
+        final User user = ess.getUser(player);
+        if (user != null && user.isAuthorized("essence.world.settings")) {
+            open(player, MenuHolder.Type.WORLD_DETAIL, 0, worldName, null, MenuHolder.Type.WORLDS);
+        }
+    }
+
+    /** The {@code /world settings} line a click on one setting stands for, or null when that click does nothing. */
+    private String worldSettingCommand(final Player player, final String worldName, final String entry,
+                                       final ClickType click) {
+        final boolean right = click == ClickType.RIGHT;
+        if ("spawn".equals(entry)) {
+            // /world settings <world> spawn takes the sender's own position and refuses when they are elsewhere.
+            return right ? null : "world settings " + worldName + " spawn";
+        }
+        if (WORLD_GAMEMODE_ENFORCE.equals(entry)) {
+            final String value = right ? null : this.worldGamemodeSwitch(player, worldName);
+            return value == null ? null : "world settings " + worldName + " " + WORLD_GAMEMODE + " " + value;
+        }
+        final String value = this.worldSettingValue(player, worldName, entry, right);
+        return value == null ? null : "world settings " + worldName + " " + entry + " " + value;
+    }
+
+    /** The value the next click writes, read from what the world has now. */
+    private String worldSettingValue(final Player player, final String worldName, final String entry,
+                                     final boolean right) {
+        if ("difficulty".equals(entry)) {
+            return right ? UNCHANGED_VALUE : nextAfter(DIFFICULTIES, this.worldDifficulty(worldName));
+        }
+        if ("pvp".equals(entry)) {
+            return right ? UNCHANGED_VALUE : Boolean.toString(!Boolean.TRUE.equals(this.worldPvp(worldName)));
+        }
+        if ("keep-spawn-loaded".equals(entry)) {
+            return right ? UNCHANGED_VALUE
+                    : Boolean.toString(!Boolean.TRUE.equals(this.worldKeepSpawnLoaded(worldName)));
+        }
+        if ("view-distance".equals(entry)) {
+            return right ? UNCHANGED_VALUE : Integer.toString(nextViewDistance(this.worldViewDistance(worldName)));
+        }
+        if (WORLD_GAMEMODE.equals(entry)) {
+            final GameMode recorded = this.worldGamemode(worldName);
+            if (right) {
+                return "off";
+            }
+            return nextAfter(Arrays.asList(GameMode.values()), recorded == null ? player.getGameMode() : recorded);
+        }
+        return null;
+    }
+
+    /**
+     * What the enforce switch writes: {@code off} to stop enforcing, or the mode to enforce.
+     *
+     * @param player the viewer, whose own gamemode is offered when the file records none
+     * @param worldName the world the page is about
+     * @return the value, never null
+     */
+    private String worldGamemodeSwitch(final Player player, final String worldName) {
+        final WorldEntry entry = this.ess.getWorlds().getEntry(worldName);
+        if (entry != null && entry.settings().gamemodeEnforced()) {
+            return "off";
+        }
+        final GameMode recorded = entry == null ? null : entry.settings().gamemode();
+        return (recorded == null ? player.getGameMode() : recorded).name();
+    }
+
+    /** The next value after the current one, wrapping to the first so a click always writes something usable. */
+    private static String nextAfter(final List<? extends Enum<?>> values, final Enum<?> current) {
+        final int index = current == null ? -1 : values.indexOf(current);
+        return values.get((index + 1) % values.size()).name();
+    }
+
+    /** The next view distance a world can be set to, which keeps every click inside what the store accepts. */
+    private static int nextViewDistance(final int current) {
+        for (final Integer candidate : VIEW_DISTANCES) {
+            if (candidate.intValue() > current) {
+                return candidate.intValue();
+            }
+        }
+        return VIEW_DISTANCES.get(0).intValue();
+    }
+
+    /** The difficulty the world has now: the live one when it is loaded, and what the file records otherwise. */
+    private Difficulty worldDifficulty(final String worldName) {
+        final World world = ess.getServer().getWorld(worldName);
+        if (world != null) {
+            return world.getDifficulty();
+        }
+        final WorldEntry entry = this.ess.getWorlds().getEntry(worldName);
+        return entry == null ? null : entry.settings().difficulty();
+    }
+
+    /** Whether players may fight each other, read from the world when it is loaded and from the file otherwise. */
+    private Boolean worldPvp(final String worldName) {
+        final World world = ess.getServer().getWorld(worldName);
+        if (world != null) {
+            return Boolean.valueOf(world.getPVP());
+        }
+        final WorldEntry entry = this.ess.getWorlds().getEntry(worldName);
+        return entry == null ? null : entry.settings().pvp();
+    }
+
+    /** Whether the world holds its spawn chunk, read from the world when it is loaded and from the file otherwise. */
+    @SuppressWarnings("deprecation")
+    private Boolean worldKeepSpawnLoaded(final String worldName) {
+        final World world = ess.getServer().getWorld(worldName);
+        if (world != null) {
+            return Boolean.valueOf(world.getKeepSpawnInMemory());
+        }
+        final WorldEntry entry = this.ess.getWorlds().getEntry(worldName);
+        return entry == null ? null : entry.keepSpawnLoadedSetting();
+    }
+
+    /** The view distance the world has now, or -1 when neither the world nor the file names one. */
+    private int worldViewDistance(final String worldName) {
+        final World world = ess.getServer().getWorld(worldName);
+        if (world != null) {
+            return world.getViewDistance();
+        }
+        final WorldEntry entry = this.ess.getWorlds().getEntry(worldName);
+        return entry == null ? -1 : entry.settings().viewDistance();
+    }
+
+    /** The gamemode the file records for a world, or null when it records none. */
+    private GameMode worldGamemode(final String worldName) {
+        final WorldEntry entry = this.ess.getWorlds().getEntry(worldName);
+        return entry == null ? null : entry.settings().gamemode();
+    }
+
+    /** Where a world spawns now, as the coordinates /world info prints, or null when nothing is known. */
+    private String worldSpawnPoint(final String worldName) {
+        final World world = ess.getServer().getWorld(worldName);
+        if (world != null) {
+            return point(world.getSpawnLocation());
+        }
+        final WorldEntry entry = this.ess.getWorlds().getEntry(worldName);
+        final WorldSpawn spawn = entry == null ? null : entry.settings().spawn();
+        return spawn == null ? null
+                : String.format(Locale.ENGLISH, "%.1f, %.1f, %.1f", spawn.x(), spawn.y(), spawn.z());
+    }
+
+    private static String point(final Location location) {
+        return location == null ? null
+                : String.format(Locale.ENGLISH, "%.1f, %.1f, %.1f", location.getX(), location.getY(), location.getZ());
+    }
+
+    /** One setting's lore: the value the world has now, and what a click does with it. */
+    private String worldSettingLore(final Player player, final String worldName, final String entry) {
+        final String head = colorizeFor(player, message(player, "world-setting-" + entry + "-hint"))
+                .replace("{value}", this.worldSettingDisplay(player, worldName, entry));
+        final String action = colorizeFor(player, message(player, "world-setting-" + entry + "-action"));
+        return action.isEmpty() ? head : head + "\n" + action;
+    }
+
+    /** The value a setting reads as now, which is "unchanged" for one the file does not name. */
+    private String worldSettingDisplay(final Player player, final String worldName, final String entry) {
+        if ("difficulty".equals(entry)) {
+            final Difficulty difficulty = this.worldDifficulty(worldName);
+            return difficulty == null ? message(player, "world-value-unchanged") : difficulty.name();
+        }
+        if ("pvp".equals(entry)) {
+            return this.worldFlag(player, this.worldPvp(worldName));
+        }
+        if ("view-distance".equals(entry)) {
+            final int distance = this.worldViewDistance(worldName);
+            return distance < 0 ? message(player, "world-value-unchanged") : Integer.toString(distance);
+        }
+        if ("keep-spawn-loaded".equals(entry)) {
+            return this.worldFlag(player, this.worldKeepSpawnLoaded(worldName));
+        }
+        if ("spawn".equals(entry)) {
+            final String spawn = this.worldSpawnPoint(worldName);
+            return spawn == null ? message(player, "world-value-unchanged") : spawn;
+        }
+        if (WORLD_GAMEMODE.equals(entry)) {
+            final GameMode recorded = this.worldGamemode(worldName);
+            return recorded == null ? message(player, "world-value-unchanged") : recorded.name();
+        }
+        if (WORLD_GAMEMODE_ENFORCE.equals(entry)) {
+            final WorldEntry worldEntry = this.ess.getWorlds().getEntry(worldName);
+            final boolean enforced = worldEntry != null && worldEntry.settings().gamemodeEnforced();
+            return message(player, enforced ? "world-value-on" : "world-value-off");
+        }
+        return message(player, "world-value-unchanged");
+    }
+
+    private String worldFlag(final Player player, final Boolean value) {
+        if (value == null) {
+            return message(player, "world-value-unchanged");
+        }
+        return message(player, value.booleanValue() ? "world-value-on" : "world-value-off");
     }
 
     private void startCommand(final Player player, final GuiCommand command, final String target, final ClickType click) {
@@ -1342,6 +1579,9 @@ public final class MenuManager {
             case KITS:
             case KIT_DETAIL:
                 return "essence.kit";
+            case WORLD_DETAIL:
+                // /world settings is the command that writes what this page shows, so its node is the page's.
+                return "essence.world.settings";
             default:
                 return null;
         }
@@ -1703,6 +1943,10 @@ public final class MenuManager {
             case WORLDS:
                 // The same union /world list shows: what the server has loaded and what the file records.
                 return this.worldNames();
+            case WORLD_DETAIL: {
+                final List<String> entries = new ArrayList<>(WORLD_SETTING_IDS);
+                return entries;
+            }
             case MODERATION:
                 return commandEntries(user, GuiCommandRegistry.MODERATION);
             default:
@@ -2010,6 +2254,11 @@ public final class MenuManager {
                 display = colorize("&e&l" + entry);
                 lore = this.worldLore(player, entry);
                 itemKey = "world";
+                break;
+            case WORLD_DETAIL:
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-world-" + entry)));
+                lore = this.worldSettingLore(player, holder.getTarget(), entry);
+                itemKey = "action-world-" + entry;
                 break;
             case SETTINGS: {
                 final GuiCommand action = GuiCommandRegistry.get("settings:" + entry);

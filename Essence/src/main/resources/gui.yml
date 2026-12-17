@@ -36,6 +36,7 @@ titles:
   player-detail: '&6&lEssence &8- &7{player} {page}'
   search: '&6&lEssence &8- &7Search &8(&e{search}&8) {page}'
   worlds: '&6&lEssence &8- &7Worlds {page}'
+  world-detail: '&6&lEssence &8- &7World {target} {page}'
 
 items:
   main-homes: CHEST
@@ -126,6 +127,13 @@ items:
   action-settings-toggleshout: NOTE_BLOCK
   action-settings-ignore: GRAY_DYE
   world: GRASS_BLOCK
+  action-world-difficulty: ROTTEN_FLESH
+  action-world-pvp: DIAMOND_SWORD
+  action-world-view-distance: SPYGLASS
+  action-world-keep-spawn-loaded: GRASS_BLOCK
+  action-world-spawn: COMPASS
+  action-world-gamemode: ENDER_EYE
+  action-world-gamemode-enforce: LEVER
   action-moderation-warnings: WRITABLE_BOOK
   action-moderation-mutes: BELL
   action-warnings-detail-add: WRITABLE_BOOK
@@ -285,5 +293,29 @@ messages:
   world-list-players: '&7Players: &e{count}'
   world-list-default: '&6The default world'
   world-list-hint: '&aLeft-click &7to open this world''s settings'
+  world-value-unchanged: 'unchanged'
+  world-value-on: 'on'
+  world-value-off: 'off'
+  world-setting-difficulty-hint: '&7Difficulty: &e{value}'
+  world-setting-difficulty-action: '&aLeft-click &7to cycle  |  &eRight-click &7to stop managing it'
+  world-setting-pvp-hint: '&7PvP: &e{value}'
+  world-setting-pvp-action: '&aLeft-click &7to switch  |  &eRight-click &7to stop managing it'
+  world-setting-view-distance-hint: '&7View distance: &e{value} &7chunks'
+  world-setting-view-distance-action: '&aLeft-click &7for the next distance  |  &eRight-click &7to stop managing it'
+  world-setting-keep-spawn-loaded-hint: '&7Keep spawn loaded: &e{value}'
+  world-setting-keep-spawn-loaded-action: '&aLeft-click &7to switch  |  &eRight-click &7to stop managing it'
+  world-setting-spawn-hint: '&7Spawn: &e{value}'
+  world-setting-spawn-action: '&aLeft-click &7to set it where you stand'
+  world-setting-gamemode-hint: '&7Gamemode: &e{value}'
+  world-setting-gamemode-action: '&aLeft-click &7to cycle  |  &eRight-click &7to stop enforcing it'
+  world-setting-gamemode-enforce-hint: '&7Enforce gamemode: &e{value}'
+  world-setting-gamemode-enforce-action: '&aLeft-click &7to switch'
+  action-world-difficulty: 'Difficulty'
+  action-world-pvp: 'PvP'
+  action-world-view-distance: 'View distance'
+  action-world-keep-spawn-loaded: 'Keep spawn loaded'
+  action-world-spawn: 'Spawn'
+  action-world-gamemode: 'Gamemode'
+  action-world-gamemode-enforce: 'Enforce gamemode'
   no-permission: '&cYou do not have permission to use that menu action.'
   reloaded: '&aEssence menu configuration reloaded.'
