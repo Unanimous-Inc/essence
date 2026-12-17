@@ -145,7 +145,6 @@ public final class MenuManager {
     private final Map<UUID, PendingAction> pendingConfirms = new HashMap<>();
     private final ConcurrentHashMap<UUID, PendingInput> pendingInputs = new ConcurrentHashMap<>();
     private final Map<UUID, ConfigDocument> documents = new HashMap<>();
-    private final Map<UUID, PendingEdit> pendingEdits = new HashMap<>();
     private final Set<String> definedPermissions = new HashSet<>();
     private final ConfigBrowser configBrowser;
     private PermissionEditor permissionEditor;
@@ -412,7 +411,6 @@ public final class MenuManager {
         openMenus.clear();
         pendingConfirms.clear();
         pendingInputs.clear();
-        pendingEdits.clear();
         documents.clear();
     }
 
@@ -426,7 +424,6 @@ public final class MenuManager {
         openMenus.remove(uuid);
         pendingConfirms.remove(uuid);
         pendingInputs.remove(uuid);
-        pendingEdits.remove(uuid);
         documents.remove(uuid);
     }
 
@@ -849,9 +846,21 @@ public final class MenuManager {
         if (!this.mayEdit(player, documentId)) {
             return;
         }
-        this.pendingEdits.put(player.getUniqueId(), new PendingEdit(documentId, path, index));
+        // The shared prompt, given a callback: a draft edit is an answer like a catalogue search is.
+        final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
+        final boolean useSign = SignInputSupport.isAvailable();
         final String label = index == ADD_ENTRY ? path + " (new entry)" : path;
-        this.notify(player, this.colorizeFor(player, this.message(player, "input-prompt").replace("{value}", label)));
+        final PendingInput input = new PendingInput(null, documentId, null, prompts, new ArrayList<String>(),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
+                colorizeFor(player, message(player, "input-prompt")).replace("{value}", label),
+                new PromptAnswer() {
+                    @Override
+                    public void accept(final Player editor, final List<String> answers) {
+                        applyEdit(editor, documentId, path, index, answers.get(0));
+                    }
+                });
+        pendingInputs.put(player.getUniqueId(), input);
+        prompt(player, input, prompts.get(0));
     }
 
     private void removeEntry(final Player player, final MenuHolder holder, final int index) {
@@ -865,40 +874,57 @@ public final class MenuManager {
     }
 
     /** Writes one answered prompt into the draft, saves it, and opens the keys again with the outcome. */
-    private void applyEdit(final Player player, final PendingEdit edit, final String text) {
+    private void applyEdit(final Player player, final String documentId, final String path, final int index,
+                           final String text) {
         final ConfigDocument document = this.documents.get(player.getUniqueId());
-        if (document == null || !document.id().equals(edit.documentId)) {
+        if (document == null || !document.id().equals(documentId)) {
             this.refuse(player, this.message(player, "invalid-entry"));
             return;
         }
         if (!this.mayEdit(player, document.id())) {
             return;
         }
-        if (edit.index == ADD_ENTRY) {
-            document.addEntry(edit.path, text);
-        } else if (edit.index >= 0) {
-            document.setEntry(edit.path, edit.index, text);
+        if (index == ADD_ENTRY) {
+            document.addEntry(path, text);
+        } else if (index >= 0) {
+            document.setEntry(path, index, text);
         } else {
-            document.setValue(edit.path, text);
+            document.setValue(path, text);
         }
-        this.saveDocument(player, document);
-        this.open(player, MenuHolder.Type.CONFIG_KEYS, 0, document.id(), null, MenuHolder.Type.CONFIG_FILES);
+        if (!this.saveDocument(player, document)) {
+            this.open(player, MenuHolder.Type.CONFIG_KEYS, 0, document.id(), null, MenuHolder.Type.CONFIG_FILES);
+        }
     }
 
     /**
-     * Saves a draft and reports what happened. A refusal is the store's own verdict on the written file, so the message
-     * is the store's reason and the file has already been put back.
+     * Saves a draft and reports what happened. A refusal is the store's own verdict on the value before it was written,
+     * so the message is the store's reason and the file was never touched.
+     *
+     * @return true when the value was written, backed up and reloaded
      */
-    private void saveDocument(final Player player, final ConfigDocument document) {
+    private boolean saveDocument(final Player player, final ConfigDocument document) {
         final ConfigReloadService reload = ess.getConfigReload();
         final List<ConfigProblem> refused = document.save(reload, new CommandSource(ess, player), reload.ids());
         if (refused.isEmpty()) {
-            this.notify(player, this.colorizeFor(player, this.message(player, "config-saved").replace("{file}", document.id())));
-            return;
+            final User user = ess.getUser(player);
+            if (user != null) {
+                user.sendTl("configEditWritten", document.id());
+            }
+            // The swap runs a tick after the write, so the page is drawn from the store once it holds the new value.
+            Bukkit.getScheduler().runTaskLater(ess, new Runnable() {
+                @Override
+                public void run() {
+                    if (player.isOnline()) {
+                        openConfigLive(player, document.targetId());
+                    }
+                }
+            }, 3L);
+            return true;
         }
         for (final ConfigProblem problem : refused) {
             this.refuse(player, this.message(player, "config-refused").replace("{reason}", problem.describe()));
         }
+        return false;
     }
 
     private boolean mayEdit(final Player player, final String documentId) {
@@ -1581,21 +1607,6 @@ public final class MenuManager {
      */
     public boolean handleChat(final Player player, final String message) {
         final UUID uuid = player.getUniqueId();
-        final PendingEdit edit = pendingEdits.remove(uuid);
-        if (edit != null) {
-            final String answer = message == null ? "" : message.trim();
-            if ("cancel".equalsIgnoreCase(answer)) {
-                scheduleMessage(player, colorizeFor(player, configMessage("messages.input-cancelled", "&cInput cancelled.")));
-                return true;
-            }
-            Bukkit.getScheduler().runTask(ess, new Runnable() {
-                @Override
-                public void run() {
-                    applyEdit(player, edit, answer);
-                }
-            });
-            return true;
-        }
         final PendingInput input = pendingInputs.get(uuid);
         if (input == null) {
             return false;
@@ -2979,19 +2990,6 @@ public final class MenuManager {
 
     private static String colorize(final String input) {
         return input == null ? "" : ChatColor.translateAlternateColorCodes('&', input);
-    }
-
-    /** One answered prompt waiting to be written into a draft. */
-    private static final class PendingEdit {
-        private final String documentId;
-        private final String path;
-        private final int index;
-
-        private PendingEdit(final String documentId, final String path, final int index) {
-            this.documentId = documentId;
-            this.path = path;
-            this.index = index;
-        }
     }
 
     private static final class PendingAction {
