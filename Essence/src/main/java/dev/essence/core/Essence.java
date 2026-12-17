@@ -228,6 +228,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
             LOGGER = EssenceLogger.getLoggerProvider(this);
             EssenceLogger.updatePluginLogger(this);
+            // Saves asked for from another thread take their snapshot here, so a holder is never serialised while
+            // the primary thread mutates it.
+            dev.essence.core.config.EssenceConfiguration.setPrimaryThreadOwner(this);
 
             initAdventureFacet();
 

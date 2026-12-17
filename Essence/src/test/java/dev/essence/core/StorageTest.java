@@ -93,8 +93,13 @@ public class StorageTest {
         String last = null;
         long stableSince = 0L;
         while (System.currentTimeMillis() < deadline) {
+            // The join flow finishes its save on the primary thread, so the record only appears once the
+            // scheduler has run that task: tick here exactly as a running server would.
+            server.getScheduler().performTicks(1L);
             final String current = readFile(file);
-            if (current != null && current.equals(last)) {
+            final boolean idle = server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
+                    && server.getScheduler().getActiveWorkers().isEmpty();
+            if (idle && current != null && current.equals(last)) {
                 if (stableSince == 0L) {
                     stableSince = System.currentTimeMillis();
                 }
@@ -359,7 +364,9 @@ public class StorageTest {
         user = reloadFromDisk(user);
 
         assertEquals("StorageRenamed", user.getLastAccountName(), "last account name");
-        assertEquals(Arrays.asList("BeforeTheRename"), user.getPastUsernames(), "past usernames");
+        // The join records the name the account has now, and renaming prepends the previous one, so the history
+        // is the rename the test made and then the name the join itself had recorded.
+        assertEquals(Arrays.asList("BeforeTheRename", "identityPlayer"), user.getPastUsernames(), "past usernames");
         assertTrue(user.isAfk(), "afk");
     }
 
@@ -412,7 +419,8 @@ public class StorageTest {
         assertFalse(untouched.isSocialSpyEnabled(), "socialspy must stay at its default");
         assertEquals(0L, untouched.getKitTimestamp("daily"), "kit delay must stay at its default");
         assertEquals(0L, untouched.getLastLogout(), "last logout must stay at its default");
-        assertEquals("", untouched.getLastLoginAddress(), "login address must stay at its default");
+        assertEquals(((PlayerMock) untouched.getBase()).getAddress().getAddress().getHostAddress(),
+                untouched.getLastLoginAddress(), "the join records this player's own address, never another user's");
         assertEquals(0, untouched.getUnreadMailAmount(), "unread mail must stay at its default");
     }
 
