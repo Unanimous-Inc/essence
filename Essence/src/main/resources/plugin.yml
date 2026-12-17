@@ -150,7 +150,7 @@ commands:
   essence:
     description: Reloads essence.
     usage: /<command>
-    aliases: [eessence, ess, eess, essversion]
+    aliases: [eessence, ess, eess, essversion, menu]
   exp:
     description: Give, set, reset, or look at a players experience.
     usage: /<command> [reset|show|set|give] [playername [amount]]
