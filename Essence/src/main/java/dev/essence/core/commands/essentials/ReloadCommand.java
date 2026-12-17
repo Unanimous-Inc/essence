@@ -5,7 +5,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.reload.ConfigReloadService;
-import dev.essence.core.config.reload.ReloadResult;
+import dev.essence.core.config.reload.ReloadReport;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -62,29 +62,7 @@ public class ReloadCommand extends EssenceTreeNode {
             return;
         }
 
-        service.reload(ids, results -> this.report(sender, results));
-    }
-
-    private void report(final CommandSource sender, final List<ReloadResult> results) {
-        for (final ReloadResult result : results) {
-            switch (result.status()) {
-                case QUEUED:
-                    sender.sendTl("reloadFileApplied", result.id(), result.counts().summary());
-                    break;
-                case REFUSED:
-                    for (final ConfigProblem problem : result.problems()) {
-                        sender.sendTl("reloadFileRefused", result.id(), problem.describe());
-                    }
-                    break;
-                case FAILED:
-                    sender.sendTl("reloadFileFailed", result.id(), result.failure());
-                    break;
-                case UNKNOWN:
-                default:
-                    sender.sendTl("reloadUnknownFile", result.id(), String.join(", ", ((Essence) ess).getConfigReload().ids()));
-                    break;
-            }
-        }
+        service.reload(ids, results -> ReloadReport.send(sender, results, service.ids()));
     }
 
     @Override
