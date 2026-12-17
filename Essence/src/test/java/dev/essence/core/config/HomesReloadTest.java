@@ -41,6 +41,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * {@code /essence reload homes}: each online player's userdata file is read as a candidate and swapped in only when it
@@ -52,6 +53,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * player who is offline is picked up on their next login.</p>
  */
 public class HomesReloadTest {
+
+    /** How long a case waits for the join flow's own save to put the record on disk. */
+    private static final long RECORD_WAIT_MS = 10000L;
+    /** Consecutive idle readings of the scheduler's async pool that mean the join save has finished. */
+    private static final int IDLE_READINGS = 2;
 
     private static ServerMock server;
     private static Essence ess;
@@ -81,7 +87,7 @@ public class HomesReloadTest {
         user.setHome("base", new Location(world, 1.0, 64.0, 1.0));
         EssenceConfiguration.flushPendingWrites();
 
-        final File file = userFile(user);
+        final File file = awaitRecord(user, "aHomeAddedOutOfBandIsLiveAfterTheReload");
         assertTrue(file.isFile(), "the fixture player has no userdata file to edit: " + file);
         write(file, withExtraHome(read(file), "base", "garage"));
         assertFalse(user.getHomes().contains("garage"),
@@ -103,7 +109,7 @@ public class HomesReloadTest {
         // the plugin's own write, not the one the case made.
         settled();
 
-        final File file = userFile(user);
+        final File file = awaitRecord(user, "aFileThatDoesNotParseLeavesTheRecordAndTheFileAsTheyWere");
         assertTrue(read(file).contains("homes:") || read(file).length() > 0,
                 "the fixture player has no record on disk to truncate: " + file);
         write(file, "homes: [base\n");
@@ -138,7 +144,7 @@ public class HomesReloadTest {
         EssenceConfiguration.flushPendingWrites();
         TestTeardown.settleAsyncWork(server);
         server.getScheduler().performTicks(2L);
-        final File file = userFile(user);
+        final File file = awaitRecord(user, "aFileEditedWhileThePlayerIsAwayIsReadWhenTheirRecordIsNextRead");
 
         // Away: the record's last write lands and the cache lets go of it, then the file changes while nobody holds
         // the record -- which is what an admin editing a logged-out player's file looks like from here.
@@ -162,6 +168,51 @@ public class HomesReloadTest {
             server.getScheduler().performTicks(10L);
         }
         EssenceConfiguration.flushPendingWrites();
+    }
+
+    /**
+     * The record file of a player who has just joined, once the join flow's own save has landed.
+     *
+     * <p>A join hands {@code delayedJoin} to the scheduler's async pool and that thread writes the record, so the file
+     * exists only after the scheduler has run the task and the write queue has drained. Reading it straight after
+     * {@code addPlayer} outran that save: the same class then failed on two different cases on two different trees,
+     * which is a race in the fixture, not a server defect.</p>
+     *
+     * <p>Bounded, and it names what it waited for when the bound runs out, so a red reads "the join flow never wrote
+     * the record" instead of a bare timeout.</p>
+     *
+     * @param user     the player whose record is awaited
+     * @param testCase the case waiting, so the failure names its owner
+     * @return the record file, present on disk
+     */
+    private static File awaitRecord(final User user, final String testCase) {
+        final File file = userFile(user);
+        final long deadline = System.currentTimeMillis() + RECORD_WAIT_MS;
+        int idleReadings = 0;
+        while (System.currentTimeMillis() < deadline) {
+            EssenceConfiguration.flushPendingWrites();
+            server.getScheduler().performTicks(1L);
+            if (server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
+                    && server.getScheduler().getActiveWorkers().isEmpty()) {
+                idleReadings++;
+            } else {
+                idleReadings = 0;
+            }
+            if (idleReadings >= IDLE_READINGS && file.isFile()) {
+                return file;
+            }
+            try {
+                Thread.sleep(20L);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for the join flow to write " + file);
+            }
+        }
+        fail(testCase + " waited " + RECORD_WAIT_MS + " ms for the join flow to write the record of "
+                + user.getName() + " and the write queue never produced it: " + file
+                + " exists=" + file.exists() + ", its folder holds "
+                + (file.getParentFile().list() == null ? "no readable entries" : file.getParentFile().list().length + " entries"));
+        return file;
     }
 
     private static void reloadHomes() {
