@@ -14,8 +14,12 @@ The old behaviour renamed the file to `<file>.broken.<epoch>` and started on def
 than it looked: the file disappeared from the path the operator was editing, so their next save wrote a
 fresh file that looked correct and was empty. If an older version already left a `<file>.broken.<epoch>`
 beside a file, that copy is now reported at startup and never replaced; it is safe to delete once you
-have compared it. A reload (`/essence reload <file>`) refuses a file that does not parse and keeps the
-running values, as before.
+have compared it.
+
+Defaults are used in exactly one place: the first time Essence reads a file at startup. Every read after
+that keeps the values of the last good load, so a reload of a file you broke while editing it - bare
+`/essence reload` included - leaves the running server on what it had rather than on defaults nobody
+wrote. Fix the file and reload again to apply it.
 
 ## A `worlds.yml` appears, and nothing changes
 

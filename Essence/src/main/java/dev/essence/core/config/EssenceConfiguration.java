@@ -629,10 +629,15 @@ public class EssenceConfiguration {
         } catch (final ParsingException e) {
             // The file stays exactly where the operator put it. Moving it aside is half of the damage rather than the
             // safety net: their file disappears from the path they are editing, so their next save writes a fresh
-            // file that looks correct and is empty. The node is still replaced so the server runs on the defaults it
-            // is about to be told about instead of silently keeping the values of the last good load.
+            // file that looks correct and is empty.
             this.parseProblem = ConfigProblem.parseFailure(configFile, e);
-            configurationNode = loader.createNode();
+            if (configurationNode == null) {
+                // The first read of this file, so there is nothing to keep: the store runs on the defaults it is
+                // about to be told about. Every later read keeps the node of the last good load instead, so a reload
+                // of a file that was broken since cannot put a running store on values nobody wrote - a typo in
+                // kits.yml must not empty the kits in memory while the operator is still editing the file.
+                configurationNode = loader.createNode();
+            }
             Essence.getWrappedLogger().log(Level.SEVERE, AdventureUtil.getAdventureFacet().miniToLegacy(
                     tlLiteral("failedToParseConfigInPlace", configFile.toString(), this.parseProblem.describe())),
                     e.getCause());
