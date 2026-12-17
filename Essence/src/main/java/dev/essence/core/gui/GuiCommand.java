@@ -31,9 +31,10 @@ public final class GuiCommand {
     private final String material;
     private final boolean confirm;
     private final String description;
+    private final String permissionNode;
 
     GuiCommand(final String id, final String command, final String category, final String arguments,
-               final String material, final boolean confirm, final String description) {
+               final String material, final boolean confirm, final String description, final String permissionNode) {
         this.id = id;
         // An id may contain a subcommand ("eco reset"); the Bukkit command is
         // only its first word, never the whole id.
@@ -43,6 +44,7 @@ public final class GuiCommand {
         this.material = material == null || material.isEmpty() ? category : material;
         this.confirm = confirm;
         this.description = description == null ? "" : description;
+        this.permissionNode = permissionNode == null || permissionNode.isEmpty() ? null : permissionNode;
     }
 
     private static List<String> parseArguments(final String arguments) {
@@ -92,6 +94,16 @@ public final class GuiCommand {
 
     public String getDescription() {
         return description;
+    }
+
+    /**
+     * The permission node the command gates this entry on, where that is narrower
+     * than {@code essence.<command>}; null when the command's own node is the whole
+     * gate. A sub-command node is stated here instead of being guessed from the id,
+     * because an id is display text and need not spell its command.
+     */
+    public String getPermissionNode() {
+        return permissionNode;
     }
 
     /** True if this entry needs at least one value typed by the player. */

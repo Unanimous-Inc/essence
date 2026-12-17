@@ -21,6 +21,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import dev.essence.legacy.api.TranslatableException;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -202,14 +203,21 @@ public final class MenuManager {
             case WARNINGS:
                 openPlayerDetail(player, entry, MenuHolder.Type.WARNINGS);
                 break;
-            case HOMES:
+            case HOMES: {
                 if (click == ClickType.RIGHT) {
                     confirmDelete(player, entry);
-                } else {
+                    break;
+                }
+                final User user = ess.getUser(player);
+                final String refusal = user == null ? null : homeRefusalNode(user, entry);
+                if (refusal == null) {
                     player.performCommand("home " + entry);
                     player.closeInventory();
+                } else {
+                    ess.showError(user.getSource(), new TranslatableException("noPerm", refusal), "home");
                 }
                 break;
+            }
             case WARPS:
                 player.performCommand("warp " + entry);
                 player.closeInventory();
@@ -482,6 +490,10 @@ public final class MenuManager {
         if (user == null) {
             return false;
         }
+        final String required = GuiCommandRegistry.requiredPlugin(command);
+        if (required != null && !ess.getServer().getPluginManager().isPluginEnabled(required)) {
+            return false;
+        }
         final String base = command.getCommand().split(" ")[0].toLowerCase(Locale.ENGLISH);
         if (!user.isAuthorized("essence." + base)) {
             return false;
@@ -490,14 +502,30 @@ public final class MenuManager {
                 && !user.isAuthorized("essence." + base + ".others")) {
             return false;
         }
-        if (command.getId().indexOf(' ') >= 0) {
-            final String sub = command.getId().substring(command.getId().indexOf(' ') + 1).split(" ")[0];
-            final String node = "essence." + base + "." + sub;
-            if (definedPermissions.contains(node) && !user.isAuthorized(node)) {
-                return false;
-            }
+        // The command's own gate is the authority for a sub-command: ask for the node
+        // the entry states rather than one guessed from the entry's display id.
+        final String node = command.getPermissionNode();
+        if (node != null && !user.isAuthorized(node)) {
+            return false;
         }
         return true;
+    }
+
+    /**
+     * The node /home refuses this teleport on, or null when it would allow it.
+     * Mirrors {@code Commandhome.goHome}: a home in another world needs the
+     * {@code essence.worlds.<world>} node while {@code world-home-permissions} is on.
+     */
+    private String homeRefusalNode(final User user, final String home) {
+        final Location location = user.getHome(home);
+        if (location == null || location.getWorld() == null) {
+            return null;
+        }
+        if (!ess.getSettings().isWorldHomePermissions() || user.getWorld() == location.getWorld()) {
+            return null;
+        }
+        final String node = "essence.worlds." + location.getWorld().getName();
+        return user.isAuthorized(node) ? null : node;
     }
 
     private List<String> getEntries(final Player player, final MenuHolder.Type type, final String target, final String category) {
@@ -541,8 +569,18 @@ public final class MenuManager {
                 Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
                 return names;
             }
-            case HOMES:
-                return user == null ? Collections.<String>emptyList() : new ArrayList<>(user.getHomes());
+            case HOMES: {
+                if (user == null) {
+                    return Collections.<String>emptyList();
+                }
+                final List<String> homes = new ArrayList<>();
+                for (final String home : user.getHomes()) {
+                    if (homeRefusalNode(user, home) == null) {
+                        homes.add(home);
+                    }
+                }
+                return homes;
+            }
             case WARPS:
                 return new ArrayList<>(ess.getWarps().getList());
             case KITS:
