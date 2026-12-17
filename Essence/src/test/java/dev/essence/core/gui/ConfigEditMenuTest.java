@@ -69,6 +69,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class ConfigEditMenuTest {
 
+    /** The slot the list page draws its add-entry button in, as {@code MenuManager.SLOT_ADD_ENTRY} places it. */
+    private static final int ADD_ENTRY_SLOT = 52;
+
     private static final String KIT_ONE_STONE = "kits:\n"
             + "  probe:\n"
             + "    delay: 10\n"
@@ -179,6 +182,106 @@ public class ConfigEditMenuTest {
     }
 
     /**
+     * An entry the reader accepts is accepted: a kit's item lines are free text, so a slash, a star, coordinates, a
+     * colour code and a colon are all just characters. This is the case the shared {@code SAFE_ENTRY} pattern would
+     * have refused, which is why the editor asks the store instead of a regex.
+     */
+    @Test
+    public void aListEntryTheReaderAcceptsIsLiveAfterTheSave() throws Exception {
+        final PlayerMock player = this.editor("Added");
+        final String entry = "/give * name:&cRed x:10 y:64 z:-30";
+        this.openDocument(player, "kits.yml");
+        this.openList(player, "kits.probe.items");
+        this.clearBackups();
+
+        this.clickSlot(player, ADD_ENTRY_SLOT);
+        this.answer(player, entry);
+
+        assertTrue(this.items().contains(entry),
+                "the kit the plugin serves does not hand out the entry the page was given: " + this.items());
+        assertEquals(2, this.items().size(), "adding one entry changed the list by more than one: " + this.items());
+        assertEquals(1, this.backupNames().size(), "one edit is one backup: " + this.backupNames());
+    }
+
+    /**
+     * The same list, an entry the reader cannot read. {@code 16} is typed as a number and a kit's items have to be
+     * lines of text, so the store refuses the draft before the backup and the write: the file is byte for byte what it
+     * was and no backup of a file nothing wrote is left behind.
+     */
+    @Test
+    public void aListEntryTheReaderCannotUseIsRefusedAndTheFileIsByteIdentical() throws Exception {
+        final PlayerMock player = this.editor("Bad entry");
+        final File file = this.kitsFile();
+        final byte[] original = Files.readAllBytes(file.toPath());
+        this.openDocument(player, "kits.yml");
+        this.openList(player, "kits.probe.items");
+        this.clearBackups();
+
+        this.clickSlot(player, ADD_ENTRY_SLOT);
+        this.answer(player, "16");
+
+        final String said = this.messages(player);
+        assertTrue(said.contains("item lines of text"),
+                "the refusal has to be the kit reader's own reason: " + said);
+        assertArrayEquals(original, Files.readAllBytes(file.toPath()),
+                "a refused entry reached kits.yml, so the list was not judged before the write");
+        assertTrue(this.backupNames().isEmpty(),
+                "a refused entry left a backup of a file nothing wrote: " + this.backupNames());
+        assertTrue(this.items().contains("stone 1"), "a refused entry changed the kit being served: " + this.items());
+    }
+
+    /** A removal by position is only safe against the list the page was drawn from, so a moved file refuses it. */
+    @Test
+    public void aRemovalIsRefusedWhenTheFileMovedUnderThePage() throws Exception {
+        final PlayerMock player = this.editor("Moved");
+        this.openDocument(player, "kits.yml");
+        this.openList(player, "kits.probe.items");
+
+        // Somebody else edits the same list while this page is open: the entry at slot zero is no longer the one the
+        // operator clicked, so removing it would take out a neighbour that was never on the screen.
+        this.write(this.kitsFile(), KIT_ONE_STONE + "    - dirt 1\n");
+        this.clickSlot(player, 0, ClickType.RIGHT);
+
+        final String said = this.messages(player);
+        assertTrue(said.contains("changed on disk"),
+                "a removal against a file that moved has to be refused in words that say why: " + said);
+        final MenuHolder page = this.holder(player);
+        assertEquals(2, page == null ? -1 : page.getEntries().size(),
+                "the list was not drawn again from the file, so the operator is still looking at a list that is gone");
+        assertTrue(page.getEntries().contains("dirt 1"),
+                "the redraw does not show the entry the file gained: " + page.getEntries());
+    }
+
+    /** The same entry twice is a duplicate, and says which entry it matched. */
+    @Test
+    public void aDuplicateEntryIsRefusedAndNotAddedTwice() throws Exception {
+        final PlayerMock player = this.editor("Twice");
+        this.openDocument(player, "kits.yml");
+        this.openList(player, "kits.probe.items");
+
+        this.clickSlot(player, ADD_ENTRY_SLOT);
+        this.answer(player, "stone 1");
+
+        final String said = this.messages(player);
+        assertTrue(said.contains("stone 1"), "the refusal has to name the entry it matched: " + said);
+        assertEquals(1, this.items().size(), "the duplicate reached the kit: " + this.items());
+    }
+
+    /** A removal that is safe writes one backup and the store serves the shorter list with no restart. */
+    @Test
+    public void aRemovedEntryIsGoneFromTheStoreAfterTheSave() throws Exception {
+        final PlayerMock player = this.editor("Removed");
+        this.openDocument(player, "kits.yml");
+        this.openList(player, "kits.probe.items");
+        this.clearBackups();
+
+        this.clickSlot(player, 0, ClickType.RIGHT);
+
+        assertTrue(this.items().isEmpty(), "the kit still hands out the removed entry: " + this.items());
+        assertEquals(1, this.backupNames().size(), "one removal is one backup: " + this.backupNames());
+    }
+
+    /**
      * The one file whose store judges a draft: config.yml. What is asserted is that a value the store cannot read never
      * reaches the disk at all — no restore, no backup of a file nothing wrote — because {@code Settings.problemsIn} ran
      * before the backup and the write. The kits above keep the older order for now, which is why their refusal is
@@ -265,6 +368,21 @@ public class ConfigEditMenuTest {
 
     private void clickSlot(final PlayerMock player, final int slot) {
         this.menus.handleClick(player, this.holder(player), slot, ClickType.LEFT);
+    }
+
+    private void clickSlot(final PlayerMock player, final int slot, final ClickType click) {
+        this.menus.handleClick(player, this.holder(player), slot, click);
+    }
+
+    /** Opens one list of the document already open, which is the page add, edit and remove are driven from. */
+    private void openList(final PlayerMock player, final String path) {
+        final MenuHolder keys = this.holder(player);
+        final int index = keys.getEntries().indexOf(path);
+        assertTrue(index >= 0, "the keys page does not offer the list " + path + ": " + keys.getEntries());
+        this.menus.handleClick(player, keys, index % MenuHolder.PAGE_SIZE, ClickType.LEFT);
+        final MenuHolder list = this.holder(player);
+        assertEquals(MenuHolder.Type.CONFIG_LIST, list == null ? null : list.getType(),
+                "the list page did not open for " + path + ": " + this.messages(player));
     }
 
     /** Answers the prompt the last click opened, runs the save and the swap tick, and returns what the player was told. */
