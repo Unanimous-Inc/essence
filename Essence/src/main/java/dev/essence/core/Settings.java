@@ -916,6 +916,74 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     }
 
     /**
+     * The checks {@link #readCandidate()} applies, run over a tree without changing it: what a reload of that tree
+     * would drop, reported rather than applied.
+     *
+     * <p>The two callers answer differently on purpose. A reload is where an unusable value is repaired by falling
+     * back to its default, so one bad key costs one setting and the rest of the file still loads. An editor is writing
+     * what a person just typed, so the same rule refuses the draft before it reaches the disk: writing first and
+     * reporting afterwards would already have changed the file the operator did not want changed.</p>
+     *
+     * @param candidate the tree a write would produce
+     * @return one problem per value this class could not read, empty when it would accept the whole tree
+     */
+    public List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate) {
+        final List<ConfigProblem> problems = new ArrayList<>();
+        for (final String key : LIST_KEYS) {
+            final CommentedConfigurationNode node = candidate.node(key.split("\\."));
+            if (!node.virtual() && node.raw() != null && !node.isList()) {
+                problems.add(ConfigProblem.of(this.config.getFile(), key, "a list", ConfigNodes.describe(node)));
+            }
+        }
+        for (final String key : MAP_KEYS) {
+            final CommentedConfigurationNode node = candidate.node(key.split("\\."));
+            if (!node.virtual() && node.raw() != null && !node.isMap()) {
+                problems.add(ConfigProblem.of(this.config.getFile(), key, "a section of keys",
+                        ConfigNodes.describe(node)));
+            }
+        }
+        final CommentedConfigurationNode format = candidate.node("currency-format");
+        if (isSet(format) && !isUsablePattern(format.raw() instanceof String ? (String) format.raw() : null)) {
+            problems.add(ConfigProblem.of(this.config.getFile(), "currency-format",
+                    "a decimal pattern such as #,##0.00", ConfigNodes.describe(format)));
+        }
+        final CommentedConfigurationNode freed = candidate.node("teleport-when-freed");
+        if (isSet(freed) && !isPolicy(freed.raw())) {
+            problems.add(ConfigProblem.of(this.config.getFile(), "teleport-when-freed", "back, off or a policy name",
+                    ConfigNodes.describe(freed)));
+        }
+        final CommentedConfigurationNode minimumPay = candidate.node("minimum-pay-amount");
+        if (isSet(minimumPay) && !isNumber(minimumPay.raw())) {
+            problems.add(ConfigProblem.of(this.config.getFile(), "minimum-pay-amount", "a number",
+                    ConfigNodes.describe(minimumPay)));
+        }
+        return problems;
+    }
+
+    /** Whether a raw value names a {@link TeleportWhenFreePolicy}, which is what its reader calls {@code valueOf} on. */
+    private static boolean isPolicy(final Object raw) {
+        if (!(raw instanceof String)) {
+            return false;
+        }
+        try {
+            TeleportWhenFreePolicy.valueOf(((String) raw).replace("false", "off").toUpperCase(Locale.ROOT));
+            return true;
+        } catch (final IllegalArgumentException refused) {
+            return false;
+        }
+    }
+
+    /** Whether a raw value is a number, which is what its reader parses instead of defaulting. */
+    private static boolean isNumber(final Object raw) {
+        try {
+            new BigDecimal(String.valueOf(raw).trim());
+            return true;
+        } catch (final NumberFormatException refused) {
+            return false;
+        }
+    }
+
+    /**
      * Whether a pattern can carry a currency number at all.
      *
      * <p>{@link DecimalFormat} accepts more than it can express: a pattern with no digit placeholder, such as

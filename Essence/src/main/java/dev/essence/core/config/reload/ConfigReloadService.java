@@ -18,7 +18,9 @@
 package dev.essence.core.config.reload;
 
 import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.legacy.api.IEssence;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -48,6 +50,26 @@ public final class ConfigReloadService {
     private final Map<String, ReloadResult> lastResults = new LinkedHashMap<>();
     /** When each file's configuration was last applied, which is what "changed since the last reload" is measured from. */
     private final Map<String, Long> lastApplied = new LinkedHashMap<>();
+    /**
+     * Each file's own rules, checked against a candidate before anything is written. A file with none cannot be
+     * checked ahead of a write, which is the one thing an editor must not do without.
+     */
+    private final Map<String, CandidateCheck> checks = new LinkedHashMap<>();
+
+    /**
+     * One store's rules for a candidate tree, so an edit can be refused before the file it would change is touched.
+     */
+    @FunctionalInterface
+    public interface CandidateCheck {
+
+        /**
+         * The problems that make a candidate unusable, in the store's own words.
+         *
+         * @param candidate the tree a write would produce
+         * @return the problems, empty when the store would accept it
+         */
+        List<ConfigProblem> check(CommentedConfigurationNode candidate);
+    }
 
     public ConfigReloadService(final IEssence ess) {
         this.ess = ess;
@@ -65,6 +87,47 @@ public final class ConfigReloadService {
                              final ReloadTarget.Applier<C> applier) {
         this.targets.put(id, new SimpleTarget<>(id, reader, applier));
         this.lastApplied.put(id, Long.valueOf(System.currentTimeMillis()));
+    }
+
+    /**
+     * Registers one file with the rules its store would apply to a value before that value reaches the disk, so an
+     * editor can refuse an edit without writing it and undoing it.
+     *
+     * @param id the name an admin types after {@code /essence reload}
+     * @param reader parses and validates the file into a candidate
+     * @param applier swaps a validated candidate and reports what moved
+     * @param check the store's own rules for a candidate tree
+     * @param <C> the candidate type
+     */
+    public <C> void register(final String id, final ReloadTarget.Reader<C> reader,
+                             final ReloadTarget.Applier<C> applier, final CandidateCheck check) {
+        this.register(id, reader, applier);
+        this.checks.put(id, check);
+    }
+
+    /**
+     * Whether this file's store can judge a value before it is written, which is what makes an edit safe to offer.
+     *
+     * @param id the name an admin types after {@code /essence reload}
+     * @return true when a candidate can be checked ahead of a write
+     */
+    public boolean canInspect(final String id) {
+        return this.checks.containsKey(id);
+    }
+
+    /**
+     * Runs one file's store rules over a candidate tree, touching neither the file nor the running configuration.
+     *
+     * @param id the name an admin types after {@code /essence reload}
+     * @param candidate the tree a write would produce
+     * @return the problems the store would refuse, empty when it would accept it
+     */
+    public List<ConfigProblem> inspect(final String id, final CommentedConfigurationNode candidate) {
+        final CandidateCheck check = this.checks.get(id);
+        if (check == null) {
+            return java.util.Collections.emptyList();
+        }
+        return check.check(candidate);
     }
 
     /**
