@@ -33,6 +33,11 @@ public class HomesCommand extends EssenceTreeNode {
 
         switch (args[0]) {
             case "fix":
+                if (!sender.isAuthorized("essence.essence.homes.fix")) {
+                    sender.sendTl("noPerm", "essence.essence.homes.fix");
+                    return;
+                }
+
                 sender.sendTl("fixingHomes");
                 ess.runTaskAsynchronously(() -> {
                     for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
