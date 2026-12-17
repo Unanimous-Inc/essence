@@ -133,7 +133,8 @@ per combination of targets, and a line above the cap is refused.
   World, Fun, Admin), 30 `PLAYER_ACTIONS` for the per-player detail menu, and
   `HOME_DETAIL_ACTIONS` / `WARP_DETAIL_ACTIONS` / `KIT_DETAIL_ACTIONS` for the per-item
   screens, `KIT_SCREEN_ACTIONS` for the kits screen's own build-from-inventory button, and
-  `EXP_ACTIONS` / `JAIL_DETAIL_ACTIONS` for the screens added on top of them.
+  `EXP_ACTIONS` / `JAIL_DETAIL_ACTIONS` / `SETTINGS_ACTIONS` for the screens added on top
+  of them.
   Entry format is `id|arguments|command|material|confirm|description`; lines beginning
   with `@` start a category, and a screen action adds a seventh `permission` field naming
   the node its command checks. `{target}` in an action is the home or warp the screen was
@@ -161,8 +162,9 @@ per combination of targets, and a line above the cap is refused.
   whose sub-command buttons refuse in `/exp`'s own words. The moderation category carries
   two more tabs at slots 46 and 48: the jails screen (a jail opens a detail screen with
   `setjail` here and `deljail` behind a confirming click) and the jailed-players screen,
-  whose left-click releases through `/togglejail` while right-click opens the player.
-  Entries flagged `confirm` need a
+  whose left-click releases through `/togglejail` while right-click opens the player. The
+  main menu's settings entry opens the viewer's own toggles, each shown only while its node
+  is held and each click dispatched as that command.
   second confirming click; commands needing arguments create a `PendingInput` and call
   `prompt()`.
 - `prompt()` uses a real temporary sign on Paper, else a chat prompt with a 30 s timeout
