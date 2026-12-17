@@ -34,7 +34,7 @@ commands:
     aliases: [bal,ebal,ebalance,money,emoney]
   balancetop:
     description: Gets the top balance values.
-    usage: /<command> [page]
+    usage: /<command> [page|force]
     aliases: [ebalancetop,baltop,ebaltop]
   ban:
     description: Bans a player.
