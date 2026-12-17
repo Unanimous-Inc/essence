@@ -26,8 +26,10 @@ public class Commandgamemode extends EssenceLoopCommand {
             loopOnlinePlayersConsumer(server, sender, false, true, args[0], user -> setUserGamemode(sender, matchGameMode(commandLabel), user));
         } else if (args.length == 2) {
             loopOnlinePlayersConsumer(server, sender, false, true, args[1], user -> setUserGamemode(sender, matchGameMode(args[0]), user));
+        } else {
+            // Beyond <mode> <player> there is no shape, and this branch used to return without a word.
+            throw new NotEnoughArgumentsException();
         }
-
     }
 
     @Override
