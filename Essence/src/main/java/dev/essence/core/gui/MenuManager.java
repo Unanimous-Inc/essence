@@ -455,9 +455,12 @@ public final class MenuManager {
         prompt(player, input, prompts.get(0));
     }
 
-    /** Opens the result page, or says plainly that nothing matched and leaves the picker in reach. */
-    private void openSearchResults(final Player player, final String prefix, final String purpose,
-                                   final MenuHolder.Type parent) {
+    /**
+     * Opens the result page, or says plainly that nothing matched and leaves the picker in reach.
+     * Package-private so a test can run the answer without ticking the server.
+     */
+    void openSearchResults(final Player player, final String prefix, final String purpose,
+                           final MenuHolder.Type parent) {
         if (prefix == null || prefix.trim().isEmpty()) {
             refuse(player, message(player, "search-empty"));
             open(player, MenuHolder.Type.PLAYERS, 0, null, purpose, parent);
