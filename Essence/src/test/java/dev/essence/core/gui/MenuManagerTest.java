@@ -1627,7 +1627,7 @@ public class MenuManagerTest {
     public void everyScreenHasATitleKey() {
         for (final MenuHolder.Type type : MenuHolder.Type.values()) {
             final String key = "titles." + type.name().toLowerCase(Locale.ROOT).replace('_', '-');
-            assertNotNull(this.ess.getGuiConfig().getConfig().getString(key),
+            assertNotNull(this.ess.getGuiConfig().getConfig().getString(key, null),
                     "gui.yml names a title for " + type + " instead of falling back to the bare header");
         }
     }
