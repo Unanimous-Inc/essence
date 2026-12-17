@@ -49,7 +49,6 @@ public class Commandlightning extends EssenceLoopCommand {
                 player.sendTl("lightningSmited");
             }
         });
-        loopOnlinePlayers(server, sender, true, true, args[0], null);
     }
 
     @Override
