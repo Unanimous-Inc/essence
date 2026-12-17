@@ -32,11 +32,14 @@ public class Commandrenamehome extends EssenceCommand {
 
             if (nameParts.length == 2) {
                 oldName = nameParts[1].toLowerCase(Locale.ENGLISH);
-                if (user.isAuthorized("essence.renamehome.others")) {
-                    usersHome = getPlayer(server, nameParts[0], true, true);
-                    if (usersHome == null) {
-                        throw new PlayerNotFoundException();
-                    }
+                if (!user.isAuthorized("essence.renamehome.others")) {
+                    // The player:home form used to keep the sender as the owner, so the sender's own
+                    // home of that name was renamed and the named player was never touched.
+                    throw new NotEnoughArgumentsException();
+                }
+                usersHome = getPlayer(server, nameParts[0], true, true);
+                if (usersHome == null) {
+                    throw new PlayerNotFoundException();
                 }
             } else {
                 oldName = args[0].toLowerCase(Locale.ENGLISH);
