@@ -30,11 +30,12 @@ public class Commandeco extends EssenceLoopCommand {
         }
 
         final EcoCommands cmd;
-        final boolean isPercent;
         final BigDecimal amount;
         try {
             cmd = EcoCommands.valueOf(args[0].toUpperCase(Locale.ENGLISH));
-            isPercent = cmd != EcoCommands.RESET && args[2].endsWith("%");
+            if (cmd != EcoCommands.RESET && args[2].endsWith("%")) {
+                throw new TranslatableException("ecoPercentNotSupported");
+            }
             if (cmd == EcoCommands.RESET) {
                 amount = ess.getSettings().getStartingBalance();
             } else if (sender.isPlayer() && ess.getSettings().isPerPlayerLocale()) {
@@ -43,24 +44,21 @@ public class Commandeco extends EssenceLoopCommand {
             } else {
                 amount = NumberUtil.parseStringToBDecimalStrict(args[2]);
             }
+        } catch (final TranslatableException ex) {
+            throw ex;
         } catch (final Exception ex) {
             throw new NotEnoughArgumentsException(ex);
         }
 
         loopOfflinePlayersConsumer(server, sender, false, true, args[1], player -> {
-            BigDecimal userAmount = amount;
-            if (isPercent) {
-                userAmount = player.getMoney().multiply(userAmount).scaleByPowerOfTen(-2);
-            }
-
             switch (cmd) {
                 case GIVE: {
-                    player.giveMoney(userAmount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                    player.giveMoney(amount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
                     break;
                 }
                 case TAKE: {
-                    if (player.getMoney().subtract(userAmount).compareTo(ess.getSettings().getMinMoney()) >= 0) {
-                        player.takeMoney(userAmount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                    if (player.getMoney().subtract(amount).compareTo(ess.getSettings().getMinMoney()) >= 0) {
+                        player.takeMoney(amount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
                     } else {
                         ess.showError(sender, new TranslatableException("minimumBalanceError", AdventureUtil.parsed(NumberUtil.displayCurrency(ess.getSettings().getMinMoney(), ess))), commandLabel);
                     }
@@ -70,9 +68,9 @@ public class Commandeco extends EssenceLoopCommand {
                 case SET: {
                     final BigDecimal minBal = ess.getSettings().getMinMoney();
                     final BigDecimal maxBal = ess.getSettings().getMaxMoney();
-                    final boolean underMin = userAmount.compareTo(minBal) < 0;
-                    final boolean aboveMax = userAmount.compareTo(maxBal) > 0;
-                    player.setMoney(underMin ? minBal : aboveMax ? maxBal : userAmount, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                    final boolean underMin = amount.compareTo(minBal) < 0;
+                    final boolean aboveMax = amount.compareTo(maxBal) > 0;
+                    player.setMoney(underMin ? minBal : aboveMax ? maxBal : amount, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
                     player.sendTl("setBal", AdventureUtil.parsed(NumberUtil.displayCurrency(player.getMoney(), ess)));
                     sender.sendTl("setBalOthers", player.getDisplayName(), AdventureUtil.parsed(NumberUtil.displayCurrency(player.getMoney(), ess)));
                     break;
