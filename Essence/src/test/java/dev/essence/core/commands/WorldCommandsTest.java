@@ -20,6 +20,7 @@ package dev.essence.core.commands;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.Worlds;
+import dev.essence.core.worlds.WorldFactory;
 import dev.essence.core.worlds.WorldLifecycle;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Difficulty;
@@ -40,6 +41,10 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -47,6 +52,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * Pins the world lifecycle commands: what they refuse, what they never destroy, and what they write.
@@ -64,6 +71,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class WorldCommandsTest {
 
     private static final String WORLD = "world";
+    /** Every node the world commands check, which a case that is not about permissions holds. */
+    private static final List<String> NODES = Collections.unmodifiableList(Arrays.asList(
+            "essence.world", "essence.world.create", "essence.world.delete", "essence.world.load",
+            "essence.world.unload", "essence.world.settings", "essence.world.others"));
     private static final String SPARE = "spareWorld";
 
     private ServerMock server;
@@ -111,6 +122,7 @@ public class WorldCommandsTest {
             assertTrue(file.delete(), "worlds.yml could not be removed between tests");
         }
         this.ess.getWorlds().reloadConfig();
+        this.command.setWorldFactory(WorldFactory::withWorldCreator);
         this.drain(this.player);
         this.drain(this.plainPlayer);
         this.world.setDifficulty(Difficulty.NORMAL);
@@ -235,6 +247,64 @@ public class WorldCommandsTest {
     }
 
     @Test
+    public void creatingAWorldAsksForExactlyWhatTheAdminTypedAndRecordsIt() throws Exception {
+        this.authorize(this.player);
+        final World made = mock(World.class);
+        when(made.getName()).thenReturn("freshWorld");
+        final RecordingFactory factory = new RecordingFactory(made, null);
+        this.command.setWorldFactory(factory);
+
+        this.run(this.player, "create", "freshWorld", "NETHER", "42");
+
+        assertEquals(1, factory.calls.size(),
+                "WorldLifecycle#create did not call the factory once, so no world was created at all: the command "
+                        + "reports a success that never happened");
+        assertEquals("freshWorld/NETHER/42", factory.calls.get(0),
+                "the factory was asked for something other than the name, environment and seed the admin typed: a "
+                        + "create that drops the seed makes a different world, and one that drops the environment makes "
+                        + "a normal world where a nether one was asked for");
+        final String written = new String(readBytes(this.worldsFile()), StandardCharsets.UTF_8);
+        assertTrue(written.contains("freshWorld") && written.contains("type: NETHER") && written.contains("seed: 42"),
+                "the world was created but not recorded in worlds.yml through the store, so /world info knows nothing "
+                        + "about it and nothing applies its settings on the next load; the file holds:\n" + written);
+        assertTrue(this.drain(this.player).contains("freshWorld"),
+                "the reply does not name the world that was created, so an operator running the command twice cannot "
+                        + "tell which world came from the first run");
+    }
+
+    @Test
+    public void aFactoryThatReturnsNoWorldIsReportedAsAFailure() throws Exception {
+        this.authorize(this.player);
+        this.command.setWorldFactory(new RecordingFactory(null, null));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.run(this.player, "create", "nobodysWorld", "NORMAL"));
+
+        assertEquals("worldCreateFailed", thrown.getTlKey(),
+                "a factory that answered nothing has to be reported as a failure: the command otherwise says it created "
+                        + "a world that does not exist, and the next command aimed at it fails somewhere else");
+        assertTrue(String.valueOf(thrown.getArgs()[0]).contains("nobodysWorld"),
+                "the failure does not name the world it is about: " + thrown.getArgs()[0]);
+        assertFalse(this.worldsFile().exists(), "a world that was never created still got an entry in worlds.yml");
+    }
+
+    @Test
+    public void aFactoryThatThrowsIsReportedAsAFailureNamingTheWorld() throws Exception {
+        this.authorize(this.player);
+        this.command.setWorldFactory(new RecordingFactory(null, new IllegalStateException("the disk is full")));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.run(this.player, "create", "unluckyWorld", "NORMAL"));
+
+        assertEquals("worldCreateFailed", thrown.getTlKey(),
+                "a factory that throws has to leave the command with a reported failure rather than an uncaught "
+                        + "exception: the operator sees a stack trace with no world named in it otherwise");
+        assertTrue(String.valueOf(thrown.getArgs()[0]).contains("unluckyWorld"),
+                "the failure does not name the world it is about: " + thrown.getArgs()[0]);
+        assertNotNull(thrown.getCause(), "the cause of the failure was dropped, so the console says nothing about why");
+    }
+
+    @Test
     public void settingsReachBothTheLiveWorldAndTheFile() throws Exception {
         this.authorize(this.player);
 
@@ -301,8 +371,7 @@ public class WorldCommandsTest {
 
     private void authorize(final PlayerMock as) {
         Essence.TESTING = false;
-        for (final String node : new String[] {"essence.world", "essence.world.create", "essence.world.delete",
-                "essence.world.load", "essence.world.unload", "essence.world.settings", "essence.world.others"}) {
+        for (final String node : NODES) {
             as.addAttachment(this.ess, node, true);
         }
     }
@@ -314,6 +383,14 @@ public class WorldCommandsTest {
             throw new AssertionError("worlds.yml could not be written for the case", failed);
         }
         this.ess.getWorlds().reloadConfig();
+    }
+
+    private static byte[] readBytes(final File file) {
+        try {
+            return Files.readAllBytes(file.toPath());
+        } catch (final IOException unreadable) {
+            throw new AssertionError("the file under test could not be read back: " + file, unreadable);
+        }
     }
 
     private File worldsFile() {
@@ -344,6 +421,27 @@ public class WorldCommandsTest {
             message = target.nextMessage();
         }
         return said.toString();
+    }
+
+    /** A factory that records what it was asked for, so a case can prove the command asked for the right world. */
+    private static final class RecordingFactory implements WorldFactory {
+        private final List<String> calls = new ArrayList<>();
+        private final World world;
+        private final RuntimeException failure;
+
+        RecordingFactory(final World world, final RuntimeException failure) {
+            this.world = world;
+            this.failure = failure;
+        }
+
+        @Override
+        public World create(final String name, final World.Environment environment, final Long seed) {
+            this.calls.add(name + '/' + environment.name() + '/' + seed);
+            if (this.failure != null) {
+                throw this.failure;
+            }
+            return this.world;
+        }
     }
 
     private static String worldsTrash() {
