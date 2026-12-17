@@ -52,9 +52,16 @@ public class Commandtp extends EssenceCommand {
                 if (!user.isAuthorized("essence.tp.position")) {
                     throw new TranslatableException("noPerm", "essence.tp.position");
                 }
-                final double x2 = args[0].startsWith("~") ? user.getLocation().getX() + (args[0].length() > 1 ? Double.parseDouble(args[0].substring(1)) : 0) : Double.parseDouble(args[0]);
-                final double y2 = args[1].startsWith("~") ? user.getLocation().getY() + (args[1].length() > 1 ? Double.parseDouble(args[1].substring(1)) : 0) : Double.parseDouble(args[1]);
-                final double z2 = args[2].startsWith("~") ? user.getLocation().getZ() + (args[2].length() > 1 ? Double.parseDouble(args[2].substring(1)) : 0) : Double.parseDouble(args[2]);
+                final double x2;
+                final double y2;
+                final double z2;
+                try {
+                    x2 = coordinate(args[0], user.getLocation().getX());
+                    y2 = coordinate(args[1], user.getLocation().getY());
+                    z2 = coordinate(args[2], user.getLocation().getZ());
+                } catch (final NumberFormatException ex) {
+                    throw new NotEnoughArgumentsException(ex);
+                }
                 if (x2 > 30000000 || y2 > 30000000 || z2 > 30000000 || x2 < -30000000 || y2 < -30000000 || z2 < -30000000) {
                     throw new NotEnoughArgumentsException(user.playerTl("teleportInvalidLocation"));
                 }
@@ -74,9 +81,16 @@ public class Commandtp extends EssenceCommand {
                     throw new TranslatableException("noPerm", "essence.tp.position");
                 }
                 final User target2 = getPlayer(server, user, args, 0);
-                final double x = args[1].startsWith("~") ? target2.getLocation().getX() + (args[1].length() > 1 ? Double.parseDouble(args[1].substring(1)) : 0) : Double.parseDouble(args[1]);
-                final double y = args[2].startsWith("~") ? target2.getLocation().getY() + (args[2].length() > 1 ? Double.parseDouble(args[2].substring(1)) : 0) : Double.parseDouble(args[2]);
-                final double z = args[3].startsWith("~") ? target2.getLocation().getZ() + (args[3].length() > 1 ? Double.parseDouble(args[3].substring(1)) : 0) : Double.parseDouble(args[3]);
+                final double x;
+                final double y;
+                final double z;
+                try {
+                    x = coordinate(args[1], target2.getLocation().getX());
+                    y = coordinate(args[2], target2.getLocation().getY());
+                    z = coordinate(args[3], target2.getLocation().getZ());
+                } catch (final NumberFormatException ex) {
+                    throw new NotEnoughArgumentsException(ex);
+                }
                 if (x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
                     throw new NotEnoughArgumentsException(user.playerTl("teleportInvalidLocation"));
                 }
@@ -126,9 +140,16 @@ public class Commandtp extends EssenceCommand {
             target.sendTl("teleportAtoB", Console.displayName(), toPlayer.getDisplayName());
             target.getAsyncTeleport().now(toPlayer.getBase(), false, TeleportCause.COMMAND, getNewExceptionFuture(sender, commandLabel));
         } else if (args.length > 3) {
-            final double x = args[1].startsWith("~") ? target.getLocation().getX() + (args[1].length() > 1 ? Double.parseDouble(args[1].substring(1)) : 0) : Double.parseDouble(args[1]);
-            final double y = args[2].startsWith("~") ? target.getLocation().getY() + (args[2].length() > 1 ? Double.parseDouble(args[2].substring(1)) : 0) : Double.parseDouble(args[2]);
-            final double z = args[3].startsWith("~") ? target.getLocation().getZ() + (args[3].length() > 1 ? Double.parseDouble(args[3].substring(1)) : 0) : Double.parseDouble(args[3]);
+            final double x;
+            final double y;
+            final double z;
+            try {
+                x = coordinate(args[1], target.getLocation().getX());
+                y = coordinate(args[2], target.getLocation().getY());
+                z = coordinate(args[3], target.getLocation().getZ());
+            } catch (final NumberFormatException ex) {
+                throw new NotEnoughArgumentsException(ex);
+            }
             if (x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
                 throw new NotEnoughArgumentsException(sender.tl("teleportInvalidLocation"));
             }
@@ -164,5 +185,17 @@ public class Commandtp extends EssenceCommand {
         } else {
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * A coordinate as the sender typed it: absolute, or relative to {@code origin} when it starts with a
+     * tilde. The parse is left to {@link Double#parseDouble} so its exception reaches the caller, which is
+     * where the usage line belongs.
+     */
+    private static double coordinate(final String arg, final double origin) {
+        if (!arg.startsWith("~")) {
+            return Double.parseDouble(arg);
+        }
+        return arg.length() > 1 ? origin + Double.parseDouble(arg.substring(1)) : origin;
     }
 }
