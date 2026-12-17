@@ -346,8 +346,7 @@ public final class GuiCommandRegistry {
 
 
     /** Actions shown on the experience screen. */
-    public static final String[] EXP_ACTIONS = {
-        "show||exp|exp||false||essence.exp",
+    public static final String[] EXP_ACTIONS = {"show||exp|exp||false||essence.exp",
         "give|<amount>|exp||false||essence.exp.give",
         "take|<amount>|exp||false||essence.exp.take",
         "set|<amount>|exp||false||essence.exp.set",
