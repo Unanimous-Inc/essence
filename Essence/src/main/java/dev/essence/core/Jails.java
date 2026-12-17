@@ -7,6 +7,7 @@ import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.IUser;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -213,13 +214,31 @@ public class Jails implements dev.essence.legacy.api.IJails {
         synchronized (jails) {
             if (jails.containsKey(jail)) {
                 if (user.getBase().isOnline()) {
-                    user.getAsyncTeleport().now(getJail(jail), false, TeleportCause.COMMAND, future);
-                    future.thenAccept(success -> user.setJail(jail));
+                    final Location location = this.getJail(jail);
+                    user.getAsyncTeleport().now(location, false, TeleportCause.COMMAND, future);
+                    future.thenAccept(success -> {
+                        if (success) {
+                            user.setJail(jail);
+                        } else {
+                            this.logJailTeleportFailure(user, jail, location);
+                        }
+                    });
                     return;
                 }
                 user.setJail(jail);
             }
         }
+    }
+
+    /**
+     * Records that a jail teleport was refused, with the player, the jail and the world, because the callers
+     * only report their own outcome: without this line a refusal leaves no trace beyond the player standing
+     * somewhere else.
+     */
+    private void logJailTeleportFailure(final IUser user, final String jail, final Location location) {
+        final World world = location.getWorld();
+        Essence.getWrappedLogger().log(Level.WARNING, "Could not send " + user.getBase().getName() + " to jail '" + jail + "' in world '"
+                + (world == null ? "unknown" : world.getName()) + "': the teleport did not complete, so the player was not marked as jailed.");
     }
 
     @Override
