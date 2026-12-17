@@ -97,6 +97,25 @@ public class Kits implements IConf {
     }
 
     /**
+     * The checks {@link #readCandidate()} applies to {@code kits.yml}, run over a tree without changing anything: a kit
+     * has to be a section, its delay a number and its item list lines of text.
+     *
+     * <p>This is what lets an editor refuse a kit entry before the file is written. The rules are the ones
+     * {@link Kit} applies when it hands the kit out, so a refused edit is refused for the reason the claim itself
+     * would have given, and an entry nobody will read differently - a command with a slash, a coordinate, a colour
+     * code - is accepted here because the reader accepts it.</p>
+     *
+     * @param candidate the tree a write would produce
+     * @return the problems, empty when this store would read the whole tree
+     */
+    public List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate) {
+        final List<ConfigProblem> problems = new ArrayList<>();
+        this.collect(candidate, this.rootConfig, new HashMap<String, EssenceConfiguration>(),
+                new LinkedHashMap<String, Map<String, Object>>(), problems);
+        return problems;
+    }
+
+    /**
      * Makes a candidate this store already validated the kits the plugin serves.
      *
      * @param candidate what {@link #readCandidate()} returned

@@ -802,7 +802,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
-        configReload.register("kits.yml", kits::readCandidate, kits::applyCandidate);
+        configReload.register("kits.yml", kits::readCandidate, kits::applyCandidate, kits::problemsIn);
         configReload.register("warps", warps::readCandidate, warps::applyCandidate);
         configReload.register("worlds.yml", worlds::readCandidate, worlds::applyCandidate);
         configReload.register("messages", i18n::readCandidate, i18n::applyCandidate);
