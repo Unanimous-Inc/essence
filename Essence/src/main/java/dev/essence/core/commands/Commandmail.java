@@ -19,13 +19,46 @@ import org.bukkit.Server;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.ListIterator;
+import java.util.Map;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 public class Commandmail extends EssenceCommand {
-    private static int mailsPerMinute = 0;
-    private static long timestamp = 0;
+    /**
+     * The span one sender's allowance of {@code mails-per-minute} mail is counted over.
+     */
+    static final long MAIL_WINDOW_MILLIS = 60_000L;
+
+    /**
+     * The console sends as one sender of its own, apart from every player.
+     */
+    private static final Object CONSOLE_SENDER = new Object();
+
+    /**
+     * Mail sent per sender in the window they count over, keyed by the sender's UUID or {@link #CONSOLE_SENDER}.
+     * An entry is dropped once the minute it was opened in has run out, so this holds only the senders who mailed
+     * within the last minute rather than every sender that ever did.
+     */
+    private static final Map<Object, MailWindow> mailWindows = new HashMap<>();
+
+    /**
+     * The clock the windows are measured against. {@code CommandmailTest} moves it forward rather than sleeping
+     * through a minute, the way {@link dev.essence.core.User#checkMuteTimeout} takes the current time as an argument.
+     */
+    static LongSupplier clock = System::currentTimeMillis;
+
+    private static final class MailWindow {
+        private final long start;
+        private int sent;
+
+        private MailWindow(final long start) {
+            this.start = start;
+        }
+    }
 
     public Commandmail() {
         super("mail");
@@ -92,13 +125,9 @@ public class Commandmail extends EssenceCommand {
             }
 
             if (!u.isIgnoredPlayer(user)) {
-                if (Math.abs(System.currentTimeMillis() - timestamp) > 60000) {
-                    timestamp = System.currentTimeMillis();
-                    mailsPerMinute = 0;
-                }
-                mailsPerMinute++;
-                if (mailsPerMinute > ess.getSettings().getMailsPerMinute()) {
-                    throw new TranslatableException("mailDelay", ess.getSettings().getMailsPerMinute());
+                final int limit = ess.getSettings().getMailsPerMinute();
+                if (!permitSend(user.getUUID(), limit)) {
+                    throw new TranslatableException("mailDelay", limit);
                 }
                 u.sendMail(user, msg);
                 MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
@@ -136,13 +165,9 @@ public class Commandmail extends EssenceCommand {
             }
 
             if (!u.isIgnoredPlayer(user)) {
-                if (Math.abs(System.currentTimeMillis() - timestamp) > 60000) {
-                    timestamp = System.currentTimeMillis();
-                    mailsPerMinute = 0;
-                }
-                mailsPerMinute++;
-                if (mailsPerMinute > ess.getSettings().getMailsPerMinute()) {
-                    throw new TranslatableException("mailDelay", ess.getSettings().getMailsPerMinute());
+                final int limit = ess.getSettings().getMailsPerMinute();
+                if (!permitSend(user.getUUID(), limit)) {
+                    throw new TranslatableException("mailDelay", limit);
                 }
                 u.sendMail(user, msg, dateDiff);
                 MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
@@ -257,6 +282,10 @@ public class Commandmail extends EssenceCommand {
             } catch (final PlayerNotFoundException e) {
                 throw new TranslatableException("playerNeverOnServer", args[1]);
             }
+            final int limit = ess.getSettings().getMailsPerMinute();
+            if (!permitSend(CONSOLE_SENDER, limit)) {
+                throw new TranslatableException("mailDelay", limit);
+            }
             u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 2)));
             sender.sendTl("mailSent");
             return;
@@ -268,6 +297,10 @@ public class Commandmail extends EssenceCommand {
                 throw new TranslatableException("playerNeverOnServer", args[1]);
             }
             final long dateDiff = DateUtil.parseDateDiff(args[2], true);
+            final int limit = ess.getSettings().getMailsPerMinute();
+            if (!permitSend(CONSOLE_SENDER, limit)) {
+                throw new TranslatableException("mailDelay", limit);
+            }
             u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 3)), dateDiff);
             sender.sendTl("mailSent");
             return;
@@ -288,11 +321,50 @@ public class Commandmail extends EssenceCommand {
             } catch (final PlayerNotFoundException e) {
                 throw new TranslatableException("playerNeverOnServer", args[0]);
             }
+            final int limit = ess.getSettings().getMailsPerMinute();
+            if (!permitSend(CONSOLE_SENDER, limit)) {
+                throw new TranslatableException("mailDelay", limit);
+            }
             u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 1)));
             sender.sendTl("mailSent");
             return;
         }
         throw new NotEnoughArgumentsException();
+    }
+
+    /**
+     * Counts one mail against the sender's own allowance and reports whether it fits: every sender gets
+     * {@code mails-per-minute} mail of their own in a window, and a window that has run out starts a new one. Windows
+     * whose minute has passed are dropped on the way through, so the map holds only recent senders.
+     */
+    private static boolean permitSend(final Object sender, final int limit) {
+        final long now = clock.getAsLong();
+        synchronized (mailWindows) {
+            final Iterator<Map.Entry<Object, MailWindow>> windows = mailWindows.entrySet().iterator();
+            while (windows.hasNext()) {
+                if (now - windows.next().getValue().start > MAIL_WINDOW_MILLIS) {
+                    windows.remove();
+                }
+            }
+
+            MailWindow window = mailWindows.get(sender);
+            if (window == null) {
+                window = new MailWindow(now);
+                mailWindows.put(sender, window);
+            }
+            window.sent++;
+            return window.sent <= limit;
+        }
+    }
+
+    /**
+     * How many senders a window is being held for. Package-visible so a test can see a sender's entry go once their
+     * minute has run out.
+     */
+    static int trackedSenders() {
+        synchronized (mailWindows) {
+            return mailWindows.size();
+        }
     }
 
     private class SendAll implements Runnable {
