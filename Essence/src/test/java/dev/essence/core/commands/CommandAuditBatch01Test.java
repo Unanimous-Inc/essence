@@ -310,7 +310,16 @@ public class CommandAuditBatch01Test {
 
     /** The wording an admin reads for a translation key, rendered the way a sender renders it. */
     private String expected(final String key, final Object... args) {
-        return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args));
+        return plain(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
+    }
+
+    /**
+     * The text without its colour codes. A refusal arrives wrapped by whichever key carried it
+     * ({@code errorWithMessage} prefixes "Error:"), so the codes land in different places for the same
+     * sentence and a comparison of the raw strings compares formatting, not wording.
+     */
+    private static String plain(final String text) {
+        return text == null ? "" : text.replaceAll("\u00a7.", "");
     }
 
     private String drain(final PlayerMock player) {
@@ -320,7 +329,7 @@ public class CommandAuditBatch01Test {
             builder.append(message).append('\n');
             message = player.nextMessage();
         }
-        return builder.toString();
+        return plain(builder.toString());
     }
 
     private String drainConsole() {
@@ -331,6 +340,6 @@ public class CommandAuditBatch01Test {
             builder.append(message).append('\n');
             message = console.nextMessage();
         }
-        return builder.toString();
+        return plain(builder.toString());
     }
 }
