@@ -15,6 +15,7 @@ titles:
   info: '&6&lEssence &8- &7Players {page}'
   players: '&6&lEssence &8- &7Players {page}'
   warnings: '&6&lEssence &8- &7Warnings {page}'
+  config: '&6&lEssence &8- &7Configs {page}'
   categories: '&6&lEssence &8- &7Command Categories {page}'
   commands: '&6&lEssence &8- &7{category} Commands {page}'
   player-detail: '&6&lEssence &8- &7{player} {page}'
@@ -30,6 +31,8 @@ items:
   main-info: BOOK
   main-commands: COMMAND_BLOCK
   main-warnings: PAPER
+  config: WRITABLE_BOOK
+  config-all: BOOK
   category-economy: GOLD_INGOT
   category-moderation: DIAMOND_SWORD
   category-teleport: ENDER_PEARL
@@ -95,6 +98,10 @@ messages:
   menu-info: '&7Inspect online players and moderate them directly.'
   menu-commands: '&7Browse every Essence command by category.'
   menu-warnings: '&7Review players with active warnings.'
+  menu-configs: '&7Reload a configuration file.'
+  config-hint: '&aLeft-click &7to reload this file'
+  config-all-hint: '&aLeft-click &7to reload every file'
+  no-config-permission: '&cYou do not have permission to reload the Essence configuration.'
   category-economy: '&7Money, payments and worth.'
   category-moderation: '&7Bans, mutes, jails and player actions.'
   category-teleport: '&7Homes, warps and teleport requests.'

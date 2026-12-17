@@ -66,6 +66,14 @@ public final class MenuNode extends EssenceTreeNode {
             return;
         }
         final String name = args[0].toLowerCase(Locale.ROOT);
+        if ("configs".equals(name)) {
+            if (!user.isAuthorized("essence.reload")) {
+                user.sendMessage(ChatColor.RED + "You do not have permission to reload the Essence configuration.");
+                return;
+            }
+            plugin.getMenus().open(user.getBase(), MenuHolder.Type.CONFIG, 0);
+            return;
+        }
         for (final String type : TYPES) {
             if (type.equals(name)) {
                 if ("commands".equals(name)) {
@@ -87,6 +95,9 @@ public final class MenuNode extends EssenceTreeNode {
     protected List<String> tabComplete(final User user, final String commandLabel, final String[] args) {
         final List<String> completions = new ArrayList<>(TYPES);
         completions.addAll(GuiCommandRegistry.CATEGORIES);
+        if (user.isAuthorized("essence.reload")) {
+            completions.add("configs");
+        }
         if (user.isAuthorized("essence.gui.reload")) {
             completions.add("reload");
         }
