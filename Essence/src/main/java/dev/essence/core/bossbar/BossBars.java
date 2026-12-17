@@ -249,6 +249,29 @@ public final class BossBars implements dev.essence.core.IConf {
         return !VersionUtil.getServerBukkitVersion().isLowerThan(VersionUtil.v1_16_1_R01);
     }
 
+    /**
+     * Whether an id can be a config key the loader reads back. The store writes {@code bars.<id>}, so a dot
+     * makes a nested path and the loader, which reads direct children of {@code bars} only, skips it: the bar
+     * reports success and is gone at the next reload. A space, a percent or an empty id is no key at all.
+     *
+     * @param id the id as it was typed
+     * @return true when {@code bars.<id>} is a key the loader reads as one bar
+     */
+    public static boolean isStorableId(final String id) {
+        if (id == null || id.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < id.length(); i++) {
+            final char c = id.charAt(i);
+            final boolean plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+                    || c == '_' || c == '-';
+            if (!plain) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static String key(final String id) {
         return id.toLowerCase(Locale.ENGLISH);
     }
