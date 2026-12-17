@@ -117,7 +117,7 @@ public class CommandtreeTest {
         final boolean testing = Essence.TESTING;
         Essence.TESTING = false;
         try {
-            assertTrue(server.dispatchCommand(player, "tree oak"),
+            assertTrue(server.dispatchCommand(player, "tree birch"),
                     "/tree must reach its command body, not be refused before it runs");
         } finally {
             Essence.TESTING = testing;
