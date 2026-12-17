@@ -78,6 +78,8 @@ public final class MenuNode extends EssenceTreeNode {
             if (type.equals(name)) {
                 if ("commands".equals(name)) {
                     plugin.getMenus().open(user.getBase(), MenuHolder.Type.CATEGORIES, 0);
+                } else if ("economy".equals(name)) {
+                    plugin.getMenus().openEconomy(user.getBase(), MenuHolder.Type.MAIN);
                 } else {
                     plugin.getMenus().open(user.getBase(), MenuHolder.Type.valueOf(type.toUpperCase(Locale.ROOT)), 0);
                 }

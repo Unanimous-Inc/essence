@@ -20,10 +20,12 @@ package dev.essence.core.gui;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.commands.PlayerNotFoundException;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.reload.ConfigReloadService;
 import dev.essence.core.config.reload.ReloadReport;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -64,6 +66,10 @@ public final class MenuManager {
             "kill", "sudo", "sudo chat", "sudo silent", "mail send");
     private static final Pattern SAFE_ENTRY = Pattern.compile("[A-Za-z0-9_.: -]{1,64}");
     private static final String PERMISSION_PREFIX = "essence.";
+    /** The player-detail entries the economy page offers, in display order. */
+    private static final List<String> ECONOMY_ACTION_IDS = Arrays.asList("eco give", "eco take", "eco set");
+    /** The economy page's read-only card, which re-reads the balance when it is clicked. */
+    private static final String BALANCE_ENTRY = "balance";
     private static final long CONFIRM_WINDOW_MS = 5000L;
     private static final long INPUT_TIMEOUT_MS = 30000L;
 
@@ -172,6 +178,10 @@ public final class MenuManager {
             open(player, MenuHolder.Type.REQUESTS, 0, null, null, MenuHolder.Type.TELEPORT);
             return;
         }
+        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.ECONOMY) {
+            openCategory(player, GuiCommandRegistry.ECONOMY);
+            return;
+        }
         if (slot < 0 || slot >= MenuHolder.PAGE_SIZE) {
             return;
         }
@@ -273,8 +283,14 @@ public final class MenuManager {
                 break;
             }
             case ECONOMY:
-                openCategory(player, GuiCommandRegistry.ECONOMY);
+                open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, entry, null, MenuHolder.Type.ECONOMY);
                 break;
+            case ECONOMY_PLAYER: {
+                if (BALANCE_ENTRY.equals(entry)) {
+                    open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, holder.getTarget(), null, holder.getParent());
+                }
+                break;
+            }
             case MODERATION:
                 openCategory(player, GuiCommandRegistry.MODERATION);
                 break;
@@ -320,6 +336,10 @@ public final class MenuManager {
             open(player, MenuHolder.Type.CATEGORIES, 0);
             return;
         }
+        if ("economy".equalsIgnoreCase(entry)) {
+            openEconomy(player, MenuHolder.Type.MAIN);
+            return;
+        }
         for (final MenuHolder.Type type : MenuHolder.Type.values()) {
             if (type.name().equalsIgnoreCase(entry) && isPlayerListOrDynamic(type)) {
                 open(player, type, 0);
@@ -333,6 +353,24 @@ public final class MenuManager {
         return type == MenuHolder.Type.HOMES || type == MenuHolder.Type.WARPS
                 || type == MenuHolder.Type.KITS || type == MenuHolder.Type.TELEPORT
                 || type == MenuHolder.Type.INFO || type == MenuHolder.Type.WARNINGS;
+    }
+
+    /**
+     * The economy family: a balance page per player for whoever may run /eco, and the command list
+     * the family showed before for everyone else, so /menu economy still lists balance and pay.
+     */
+    public void openEconomy(final Player player, final MenuHolder.Type parent) {
+        if (mayManageEconomy(ess.getUser(player))) {
+            open(player, MenuHolder.Type.ECONOMY, 0, null, null, parent);
+        } else {
+            open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ECONOMY, parent);
+        }
+    }
+
+    /** Whether /eco would run for this user, asked on the entry that leads to its actions. */
+    private boolean mayManageEconomy(final User user) {
+        final GuiCommand action = GuiCommandRegistry.get("player:" + ECONOMY_ACTION_IDS.get(0));
+        return action != null && canUse(user, action, null);
     }
 
     private void startCommand(final Player player, final GuiCommand command, final String target, final ClickType click) {
@@ -619,6 +657,8 @@ public final class MenuManager {
                 return "essence.tpa";
             case REQUESTS:
                 return "essence.tpaccept";
+            case ECONOMY_PLAYER:
+                return "essence.eco";
             default:
                 return null;
         }
@@ -821,19 +861,54 @@ public final class MenuManager {
                 return entries;
             }
             case ECONOMY:
-            case MODERATION: {
-                final String id = type == MenuHolder.Type.ECONOMY
-                        ? GuiCommandRegistry.ECONOMY : GuiCommandRegistry.MODERATION;
-                final List<String> commands = new ArrayList<>();
-                for (final GuiCommand command : GuiCommandRegistry.forCategory(id)) {
-                    if (canUse(user, command, null)) {
-                        commands.add(command.getId());
-                    }
-                }
-                return commands;
+                return economyEntries(player);
+            case ECONOMY_PLAYER: {
+                final List<String> entries = new ArrayList<>();
+                entries.add(BALANCE_ENTRY);
+                return entries;
             }
+            case MODERATION:
+                return commandEntries(user, GuiCommandRegistry.MODERATION);
             default:
                 return Collections.emptyList();
+        }
+    }
+
+    /** A category's entries, minus the commands the viewer would be refused. */
+    private List<String> commandEntries(final User user, final String category) {
+        final List<String> commands = new ArrayList<>();
+        for (final GuiCommand command : GuiCommandRegistry.forCategory(category)) {
+            if (canUse(user, command, null)) {
+                commands.add(command.getId());
+            }
+        }
+        return commands;
+    }
+
+    /** The economy page's entries: one per player this viewer may see. */
+    private List<String> economyEntries(final Player player) {
+        final List<String> names = new ArrayList<>();
+        for (final Player online : Bukkit.getOnlinePlayers()) {
+            if (isVisible(player, online)) {
+                names.add(online.getName());
+            }
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    /**
+     * The account a page is about, read the way /eco reads its target: the online player when there
+     * is one, otherwise the stored user. Never cached here, so a balance is the balance at render.
+     */
+    private User economyTarget(final String name) {
+        if (name == null || name.isEmpty()) {
+            return null;
+        }
+        try {
+            return ess.matchUser(ess.getServer(), null, name, true, true);
+        } catch (final PlayerNotFoundException ex) {
+            return null;
         }
     }
 
@@ -863,6 +938,10 @@ public final class MenuManager {
                         colorizeFor(player, message(player, "teleport-requests-hint"))));
             }
         }
+        if (holder.getType() == MenuHolder.Type.ECONOMY) {
+            inventory.setItem(MenuHolder.SLOT_ACTION, item("economy-commands", colorize("&6&lEconomy Commands"),
+                    colorizeFor(player, message(player, "economy-commands-hint"))));
+        }
         inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
         inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
     }
@@ -885,7 +964,6 @@ public final class MenuManager {
                 break;
             case COMMANDS:
             case SEARCH:
-            case ECONOMY:
             case MODERATION: {
                 final GuiCommand command = GuiCommandRegistry.get(entry);
                 if (command == null) {
@@ -946,6 +1024,16 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "tpa-hint"));
                 itemKey = "player";
                 break;
+            case ECONOMY:
+                display = colorize("&b" + entry);
+                lore = colorizeFor(player, message(player, "economy-picker-hint"));
+                itemKey = "player";
+                break;
+            case ECONOMY_PLAYER:
+                display = colorize("&6&l" + holder.getTarget());
+                lore = economyCardLore(player, holder.getTarget(), economyTarget(holder.getTarget()));
+                itemKey = "economy-balance";
+                break;
             case INFO:
                 display = colorize("&b" + entry);
                 lore = colorizeFor(player, message(player, "info-hint"));
@@ -973,6 +1061,33 @@ public final class MenuManager {
         final String category = type == MenuHolder.Type.COMMANDS ? holder.getCategory()
                 : type == MenuHolder.Type.PLAYER_DETAIL ? "player" : null;
         return item(itemKey, display, lore, category);
+    }
+
+    /**
+     * The balance card's lore. Every line is read at render time, so the number a page shows is the
+     * number the account holds now, and the limits are the ones /eco would clamp to if it wrote.
+     */
+    private String economyCardLore(final Player player, final String target, final User account) {
+        final List<String> lines = new ArrayList<>();
+        lines.add(message(player, "economy-card-player").replace("{player}", target == null ? "" : target));
+        if (account == null) {
+            lines.add(message(player, "economy-card-unknown"));
+        } else {
+            lines.add(message(player, "economy-card-balance")
+                    .replace("{balance}", NumberUtil.displayCurrency(account.getMoney(), ess)));
+            lines.add(message(player, "economy-card-limits")
+                    .replace("{min}", NumberUtil.displayCurrency(ess.getSettings().getMinMoney(), ess))
+                    .replace("{max}", NumberUtil.displayCurrency(ess.getSettings().getMaxMoney(), ess)));
+        }
+        lines.add(message(player, "economy-card-refresh"));
+        final StringBuilder lore = new StringBuilder();
+        for (final String line : lines) {
+            if (lore.length() > 0) {
+                lore.append('\n');
+            }
+            lore.append(colorizeFor(player, line));
+        }
+        return lore.toString();
     }
 
     private String commandLore(final Player player, final GuiCommand command) {
@@ -1051,7 +1166,7 @@ public final class MenuManager {
     }
 
     private String title(final Player player, final MenuHolder.Type type, final int page, final String target, final String category) {
-        String configKey = "titles." + type.name().toLowerCase(Locale.ROOT);
+        String configKey = "titles." + type.name().toLowerCase(Locale.ROOT).replace('_', '-');
         if (type == MenuHolder.Type.COMMANDS) {
             configKey = "titles.commands";
         }
@@ -1062,6 +1177,10 @@ public final class MenuManager {
         raw = raw.replace("{target}", target == null ? "" : target);
         raw = raw.replace("{home}", target == null ? "" : target);
         raw = raw.replace("{warp}", target == null ? "" : target);
+        if (raw.contains("{balance}")) {
+            final User account = economyTarget(target);
+            raw = raw.replace("{balance}", account == null ? "" : NumberUtil.displayCurrency(account.getMoney(), ess));
+        }
         return colorizeFor(player, raw);
     }
 
