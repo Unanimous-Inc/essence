@@ -308,4 +308,27 @@ public final class FormatUtil {
     public static boolean validIP(final String ipAddress) {
         return IPPATTERN.matcher(ipAddress).matches();
     }
+
+    /**
+     * Whether an argument can name an address at all, which {@link #validIP} cannot answer: it holds IPv4
+     * only, and a server behind IPv6 bans by the literal a player's connection reports, so refusing every
+     * non-IPv4 argument would take that ban away. An address literal is made of hex digits and the two
+     * separators, and it carries at least one separator; a player name or a word of prose carries neither.
+     *
+     * @param candidate the argument as it was typed
+     * @return true when the argument could be an IPv4 or IPv6 literal
+     */
+    public static boolean couldBeAddress(final String candidate) {
+        if (candidate == null || candidate.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < candidate.length(); i++) {
+            final char c = candidate.charAt(i);
+            final boolean hexDigit = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+            if (!hexDigit && c != '.' && c != ':') {
+                return false;
+            }
+        }
+        return candidate.indexOf('.') >= 0 || candidate.indexOf(':') >= 0;
+    }
 }
