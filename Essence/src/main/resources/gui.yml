@@ -79,6 +79,9 @@ items:
   action-warp-detail-set: EMERALD_BLOCK
   action-warp-detail-delete: BARRIER
   economy-balance: GOLD_INGOT
+  economy-give: EMERALD
+  economy-take: REDSTONE
+  economy-set: GOLD_BLOCK
   economy-commands: COMMAND_BLOCK
   action-teleport-requests: PAPER
   kit: CHEST
@@ -135,6 +138,9 @@ messages:
   economy-card-limits: '&7Limits: &c{min} &7to &e{max}'
   economy-card-unknown: '&7Balance: &cunknown'
   economy-card-refresh: '&8Click to refresh'
+  economy-give-hint: '&7Give &e{player} &7an amount'
+  economy-take-hint: '&7Take an amount from &e{player}'
+  economy-set-hint: '&7Set &e{player}&7''s balance to an amount'
   action-teleport-requests: 'Requests'
   teleport-requests-hint: '&aClick &7to accept or deny the requests waiting for you'
   request-in-hint: '&aLeft-click &7to accept  |  &cRight-click &7to deny'

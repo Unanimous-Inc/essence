@@ -70,6 +70,7 @@ public final class MenuManager {
     private static final List<String> ECONOMY_ACTION_IDS = Arrays.asList("eco give", "eco take", "eco set");
     /** The economy page's read-only card, which re-reads the balance when it is clicked. */
     private static final String BALANCE_ENTRY = "balance";
+    private static final String ECONOMY_SCREEN = "economy-detail";
     private static final long CONFIRM_WINDOW_MS = 5000L;
     private static final long INPUT_TIMEOUT_MS = 30000L;
 
@@ -288,6 +289,11 @@ public final class MenuManager {
             case ECONOMY_PLAYER: {
                 if (BALANCE_ENTRY.equals(entry)) {
                     open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, holder.getTarget(), null, holder.getParent());
+                } else {
+                    final GuiCommand action = GuiCommandRegistry.get(ECONOMY_SCREEN + ":" + entry);
+                    if (action != null) {
+                        startCommand(player, action, holder.getTarget(), click);
+                    }
                 }
                 break;
             }
@@ -863,8 +869,17 @@ public final class MenuManager {
             case ECONOMY:
                 return economyEntries(player);
             case ECONOMY_PLAYER: {
+                // The card leads the list only when an action follows it: a page that may do
+                // nothing must not still show what the account holds.
                 final List<String> entries = new ArrayList<>();
-                entries.add(BALANCE_ENTRY);
+                for (final GuiCommand action : GuiCommandRegistry.forScreen(ECONOMY_SCREEN)) {
+                    if (canUse(user, action, target)) {
+                        if (entries.isEmpty()) {
+                            entries.add(BALANCE_ENTRY);
+                        }
+                        entries.add(action.getId());
+                    }
+                }
                 return entries;
             }
             case MODERATION:
@@ -1029,11 +1044,23 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "economy-picker-hint"));
                 itemKey = "player";
                 break;
-            case ECONOMY_PLAYER:
-                display = colorize("&6&l" + holder.getTarget());
-                lore = economyCardLore(player, holder.getTarget(), economyTarget(holder.getTarget()));
-                itemKey = "economy-balance";
+            case ECONOMY_PLAYER: {
+                if (BALANCE_ENTRY.equals(entry)) {
+                    display = colorize("&6&l" + holder.getTarget());
+                    lore = economyCardLore(player, holder.getTarget(), economyTarget(holder.getTarget()));
+                    itemKey = "economy-balance";
+                    break;
+                }
+                final GuiCommand action = GuiCommandRegistry.get(ECONOMY_SCREEN + ":" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&a&l" + titleCase(entry));
+                lore = colorizeFor(player, message(player, "economy-" + entry + "-hint")
+                        .replace("{player}", holder.getTarget() == null ? "" : holder.getTarget()));
+                itemKey = "economy-" + entry;
                 break;
+            }
             case INFO:
                 display = colorize("&b" + entry);
                 lore = colorizeFor(player, message(player, "info-hint"));
