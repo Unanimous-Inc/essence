@@ -44,6 +44,11 @@ public class DumpCommand extends EssenceTreeNode {
 
     @Override
     protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
+        if (!sender.isAuthorized("essence.essence.dump")) {
+            sender.sendTl("noPerm", "essence.essence.dump");
+            return;
+        }
+
         sender.sendTl("dumpCreating");
 
         final JsonObject dump = new JsonObject();
