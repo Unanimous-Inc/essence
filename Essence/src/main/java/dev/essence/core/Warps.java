@@ -48,6 +48,31 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
         return warpPoints.containsKey(new StringIgnoreCase(name));
     }
 
+    /**
+     * Resolves the spelling this store holds a warp under, whatever case the caller typed.
+     *
+     * <p>Lookups here are case-insensitive, but everything configured about a warp is not: {@code /warp} lists and
+     * tab-completes the stored spelling, so the per-warp permission node an operator grants and the warp's trade
+     * name are both spelled the way the store holds the warp. A caller that built either from the argument it was
+     * handed would ask for a node nobody was shown, and on a permission backend that keys on the exact node it
+     * would refuse a warp the sender does hold.</p>
+     *
+     * <p>A name no warp answers to comes back unchanged: existence is {@link #isWarp(String)}'s answer, and a caller
+     * that has not asked still gets its refusal from the warp lookup that follows.</p>
+     *
+     * @param name the warp name as typed
+     * @return the stored spelling, or {@code name} when no warp has that name
+     */
+    @Override
+    public String canonicalName(final String name) {
+        for (final StringIgnoreCase stored : this.warpPoints.keySet()) {
+            if (stored.getString().equalsIgnoreCase(name)) {
+                return stored.getString();
+            }
+        }
+        return name;
+    }
+
     @Override
     public Collection<String> getList() {
         final List<String> keys = new ArrayList<>();
