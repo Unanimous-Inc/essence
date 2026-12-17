@@ -130,7 +130,8 @@ per combination of targets, and a line above the cap is refused.
   entries across 9 categories (Economy, Moderation, Teleport, Items, Chat, Utilities,
   World, Fun, Admin), 30 `PLAYER_ACTIONS` for the per-player detail menu, and
   `HOME_DETAIL_ACTIONS` / `WARP_DETAIL_ACTIONS` / `KIT_DETAIL_ACTIONS` for the per-item
-  screens and `KIT_SCREEN_ACTIONS` for the kits screen's own build-from-inventory button.
+  screens, `KIT_SCREEN_ACTIONS` for the kits screen's own build-from-inventory button, and
+  `WALLET_ACTIONS` for the economy wallet.
   Entry format is `id|arguments|command|material|confirm|description`; lines beginning
   with `@` start a category, and a screen action adds a seventh `permission` field naming
   the node its command checks. `{target}` in an action is the home or warp the screen was
@@ -141,8 +142,9 @@ per combination of targets, and a line above the cap is refused.
 - `canUse()` requires `essence.<cmd>`, plus `essence.<cmd>.others` and `essence.<cmd>.<sub>`
   when those nodes exist in `plugin.yml`; an entry that names its own node is checked
   against that node alone — so players only see what they may run. A screen that lists
-  gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `KITS`, `KIT_DETAIL`) is
-  refused at open time with
+  gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `KITS`, `KIT_DETAIL`,
+  `WALLET` on `essence.balance`, `BALANCE_TOP` on `essence.balancetop`) is refused at open
+  time with
   the command dispatch's own `noPerm` line, and the main menu omits it while the node is
   missing. With `per-warp-permission` on, the warps list hides a warp the player's
   `essence.warps.<name>` does not cover and a click repeats the check; the kits list
@@ -151,7 +153,8 @@ per combination of targets, and a line above the cap is refused.
 - Clicks: homes left-click teleports, right-click opens the home detail screen (teleport,
   set here, rename, delete); warps behave the same way; kits left-click claims, right-click
   opens claim/preview/reset/delete, and slot 48 builds a kit from the inventory when
-  `essence.createkit` is held. Entries flagged `confirm` need a
+  `essence.createkit` is held. The main economy entry opens the wallet, whose footer opens
+  the economy command category and whose balance-top button opens the cached ranking. Entries flagged `confirm` need a
   second confirming click; commands needing arguments create a `PendingInput` and call
   `prompt()`.
 - `prompt()` uses a real temporary sign on Paper, else a chat prompt with a 30 s timeout
