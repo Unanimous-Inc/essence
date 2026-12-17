@@ -3,6 +3,7 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.adventure.AdventureUtil;
+import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 import org.bukkit.Location;
 import org.bukkit.Server;
@@ -54,7 +55,12 @@ public class Commandnear extends EssenceCommand {
             radius = maxRadius;
         }
 
-        if (otherUser == null || !user.isAuthorized("essence.near.others")) {
+        if (otherUser != null && !user.isAuthorized("essence.near.others")) {
+            // Naming a player used to be swallowed and answered with the sender's own neighbours, so
+            // the sender could not tell that the name they gave was ignored.
+            throw new TranslatableException("noPerm", "essence.near.others");
+        }
+        if (otherUser == null) {
             otherUser = user;
         }
         user.sendTl("nearbyPlayers", AdventureUtil.parsed(getLocal(user.getSource(), otherUser, radius)));
