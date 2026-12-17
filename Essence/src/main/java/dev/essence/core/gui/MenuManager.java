@@ -121,6 +121,8 @@ public final class MenuManager {
     private static final String PERMISSIONS_OFFLINE_ENTRY = "offline";
     /** The prefix whose nodes the page lists, which is what the server reports for Essence's own permissions. */
     private static final String PERMISSIONS_PREFIX = "essence.";
+    /** The node editing requires: reading another player's permissions and changing them are different rights. */
+    private static final String PERMISSIONS_EDIT_NODE = "essence.gui.permissions.edit";
     /** The value {@code /world settings} takes to stop managing a setting. */
     private static final String UNCHANGED_VALUE = "UNCHANGED";
     /** What a difficulty click cycles through, in the order the server lists them. */
@@ -145,9 +147,11 @@ public final class MenuManager {
     private final Map<UUID, ConfigDocument> documents = new HashMap<>();
     private final Map<UUID, PendingEdit> pendingEdits = new HashMap<>();
     private final Set<String> definedPermissions = new HashSet<>();
+    private PermissionEditor permissionEditor;
 
     public MenuManager(final Essence ess) {
         this.ess = ess;
+        this.permissionEditor = new LuckPermsEditor(ess);
         for (final Permission permission : ess.getDescription().getPermissions()) {
             definedPermissions.add(permission.getName().toLowerCase(Locale.ENGLISH));
         }
@@ -157,6 +161,16 @@ public final class MenuManager {
                 expireInputs();
             }
         }, 20L, 20L);
+    }
+
+    /**
+     * Replaces the write path, which the page has exactly one of: a test drives a fake through it, because a real
+     * permissions plugin cannot be hosted by the test server.
+     *
+     * @param editor the editor the page writes through
+     */
+    void setPermissionEditor(final PermissionEditor editor) {
+        this.permissionEditor = editor;
     }
 
     public void openMain(final Player player) {
@@ -242,7 +256,7 @@ public final class MenuManager {
         return nodes;
     }
 
-    /** One node's lore: where the server says the node comes from. */
+    /** One node's lore: where the server says the node comes from, and how to take it away when that is allowed. */
     private String permissionLore(final Player player, final String target, final String node) {
         String source = message(player, "permissions-source-default");
         final Player holder = this.permissionsHolder(target);
@@ -256,7 +270,131 @@ public final class MenuManager {
                 }
             }
         }
-        return colorizeFor(player, message(player, "permissions-hint")).replace("{source}", colorizeFor(player, source));
+        final String hint = colorizeFor(player, message(player, "permissions-hint"))
+                .replace("{source}", colorizeFor(player, source));
+        if (!this.mayEditPermissions(player) || !this.permissionEditor.isAvailable()) {
+            return hint;
+        }
+        final String revoke = colorizeFor(player, message(player, "permission-revoke-hint"));
+        return revoke.isEmpty() ? hint : hint + "\n" + revoke;
+    }
+
+    /** Whether the viewer may change a permission, which is a node of its own rather than the reading one. */
+    private boolean mayEditPermissions(final Player player) {
+        final User user = ess.getUser(player);
+        return user != null && user.isAuthorized(PERMISSIONS_EDIT_NODE);
+    }
+
+    /**
+     * Asks for the node to grant, on the menu's own prompt, and writes it for the page's player. A viewer without the
+     * editing node, or a server with no permissions plugin to write through, is told so rather than handed a prompt
+     * that could not work.
+     *
+     * @param player who clicked the button
+     * @param target the player whose permissions would change
+     */
+    void openPermissionGrant(final Player player, final String target) {
+        final User user = ess.getUser(player);
+        if (user == null || !user.isAuthorized(PERMISSIONS_EDIT_NODE)) {
+            this.refuseLikeCommand(player, user, PERMISSIONS_EDIT_NODE, "permissions");
+            return;
+        }
+        if (!this.permissionEditor.isAvailable()) {
+            user.sendTl("permissionsNoEditor");
+            return;
+        }
+        final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
+        final boolean useSign = SignInputSupport.isAvailable();
+        final String hint = colorizeFor(player, message(player, "permission-grant-command"))
+                .replace("{player}", target == null ? "" : target);
+        final PendingInput input = new PendingInput(null, target, null, prompts, new ArrayList<String>(),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0), hint,
+                new PromptAnswer() {
+                    @Override
+                    public void accept(final Player granter, final List<String> answers) {
+                        runPermissionWrite(granter, target, answers.get(0), true);
+                    }
+                });
+        pendingInputs.put(player.getUniqueId(), input);
+        prompt(player, input, prompts.get(0));
+    }
+
+    /** One click on a listed node: with the editing node held, a right click takes that node away. */
+    private void permissionClick(final Player player, final MenuHolder holder, final String entry, final ClickType click) {
+        if (PERMISSIONS_OFFLINE_ENTRY.equals(entry) || click != ClickType.RIGHT) {
+            return;
+        }
+        this.runPermissionWrite(player, holder.getTarget(), entry, false);
+    }
+
+    /**
+     * Writes one node for one player through the permissions plugin, then draws the page from what the server reports
+     * afterwards rather than from what was asked for.
+     *
+     * @param player who asked
+     * @param target the player whose permissions change
+     * @param node the node, as typed or as listed
+     * @param value true to grant it, false to revoke it
+     */
+    void runPermissionWrite(final Player player, final String target, final String node, final boolean value) {
+        final User user = ess.getUser(player);
+        if (user == null || !user.isAuthorized(PERMISSIONS_EDIT_NODE)) {
+            this.refuseLikeCommand(player, user, PERMISSIONS_EDIT_NODE, "permissions");
+            return;
+        }
+        if (!this.permissionEditor.isAvailable()) {
+            user.sendTl("permissionsNoEditor");
+            return;
+        }
+        if (target == null) {
+            return;
+        }
+        final String trimmed = node == null ? "" : node.trim().toLowerCase(Locale.ENGLISH);
+        final String problem = this.permissionEditProblem(player, target, trimmed);
+        if (problem != null) {
+            user.sendTl(problem, trimmed);
+            return;
+        }
+        this.permissionEditor.setPermission(target, trimmed, value, new Runnable() {
+            @Override
+            public void run() {
+                if (!player.isOnline()) {
+                    return;
+                }
+                final boolean heldNow = heldEssenceNodes(target).contains(trimmed);
+                user.sendTl(heldNow ? "permissionsEditHeld" : "permissionsEditAbsent", trimmed, target);
+                open(player, MenuHolder.Type.PERMISSIONS, 0, target, null, MenuHolder.Type.PLAYER_DETAIL);
+            }
+        });
+    }
+
+    /**
+     * Why a node cannot be written from the page, or null when it can. This is not a second permission system: the
+     * answer is the plugin.yml declaration, so the screen cannot invent a node the command layer never asked for, and
+     * a wildcard - its own included - is never written.
+     *
+     * @param viewer who is editing
+     * @param target the player being edited
+     * @param node the node as typed, already trimmed and lowercased
+     * @return the message key of the refusal, or null
+     */
+    private String permissionEditProblem(final Player viewer, final String target, final String node) {
+        if (node.isEmpty()) {
+            return "permissionsNodeEmpty";
+        }
+        if (node.indexOf('*') >= 0) {
+            return "permissionsNodeWildcard";
+        }
+        if (!this.definedPermissions.contains(node)) {
+            return "permissionsNodeUndeclared";
+        }
+        if (PERMISSIONS_NODE.equals(node) || PERMISSIONS_EDIT_NODE.equals(node)) {
+            return "permissionsNodeReserved";
+        }
+        if (target.equalsIgnoreCase(viewer.getName())) {
+            return "permissionsSelfEdit";
+        }
+        return null;
     }
 
     /** Closes every menu and discards pending GUI state (used on reload/disable). */
@@ -359,6 +497,10 @@ public final class MenuManager {
             this.openWorldCreate(player);
             return;
         }
+        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.PERMISSIONS) {
+            this.openPermissionGrant(player, holder.getTarget());
+            return;
+        }
         if (holder.getType() == MenuHolder.Type.CONFIG_LIST && slot == SLOT_ADD_ENTRY) {
             this.promptValue(player, holder.getTarget(), holder.getCategory(), ADD_ENTRY);
             return;
@@ -412,6 +554,7 @@ public final class MenuManager {
                 break;
             }
             case PERMISSIONS:
+                this.permissionClick(player, holder, entry, click);
                 break;
             case WARNINGS:
                 if (click == ClickType.RIGHT) {
@@ -2275,6 +2418,22 @@ public final class MenuManager {
                 inventory.setItem(MenuHolder.SLOT_ACTION, item("action-world-create",
                         colorize("&a&l" + colorizeFor(player, message(player, "action-world-create"))),
                         colorizeFor(player, message(player, "world-create-hint"))));
+            }
+        }
+        if (holder.getType() == MenuHolder.Type.PERMISSIONS) {
+            if (!this.permissionEditor.isAvailable()) {
+                inventory.setItem(MenuHolder.SLOT_ACTION_2, item("permission-view-only",
+                        colorize("&7&l" + colorizeFor(player, message(player, "permission-view-only-title"))),
+                        colorizeFor(player, message(player, "permission-view-only-no-plugin"))));
+            } else if (this.mayEditPermissions(player)) {
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("action-permission-grant",
+                        colorize("&a&l" + colorizeFor(player, message(player, "action-permission-grant"))),
+                        colorizeFor(player, message(player, "permission-grant-hint"))
+                                .replace("{player}", holder.getTarget() == null ? "" : holder.getTarget())));
+            } else {
+                inventory.setItem(MenuHolder.SLOT_ACTION_2, item("permission-view-only",
+                        colorize("&7&l" + colorizeFor(player, message(player, "permission-view-only-title"))),
+                        colorizeFor(player, message(player, "permission-view-only-hint"))));
             }
         }
         inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
