@@ -70,4 +70,40 @@ public class NumberUtilTest {
         final BigDecimal decimal6 = NumberUtil.parseStringToBDecimal(".50000", locale);
         assertEquals("50000", decimal6.toString());
     }
+
+    @Test
+    public void testTheLenientReadKeepsThePrefixTheStrictReadRefuses() throws ParseException, InvalidModifierException {
+        assertEquals("1.2", NumberUtil.parseStringToBDecimal("1.2.3").toString(),
+                "the deprecated overload hands the argument to NumberFormat#parse, which stops at the second '.' and"
+                        + " returns what it read; adding the whole-argument requirement to that overload would turn"
+                        + " this into a ParseException");
+        assertThrows(ParseException.class, () -> NumberUtil.parseStringToBDecimalStrict("1.2.3"),
+                "the strict overload requires position.getIndex() to reach sanitizedString.length(), so the same"
+                        + " argument is refused; dropping that comparison is the rewrite that makes this assertion red");
+    }
+
+    @Test
+    public void testBothReadsAgreeOnAWholeArgument() throws ParseException, InvalidModifierException {
+        assertEquals("10000000.5", NumberUtil.parseStringToBDecimal("10,000,000.5").toString(),
+                "a well-formed amount is read the same way by the deprecated overload");
+        assertEquals("10000000.5", NumberUtil.parseStringToBDecimalStrict("10,000,000.5").toString(),
+                "and by the strict one, which accepts the argument only because the parse consumes all of it; a"
+                        + " mismatch between the two here would mean the strict form changed the amount, not the"
+                        + " refusal of a typo");
+    }
+
+    @Test
+    public void testBothReadsRefuseWhatComesBeforeTheNumber() {
+        assertThrows(InvalidModifierException.class, () -> NumberUtil.parseStringToBDecimal("5abc"),
+                "the unit-suffix switch runs before either parse, so the deprecated overload refuses '5abc' rather"
+                        + " than reading 5; moving that switch after the parse would turn this red");
+        assertThrows(InvalidModifierException.class, () -> NumberUtil.parseStringToBDecimalStrict("5abc"),
+                "the strict overload refuses it through the same switch, which is why leniency here is only about"
+                        + " characters after a readable number");
+        assertThrows(IllegalArgumentException.class, () -> NumberUtil.parseStringToBDecimal(""),
+                "the empty argument is rejected before the parse in both forms, so this is not one of the"
+                        + " differences; guarding it ahead of that check would make both reads answer differently");
+        assertThrows(IllegalArgumentException.class, () -> NumberUtil.parseStringToBDecimalStrict(""),
+                "the strict overload carries the same empty-argument check");
+    }
 }
