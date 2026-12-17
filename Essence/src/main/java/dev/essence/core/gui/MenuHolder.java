@@ -32,7 +32,7 @@ public final class MenuHolder implements InventoryHolder {
     public enum Type {
         MAIN, HOMES, WARPS, KITS, TELEPORT, ECONOMY, MODERATION, INFO,
         PLAYERS, PLAYER_DETAIL, CATEGORIES, COMMANDS, WARNINGS, SEARCH,
-        HOME_DETAIL, WARP_DETAIL
+        HOME_DETAIL, WARP_DETAIL, REQUESTS
     }
 
     /** Slots reserved for the entries (6-row inventory). */
@@ -41,6 +41,8 @@ public final class MenuHolder implements InventoryHolder {
     public static final int SLOT_PREVIOUS = 45;
     public static final int SLOT_NEXT = 53;
     public static final int SLOT_CLOSE = 50;
+    /** A screen-specific action, e.g. the requests tab on the teleport screen. */
+    public static final int SLOT_ACTION = 48;
 
     private final Type type;
     private final int page;
