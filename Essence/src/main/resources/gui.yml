@@ -8,6 +8,7 @@ titles:
   warps: '&6&lEssence &8- &7Warps {page}'
   warp-detail: '&6&lEssence &8- &7Warp {warp} {page}'
   kits: '&6&lEssence &8- &7Kits {page}'
+  kit-detail: '&6&lEssence &8- &7Kit {target} {page}'
   teleport: '&6&lEssence &8- &7Teleport {page}'
   requests: '&6&lEssence &8- &7Teleport Requests {page}'
   economy: '&6&lEssence &8- &7Economy {page}'
@@ -85,6 +86,10 @@ items:
   economy-commands: COMMAND_BLOCK
   action-teleport-requests: PAPER
   action-kit-screen-create: ANVIL
+  action-kit-detail-claim: CHEST
+  action-kit-detail-preview: BOOK
+  action-kit-detail-reset: CLOCK
+  action-kit-detail-delete: BARRIER
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -152,6 +157,10 @@ messages:
   kit-cooldown: '&eOn cooldown'
   kit-once-used: '&cAlready claimed once'
   action-kit-screen-create: 'Create kit'
+  action-kit-detail-claim: 'Claim'
+  action-kit-detail-preview: 'Preview'
+  action-kit-detail-reset: 'Reset cooldown'
+  action-kit-detail-delete: 'Delete'
   tpa-hint: '&aLeft-click &7to request teleport  |  &cRight-click &7to teleport directly'
   economy-hint: '&aLeft-click &7to see balance  |  &cRight-click &7to open the worth list'
   moderation-hint: '&aLeft-click &7to list jailed players'
