@@ -1506,6 +1506,39 @@ public class MenuManagerTest {
     }
 
     /**
+    @Test
+    public void aPlayerWithoutTheBanNodeCannotOpenTheBansScreen() {
+        final PlayerMock player = this.player("NoBan");
+        this.server.getBanList(org.bukkit.BanList.Type.NAME).addBan("Griefer", "spam", null, "Console");
+
+        this.server.dispatchCommand(player, "ban Someone spam");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/ban refuses the player who lacks essence.ban");
+
+        this.menus.open(player, MenuHolder.Type.BANS, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aBannedNameIsListedAndUnbannedThroughTheCommand() {
+        final PlayerMock warden = this.player("Warden");
+        warden.setOp(true);
+        this.server.getBanList(org.bukkit.BanList.Type.NAME).addBan("Griefer", "spam", null, "Console");
+
+        this.menus.open(warden, MenuHolder.Type.BANS, 0);
+        final MenuHolder bans = this.holder(warden);
+        final int slot = bans.getEntries().indexOf("Griefer");
+        assertTrue(slot >= 0, "the banned name is listed");
+
+        this.menus.handleClick(warden, bans, slot, ClickType.LEFT);
+
+        assertFalse(this.server.getBanList(org.bukkit.BanList.Type.NAME).isBanned("Griefer"),
+                "the click ran /unban Griefer");
+    }
+
      * Asserts the page holds one item per entry of that page starting at slot 0, and filler over
      * every entry slot the page does not use.
      */
