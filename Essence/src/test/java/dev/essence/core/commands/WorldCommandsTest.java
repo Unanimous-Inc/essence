@@ -87,8 +87,10 @@ public class WorldCommandsTest {
     private Commandworld command;
 
     @BeforeAll
-    public void loadServerAndPlugin() {
-        this.server = MockBukkit.mock();
+    public void loadServerAndPlugin() throws IOException {
+        // mockbukkit leaves Server#getWorldContainer unimplemented, and the lifecycle refuses, creates and retires
+        // worlds by looking in that folder: a server that answers with a real directory is what those cases need.
+        this.server = MockBukkit.mock(new WorldFolderServer());
         // The world exists before the plugin does, so enable sees it like a world the server started with, and
         // mockbukkit's unimplemented view distance is replaced by one that records what the settings set.
         this.world = new ViewDistanceWorld(WORLD);
@@ -387,6 +389,24 @@ public class WorldCommandsTest {
             throw new AssertionError("worlds.yml could not be written for the case", failed);
         }
         this.ess.getWorlds().reloadConfig();
+    }
+
+    /**
+     * A server whose world folder is a real directory, because mockbukkit answers
+     * {@code Server#getWorldContainer} with an unimplemented operation - an aborted case dressed as a passing build.
+     */
+    private static final class WorldFolderServer extends ServerMock {
+
+        private final File container;
+
+        WorldFolderServer() throws IOException {
+            this.container = Files.createTempDirectory("essence-worlds").toFile();
+        }
+
+        @Override
+        public File getWorldContainer() {
+            return this.container;
+        }
     }
 
     private static byte[] readBytes(final File file) {
