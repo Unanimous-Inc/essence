@@ -159,8 +159,9 @@ public class MenuManagerTest {
                 filled++;
             }
         }
-        // 54 slots - 11 entries - Back - Close; a menu of one page shows no page buttons.
-        assertEquals(41, filled, "the filler covers everything the entries and the footer do not");
+        // 54 slots - one per entry - Back - Close; a menu of one page shows no page buttons.
+        assertEquals(54 - holder.getEntries().size() - 2, filled,
+                "the filler covers everything the entries and the footer do not");
         assertEquals(this.colored("&c&lBack"), this.name(top.getItem(MenuHolder.SLOT_BACK)));
         assertEquals(this.colored("&7&lClose"), this.name(top.getItem(MenuHolder.SLOT_CLOSE)));
         assertTrue(this.isFiller(top.getItem(MenuHolder.SLOT_PREVIOUS)), "no previous button on the first page");
