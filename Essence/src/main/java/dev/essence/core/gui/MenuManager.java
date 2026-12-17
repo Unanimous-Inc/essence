@@ -21,6 +21,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.Kit;
 import dev.essence.core.User;
+import dev.essence.core.Warnings;
 import dev.essence.core.commands.PlayerNotFoundException;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.ConfigCandidateException;
@@ -44,6 +45,9 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.permissions.Permission;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -86,6 +90,8 @@ public final class MenuManager {
     /** The pending-edit index that means "append a new entry". */
     private static final int ADD_ENTRY = -2;
     private static final long CONFIRM_WINDOW_MS = 5000L;
+    private static final DateTimeFormatter DATE_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
     private static final long INPUT_TIMEOUT_MS = 30000L;
 
     private final Essence ess;
@@ -205,6 +211,14 @@ public final class MenuManager {
                 open(player, MenuHolder.Type.JAILED_PLAYERS, 0, null, GuiCommandRegistry.MODERATION, MenuHolder.Type.COMMANDS);
                 return;
             }
+            if (slot == MenuHolder.SLOT_ACTION_3 && tabUser != null && tabUser.isAuthorized("essence.warn")) {
+                open(player, MenuHolder.Type.WARNINGS, 0, null, GuiCommandRegistry.MODERATION, MenuHolder.Type.COMMANDS);
+                return;
+            }
+            if (slot == MenuHolder.SLOT_ACTION_4 && tabUser != null && tabUser.isAuthorized("essence.mute")) {
+                open(player, MenuHolder.Type.MUTES, 0, null, GuiCommandRegistry.MODERATION, MenuHolder.Type.COMMANDS);
+                return;
+            }
         }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.TELEPORT) {
             open(player, MenuHolder.Type.REQUESTS, 0, null, null, MenuHolder.Type.TELEPORT);
@@ -278,8 +292,35 @@ public final class MenuManager {
                 break;
             }
             case WARNINGS:
-                openPlayerDetail(player, entry, MenuHolder.Type.WARNINGS);
+                if (click == ClickType.RIGHT) {
+                    openPlayerDetail(player, entry, MenuHolder.Type.WARNINGS);
+                } else {
+                    open(player, MenuHolder.Type.WARNINGS_DETAIL, 0, entry, holder.getCategory(), MenuHolder.Type.WARNINGS);
+                }
                 break;
+            case WARNINGS_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("warnings-detail:" + entry);
+                if (action != null) {
+                    startCommand(player, action, holder.getTarget(), click);
+                } else if (!entry.startsWith("w")) {
+                    player.sendMessage(colorizeFor(player, message(player, "invalid-entry")));
+                }
+                break;
+            }
+            case MUTES: {
+                if (click == ClickType.RIGHT) {
+                    openPlayerDetail(player, entry, MenuHolder.Type.MUTES);
+                } else {
+                    final User user = ess.getUser(player);
+                    if (user != null && !user.isAuthorized("essence.mute")) {
+                        user.sendTl("noPerm", "essence.mute");
+                        break;
+                    }
+                    player.performCommand("mute " + entry);
+                    player.closeInventory();
+                }
+                break;
+            }
             case HOMES: {
                 if (click == ClickType.RIGHT) {
                     open(player, MenuHolder.Type.HOME_DETAIL, 0, entry, null, MenuHolder.Type.HOMES);
@@ -1067,6 +1108,10 @@ public final class MenuManager {
                 return "essence.jails";
             case JAILED_PLAYERS:
                 return "essence.jailedplayers";
+            case WARNINGS_DETAIL:
+                return "essence.warn";
+            case MUTES:
+                return "essence.mute";
             case REQUESTS:
                 return "essence.tpaccept";
             case ECONOMY_PLAYER:
@@ -1198,6 +1243,30 @@ public final class MenuManager {
                     }
                 }
                 return actions;
+            }
+            case WARNINGS_DETAIL: {
+                final List<String> entries = new ArrayList<>();
+                final List<Warnings.Warning> warnings = ess.getWarnings().get(target);
+                for (int i = 0; i < warnings.size(); i++) {
+                    entries.add("w" + i);
+                }
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("warnings-detail")) {
+                    if (canUse(user, action, target)) {
+                        entries.add(action.getId());
+                    }
+                }
+                return entries;
+            }
+            case MUTES: {
+                final List<String> names = new ArrayList<>();
+                for (final UUID uuid : ess.getUsers().getAllUserUUIDs()) {
+                    final User muted = ess.getUser(uuid);
+                    if (muted != null && muted.isMuted()) {
+                        names.add(muted.getName());
+                    }
+                }
+                Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+                return names;
             }
             case WARNINGS: {
                 final List<String> names = new ArrayList<>(ess.getWarnings().getPlayers());
@@ -1449,6 +1518,16 @@ public final class MenuManager {
                         colorize("&c&l" + colorizeFor(player, message(player, "action-moderation-jailed"))),
                         colorizeFor(player, message(player, "moderation-jailed-hint"))));
             }
+            if (tabUser != null && tabUser.isAuthorized("essence.warn")) {
+                inventory.setItem(MenuHolder.SLOT_ACTION_3, item("action-moderation-warnings",
+                        colorize("&e&l" + colorizeFor(player, message(player, "action-moderation-warnings"))),
+                        colorizeFor(player, message(player, "moderation-warnings-hint"))));
+            }
+            if (tabUser != null && tabUser.isAuthorized("essence.mute")) {
+                inventory.setItem(MenuHolder.SLOT_ACTION_4, item("action-moderation-mutes",
+                        colorize("&8&l" + colorizeFor(player, message(player, "action-moderation-mutes"))),
+                        colorizeFor(player, message(player, "moderation-mutes-hint"))));
+            }
         }
         if (holder.getType() == MenuHolder.Type.TELEPORT) {
             final User user = ess.getUser(player);
@@ -1524,6 +1603,32 @@ public final class MenuManager {
                 itemKey = "action-" + entry;
                 break;
             }
+            case WARNINGS_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("warnings-detail:" + entry);
+                if (action != null) {
+                    display = colorize("&e&l" + colorizeFor(player, message(player, "action-warnings-detail-" + entry)));
+                    lore = commandLore(player, action, holder.getTarget());
+                    itemKey = "action-warnings-detail-" + entry;
+                    break;
+                }
+                final List<Warnings.Warning> warnings = ess.getWarnings().get(holder.getTarget());
+                final int index = Integer.parseInt(entry.substring(1));
+                if (index < 0 || index >= warnings.size()) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                final Warnings.Warning warning = warnings.get(index);
+                display = colorize("&c&l" + warning.getReason());
+                lore = colorizeFor(player, message(player, "warning-hint")
+                        .replace("{issuer}", warning.getIssuer())
+                        .replace("{date}", DATE_FORMAT.format(Instant.ofEpochMilli(warning.getTime()))));
+                itemKey = "warn";
+                break;
+            }
+            case MUTES:
+                display = colorize("&8&l" + entry);
+                lore = colorizeFor(player, message(player, "mute-hint"));
+                itemKey = "player";
+                break;
             case WARNINGS: {
                 final int count = ess.getWarnings().get(entry).size();
                 display = colorize("&b" + entry);

@@ -350,6 +350,12 @@ public final class GuiCommandRegistry {
         "reset||exp reset||true||essence.exp.reset"
     };
 
+    /** Actions shown on one player's warning list. */
+    public static final String[] WARNINGS_DETAIL_ACTIONS = {"add|{target} <reason>|warn||false||essence.warn",
+        "list|list {target}|warn||false||essence.warn.list",
+        "clear|clear {target}|warn||true||essence.warn.clear"
+    };
+
     /** Actions shown on a jail's detail screen. */
     public static final String[] JAIL_DETAIL_ACTIONS = {"set|{target}|setjail||false||essence.setjail",
         "delete|{target}|deljail||true||essence.deljail"
@@ -423,6 +429,7 @@ public final class GuiCommandRegistry {
         screen("exp", EXP_ACTIONS);
         screen("jail-detail", JAIL_DETAIL_ACTIONS);
         screen("settings", SETTINGS_ACTIONS);
+        screen("warnings-detail", WARNINGS_DETAIL_ACTIONS);
     }
 
     private static void screen(final String screen, final String[] actions) {
