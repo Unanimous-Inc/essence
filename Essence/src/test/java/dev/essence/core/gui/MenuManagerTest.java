@@ -20,6 +20,7 @@ package dev.essence.core.gui;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
 import org.bukkit.ChatColor;
@@ -41,6 +42,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -71,6 +73,7 @@ public class MenuManagerTest {
     private Essence ess;
     private MenuManager menus;
     private World world;
+    private World farWorld;
     private final List<PlayerMock> created = new ArrayList<>();
     private int serial;
 
@@ -78,6 +81,7 @@ public class MenuManagerTest {
     public void loadServerAndPlugin() {
         this.server = MockBukkit.mock();
         this.world = this.server.addSimpleWorld("menuWorld");
+        this.farWorld = this.server.addSimpleWorld("farWorld");
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
         Essence.TESTING = false;
@@ -233,10 +237,7 @@ public class MenuManagerTest {
         player.setOp(true);
 
         for (final String category : GuiCommandRegistry.CATEGORIES) {
-            final List<String> expected = new ArrayList<>();
-            for (final GuiCommand command : GuiCommandRegistry.forCategory(category)) {
-                expected.add(command.getId());
-            }
+            final List<String> expected = this.catalogue(category);
             this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, category, MenuHolder.Type.CATEGORIES);
             assertEquals(expected, this.holder(player).getEntries(),
                     "an operator sees every command of the " + category + " category");
@@ -244,7 +245,8 @@ public class MenuManagerTest {
             final int pages = (expected.size() + MenuHolder.PAGE_SIZE - 1) / MenuHolder.PAGE_SIZE;
             final List<String> rendered = new ArrayList<>();
             for (int page = 0; page < pages; page++) {
-                this.menus.open(player, MenuHolder.Type.COMMANDS, page, null, category, MenuHolder.Type.CATEGORIES);
+                this.menus.open(player, MenuHolder.Type.COMMANDS, page, null, category,
+                        MenuHolder.Type.CATEGORIES);
                 final MenuHolder holder = this.holder(player);
                 assertEquals(page, holder.getPage());
                 this.assertPageLayout(holder);
@@ -254,6 +256,29 @@ public class MenuManagerTest {
             assertEquals(rendered.size(), new LinkedHashSet<>(rendered).size(),
                     "no " + category + " command is rendered twice");
         }
+    }
+
+    /**
+     * The category's entries as this server offers them: neither addon is installed here, so the
+     * seven addon commands are not among what can be clicked. That omission is pinned by
+     * {@link #addonEntriesAreHiddenWhileTheirAddonIsMissing}.
+     */
+    private List<String> catalogue(final String category) {
+        final List<String> ids = new ArrayList<>();
+        for (final GuiCommand command : GuiCommandRegistry.forCategory(category)) {
+            if (!isAddonCommand(command)) {
+                ids.add(command.getId());
+            }
+        }
+        return ids;
+    }
+
+    /** The commands only an addon plugin declares; this server has neither enabled. */
+    private static boolean isAddonCommand(final GuiCommand command) {
+        final String name = command.getCommand();
+        return "discord".equals(name) || "discordbroadcast".equals(name) || "link".equals(name)
+                || "unlink".equals(name) || "setxmpp".equals(name) || "xmpp".equals(name)
+                || "xmppspy".equals(name);
     }
 
     @Test
@@ -307,6 +332,118 @@ public class MenuManagerTest {
         this.menus.handleClick(player, holder, slot, ClickType.LEFT);
 
         assertFalse(this.isMenuOpen(player), "the menu closes after the entry runs");
+    }
+
+    /**
+     * /home refuses a home in another world without {@code essence.worlds.<world>} while
+     * {@code world-home-permissions} is on, so the screen must not offer one either.
+     */
+    @Test
+    public void homesInAWorldThePlayerCannotEnterAreNotListed() {
+        final PlayerMock player = this.player("Homey");
+        player.addAttachment(this.ess, "essence.home", true);
+        this.ess.getUser(player).setHome("farm", new Location(this.farWorld, 3, 64, 3));
+
+        this.setWorldHomePermissions(true);
+        try {
+            this.menus.open(player, MenuHolder.Type.HOMES, 0);
+            assertFalse(this.holder(player).getEntries().contains("farm"),
+                    "a home /home would refuse is not listed");
+
+            player.addAttachment(this.ess, "essence.worlds.farWorld", true);
+            this.menus.open(player, MenuHolder.Type.HOMES, 0);
+            assertTrue(this.holder(player).getEntries().contains("farm"),
+                    "the home is listed once its world is authorized");
+        } finally {
+            this.setWorldHomePermissions(false);
+        }
+    }
+
+    /**
+     * A menu built while the gate allowed the home can still be clicked after it closes, so the
+     * click path repeats the command's check and answers with the command's own refusal.
+     */
+    @Test
+    public void clickingAHomeTheCommandWouldRefuseIsRefusedWithTheCommandMessage() {
+        final PlayerMock player = this.player("Homey");
+        player.addAttachment(this.ess, "essence.home", true);
+        this.ess.getUser(player).setHome("farm", new Location(this.farWorld, 3, 64, 3));
+        player.teleport(new Location(this.world, 0, 64, 0));
+
+        this.menus.open(player, MenuHolder.Type.HOMES, 0);
+        final MenuHolder holder = this.holder(player);
+        final int slot = holder.getEntries().indexOf("farm");
+        assertEquals(0, slot, "the gate is open, so the home sits in the first entry slot");
+
+        this.setWorldHomePermissions(true);
+        try {
+            final Location before = player.getLocation().clone();
+            this.server.dispatchCommand(player, "home farm");
+            final String commandSays = player.nextMessage();
+            assertNotNull(commandSays, "the command refuses the teleport");
+
+            this.menus.handleClick(player, holder, slot, ClickType.LEFT);
+
+            assertEquals(commandSays, player.nextMessage(), "the screen answers with the command's own message");
+            assertNull(player.nextMessage(), "the screen sends the refusal once");
+            assertEquals(before, player.getLocation(), "the refused click teleports nobody");
+            assertSame(holder, this.holder(player), "the refused click leaves the menu open");
+        } finally {
+            this.setWorldHomePermissions(false);
+        }
+    }
+
+    /** /time refuses without {@code essence.time.set}, whatever the entry's id looks like. */
+    @Test
+    public void anEntryWhoseCommandNeedsAnotherNodeIsHiddenWithoutIt() {
+        final PlayerMock player = this.player("Timely");
+        player.addAttachment(this.ess, "essence.time", true);
+
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.WORLD,
+                MenuHolder.Type.CATEGORIES);
+        assertFalse(this.holder(player).getEntries().contains("time"),
+                "the screen hides /time while the command would refuse it for want of essence.time.set");
+
+        player.addAttachment(this.ess, "essence.time.set", true);
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.WORLD,
+                MenuHolder.Type.CATEGORIES);
+        assertTrue(this.holder(player).getEntries().contains("time"),
+                "the entry appears once the command's own node is held");
+    }
+
+    /** A button that dispatches an addon command is a no-op when that addon is not installed. */
+    @Test
+    public void addonEntriesAreHiddenWhileTheirAddonIsMissing() {
+        final PlayerMock player = this.player("Op");
+        player.setOp(true);
+        final List<String> addonIds = Arrays.asList("discord", "discordbroadcast", "link", "unlink",
+                "setxmpp", "xmpp", "xmppspy");
+
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ADMIN,
+                MenuHolder.Type.CATEGORIES);
+        final List<String> withoutAddons = this.holder(player).getEntries();
+        for (final String id : addonIds) {
+            assertFalse(withoutAddons.contains(id), "the menu leaves out /" + id + " while its addon is missing");
+            assertNotNull(GuiCommandRegistry.get(id), "the catalogue keeps /" + id + " for the addon that declares it");
+        }
+        assertTrue(withoutAddons.contains("essence"), "the rest of the admin category is still listed");
+    }
+
+    /** nyan and moo are /essence tree nodes, not Bukkit commands; the buttons must run them. */
+    @Test
+    public void clickingTheMooEntryRunsTheEssenceTreeNode() {
+        final PlayerMock player = this.player("Op");
+        player.setOp(true);
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.FUN,
+                MenuHolder.Type.CATEGORIES);
+        final MenuHolder holder = this.holder(player);
+        final int slot = holder.getEntries().indexOf("moo");
+        assertTrue(slot >= 0, "the fun menu lists moo for an operator");
+
+        this.menus.handleClick(player, holder, slot, ClickType.LEFT);
+
+        assertNotNull(player.nextMessage(), "the click ran /essence moo, which answers with its own message");
+        assertFalse(this.isMenuOpen(player), "the menu closes after the command runs");
     }
 
     @Test
@@ -425,6 +562,18 @@ public class MenuManagerTest {
 
     private String guiMessage(final String key) {
         return this.ess.getGuiConfig().getConfig().getString("messages." + key, "");
+    }
+
+    /** Settings reads this key on every call, so the gate can be flipped for one case. */
+    private void setWorldHomePermissions(final boolean value) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
+            config.setProperty("world-home-permissions", value);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field", ex);
+        }
     }
 
     private String name(final ItemStack stack) {
