@@ -292,34 +292,6 @@ public class ModerationCommandsTest {
                 "the player is still silenced after the sweep that lifted the mute: if the chat gate read something other than User#isMuted(), or checkMuteTimeout cleared the deadline but not the flag, the sentence never ends");
     }
 
-    /**
-     * Temporary repetition harness, not for merge: drives the expiry case 200 times in one JVM, forcing the user
-     * map to rebuild the player every round the way the merged case does, so the counts are evidence rather than
-     * one green run.
-     */
-    @Test
-    public void temporaryTheExpirySweepRepeatsTwoHundredTimes() throws Exception {
-        final PlayerMock target = this.player("muteRepeated");
-        for (int round = 0; round < 200; round++) {
-            this.runAsConsole(this.mute, "muteRepeated", "5m");
-            assertTrue(this.ess.getUser(target).getMuted(), "round " + round + ": the mute did not take effect");
-            this.collectMessages(target);
-            ((ModernUserMap) this.ess.getUsers()).invalidate(target.getUniqueId());
-            final User armed = this.ess.getUser(target);
-            armed.setMuted(true);
-            armed.setMuteTimeout(System.currentTimeMillis() - 1000L);
-            EssenceConfiguration.flushPendingWrites();
-            this.sweepModerationState(target);
-            final User swept = this.ess.getUser(target);
-            assertFalse(swept.getMuted(), "round " + round + ": the expired mute survived the sweep");
-            assertEquals(0L, swept.getMuteTimeout(), "round " + round + ": the expired deadline survived the sweep");
-            assertTrue(this.collectMessages(target).contains(this.expected("canTalkAgain")),
-                    "round " + round + ": the player was not told the mute lifted");
-            assertFalse(this.deliverChatLine(target), "round " + round + ": the player is still silenced");
-        }
-        System.out.println("mute-expiry repetition: 200 rounds, forced rebuild on every round, 200 lifted");
-    }
-
     @Test
     public void unmuteClearsTheMuteItsExpiryAndItsReason() throws Exception {
         final PlayerMock target = this.player("unmuteTarget");
