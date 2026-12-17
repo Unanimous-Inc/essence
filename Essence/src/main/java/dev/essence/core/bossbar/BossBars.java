@@ -18,9 +18,13 @@
 package dev.essence.core.bossbar;
 
 import dev.essence.core.Essence;
+import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.core.utils.VersionUtil;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitTask;
@@ -47,7 +51,10 @@ public final class BossBars implements dev.essence.core.IConf {
 
     private final Essence ess;
     private final EssenceConfiguration config;
-    private final Map<String, Bar> bars = new LinkedHashMap<>();
+    /** The bars being served. A reload builds a whole new set and publishes it with one assignment. */
+    private volatile Snapshot snapshot = Snapshot.empty();
+    /** Serialises the copy-on-write updates, so two edits made at once cannot lose one another. */
+    private final Object writeLock = new Object();
     private double rainbowOffset;
     private BukkitTask rainbowTask;
 
@@ -83,20 +90,63 @@ public final class BossBars implements dev.essence.core.IConf {
 
     @Override
     public void reloadConfig() {
-        synchronized (bars) {
-            config.load();
-            bars.clear();
-            for (final String key : ConfigurateUtil.getKeys(config.getSection("bars"))) {
-                final String text = config.getString("bars." + key + ".text", "");
-                if (text.isEmpty()) {
-                    continue;
-                }
-                bars.put(key(key), new Bar(key, text,
-                        config.getString("bars." + key + ".gradient", ""),
-                        config.getString("bars." + key + ".colour", DEFAULT_COLOUR),
-                        config.getString("bars." + key + ".style", DEFAULT_STYLE)));
+        this.config.load();
+        this.snapshot = build(this.config.getRootNode());
+        this.reapply();
+    }
+
+    /**
+     * Parses {@code bossbars.yml} into a candidate without touching the bars the plugin is serving.
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when the file does not parse, naming file, line and expectation
+     */
+    public Candidate readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode root = this.config.readCandidateOrEmpty();
+        return new Candidate(root, build(root));
+    }
+
+    /**
+     * Makes a candidate this store already parsed the bars the plugin serves, with one assignment so a reader that
+     * took the previous set never sees a half-built one, and then puts the live bars back in front of the players.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final Candidate candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
+        this.config.swap(candidate.root);
+        this.snapshot = candidate.snapshot;
+        this.reapply();
+        return counts;
+    }
+
+    private static Snapshot build(final CommentedConfigurationNode root) {
+        final Map<String, Bar> parsed = new LinkedHashMap<>();
+        final CommentedConfigurationNode section = root.node("bars");
+        for (final String key : ConfigurateUtil.getKeys(section)) {
+            final CommentedConfigurationNode bar = section.node(key);
+            final String text = text(bar);
+            if (text.isEmpty()) {
+                continue;
             }
+            parsed.put(key(key), new Bar(key, text, text(bar.node("gradient")), text(bar.node("colour")),
+                    text(bar.node("style"))));
         }
+        return new Snapshot(Collections.unmodifiableMap(parsed));
+    }
+
+    /** One text value of a bar, read the way {@link EssenceConfiguration#getString} reads it. */
+    private static String text(final CommentedConfigurationNode node) {
+        if (node.virtual()) {
+            return "";
+        }
+        final String value = node.getString();
+        return value == null ? "" : value;
+    }
+
+    /** Puts the bars in the snapshot in front of every online player, after dropping the ones that are gone. */
+    private void reapply() {
         if (isSupported()) {
             // A bar may have been deleted from the file, so start again from no live bars.
             BossBarBridge.clear();
@@ -107,8 +157,8 @@ public final class BossBars implements dev.essence.core.IConf {
     public void set(final String id, final String text, final String gradient, final String colour, final String style) {
         final Bar bar = new Bar(id, BossBarText.sanitize(text), gradient, colour, style);
         checkStorable(bar);
-        synchronized (bars) {
-            bars.put(bar.getKey(), bar);
+        synchronized (this.writeLock) {
+            this.snapshot = this.snapshot.with(bar.getKey(), bar);
             save(bar);
         }
         apply(bar);
@@ -118,9 +168,7 @@ public final class BossBars implements dev.essence.core.IConf {
         if (id == null) {
             return null;
         }
-        synchronized (bars) {
-            return bars.get(key(id));
-        }
+        return this.snapshot.bars.get(key(id));
     }
 
     /**
@@ -135,12 +183,13 @@ public final class BossBars implements dev.essence.core.IConf {
             return false;
         }
         final String barKey = key(id);
-        synchronized (bars) {
-            if (bars.get(barKey) == null || !ConfigurateUtil.removeChild(config.getSection("bars"), barKey)) {
+        synchronized (this.writeLock) {
+            final Snapshot current = this.snapshot;
+            if (current.bars.get(barKey) == null || !ConfigurateUtil.removeChild(this.config.getSection("bars"), barKey)) {
                 return false;
             }
-            bars.remove(barKey);
-            config.blockingSave();
+            this.snapshot = current.without(barKey);
+            this.config.blockingSave();
         }
         if (isSupported()) {
             BossBarBridge.hide(barKey);
@@ -149,9 +198,7 @@ public final class BossBars implements dev.essence.core.IConf {
     }
 
     public List<Bar> list() {
-        synchronized (bars) {
-            return Collections.unmodifiableList(new ArrayList<>(bars.values()));
-        }
+        return Collections.unmodifiableList(new ArrayList<>(this.snapshot.bars.values()));
     }
 
     /** Puts every bar in front of a player who just joined. */
@@ -226,11 +273,11 @@ public final class BossBars implements dev.essence.core.IConf {
 
     private void save(final Bar bar) {
         final String base = "bars." + bar.getKey();
-        config.setProperty(base + ".text", bar.getText());
-        config.setProperty(base + ".gradient", bar.getGradient());
-        config.setProperty(base + ".colour", bar.getColour());
-        config.setProperty(base + ".style", bar.getStyle());
-        config.blockingSave();
+        this.config.setProperty(base + ".text", bar.getText());
+        this.config.setProperty(base + ".gradient", bar.getGradient());
+        this.config.setProperty(base + ".colour", bar.getColour());
+        this.config.setProperty(base + ".style", bar.getStyle());
+        this.config.blockingSave();
     }
 
     private void startRainbowTask() {
@@ -274,6 +321,43 @@ public final class BossBars implements dev.essence.core.IConf {
 
     private static String key(final String id) {
         return id.toLowerCase(Locale.ENGLISH);
+    }
+
+    /** One immutable set of bars, built whole and published with a single assignment. */
+    private static final class Snapshot {
+        private static final Snapshot EMPTY = new Snapshot(Collections.<String, Bar>emptyMap());
+        private final Map<String, Bar> bars;
+
+        private Snapshot(final Map<String, Bar> bars) {
+            this.bars = bars;
+        }
+
+        private static Snapshot empty() {
+            return EMPTY;
+        }
+
+        private Snapshot with(final String key, final Bar bar) {
+            final Map<String, Bar> next = new LinkedHashMap<>(this.bars);
+            next.put(key, bar);
+            return new Snapshot(Collections.unmodifiableMap(next));
+        }
+
+        private Snapshot without(final String key) {
+            final Map<String, Bar> next = new LinkedHashMap<>(this.bars);
+            next.remove(key);
+            return new Snapshot(Collections.unmodifiableMap(next));
+        }
+    }
+
+    /** A parsed {@code bossbars.yml} and the bars it holds, waiting for the tick that swaps it in. */
+    public static final class Candidate {
+        private final CommentedConfigurationNode root;
+        private final Snapshot snapshot;
+
+        private Candidate(final CommentedConfigurationNode root, final Snapshot snapshot) {
+            this.root = root;
+            this.snapshot = snapshot;
+        }
     }
 
     /** One bar as it is stored and shown. */

@@ -17,9 +17,14 @@
  */
 package dev.essence.core;
 
+import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.legacy.api.IEssence;
+import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.math.BigDecimal;
@@ -39,7 +44,10 @@ import java.util.Map;
 public final class Bounties implements dev.essence.core.IConf {
 
     private final EssenceConfiguration config;
-    private final Map<String, Entry> bounties = new LinkedHashMap<>();
+    /** The pools being served. A reload builds a whole new set and publishes it with one assignment. */
+    private volatile Snapshot snapshot = Snapshot.empty();
+    /** Serialises the copy-on-write updates, so two payouts made at once cannot lose one another. */
+    private final Object writeLock = new Object();
 
     public Bounties(final IEssence ess) {
         this(new File(ess.getDataFolder(), "bounties.yml"));
@@ -52,15 +60,55 @@ public final class Bounties implements dev.essence.core.IConf {
 
     @Override
     public void reloadConfig() {
-        synchronized (bounties) {
-            config.load();
-            bounties.clear();
-            for (final String key : ConfigurateUtil.getKeys(config.getSection("bounties"))) {
-                final BigDecimal total = config.getBigDecimal("bounties." + key + ".total", BigDecimal.ZERO);
-                if (total.compareTo(BigDecimal.ZERO) > 0) {
-                    bounties.put(key.toLowerCase(Locale.ENGLISH), new Entry(key, total));
-                }
+        this.config.load();
+        this.snapshot = build(this.config.getRootNode());
+    }
+
+    /**
+     * Parses {@code bounties.yml} into a candidate without touching the pools the plugin is serving.
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when the file does not parse, naming file, line and expectation
+     */
+    public Candidate readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode root = this.config.readCandidateOrEmpty();
+        return new Candidate(root, build(root));
+    }
+
+    /**
+     * Makes a candidate this store already parsed the pools the plugin serves, with one assignment so a reader that
+     * took the previous set never sees a half-built one.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final Candidate candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
+        this.config.swap(candidate.root);
+        this.snapshot = candidate.snapshot;
+        return counts;
+    }
+
+    private static Snapshot build(final CommentedConfigurationNode root) {
+        final Map<String, Entry> parsed = new LinkedHashMap<>();
+        final CommentedConfigurationNode section = root.node("bounties");
+        for (final String key : ConfigurateUtil.getKeys(section)) {
+            final BigDecimal total = total(section.node(key));
+            if (total.compareTo(BigDecimal.ZERO) > 0) {
+                parsed.put(key.toLowerCase(Locale.ENGLISH), new Entry(key, total));
             }
+        }
+        return new Snapshot(Collections.unmodifiableMap(parsed));
+    }
+
+    /** The pool one entry declares, read the way {@link EssenceConfiguration#getBigDecimal} reads it. */
+    private static BigDecimal total(final CommentedConfigurationNode entry) {
+        try {
+            final BigDecimal total = entry.node("total").get(BigDecimal.class);
+            return total == null ? BigDecimal.ZERO : total;
+        } catch (final SerializationException notANumber) {
+            Essence.getWrappedLogger().warning(notANumber.getMessage());
+            return BigDecimal.ZERO;
         }
     }
 
@@ -74,13 +122,14 @@ public final class Bounties implements dev.essence.core.IConf {
             return get(target);
         }
         final String key = target.toLowerCase(Locale.ENGLISH);
-        synchronized (bounties) {
-            final Entry existing = bounties.get(key);
+        synchronized (this.writeLock) {
+            final Snapshot current = this.snapshot;
+            final Entry existing = current.bounties.get(key);
             final BigDecimal total = existing == null ? amount : existing.getTotal().add(amount);
-            bounties.put(key, new Entry(existing == null ? target : existing.getTarget(), total));
-            config.setProperty("bounties." + key + ".total", total);
+            this.snapshot = current.with(key, new Entry(existing == null ? target : existing.getTarget(), total));
+            this.config.setProperty("bounties." + key + ".total", total);
             // Money changed hands, so the write must land before the command returns.
-            config.blockingSave();
+            this.config.blockingSave();
             return total;
         }
     }
@@ -90,10 +139,8 @@ public final class Bounties implements dev.essence.core.IConf {
         if (target == null) {
             return BigDecimal.ZERO;
         }
-        synchronized (bounties) {
-            final Entry entry = bounties.get(target.toLowerCase(Locale.ENGLISH));
-            return entry == null ? BigDecimal.ZERO : entry.getTotal();
-        }
+        final Entry entry = this.snapshot.bounties.get(target.toLowerCase(Locale.ENGLISH));
+        return entry == null ? BigDecimal.ZERO : entry.getTotal();
     }
 
     /**
@@ -110,28 +157,64 @@ public final class Bounties implements dev.essence.core.IConf {
             return null;
         }
         final String key = target.toLowerCase(Locale.ENGLISH);
-        synchronized (bounties) {
-            final Entry entry = bounties.get(key);
-            if (entry == null || !ConfigurateUtil.removeChild(config.getSection("bounties"), key)) {
+        synchronized (this.writeLock) {
+            final Snapshot current = this.snapshot;
+            final Entry entry = current.bounties.get(key);
+            if (entry == null || !ConfigurateUtil.removeChild(this.config.getSection("bounties"), key)) {
                 return null;
             }
-            bounties.remove(key);
-            config.blockingSave();
+            this.snapshot = current.without(key);
+            this.config.blockingSave();
             return entry.getTotal();
         }
     }
 
     /** Every pool, richest first. */
     public List<Entry> top() {
-        synchronized (bounties) {
-            final List<Entry> entries = new ArrayList<>(bounties.values());
-            entries.sort(new Comparator<Entry>() {
-                @Override
-                public int compare(final Entry left, final Entry right) {
-                    return right.getTotal().compareTo(left.getTotal());
-                }
-            });
-            return Collections.unmodifiableList(entries);
+        final List<Entry> entries = new ArrayList<>(this.snapshot.bounties.values());
+        entries.sort(new Comparator<Entry>() {
+            @Override
+            public int compare(final Entry left, final Entry right) {
+                return right.getTotal().compareTo(left.getTotal());
+            }
+        });
+        return Collections.unmodifiableList(entries);
+    }
+
+    /** One immutable set of pools, built whole and published with a single assignment. */
+    private static final class Snapshot {
+        private static final Snapshot EMPTY = new Snapshot(Collections.<String, Entry>emptyMap());
+        private final Map<String, Entry> bounties;
+
+        private Snapshot(final Map<String, Entry> bounties) {
+            this.bounties = bounties;
+        }
+
+        private static Snapshot empty() {
+            return EMPTY;
+        }
+
+        private Snapshot with(final String key, final Entry entry) {
+            final Map<String, Entry> next = new LinkedHashMap<>(this.bounties);
+            next.put(key, entry);
+            return new Snapshot(Collections.unmodifiableMap(next));
+        }
+
+        private Snapshot without(final String key) {
+            final Map<String, Entry> next = new LinkedHashMap<>(this.bounties);
+            next.remove(key);
+            return new Snapshot(Collections.unmodifiableMap(next));
+        }
+    }
+
+    /** A parsed {@code bounties.yml} and the pools it holds, waiting for the tick that swaps it in. */
+    public static final class Candidate {
+        private final CommentedConfigurationNode root;
+        private final Snapshot snapshot;
+
+        private Candidate(final CommentedConfigurationNode root, final Snapshot snapshot) {
+            this.root = root;
+            this.snapshot = snapshot;
         }
     }
 

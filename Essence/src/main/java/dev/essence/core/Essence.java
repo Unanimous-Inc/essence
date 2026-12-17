@@ -773,9 +773,14 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         // method without breaking every plugin compiled against it.
         final Settings settingsStore = (Settings) this.settings;
         configReload.register("config.yml", settingsStore::readCandidate, settingsStore::applyCandidate);
+        // The stores whose maps are published as one snapshot, in the order the swap slice converts them.
+        configReload.register("warn.yml", warnings::readCandidate, warnings::applyCandidate);
+        configReload.register("bounties.yml", bounties::readCandidate, bounties::applyCandidate);
+        configReload.register("bossbars.yml", bossBars::readCandidate, bossBars::applyCandidate);
+        configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
+        configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("kits.yml", kits::readCandidate, kits::applyCandidate);
         configReload.register("warps", warps::readCandidate, warps::applyCandidate);
-        configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worlds.yml", worlds::readCandidate, worlds::applyCandidate);
         configReload.register("messages", i18n::readCandidate, i18n::applyCandidate);
         configReload.register("homes", homesReload::readCandidate, homesReload::applyCandidate);

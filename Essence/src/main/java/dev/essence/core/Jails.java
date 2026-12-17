@@ -1,8 +1,11 @@
 package dev.essence.core;
 
+import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.entities.LazyLocation;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.IUser;
 import dev.essence.legacy.api.TranslatableException;
@@ -32,6 +35,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -44,7 +48,10 @@ public class Jails implements dev.essence.legacy.api.IJails {
     private static boolean enabled = false;
     private final IEssence ess;
     private final EssenceConfiguration config;
-    private final Map<String, LazyLocation> jails = new HashMap<>();
+    /** The cells being served. A reload builds a whole new set and publishes it with one assignment. */
+    private volatile Snapshot snapshot = Snapshot.empty();
+    /** Serialises the copy-on-write updates, so two edits made at once cannot lose one another. */
+    private final Object writeLock = new Object();
 
     public Jails(final IEssence ess) {
         this.ess = ess;
@@ -54,21 +61,52 @@ public class Jails implements dev.essence.legacy.api.IJails {
 
     @Override
     public void reloadConfig() {
-        synchronized (jails) {
-            config.load();
-            jails.clear();
-            final CommentedConfigurationNode jailsNode = config.getSection("jails");
-            for (final Map.Entry<String, CommentedConfigurationNode> entry : ConfigurateUtil.getMap(jailsNode).entrySet()) {
-                final CommentedConfigurationNode jailNode = entry.getValue();
-                final String worldId = jailNode.node("world").getString();
-                if (worldId == null || worldId.isEmpty()) {
-                    continue;
-                }
-                jails.put(entry.getKey().toLowerCase(Locale.ENGLISH), new LazyLocation(worldId, jailNode.node("world-name").getString(""), jailNode.node("x").getDouble(), jailNode.node("y").getDouble(),
-                        jailNode.node("z").getDouble(), jailNode.node("yaw").getFloat(), jailNode.node("pitch").getFloat()));
+        this.config.load();
+        this.snapshot = build(this.config.getRootNode());
+        checkRegister();
+    }
+
+    /**
+     * Parses {@code jail.yml} into a candidate without touching the cells the plugin is serving.
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when the file does not parse, naming file, line and expectation
+     */
+    public Candidate readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode root = this.config.readCandidateOrEmpty();
+        return new Candidate(root, build(root));
+    }
+
+    /**
+     * Makes a candidate this store already parsed the cells the plugin serves, with one assignment so a reader that
+     * took the previous set never sees a half-built one.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final Candidate candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
+        this.config.swap(candidate.root);
+        this.snapshot = candidate.snapshot;
+        checkRegister();
+        return counts;
+    }
+
+    private static Snapshot build(final CommentedConfigurationNode root) {
+        final Map<String, LazyLocation> parsed = new HashMap<>();
+        final CommentedConfigurationNode section = root.node("jails");
+        for (final Map.Entry<String, CommentedConfigurationNode> entry : ConfigurateUtil.getMap(section).entrySet()) {
+            final CommentedConfigurationNode jailNode = entry.getValue();
+            final String worldId = jailNode.node("world").getString();
+            if (worldId == null || worldId.isEmpty()) {
+                continue;
             }
-            checkRegister();
+            parsed.put(entry.getKey().toLowerCase(Locale.ENGLISH), new LazyLocation(worldId,
+                    jailNode.node("world-name").getString(""), jailNode.node("x").getDouble(),
+                    jailNode.node("y").getDouble(), jailNode.node("z").getDouble(),
+                    jailNode.node("yaw").getFloat(), jailNode.node("pitch").getFloat()));
         }
+        return new Snapshot(Collections.unmodifiableMap(parsed));
     }
 
     private void registerListeners() {
@@ -109,16 +147,15 @@ public class Jails implements dev.essence.legacy.api.IJails {
         }
 
         jailName = jailName.toLowerCase(Locale.ENGLISH);
-        synchronized (jails) {
-            if (!jails.containsKey(jailName)) {
-                throw new TranslatableException("jailNotExist");
-            }
-            final Location location = jails.get(jailName).location();
-            if (location == null) {
-                throw new TranslatableException("jailWorldNotExist");
-            }
-            return location;
+        final LazyLocation recorded = this.snapshot.jails.get(jailName);
+        if (recorded == null) {
+            throw new TranslatableException("jailNotExist");
         }
+        final Location location = recorded.location();
+        if (location == null) {
+            throw new TranslatableException("jailWorldNotExist");
+        }
+        return location;
     }
 
     /**
@@ -132,21 +169,17 @@ public class Jails implements dev.essence.legacy.api.IJails {
         if (jailName == null) {
             return null;
         }
-        synchronized (jails) {
-            final LazyLocation recorded = jails.get(jailName.toLowerCase(Locale.ENGLISH));
-            if (recorded == null) {
-                return null;
-            }
-            final String name = recorded.worldName();
-            return name == null || name.isEmpty() ? recorded.world() : name;
+        final LazyLocation recorded = this.snapshot.jails.get(jailName.toLowerCase(Locale.ENGLISH));
+        if (recorded == null) {
+            return null;
         }
+        final String name = recorded.worldName();
+        return name == null || name.isEmpty() ? recorded.world() : name;
     }
 
     @Override
     public Collection<String> getList() throws Exception {
-        synchronized (jails) {
-            return new ArrayList<>(jails.keySet());
-        }
+        return new ArrayList<>(this.snapshot.jails.keySet());
     }
 
     /**
@@ -188,20 +221,20 @@ public class Jails implements dev.essence.legacy.api.IJails {
         }
 
         final String jailName = jail.toLowerCase(Locale.ENGLISH);
-        synchronized (jails) {
-            if (jails.get(jailName) == null) {
+        synchronized (this.writeLock) {
+            if (this.snapshot.jails.get(jailName) == null) {
                 return false;
             }
 
             removeConfiguredJail(jailName);
-            jails.remove(jailName);
-            config.blockingSave();
+            this.snapshot = this.snapshot.without(jailName);
+            this.config.blockingSave();
             return true;
         }
     }
 
     private void removeConfiguredJail(final String jailName) {
-        final CommentedConfigurationNode jailsNode = config.getSection("jails");
+        final CommentedConfigurationNode jailsNode = this.config.getSection("jails");
         if (jailsNode == null) {
             throw new IllegalStateException("cannot remove jail " + jailName + ": the config has no jails section");
         }
@@ -232,22 +265,20 @@ public class Jails implements dev.essence.legacy.api.IJails {
         }
 
         final String jail = jailName.toLowerCase(Locale.ENGLISH);
-        synchronized (jails) {
-            if (jails.containsKey(jail)) {
-                if (user.getBase().isOnline()) {
-                    final Location location = this.getJail(jail);
-                    user.getAsyncTeleport().now(location, false, TeleportCause.COMMAND, future);
-                    future.thenAccept(success -> {
-                        if (success) {
-                            user.setJail(jail);
-                        } else {
-                            this.logJailTeleportFailure(user, jail, location);
-                        }
-                    });
-                    return;
-                }
-                user.setJail(jail);
+        if (this.snapshot.jails.containsKey(jail)) {
+            if (user.getBase().isOnline()) {
+                final Location location = this.getJail(jail);
+                user.getAsyncTeleport().now(location, false, TeleportCause.COMMAND, future);
+                future.thenAccept(success -> {
+                    if (success) {
+                        user.setJail(jail);
+                    } else {
+                        this.logJailTeleportFailure(user, jail, location);
+                    }
+                });
+                return;
             }
+            user.setJail(jail);
         }
     }
 
@@ -265,10 +296,10 @@ public class Jails implements dev.essence.legacy.api.IJails {
     @Override
     public void setJail(String jailName, final Location loc) throws Exception {
         jailName = jailName.toLowerCase(Locale.ENGLISH);
-        synchronized (jails) {
-            jails.put(jailName, LazyLocation.fromLocation(loc));
-            config.setProperty("jails." + jailName, loc);
-            config.save();
+        synchronized (this.writeLock) {
+            this.snapshot = this.snapshot.with(jailName, LazyLocation.fromLocation(loc));
+            this.config.setProperty("jails." + jailName, loc);
+            this.config.save();
         }
     }
 
@@ -278,6 +309,43 @@ public class Jails implements dev.essence.legacy.api.IJails {
             return getList().size();
         } catch (final Exception ex) {
             return 0;
+        }
+    }
+
+    /** One immutable set of cells, built whole and published with a single assignment. */
+    private static final class Snapshot {
+        private static final Snapshot EMPTY = new Snapshot(Collections.<String, LazyLocation>emptyMap());
+        private final Map<String, LazyLocation> jails;
+
+        private Snapshot(final Map<String, LazyLocation> jails) {
+            this.jails = jails;
+        }
+
+        private static Snapshot empty() {
+            return EMPTY;
+        }
+
+        private Snapshot with(final String key, final LazyLocation location) {
+            final Map<String, LazyLocation> next = new HashMap<>(this.jails);
+            next.put(key, location);
+            return new Snapshot(Collections.unmodifiableMap(next));
+        }
+
+        private Snapshot without(final String key) {
+            final Map<String, LazyLocation> next = new HashMap<>(this.jails);
+            next.remove(key);
+            return new Snapshot(Collections.unmodifiableMap(next));
+        }
+    }
+
+    /** A parsed {@code jail.yml} and the cells it holds, waiting for the tick that swaps it in. */
+    public static final class Candidate {
+        private final CommentedConfigurationNode root;
+        private final Snapshot snapshot;
+
+        private Candidate(final CommentedConfigurationNode root, final Snapshot snapshot) {
+            this.root = root;
+            this.snapshot = snapshot;
         }
     }
 
