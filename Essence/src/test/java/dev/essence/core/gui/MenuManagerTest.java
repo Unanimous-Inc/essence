@@ -136,7 +136,9 @@ public class MenuManagerTest {
         final Inventory top = player.getOpenInventory().getTopInventory();
         assertEquals(MenuHolder.Type.MAIN, holder.getType());
         assertEquals(0, holder.getPage());
-        assertEquals(11, holder.getEntries().size());
+        assertEquals(Arrays.asList("homes", "warps", "kits", "teleport", "economy", "moderation",
+                "info", "exp", "commands", "warnings", "mail", "settings"), holder.getEntries(),
+                "the main menu carries one tab per family, in its own order");
         assertEquals(54, top.getSize());
 
         final String title = player.getOpenInventory().getTitle();
