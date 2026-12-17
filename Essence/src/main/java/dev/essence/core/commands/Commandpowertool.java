@@ -29,7 +29,7 @@ public class Commandpowertool extends EssenceCommand {
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (args.length < 3) {
-            throw new Exception("When running from console, usage is: /" + commandLabel + " <player> <itemid> <command>");
+            throw new NotEnoughArgumentsException(sender.tl("powerToolConsoleUsage", commandLabel));
         }
 
         final User user = getPlayer(server, args, 0, true, true);
