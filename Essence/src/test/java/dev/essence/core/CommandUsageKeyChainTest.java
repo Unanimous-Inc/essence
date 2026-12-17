@@ -71,44 +71,13 @@ public class CommandUsageKeyChainTest {
      * The commands that still carry only the unnumbered {@code <name>CommandUsage} key, read into
      * {@code Command#setUsage} but never into the help block. The list may shrink - adding the numbered chain is
      * the fix - and must not grow: a new command belongs in neither the list nor this shape.
+     *
+     * <p>{@code customtext} is the last one and it is a real exception rather than an unfixed gap: its usage line
+     * is {@code /<alias> - Define in bukkit.yml}, a note about the alias that renders it, not a command shape, so
+     * inventing a {@code customtextCommandUsage1} would advertise a form the command does not parse.</p>
      */
     private static final List<String> UNNUMBERED_ONLY = Collections.unmodifiableList(Arrays.asList(
-            "antioch",
-            "anvil",
-            "backup",
-            "beezooka",
-            "bottom",
-            "break",
-            "cartographytable",
-            "clearinventoryconfirmtoggle",
-            "compass",
-            "customtext",
-            "depth",
-            "disposal",
-            "gc",
-            "grindstone",
-            "help",
-            "info",
-            "jailedplayers",
-            "jails",
-            "jump",
-            "kittycannon",
-            "loom",
-            "motd",
-            "payconfirmtoggle",
-            "ping",
-            "powertoollist",
-            "powertooltoggle",
-            "rtoggle",
-            "rules",
-            "smithingtable",
-            "stonecutter",
-            "suicide",
-            "togglejail",
-            "top",
-            "trade",
-            "warn",
-            "workbench"));
+            "customtext"));
 
     @Test
     public void testNumberedUsageChainsAreContiguousFromOne() throws IOException {
