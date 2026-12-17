@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
@@ -90,6 +91,9 @@ public class HomeCommandsTest {
     @AfterAll
     public static void tearDown() {
         Essence.TESTING = true;
+        // Every addPlayer above fires the join flow, whose user-data save runs on the async pool; let it finish
+        // before the plugin is disabled under it.
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
