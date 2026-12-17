@@ -130,6 +130,35 @@ public final class NumberUtil {
         return Integer.parseInt(sInt) > 0;
     }
 
+    /**
+     * Whether the argument is the empty string or a run of decimal digits.
+     * <p>
+     * Nothing in Essence calls this. {@link #isInt(String)} is the helper the commands use, and the two
+     * disagree in both directions, so a plugin that guards an amount with this one and then parses it
+     * the way the plugin parses it gets a different answer from the one the plugin gives itself. The
+     * empty string is the case that matters: the loop below examines no character and answers
+     * {@code true}, while {@link Integer#parseInt(String)} refuses it, so {@link #isInt(String)}
+     * answers {@code false}. A leading sign goes the other way: {@code isInt("-5")} is {@code true} and
+     * {@code isNumeric("-5")} is {@code false}. A digit run wider than an {@code int} is accepted here
+     * and refused there, and {@code null} fails with a {@link NullPointerException} here where
+     * {@code isInt} answers {@code false}.
+     * <pre>
+     * input   isNumeric   isInt
+     * ""      true        false
+     * " "     false       false
+     * "-5"    false       true
+     * "+5"    false       true
+     * "0"     true        true
+     * "5k"    false       false
+     * </pre>
+     *
+     * @param sNum the text to examine
+     * @return {@code true} for the empty string and for any string of digits only
+     * @deprecated unused inside Essence and not the same check as {@link #isInt(String)}, which is what
+     *         the commands use; prefer {@link #isInt(String)}. Kept, with its behaviour unchanged, so a
+     *         plugin already linked against it keeps working.
+     */
+    @Deprecated
     public static boolean isNumeric(final String sNum) {
         for (final char sChar : sNum.toCharArray()) {
             if (!Character.isDigit(sChar)) {
