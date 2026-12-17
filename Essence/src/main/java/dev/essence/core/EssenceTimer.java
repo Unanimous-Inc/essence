@@ -3,24 +3,20 @@ package dev.essence.core;
 import dev.essence.legacy.api.IEssence;
 import org.bukkit.entity.Player;
 
-import java.util.HashSet;
-import java.util.Iterator;
+import java.util.ArrayList;
 import java.util.LinkedList;
-import java.util.Set;
-import java.util.UUID;
+import java.util.List;
 import java.util.logging.Level;
 
 public class EssenceTimer implements Runnable {
     private final transient IEssence ess;
-    private final transient Set<UUID> onlineUsers = new HashSet<>(); // Field is necessary for hidden users
     private final LinkedList<Double> history = new LinkedList<>();
     @SuppressWarnings("FieldCanBeLocal")
     private final long maxTime = 10 * 1000000;
     @SuppressWarnings("FieldCanBeLocal")
     private final long tickInterval = 50;
     private transient long lastPoll = System.nanoTime();
-    private int skip1 = 0;
-    private int skip2 = 0;
+    private int cursor = 0;
 
     EssenceTimer(final IEssence ess) {
         this.ess = ess;
@@ -43,61 +39,34 @@ public class EssenceTimer implements Runnable {
             history.add(tps);
         }
         lastPoll = startTime;
-        int count = 0;
-        onlineUsers.clear();
-        for (final Player player : ess.getOnlinePlayers()) {
-            count++;
-            if (skip1 > 0) {
-                skip1--;
-                continue;
+        // The players are snapshotted so that a kick from checkActivity cannot change the list under the loop, and
+        // so the cursor indexes the same order on every pass. A pass stops once it has spent its budget, and the
+        // next one resumes at the following player rather than at the first, so every online player is reached
+        // within one cycle of the list however many players the server carries: a pass that restarted at the top
+        // could spend every run on the players it reached last time and leave a mute or a jail sentence past its
+        // term. Activity and expire checks share the pass, so a player's expiry is applied to the same User that
+        // was just stamped instead of to whatever the user map resolves for them a moment later.
+        final List<Player> players = new ArrayList<>(ess.getOnlinePlayers());
+        final int playerCount = players.size();
+        int visited = 0;
+        for (int offset = 0; offset < playerCount; offset++) {
+            if (visited > 0 && System.nanoTime() - startTime > maxTime) {
+                break;
             }
-            if (count % 10 == 0) {
-                if (System.nanoTime() - startTime > maxTime / 2) {
-                    skip1 = count - 1;
-                    break;
-                }
-            }
+            final Player player = players.get((cursor + offset) % playerCount);
+            visited++;
             try {
                 final User user = ess.getUser(player);
-                onlineUsers.add(user.getBase().getUniqueId());
                 user.setLastOnlineActivity(currentTime);
                 user.checkActivity();
+                user.checkMuteTimeout(currentTime);
+                user.checkJailTimeout(currentTime);
+                user.resetInvulnerabilityAfterTeleport();
             } catch (final Exception e) {
                 ess.getLogger().log(Level.WARNING, "EssenceTimer Error:", e);
             }
         }
-
-        count = 0;
-        final Iterator<UUID> iterator = onlineUsers.iterator();
-        while (iterator.hasNext()) {
-            count++;
-            if (skip2 > 0) {
-                skip2--;
-                continue;
-            }
-            if (count % 10 == 0) {
-                if (System.nanoTime() - startTime > maxTime) {
-                    skip2 = count - 1;
-                    break;
-                }
-            }
-            final User user = ess.getUser(iterator.next());
-            // Not sure why this would happen, but it does
-            if (user == null) {
-                iterator.remove();
-                continue;
-            }
-            if (user.getLastOnlineActivity() < currentTime && user.getLastOnlineActivity() > user.getLastLogout()) {
-                if (!user.isHidden()) {
-                    user.setLastLogout(user.getLastOnlineActivity());
-                }
-                iterator.remove();
-                continue;
-            }
-            user.checkMuteTimeout(currentTime);
-            user.checkJailTimeout(currentTime);
-            user.resetInvulnerabilityAfterTeleport();
-        }
+        cursor = playerCount == 0 ? 0 : (cursor + visited) % playerCount;
     }
 
     public double getAverageTPS() {

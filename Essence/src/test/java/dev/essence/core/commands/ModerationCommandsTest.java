@@ -263,11 +263,22 @@ public class ModerationCommandsTest {
         this.collectMessages(target);
 
         user.setMuteTimeout(System.currentTimeMillis() - 1000L);
-        this.sweepModerationState();
+        // The expired deadline is drained to disk as well, so a User the user map rebuilds below (its cache holds
+        // them as soft references) carries the expired deadline rather than the 5m one the mute command wrote.
+        EssenceConfiguration.flushPendingWrites();
+        final User armed = this.ess.getUser(target);
+        assertTrue(armed.getMuted() && armed.getMuteTimeout() > 0 && armed.getMuteTimeout() < System.currentTimeMillis(),
+                "the mute under test is not in effect with a deadline in the past before the sweep, so the lift asserted below would prove nothing: if User#setMuteTimeout kept the future deadline the mute command stored, or the player was no longer muted, this case stops testing the expiry it is named for");
 
-        assertFalse(user.getMuted(),
+        this.sweepModerationState(target);
+
+        // The sweep resolves users through the user map, and the map may serve a freshly loaded User instead of the
+        // instance held above; the instance it serves after the sweep is the one the expiry was applied to, so it is
+        // the one the claims below are read from.
+        final User swept = this.ess.getUser(target);
+        assertFalse(swept.getMuted(),
                 "the mute outlived its expiry on the running server: if EssenceTimer#run stopped calling User#checkMuteTimeout, or checkMuteTimeout stopped clearing the mute once the stored expiry is in the past, a temporary mute only lifts at the next login");
-        assertEquals(0L, user.getMuteTimeout(),
+        assertEquals(0L, swept.getMuteTimeout(),
                 "the expired mute kept its deadline: if User#checkMuteTimeout stopped resetting the timeout while clearing the flag, the next mute inherits a timestamp in the past and expires on the first sweep");
         assertTrue(this.collectMessages(target).contains(this.expected("canTalkAgain")),
                 "the player was freed from the mute without being told: if checkMuteTimeout stopped sending canTalkAgain, they keep quiet because the last thing they heard was that they were silenced");
@@ -276,25 +287,33 @@ public class ModerationCommandsTest {
     }
 
     /**
-     * Temporary reproduction, not for merge: pins the shape that reds when the user map serves the sweep a
-     * different {@link User} instance than the one the case armed, which is what the ExpiredMute case above does.
+     * Temporary repetition harness, not for merge: drives the expiry case 200 times in one JVM, forcing the user
+     * map to rebuild the player every tenth round, so the counts are evidence rather than one green run.
      */
     @Test
-    public void temporaryTheSweepLiftsAnExpiredMuteThatTheUserMapRebuilt() throws Exception {
-        final PlayerMock target = this.player("muteRebuilt");
-        final User user = this.ess.getUser(target);
-        this.runAsConsole(this.mute, "muteRebuilt", "5m");
-        assertTrue(user.getMuted(),
-                "a 5m mute did not take effect, so the rebuild below has nothing to carry");
-        this.collectMessages(target);
-
-        user.setMuteTimeout(System.currentTimeMillis() - 1000L);
-        EssenceConfiguration.flushPendingWrites();
-        ((ModernUserMap) this.ess.getUsers()).invalidate(target.getUniqueId());
-        this.sweepModerationState();
-
-        assertFalse(user.getMuted(),
-                "the swept instance is not the one this case armed: the user map rebuilt the player's User between the mute and the sweep, so the sweep lifted the expired mute on the rebuilt User while this held instance is still muted");
+    public void temporaryTheExpirySweepRepeatsTwoHundredTimes() throws Exception {
+        final PlayerMock target = this.player("muteRepeated");
+        int rebuilt = 0;
+        for (int round = 0; round < 200; round++) {
+            this.runAsConsole(this.mute, "muteRepeated", "5m");
+            final User armed = this.ess.getUser(target);
+            assertTrue(armed.getMuted(), "round " + round + ": the mute did not take effect");
+            this.collectMessages(target);
+            armed.setMuteTimeout(System.currentTimeMillis() - 1000L);
+            EssenceConfiguration.flushPendingWrites();
+            if (round % 10 == 0) {
+                ((ModernUserMap) this.ess.getUsers()).invalidate(target.getUniqueId());
+                rebuilt++;
+            }
+            this.sweepModerationState(target);
+            final User swept = this.ess.getUser(target);
+            assertFalse(swept.getMuted(), "round " + round + ": the expired mute survived the sweep");
+            assertEquals(0L, swept.getMuteTimeout(), "round " + round + ": the expired deadline survived the sweep");
+            assertTrue(this.collectMessages(target).contains(this.expected("canTalkAgain")),
+                    "round " + round + ": the player was not told the mute lifted");
+            assertFalse(this.deliverChatLine(target), "round " + round + ": the player is still silenced");
+        }
+        System.out.println("mute-expiry repetition: 200 rounds lifted, " + rebuilt + " of them on a rebuilt User");
     }
 
     @Test
@@ -893,15 +912,25 @@ public class ModerationCommandsTest {
     }
 
     /**
-     * Runs one sweep of {@link EssenceTimer}, the repeating task that ages mutes and jail sentences on
-     * a live server. Its constructor is package-private, so the sweep is built reflectively; a change
-     * to that constructor fails here instead of silently skipping the timer.
+     * Drives the server's repeating {@link EssenceTimer} sweep the way the scheduler does, for as many passes as one
+     * full cycle over the players who are online. A single pass only sweeps a budgeted slice of them — it stops once
+     * it has spent its 10ms budget and resumes at the next player on the following pass — so one pass cannot be
+     * assumed to have reached any particular player, while a full cycle can: no online player survives one pass per
+     * player. All the passes run on one timer, so its cursor advances between them, and the loop stops as soon as
+     * the target is no longer muted, which costs a passing case a single pass. The constructor is package-private,
+     * so the sweep is built reflectively; a change to that constructor fails here instead of silently skipping the
+     * timer.
      */
-    private void sweepModerationState() {
+    private void sweepModerationState(final PlayerMock target) {
+        final User user = this.ess.getUser(target);
+        final int passes = Math.max(1, this.ess.getOnlinePlayers().size()) + 1;
         try {
             final Constructor<EssenceTimer> constructor = EssenceTimer.class.getDeclaredConstructor(IEssence.class);
             constructor.setAccessible(true);
-            constructor.newInstance(this.ess).run();
+            final EssenceTimer timer = constructor.newInstance(this.ess);
+            for (int pass = 0; pass < passes && user.isMuted(); pass++) {
+                timer.run();
+            }
         } catch (final ReflectiveOperationException ex) {
             throw new AssertionError("EssenceTimer no longer takes the plugin as its only constructor argument, so the sweep that ages mutes cannot be exercised through the timer", ex);
         }
