@@ -677,6 +677,11 @@ permissions:
   essence.gui.permissions:
     description: Allows reading a player's effective Essence permissions from the menus
     default: op
+  essence.gui.permissions.edit:
+    description: Allows changing a player's Essence permissions from the menus, through a permissions plugin
+    default: op
+    children:
+      essence.gui.permissions: true
   essence.*:
     default: op
     description: Give players with op everything by default
