@@ -9,22 +9,24 @@ import org.junit.platform.launcher.TestIdentifier;
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder;
 import org.junit.platform.launcher.core.LauncherFactory;
 
+import static org.junit.platform.engine.discovery.ClassNameFilter.excludeClassNamePatterns;
+
 /**
- * TEMPORARY probe, not for commit: re-runs the whole {@link TradeManagerTest} class many times in one JVM so the
- * class's real teardown (one plugin load, thirty methods, {@code MockBukkit.unmock()}) happens again and again, and
- * prints the full cause stack of the first async task failure MockBukkit re-throws there.
+ * TEMPORARY probe, not for commit: runs the whole test package several times in this JVM and prints the full cause
+ * stack of any failure, so the async task MockBukkit re-throws at a class teardown can be named.
  */
 public class TradeFlakeProbe {
 
-    private static final int RUNS = 25;
+    private static final int RUNS = 4;
 
     @Test
-    public void rerunTheTradeClassUntilAnAsyncTaskFails() {
+    public void rerunTheSuiteUntilAnAsyncTaskFails() {
         final long started = System.currentTimeMillis();
         for (int run = 1; run <= RUNS; run++) {
             final Throwable[] failure = new Throwable[1];
             final LauncherDiscoveryRequest request = LauncherDiscoveryRequestBuilder.request()
-                    .selectors(DiscoverySelectors.selectClass(TradeManagerTest.class))
+                    .selectors(DiscoverySelectors.selectPackage("dev.essence.core"))
+                    .filters(excludeClassNamePatterns(".*TradeFlakeProbe"))
                     .build();
             final Launcher launcher = LauncherFactory.create();
             launcher.execute(request, new TestExecutionListener() {
@@ -34,19 +36,22 @@ public class TradeFlakeProbe {
                         return;
                     }
                     final Throwable thrown = result.getThrowable().orElse(null);
-                    System.out.println("PROBE failure on " + id.getDisplayName() + " (" + id.getUniqueId() + "): " + thrown);
+                    System.out.println("PROBE failure on " + id.getDisplayName() + " / " + id.getUniqueId() + ": " + thrown);
+                    if (thrown != null) {
+                        thrown.printStackTrace(System.out);
+                        for (Throwable t = thrown.getCause(); t != null; t = t.getCause()) {
+                            System.out.println("PROBE cause: " + t);
+                            t.printStackTrace(System.out);
+                        }
+                    }
                     if (failure[0] == null) {
                         failure[0] = thrown;
                     }
                 }
             });
-            System.out.println("PROBE run " + run + "/" + RUNS + " finished at "
-                    + (System.currentTimeMillis() - started) + " ms, failure: " + (failure[0] == null ? "none" : failure[0]));
+            System.out.println("PROBE suite run " + run + "/" + RUNS + " finished at "
+                    + (System.currentTimeMillis() - started) + " ms, failures: " + (failure[0] == null ? "none" : failure[0]));
             if (failure[0] != null) {
-                for (Throwable t = failure[0]; t != null; t = t.getCause()) {
-                    System.out.println("PROBE cause chain frame: " + t);
-                    t.printStackTrace(System.out);
-                }
                 return;
             }
         }
