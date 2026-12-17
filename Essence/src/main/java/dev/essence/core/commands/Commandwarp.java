@@ -88,7 +88,14 @@ public class Commandwarp extends EssenceCommand {
         }
     }
 
-    private void warpUser(final User owner, final User user, final String name, final String commandLabel) throws Exception {
+    private void warpUser(final User owner, final User user, final String typedName, final String commandLabel) throws Exception {
+        // Store lookups ignore case, but the per-warp node and the warp's trade name are spelled the way /warp lists
+        // the warp: resolving once here authorizes what an operator was shown for a name typed in another case, and
+        // turns a name no warp answers to into the missing warp it is instead of a node nobody could hold.
+        if (!ess.getWarps().isWarp(typedName)) {
+            throw new WarpNotFoundException();
+        }
+        final String name = ess.getWarps().canonicalName(typedName);
         final Trade chargeWarp = new Trade("warp-" + name.toLowerCase(Locale.ENGLISH).replace('_', '-'), ess);
         final Trade chargeCmd = new Trade(this.getName(), ess);
         final BigDecimal fullCharge = chargeWarp.getCommandCost(user).add(chargeCmd.getCommandCost(user));
