@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
@@ -27,6 +28,10 @@ public abstract class EssenceToggleCommand extends EssenceCommand {
             }
         } else if (args.length == 2 && user.isAuthorized(othersPermission)) {
             toggleOtherPlayers(server, user.getSource(), args);
+        } else if (args.length > 1 && !user.isAuthorized(othersPermission)) {
+            // The sender named a player they may not toggle. Falling through toggled the sender's own flag
+            // and said nothing about the player named, which is the one thing the usage line promises.
+            throw new TranslatableException("noPerm", othersPermission);
         } else {
             togglePlayer(user.getSource(), user, null);
         }
