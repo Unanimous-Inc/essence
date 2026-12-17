@@ -1125,7 +1125,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     }
 
     @Override
-    public dev.essence.api.v2.services.IWorlds getWorlds() {
+    public Worlds getWorlds() {
         return worlds;
     }
 

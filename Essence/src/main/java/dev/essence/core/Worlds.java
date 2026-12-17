@@ -26,6 +26,7 @@ import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.reload.ChangeCounts;
 import org.bukkit.Difficulty;
 import org.bukkit.GameMode;
+import org.bukkit.Location;
 import org.bukkit.World;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurateException;
@@ -68,6 +69,8 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
     private static final String WORLDS = "worlds";
     private static final String SETTINGS = "settings";
     private static final String SPAWN = "spawn";
+    private static final int MIN_VIEW_DISTANCE = 2;
+    private static final int MAX_VIEW_DISTANCE = 32;
 
     private final File file;
     private final YamlConfigurationLoader loader;
@@ -138,6 +141,17 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
                     String.valueOf(other.getMessage())));
         }
 
+        return this.parse(root);
+    }
+
+    /**
+     * Reads a parsed tree into a candidate, which is the one place a value from the file is checked.
+     *
+     * @param root the tree to read
+     * @return the entries and the default world the tree names
+     * @throws ConfigCandidateException when the tree holds a value Essence cannot use
+     */
+    private Candidate parse(final CommentedConfigurationNode root) throws ConfigCandidateException {
         final Map<String, WorldEntry> parsed = new LinkedHashMap<>();
         for (final Map.Entry<String, CommentedConfigurationNode> entry
                 : ConfigurateUtil.getMap(root.node(WORLDS)).entrySet()) {
@@ -145,6 +159,217 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         }
         final String fromFile = this.text(root, DEFAULT_WORLD);
         return new Candidate(parsed, fromFile == null || fromFile.isEmpty() ? null : fromFile, false);
+    }
+
+    /**
+     * Applies the settings this file names for a world to the world that is loaded.
+     *
+     * <p>This is the only place a per-world setting is written to a live world, so the value a reload applies and the
+     * value {@code /world settings} applies cannot drift apart. Only what the file names is touched: a world that is
+     * not listed, or lists no difficulty, keeps the difficulty its operator set, which is the promise this file makes
+     * to a server that never opened it.</p>
+     *
+     * @param world the loaded world to apply to
+     * @return whether anything was changed
+     */
+    @SuppressWarnings("deprecation")
+    public boolean apply(final World world) {
+        if (world == null) {
+            return false;
+        }
+        final WorldEntry entry = this.getEntry(world.getName());
+        if (entry == null) {
+            return false;
+        }
+        final WorldSettings settings = entry.settings();
+        boolean changed = false;
+        if (settings.difficulty() != null && world.getDifficulty() != settings.difficulty()) {
+            world.setDifficulty(settings.difficulty());
+            changed = true;
+        }
+        if (settings.pvp() != null && world.getPVP() != settings.pvp()) {
+            world.setPVP(settings.pvp());
+            changed = true;
+        }
+        if (settings.viewDistance() >= 0 && world.getViewDistance() != settings.viewDistance()) {
+            world.setViewDistance(settings.viewDistance());
+            changed = true;
+        }
+        if (settings.spawn() != null && !matches(settings.spawn(), world.getSpawnLocation())) {
+            world.setSpawnLocation(settings.spawn().toLocation(world));
+            changed = true;
+        }
+        if (entry.keepSpawnLoaded() && !world.getKeepSpawnInMemory()) {
+            world.setKeepSpawnInMemory(true);
+            changed = true;
+        }
+        return changed;
+    }
+
+    /**
+     * Writes one setting of one world into the file and applies it to the world, keeping everything else the file
+     * holds - including the comments around it, which is why this reads the live tree instead of writing a fresh one.
+     *
+     * @param worldName the world the setting belongs to
+     * @param key the setting as {@code /world settings} spells it: {@code difficulty}, {@code pvp},
+     *     {@code view-distance}, {@code keep-spawn-loaded} or {@code spawn}
+     * @param value the value to write; for {@code spawn} it is ignored, because the point comes from {@code spawnFrom}
+     * @param spawnFrom where a {@code spawn} setting takes its point from, or null
+     * @throws ConfigCandidateException when the value, or the file after the value, is something Essence cannot use
+     */
+    public synchronized void setSetting(final String worldName, final String key, final String value,
+                                        final Location spawnFrom) throws ConfigCandidateException {
+        final CommentedConfigurationNode root = this.loadForWrite();
+        final CommentedConfigurationNode entry = root.node(WORLDS, worldName);
+        if ("spawn".equals(key)) {
+            if (spawnFrom == null || spawnFrom.getWorld() == null || !worldName.equals(spawnFrom.getWorld().getName())) {
+                throw new ConfigCandidateException(ConfigProblem.of(this.file,
+                        WORLDS + '.' + worldName + ".spawn", "a position in " + worldName, "a position somewhere else"));
+            }
+            final CommentedConfigurationNode spawn = entry.node(SETTINGS, SPAWN);
+            this.set(spawn.node("x"), spawnFrom.getX());
+            this.set(spawn.node("y"), spawnFrom.getY());
+            this.set(spawn.node("z"), spawnFrom.getZ());
+            this.set(spawn.node("yaw"), (double) spawnFrom.getYaw());
+            this.set(spawn.node("pitch"), (double) spawnFrom.getPitch());
+        } else if ("keep-spawn-loaded".equals(key)) {
+            this.writeScalar(entry.node("keep-spawn-loaded"), value);
+        } else if ("difficulty".equals(key) || "pvp".equals(key) || "view-distance".equals(key)) {
+            if ("view-distance".equals(key) && !UNCHANGED.equalsIgnoreCase(value.trim())) {
+                final int distance;
+                try {
+                    distance = Integer.parseInt(value.trim());
+                } catch (final NumberFormatException notANumber) {
+                    throw new ConfigCandidateException(ConfigProblem.of(this.file,
+                            WORLDS + '.' + worldName + ".settings.view-distance",
+                            MIN_VIEW_DISTANCE + " to " + MAX_VIEW_DISTANCE + ", or " + UNCHANGED, value));
+                }
+                if (distance < MIN_VIEW_DISTANCE || distance > MAX_VIEW_DISTANCE) {
+                    throw new ConfigCandidateException(ConfigProblem.of(this.file,
+                            WORLDS + '.' + worldName + ".settings.view-distance",
+                            MIN_VIEW_DISTANCE + " to " + MAX_VIEW_DISTANCE + ", or " + UNCHANGED, value));
+                }
+            }
+            this.writeScalar(entry.node(SETTINGS, key), value);
+        } else {
+            throw new ConfigCandidateException(ConfigProblem.of(this.file, WORLDS + '.' + worldName,
+                    "one of difficulty, pvp, view-distance, keep-spawn-loaded or spawn", key));
+        }
+
+        this.write(root);
+    }
+
+    /**
+     * Records a world the plugin has just created, so the type and the seed it was created with are in the file.
+     *
+     * @param worldName the world's name
+     * @param type the kind of world it was created as
+     * @param seed the seed it was created with, or null when it was not chosen
+     * @throws ConfigCandidateException when the file cannot take the entry
+     */
+    public synchronized void recordCreated(final String worldName, final World.Environment type, final Long seed)
+            throws ConfigCandidateException {
+        final CommentedConfigurationNode root = this.loadForWrite();
+        final CommentedConfigurationNode entry = root.node(WORLDS, worldName);
+        this.set(entry.node("type"), type.name());
+        if (seed != null) {
+            this.set(entry.node("seed"), seed);
+        }
+        this.write(root);
+    }
+
+    /**
+     * Writes a tree back to the file and makes what it says the running record, refusing rather than writing a tree
+     * the reader could not use.
+     *
+     * @param root the tree to write
+     * @throws ConfigCandidateException when the tree holds a value Essence cannot use, or cannot be written
+     */
+    private void write(final CommentedConfigurationNode root) throws ConfigCandidateException {
+        final Candidate candidate = this.parse(root);
+        try {
+            this.loader.save(root);
+        } catch (final ConfigurateException | RuntimeException failed) {
+            throw new ConfigCandidateException(ConfigProblem.of(this.file, null,
+                    "a worlds.yml Essence can write", String.valueOf(failed.getMessage())));
+        }
+        this.reportedProblem = null;
+        this.applyCandidate(candidate);
+    }
+
+    /**
+     * The file's tree as it is on disk, or an empty tree when there is no file yet.
+     *
+     * @return the tree to write into
+     * @throws ConfigCandidateException when the file is there and cannot be read, which is never written over
+     */
+    private CommentedConfigurationNode loadForWrite() throws ConfigCandidateException {
+        if (!this.file.isFile()) {
+            return this.loader.createNode();
+        }
+        try {
+            return this.loader.load();
+        } catch (final ParsingException refused) {
+            throw new ConfigCandidateException(ConfigProblem.parseFailure(this.file, refused));
+        } catch (final ConfigurateException | RuntimeException other) {
+            throw new ConfigCandidateException(ConfigProblem.of(this.file, null, "a worlds.yml that parses",
+                    String.valueOf(other.getMessage())));
+        }
+    }
+
+    /**
+     * Writes a scalar the way YAML reads it back: a boolean as a boolean and a whole number as a number, so the file
+     * an operator opens shows {@code 6} rather than {@code '6'}.
+     *
+     * @param node the node to write into
+     * @param value the value as the command received it
+     * @throws ConfigCandidateException when the value cannot be written
+     */
+    private void writeScalar(final CommentedConfigurationNode node, final String value)
+            throws ConfigCandidateException {
+        if ("true".equalsIgnoreCase(value.trim()) || "false".equalsIgnoreCase(value.trim())) {
+            this.set(node, Boolean.valueOf(value.trim()));
+            return;
+        }
+        if (value.trim().matches("-?[0-9]+")) {
+            this.set(node, Long.valueOf(value.trim()));
+            return;
+        }
+        this.set(node, value);
+    }
+
+    /**
+     * Writes one scalar into the tree.
+     *
+     * @param node the node to write into
+     * @param value the value
+     * @throws ConfigCandidateException when the tree cannot hold the value
+     */
+    private void set(final CommentedConfigurationNode node, final Object value) throws ConfigCandidateException {
+        try {
+            node.set(value);
+        } catch (final SerializationException cannotWrite) {
+            throw new ConfigCandidateException(ConfigProblem.of(this.file, null, "a value YAML can hold",
+                    String.valueOf(value)));
+        }
+    }
+
+    /**
+     * @param recorded the spawn point the file names
+     * @param live the spawn point the world has now
+     * @return whether they are the same point
+     */
+    private static boolean matches(final WorldSpawn recorded, final Location live) {
+        if (live == null) {
+            return false;
+        }
+        return close(recorded.x(), live.getX()) && close(recorded.y(), live.getY())
+                && close(recorded.z(), live.getZ()) && close(recorded.yaw(), live.getYaw())
+                && close(recorded.pitch(), live.getPitch());
+    }
+
+    private static boolean close(final double left, final double right) {
+        return Math.abs(left - right) < 0.0001D;
     }
 
     /**
