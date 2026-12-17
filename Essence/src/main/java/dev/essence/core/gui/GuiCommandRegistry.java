@@ -306,8 +306,27 @@ public final class GuiCommandRegistry {
         "mail send|send {player} <text>|mail"
     };
 
+    /**
+     * Actions shown on a home's detail screen. {target} is the home the screen
+     * was opened for; the trailing field is the node the command itself checks,
+     * so the screen and the command agree on who may act.
+     */
+    public static final String[] HOME_DETAIL_ACTIONS = {"teleport|{target}|home||false||essence.home",
+        "set|{target}|sethome||false||essence.sethome",
+        "rename|{target} <name>|renamehome||false||essence.renamehome",
+        "delete|{target}|delhome||true||essence.delhome"
+    };
+
+    /** Actions shown on a warp's detail screen. */
+    public static final String[] WARP_DETAIL_ACTIONS = {"teleport|{target}|warp||false||essence.warp",
+        "info|{target}|warpinfo||false||essence.warpinfo",
+        "set|{target}|setwarp||false||essence.setwarp",
+        "delete|{target}|delwarp||true||essence.delwarp"
+    };
+
     private static final Map<String, GuiCommand> BY_ID = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_CATEGORY = new LinkedHashMap<>();
+    private static final Map<String, List<GuiCommand>> BY_SCREEN = new LinkedHashMap<>();
     private static final Set<String> COMMANDS = new LinkedHashSet<>();
     private static final Map<String, String> NODE_BY_ID = new LinkedHashMap<>();
     private static final Map<String, String> PLUGIN_BY_COMMAND = new LinkedHashMap<>();
@@ -354,6 +373,23 @@ public final class GuiCommandRegistry {
             BY_ID.put("player:" + id, entry);
             COMMANDS.add(entry.getCommand().toLowerCase(Locale.ENGLISH));
         }
+        screen("home-detail", HOME_DETAIL_ACTIONS);
+        screen("warp-detail", WARP_DETAIL_ACTIONS);
+    }
+
+    private static void screen(final String screen, final String[] actions) {
+        final List<GuiCommand> entries = new ArrayList<>();
+        for (final String raw : actions) {
+            final String[] fields = raw.split("\\|", -1);
+            final String id = field(fields, 0);
+            final GuiCommand entry = new GuiCommand(id, field(fields, 2), screen, field(fields, 1),
+                    field(fields, 3), "true".equalsIgnoreCase(field(fields, 4)), field(fields, 5),
+                    field(fields, 6));
+            BY_ID.put(screen + ":" + id, entry);
+            entries.add(entry);
+            COMMANDS.add(entry.getCommand().toLowerCase(Locale.ENGLISH));
+        }
+        BY_SCREEN.put(screen, entries);
     }
 
     private static String field(final String[] fields, final int index) {
@@ -388,5 +424,11 @@ public final class GuiCommandRegistry {
     /** The addon plugin this entry's command needs enabled, or null for a core command. */
     public static String requiredPlugin(final GuiCommand command) {
         return command == null ? null : PLUGIN_BY_COMMAND.get(command.getCommand());
+    }
+
+    /** Entries of a detail screen, e.g. {@code home-detail}. */
+    public static List<GuiCommand> forScreen(final String screen) {
+        final List<GuiCommand> entries = BY_SCREEN.get(screen);
+        return entries == null ? Collections.<GuiCommand>emptyList() : Collections.unmodifiableList(entries);
     }
 }
