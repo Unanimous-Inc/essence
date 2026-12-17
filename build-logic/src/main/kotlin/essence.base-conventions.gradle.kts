@@ -34,6 +34,15 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // The suite calls MockBukkit.load(Essence.class) 83 times in one JVM, and every one of those is a
+    // full plugin startup whose config, locale, item DB and scheduler stay reachable for the rest of the
+    // run. Gradle's 512 MB default heap is not enough for that: it ran out mid-suite on 2026-12-17 at
+    // WorldSettingsTest (958 tests in, main at 7802086e) and at PermissionManagerMock (970 tests in,
+    // d1898213), and both were green on a rerun. Measured against the same 980-test suite that day: a
+    // 1024 MB cap passed but used 962 MB of it, so 2048 MB is roughly twice the live set and leaves room
+    // for about twice the plugin loads we have. If this is reached again the answer is to unload what a
+    // test loaded, not another doubling.
+    maxHeapSize = "2048m"
     testLogging {
         events("PASSED", "SKIPPED", "FAILED")
     }
