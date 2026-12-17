@@ -137,36 +137,57 @@ public class UnparseableConfigTest {
     }
 
     @Test
-    @DisplayName("a file that does not parse stays where it is and the settings fall back to defaults")
-    public void unparseableConfigIsLeftInPlaceAndTheSettingsFallBackToDefaults() throws IOException {
-        final File file = new File(tempDir.toFile(), "config.yml");
-        write(file, VALID_CONFIG);
-        final EssenceConfiguration config = new EssenceConfiguration(file);
-        config.load();
-        assertTrue(config.getBoolean("respawn-at-home", false), "the file that parses should be read");
-        assertNotNull(config.getRootNode(), "a config that parsed has a node");
-        assertNull(config.getParseProblem(), "a config that parsed has no failure to report");
-
+    @DisplayName("the first read of a file that does not parse stays where it is and runs on defaults")
+    public void unparseableConfigIsLeftInPlaceAndTheFirstReadRunsOnDefaults() throws IOException {
+        final File file = new File(tempDir.toFile(), "startup/config.yml");
+        assertTrue(file.getParentFile().mkdirs(), "the fixture needs its own folder");
         write(file, BROKEN_CONFIG);
         final byte[] brokenBytes = Files.readAllBytes(file.toPath());
+
+        final EssenceConfiguration config = new EssenceConfiguration(file);
         config.load();
 
         assertArrayEquals(brokenBytes, Files.readAllBytes(file.toPath()),
                 file + " has to be byte-identical after a failed load");
         assertEquals(0, countBackupsOf(file), "a failed load must not add a .broken copy beside " + file);
+        assertNotNull(config.getRootNode(), "a configuration always has a node, even an empty one");
+        assertFalse(config.getBoolean("respawn-at-home", false),
+                "the first read has no earlier value to keep, so the setting is at its default");
 
         final ConfigProblem problem = config.getParseProblem();
         assertNotNull(problem, "the load has to say why it could not read the file");
         assertTrue(problem.describe().contains("line "),
                 "the report has to name the line the parser stopped at, got " + problem.describe());
-        assertFalse(config.getBoolean("respawn-at-home", false),
-                "the setting should be back at its default, not the value of the last good load");
 
         final String reported = plain(AdventureUtil.getAdventureFacet().miniToLegacy(
                 I18n.tlLiteral("failedToParseConfigInPlace", file.toString(), problem.describe())));
         assertTrue(this.wasLogged(reported), "the console should carry the failedToParseConfigInPlace line, got "
                 + this.loggedMessages());
         assertTrue(this.wasLogged("config.yml"), "the console line has to name the file, got " + this.loggedMessages());
+    }
+
+    @Test
+    @DisplayName("a later read of a file that stopped parsing keeps the values of the last good load")
+    public void aBrokenEditKeepsTheValuesOfTheLastGoodLoad() throws IOException {
+        final File file = new File(tempDir.toFile(), "edited/config.yml");
+        assertTrue(file.getParentFile().mkdirs(), "the fixture needs its own folder");
+        write(file, VALID_CONFIG);
+        final EssenceConfiguration config = new EssenceConfiguration(file);
+        config.load();
+        assertTrue(config.getBoolean("respawn-at-home", false), "the file that parses should be read");
+        assertNull(config.getParseProblem(), "a config that parsed has no failure to report");
+
+        write(file, BROKEN_CONFIG);
+        final byte[] brokenBytes = Files.readAllBytes(file.toPath());
+        config.load();
+
+        assertTrue(config.getBoolean("respawn-at-home", false),
+                "a store that had a good load must keep it rather than fall back to defaults: the server would"
+                        + " otherwise run on values nobody wrote while the operator is still fixing the file");
+        assertArrayEquals(brokenBytes, Files.readAllBytes(file.toPath()),
+                file + " has to be byte-identical after the failed load");
+        assertEquals(0, countBackupsOf(file), "a failed load must not add a .broken copy beside " + file);
+        assertNotNull(config.getParseProblem(), "the load still has to report why it could not read the file");
     }
 
     @Test
@@ -192,11 +213,18 @@ public class UnparseableConfigTest {
     }
 
     @Test
-    @DisplayName("/essence reload names the file, the line and the expectation for a broken config.yml")
-    public void reloadReportsTheBrokenSettingsFileWithoutClaimingSuccess() throws IOException {
+    @DisplayName("/essence reload keeps the running settings when config.yml stops parsing")
+    public void reloadKeepsTheRunningSettingsAndNamesTheBrokenFile() throws IOException {
+        Files.write(dataConfig.toPath(),
+                originalConfig.replace("respawn-at-home: false", "respawn-at-home: true")
+                        .getBytes(StandardCharsets.UTF_8));
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        this.drainMessages(console);
+        assertTrue(server.dispatchCommand(console, "ess reload"), "the reload command should run");
+        assertTrue(ess.getSettings().getRespawnAtHome(), "the baseline reload should have applied the edited value");
+
         Files.write(dataConfig.toPath(), BROKEN_CONFIG.getBytes(StandardCharsets.UTF_8));
         final byte[] brokenBytes = Files.readAllBytes(dataConfig.toPath());
-        final ConsoleCommandSenderMock console = server.getConsoleSender();
         this.drainMessages(console);
 
         assertTrue(server.dispatchCommand(console, "ess reload"), "the reload command should run");
@@ -207,6 +235,8 @@ public class UnparseableConfigTest {
         assertFalse(plainSaid.contains(success), "a reload that could not read the file must not claim success: " + said);
         assertTrue(plainSaid.contains("config.yml"), "the reply has to name the file: " + said);
         assertTrue(plainSaid.contains("line "), "the reply has to name the line: " + said);
+        assertTrue(ess.getSettings().getRespawnAtHome(),
+                "a reload must keep the running value instead of running the server on defaults");
         assertArrayEquals(brokenBytes, Files.readAllBytes(dataConfig.toPath()),
                 dataConfig + " has to be byte-identical after a reload that could not read it");
         assertEquals(0, countBackupsOf(dataConfig), "the reload must not add a .broken copy beside " + dataConfig);
