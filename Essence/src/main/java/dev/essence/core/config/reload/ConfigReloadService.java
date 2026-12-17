@@ -1,0 +1,149 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.config.reload;
+
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.legacy.api.IEssence;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+/**
+ * Reloads the plugin's configuration files one file at a time, from a candidate that was parsed and validated first.
+ *
+ * <p>The read and the swap are separated on purpose. Every file is parsed and validated on the thread that asked for
+ * the reload, and only the accepted candidates are swapped, one tick later, on the server thread. A file that does not
+ * parse is never swapped, so the running configuration keeps the values of its last good load and the reload says
+ * which file, which line and what the parser expected. A file that does parse but holds an entry the reader cannot use
+ * is refused by the same rule the reader applies, for the same reason: a reload must not put the plugin on values it
+ * would never have written.</p>
+ */
+public final class ConfigReloadService {
+    private final IEssence ess;
+    private final Map<String, ReloadTarget<?>> targets = new LinkedHashMap<>();
+
+    public ConfigReloadService(final IEssence ess) {
+        this.ess = ess;
+    }
+
+    /**
+     * Registers one file's reader and applier. A later registration under the same id replaces the earlier one.
+     *
+     * @param id the name an admin types after {@code /essence reload}
+     * @param reader parses and validates the file into a candidate
+     * @param applier swaps a validated candidate and reports what moved
+     * @param <C> the candidate type
+     */
+    public <C> void register(final String id, final ReloadTarget.Reader<C> reader,
+                             final ReloadTarget.Applier<C> applier) {
+        this.targets.put(id, new SimpleTarget<>(id, reader, applier));
+    }
+
+    /**
+     * The ids the reload accepts, in registration order.
+     *
+     * @return the ids, unmodifiable
+     */
+    public List<String> ids() {
+        return Collections.unmodifiableList(new ArrayList<>(this.targets.keySet()));
+    }
+
+    /**
+     * Returns whether a file of this name can be reloaded.
+     *
+     * @param id the name after {@code /essence reload}
+     * @return true when the file is registered
+     */
+    public boolean knows(final String id) {
+        return this.targets.containsKey(id);
+    }
+
+    /**
+     * Parses and validates the named files now, applies the accepted ones on the next tick, and then hands back one
+     * result per name in the order asked for.
+     *
+     * @param ids the files to reload
+     * @param then what to do with the results, on the tick the swaps ran or at once when nothing was accepted
+     */
+    public void reload(final Collection<String> ids, final Consumer<List<ReloadResult>> then) {
+        final List<ReloadResult> results = new ArrayList<>();
+        final List<PendingSwap<?>> swaps = new ArrayList<>();
+        for (final String id : ids) {
+            final ReloadTarget<?> target = this.targets.get(id);
+            if (target == null) {
+                results.add(ReloadResult.unknown(id));
+                continue;
+            }
+            this.accept(target, results, swaps);
+        }
+        if (swaps.isEmpty()) {
+            then.accept(results);
+            return;
+        }
+        // One tick, one swap: the read and the validation have already happened, so the server thread only assigns
+        // state that has been through the checks, and no handler that is mid-read this tick sees a half-swapped store.
+        this.ess.scheduleSyncDelayedTask(() -> {
+            for (final PendingSwap<?> swap : swaps) {
+                this.swap(swap);
+            }
+            then.accept(results);
+        }, 1L);
+    }
+
+    private <C> void accept(final ReloadTarget<C> target, final List<ReloadResult> results,
+                            final List<PendingSwap<?>> swaps) {
+        try {
+            final C candidate = target.read();
+            final ReloadResult result = ReloadResult.queued(target.id());
+            results.add(result);
+            swaps.add(new PendingSwap<>(target, candidate, result));
+        } catch (final ConfigCandidateException refused) {
+            results.add(ReloadResult.refused(target.id(), refused.problems()));
+        } catch (final RuntimeException defect) {
+            // A reader that throws where it should report a problem is a defect in the store, not a bad file: it is
+            // reported as one file's failure instead of escaping the command that asked for the reload.
+            results.add(ReloadResult.defective(target.id(), defect));
+        }
+    }
+
+    private <C> void swap(final PendingSwap<C> swap) {
+        try {
+            swap.result.applied(swap.target.apply(swap.candidate));
+        } catch (final RuntimeException defect) {
+            swap.result.failed(defect);
+        }
+    }
+
+    /** One accepted candidate waiting for the tick that swaps it. */
+    private static final class PendingSwap<C> {
+        private final ReloadTarget<C> target;
+        private final C candidate;
+        private final ReloadResult result;
+
+        private PendingSwap(final ReloadTarget<C> target, final C candidate, final ReloadResult result) {
+            this.target = target;
+            this.candidate = candidate;
+            this.result = result;
+        }
+    }
+}
