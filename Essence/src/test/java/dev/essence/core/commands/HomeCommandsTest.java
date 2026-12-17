@@ -22,9 +22,13 @@ import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
+import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
 import org.bukkit.GameMode;
 import org.bukkit.World;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -34,7 +38,9 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -192,6 +198,37 @@ public class HomeCommandsTest {
             }
         }
         return fail("no message containing '" + needle + "' arrived");
+    }
+
+    /** The teleport the command handed to {@code AsyncTeleport}, which arrives through the bed-lookup future. */
+    private static PreTeleportEvent awaitPreTeleport(final TeleportRecorder recorder) {
+        final long deadline = System.currentTimeMillis() + 5000L;
+        while (System.currentTimeMillis() < deadline) {
+            if (!recorder.preTeleports().isEmpty()) {
+                return recorder.preTeleports().get(0);
+            }
+            try {
+                Thread.sleep(20L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for the teleport the command resolved");
+            }
+        }
+        return fail("no teleport was handed to AsyncTeleport within five seconds");
+    }
+
+    /** Records the teleport targets {@code AsyncTeleport} resolves, so a case can name the location it was given. */
+    public static class TeleportRecorder implements Listener {
+        private final List<PreTeleportEvent> preTeleports = Collections.synchronizedList(new ArrayList<PreTeleportEvent>());
+
+        @EventHandler
+        public void onPreTeleport(final PreTeleportEvent event) {
+            this.preTeleports.add(event);
+        }
+
+        public List<PreTeleportEvent> preTeleports() {
+            return new ArrayList<>(this.preTeleports);
+        }
     }
 
     @Test
@@ -499,6 +536,76 @@ public class HomeCommandsTest {
             "with essence.home.bed held, /home bed reaches the bed lookup and answers bedMissing when no bed is "
                 + "set; a message naming a permission means Commandhome.java:48 refused a sender who holds the "
                 + "node it checks: " + answer);
+    }
+
+    @Test
+    public void aBareHomeInAVanishedWorldIsRefusedByName() throws Exception {
+        final PlayerMock player = newPlayer("deadOnlyPlayer");
+        final User user = ess.getUser(player);
+        final WorldMock doomed = server.addSimpleWorld("deadOnlyWorld");
+        user.setHome("gone", new Location(doomed, 4.5, 64.0, 4.5));
+
+        assertTrue(server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+        assertNull(user.getHome("gone"),
+            "LazyLocation#location answers null for a home in a world the server does not have, and "
+                + "UserData#hasValidHomes reads every such home as no home at all");
+        drainMessages(player);
+
+        runHome(user);
+
+        final String refusal = awaitMessageContaining(player, "deadOnlyWorld");
+        assertTrue(refusal.contains("gone"),
+            "Commandhome.java:95-102 answered a player whose only home sits in a world that is not loaded with "
+                + "noHomeSetPlayer, \"Player has not set a home\", which sends them to /sethome for a home they still "
+                + "have. The refusal has to name the home and the world that needs loading, because that is the only "
+                + "thing the player can act on: " + refusal);
+        assertFalse(refusal.contains("has not set a home"),
+            "noHomeSetPlayer is the wrong diagnosis for a home that exists: " + refusal);
+    }
+
+    @Test
+    public void everyHomeInAVanishedWorldIsNamedInTheRefusal() throws Exception {
+        final PlayerMock player = newPlayer("deadPairPlayer");
+        final User user = ess.getUser(player);
+        final WorldMock doomed = server.addSimpleWorld("deadPairWorld");
+        user.setHome("camp", new Location(doomed, 4.5, 64.0, 4.5));
+        user.setHome("mine", new Location(doomed, 12.5, 64.0, 12.5));
+
+        assertTrue(server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+        drainMessages(player);
+
+        runHome(user);
+
+        final String refusal = awaitMessageContaining(player, "deadPairWorld");
+        assertTrue(refusal.contains("camp") && refusal.contains("mine"),
+            "Commandhome.java:95-102 has to name the homes it is talking about, not just the world: a player with two "
+                + "homes in a missing world needs to recognise which ones they are: " + refusal);
+    }
+
+    @Test
+    public void aSingleHomeInALoadedWorldStillTeleports() throws Exception {
+        final PlayerMock player = newPlayer("liveOnlyPlayer");
+        final User user = ess.getUser(player);
+        final Location home = new Location(world, 40.5, 64.0, 40.5);
+        user.setHome("only", home);
+        player.teleport(new Location(world, 200.5, 64.0, 200.5));
+        player.clearTeleported();
+        drainMessages(player);
+
+        final TeleportRecorder recorder = new TeleportRecorder();
+        server.getPluginManager().registerEvents(recorder, ess);
+        try {
+            runHome(user);
+            final PreTeleportEvent teleport = awaitPreTeleport(recorder);
+            assertEquals(home.getBlockX(), teleport.getTarget().getLocation().getBlockX(),
+                "Commandhome.goHome hands UserData#getHome's location to AsyncTeleport#teleport for the one home a "
+                    + "player has; refusing it because other homes have been seen in unloaded worlds would break the "
+                    + "path that is still correct");
+            assertEquals(home.getBlockZ(), teleport.getTarget().getLocation().getBlockZ(),
+                "the teleport target has to be the stored home, not the sender's own location");
+        } finally {
+            HandlerList.unregisterAll(recorder);
+        }
     }
 
     @Test
