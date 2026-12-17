@@ -198,6 +198,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient Kits kits;
     private transient RandomTeleport randomTeleport;
     private transient dev.essence.core.config.reload.ConfigReloadService configReload;
+    private transient dev.essence.core.config.edit.ConfigEditor configEditor;
     private transient UpdateChecker updateChecker;
     private transient AdventureFacet adventureFacet;
 
@@ -374,6 +375,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
             registerReloadTargets();
+            configEditor = new dev.essence.core.config.edit.ConfigEditor(this, configReload);
             execTimer.mark("Init(ConfigReload)");
 
             EconomyLayers.onEnable(this);
@@ -1575,6 +1577,16 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.config.reload.ConfigReloadService getConfigReload() {
         return configReload;
+    }
+
+    /**
+     * The draft editor the menus open a configuration file with, so an edit is written, validated and reloaded through
+     * the same store that reads the file at startup.
+     *
+     * @return the editor
+     */
+    public dev.essence.core.config.edit.ConfigEditor getConfigEditor() {
+        return configEditor;
     }
 
     @Override
