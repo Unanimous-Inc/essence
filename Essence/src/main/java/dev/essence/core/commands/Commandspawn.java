@@ -53,7 +53,7 @@ public class Commandspawn extends EssenceCommand {
 
         if (args.length > 0) {
             if (!user.isAuthorized("essence.spawn.others")) {
-                throw new TranslatableException("noAccessCommand");
+                throw new TranslatableException("noPerm", "essence.spawn.others");
             }
             final User otherUser = getPlayer(server, user, args, 0);
             if (!isSpawnTeleportCancelled(otherUser, user)) {

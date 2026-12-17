@@ -45,7 +45,7 @@ public class Commandhome extends EssenceCommand {
         try {
             if ("bed".equalsIgnoreCase(homeName)) {
                 if (!user.isAuthorized("essence.home.bed")) {
-                    throw new TranslatableException("noAccessCommand");
+                    throw new TranslatableException("noPerm", "essence.home.bed");
                 }
                 if (!player.getBase().isOnline() || player.getBase() instanceof OfflinePlayerStub) {
                     throw new TranslatableException("bedOffline");
