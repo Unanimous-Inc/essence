@@ -619,6 +619,143 @@ public class MenuManagerTest {
         assertFalse(after.contains(this.money("250")), "the card does not keep the number it showed before: " + after);
     }
 
+    /** The picker is the one player list: it hands the chosen online player to the screen that asked. */
+    @Test
+    public void thePlayerPickerHandsTheChosenPlayerToTheScreenThatOpenedIt() {
+        final PlayerMock viewer = this.player("Picker");
+        final PlayerMock listed = this.player("Picked");
+        viewer.addAttachment(this.ess, "essence.gui.use", true);
+
+        this.menus.openPlayers(viewer, "info", MenuHolder.Type.MAIN);
+        final MenuHolder picker = this.holder(viewer);
+        assertEquals(MenuHolder.Type.PLAYERS, picker.getType(), "the info screen is the shared picker");
+        assertTrue(picker.getEntries().contains(listed.getName()), "the picker lists the online player");
+
+        this.menus.handleClick(viewer, picker, picker.getEntries().indexOf(listed.getName()), ClickType.LEFT);
+
+        final MenuHolder detail = this.holder(viewer);
+        assertEquals(MenuHolder.Type.PLAYER_DETAIL, detail.getType(),
+                "pins MenuManager.openChosenPlayer: the picker opens the player's page, not a command list");
+        assertEquals(listed.getName(), detail.getTarget(), "the page is about the player that was chosen");
+    }
+
+    /**
+     * A search that matches nothing answers plainly and leaves the picker open, rather than throwing or
+     * showing an empty chest.
+     */
+    @Test
+    public void aSearchThatMatchesNothingAnswersPlainlyAndKeepsThePicker() {
+        final PlayerMock viewer = this.player("Searcher");
+        viewer.addAttachment(this.ess, "essence.gui.use", true);
+
+        this.menus.openSearch(viewer, "info", MenuHolder.Type.MAIN);
+        assertTrue(this.menus.hasPendingSignInput(viewer),
+                "pins MenuManager.openSearch: the question is the menu's own sign-or-chat prompt");
+        assertTrue(this.menus.handleChat(viewer, "nobodycalledthisxyz"), "the prompt takes the answer");
+
+        // A prompt's answer is followed up on the next tick, which this class must not run.
+        this.menus.openSearchResults(viewer, "nobodycalledthisxyz", "info", MenuHolder.Type.MAIN);
+
+        assertEquals(this.colored(this.guiMessage("search-no-match").replace("{prefix}", "nobodycalledthisxyz")),
+                this.lastMessage(viewer),
+                "pins MenuManager.openSearchResults: a prefix with no matches says so in one plain line");
+        assertEquals(MenuHolder.Type.PLAYERS, this.holder(viewer).getType(),
+                "the picker is back in reach after a search that found nothing");
+    }
+
+    /**
+     * The results are the names that start with the prefix, and a name the server no longer has is
+     * marked as stored rather than listed as though the player were there.
+     */
+    @Test
+    public void aSearchListsMatchingOnlineNamesAndMarksStoredOnesOffline() {
+        final PlayerMock viewer = this.player("Searcher");
+        viewer.addAttachment(this.ess, "essence.gui.use", true);
+        final PlayerMock online = this.player("ZedOnline");
+        final PlayerMock leaving = this.player("ZedStored");
+        final String storedName = leaving.getName();
+        leaving.disconnect();
+        TestTeardown.settleAsyncWork(this.server);
+
+        this.menus.openSearchResults(viewer, "zed", "info", MenuHolder.Type.MAIN);
+
+        final MenuHolder results = this.holder(viewer);
+        assertEquals(MenuHolder.Type.SEARCH, results.getType(), "the matches get their own page");
+        assertTrue(results.getEntries().contains(online.getName()),
+                "pins MenuManager.searchEntries: an online name that starts with the prefix is listed");
+        assertTrue(results.getEntries().contains("offline:" + storedName),
+                "a name the server no longer has is listed behind the offline marker: " + results.getEntries());
+        for (final String entry : results.getEntries()) {
+            assertTrue(entry.startsWith("offline:") || entry.equals(online.getName()),
+                    "the prefix filter holds for every result: " + entry);
+        }
+    }
+
+    /**
+     * An action that needs its target online is answered by the command itself when the chosen player
+     * is not there: the menu passes the name on and adds no wording of its own.
+     */
+    @Test
+    public void anActionThatNeedsItsTargetOnlineIsRefusedInTheCommandsWords() {
+        final PlayerMock viewer = this.player("Cashier");
+        final PlayerMock leaving = this.player("GoneGuy");
+        final String gone = leaving.getName();
+        viewer.addAttachment(this.ess, "essence.gui.use", true);
+        viewer.addAttachment(this.ess, "essence.invsee", true);
+        leaving.disconnect();
+        TestTeardown.settleAsyncWork(this.server);
+
+        this.menus.openSearchResults(viewer, gone.toLowerCase(Locale.ROOT), "info", MenuHolder.Type.MAIN);
+        final MenuHolder results = this.holder(viewer);
+        final int row = results.getEntries().indexOf("offline:" + gone);
+        assertTrue(row >= 0, "the stored player is on the result page");
+        this.menus.handleClick(viewer, results, row, ClickType.LEFT);
+
+        final MenuHolder detail = this.holder(viewer);
+        assertEquals(MenuHolder.Type.PLAYER_DETAIL, detail.getType(), "the stored name opens the player's page");
+        assertEquals(gone, detail.getTarget(), "pins MenuManager.entryName: the marker never reaches the command");
+        final int action = detail.getEntries().indexOf("invsee");
+        assertTrue(action >= 0, "the action is offered to a caller holding its node");
+
+        this.server.dispatchCommand(viewer, "invsee " + gone);
+        final String commandSays = viewer.nextMessage();
+        assertNotNull(commandSays, "the command refuses a target who is not online");
+
+        this.menus.handleClick(viewer, detail, action, ClickType.LEFT);
+
+        assertEquals(commandSays, viewer.nextMessage(),
+                "pins MenuManager.startCommand: the refusal is the command's own, not the menu's");
+    }
+
+    /**
+     * A picker built while essence.eco was held can be clicked after it is taken away; the pick is
+     * refused with the node the dispatcher would have named.
+     */
+    @Test
+    public void aStalePickIsRefusedWithTheDispatchersNode() {
+        final PlayerMock viewer = this.player("Staler");
+        final PlayerMock target = this.player("Chosen");
+        viewer.addAttachment(this.ess, "essence.gui.use", true);
+        final PermissionAttachment granted = viewer.addAttachment(this.ess, "essence.eco", true);
+
+        this.menus.openEconomy(viewer, MenuHolder.Type.MAIN);
+        final MenuHolder picker = this.holder(viewer);
+        final int row = picker.getEntries().indexOf(target.getName());
+        assertTrue(row >= 0, "the economy picker lists the player while essence.eco is held");
+
+        granted.setPermission("essence.eco", false);
+
+        this.server.dispatchCommand(viewer, "eco give " + target.getName() + " 5");
+        final String commandSays = viewer.nextMessage();
+        assertNotNull(commandSays, "the command refuses the give");
+
+        this.menus.handleClick(viewer, picker, row, ClickType.LEFT);
+
+        assertEquals(commandSays, viewer.nextMessage(),
+                "pins MenuManager.canOpen: the stale pick is refused with the dispatcher's own node and wording");
+        assertSame(picker, this.holder(viewer), "the refused pick leaves the picker open");
+    }
+
     @Test
     public void backButtonReturnsToTheParentMenu() {
         final PlayerMock player = this.player("Op");
