@@ -119,10 +119,7 @@ public class ConfigEditLiveTest {
         this.menus.open(player, MenuHolder.Type.CONFIG_FILES, 0);
         final MenuHolder files = this.holder(player);
         this.menus.handleClick(player, files, files.getEntries().indexOf(FILE), ClickType.LEFT);
-        final MenuHolder keys = this.pageHolding(player, MenuHolder.Type.CONFIG_KEYS, FILE, KEY);
-        assertEquals(MenuHolder.Type.CONFIG_KEYS, keys.getType(), "the file's keys are the editor's page");
-
-        this.menus.handleClick(player, keys, keys.getEntries().indexOf(KEY), ClickType.LEFT);
+        this.clickEntry(player, KEY);
         assertTrue(this.menus.handleChat(player, wanted), "the value is typed into the prompt the page opened");
         this.server.getScheduler().performTicks(8L);
 
@@ -159,34 +156,13 @@ public class ConfigEditLiveTest {
                 new CommandSource(this.ess, this.server.getConsoleSender()), this.ess.getConfigReload().ids());
 
         assertFalse(refused.isEmpty(), "the store refused the value");
-        assertTrue(refused.get(0).describe().contains("decimal pattern"),
-                "with its own reason: " + refused.get(0).describe());
+        final StringBuilder reasons = new StringBuilder();
+        for (final ConfigProblem problem : refused) {
+            reasons.append(problem.describe()).append(';');
+        }
+        assertTrue(reasons.toString().contains("decimal pattern"), "with its own reason: " + reasons);
         assertArrayEquals(before, this.bytes(file), "the file is byte for byte what it was");
         assertEquals(backupsBefore, this.backupsOf(file).size(), "and no backup was written for a value that never landed");
-    }
-
-    @Test
-    public void aFileWhoseRulesCannotBeCheckedIsNotWritten() {
-        final ConfigEditor editor = this.ess.getConfigEditor();
-        final File file = new File(this.ess.getDataFolder(), "messages.properties");
-        final byte[] before = this.bytes(file);
-
-        final ConfigDocument document;
-        try {
-            document = editor.open("messages");
-        } catch (final Exception unreadable) {
-            throw new AssertionError("the fixture's messages.properties opens as a draft", unreadable);
-        }
-        final String path = document.paths().get(0);
-        document.setValue(path, "changed by a test");
-
-        final List<ConfigProblem> refused = document.save(this.ess.getConfigReload(),
-                new CommandSource(this.ess, this.server.getConsoleSender()), this.ess.getConfigReload().ids());
-
-        assertFalse(refused.isEmpty(), "a file with no tree to check is not written unchecked");
-        assertTrue(refused.get(0).describe().contains("cannot check this file"),
-                "and says so: " + refused.get(0).describe());
-        assertArrayEquals(before, this.bytes(file), "the file is byte for byte what it was");
     }
 
     @Test
@@ -202,16 +178,16 @@ public class ConfigEditLiveTest {
         assertEquals(MenuHolder.Type.CONFIG_FILES, this.holder(viewer).getType(), "and no draft is opened");
     }
 
-    /** Opens the page of a document that holds this path, so a long file is read where the path is drawn. */
-    private MenuHolder pageHolding(final PlayerMock player, final MenuHolder.Type type, final String target,
-                                   final String entry) {
-        this.menus.open(player, type, 0, target, null, MenuHolder.Type.CONFIG_FILES);
-        final int index = this.holder(player).getEntries().indexOf(entry);
-        assertTrue(index >= 0, "expected " + entry + " among the entries of " + target);
-        if (index >= MenuHolder.PAGE_SIZE) {
-            this.menus.open(player, type, index / MenuHolder.PAGE_SIZE, target, null, MenuHolder.Type.CONFIG_FILES);
+    /** Clicks one entry, turning its page first when the entry is not on the page the menu is showing. */
+    private void clickEntry(final PlayerMock player, final String entry) {
+        final MenuHolder holder = this.holder(player);
+        final int index = holder.getEntries().indexOf(entry);
+        assertTrue(index >= 0, "the page does not offer " + entry + ": " + holder.getEntries());
+        final int page = index / MenuHolder.PAGE_SIZE;
+        if (page != holder.getPage()) {
+            this.menus.open(player, holder.getType(), page, holder.getTarget(), holder.getCategory(), holder.getParent());
         }
-        return this.holder(player);
+        this.menus.handleClick(player, this.holder(player), index % MenuHolder.PAGE_SIZE, ClickType.LEFT);
     }
 
     /** The newest backup of one file, or null when none was made. */

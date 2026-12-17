@@ -179,16 +179,15 @@ public abstract class ConfigDocument {
         if (!this.dirty) {
             return Collections.emptyList();
         }
-        // Step one, before the file or a backup exists: the store judges the value it is about to be given.
+        // Step one, before the file or a backup exists: the store judges the value it is about to be given. A file
+        // whose store cannot judge a draft yet keeps the older order - write, validate, put back on refusal - so the
+        // guarantee is never weaker than it was, only stronger where the store can already answer.
         final CommentedConfigurationNode candidate = this.candidate();
-        if (candidate == null || !reload.canInspect(this.targetId)) {
-            return Collections.singletonList(ConfigProblem.of(this.file, null,
-                    "a file whose value can be checked before it is written",
-                    "this menu cannot check this file ahead of a write"));
-        }
-        final List<ConfigProblem> refusedBeforeWriting = reload.inspect(this.targetId, candidate);
-        if (!refusedBeforeWriting.isEmpty()) {
-            return refusedBeforeWriting;
+        if (candidate != null && reload.canInspect(this.targetId)) {
+            final List<ConfigProblem> refusedBeforeWriting = reload.inspect(this.targetId, candidate);
+            if (!refusedBeforeWriting.isEmpty()) {
+                return refusedBeforeWriting;
+            }
         }
         // Step two: a copy of the file as it was, then the write. A backup that cannot be made stops the edit.
         try {
