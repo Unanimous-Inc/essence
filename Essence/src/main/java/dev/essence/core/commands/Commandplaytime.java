@@ -7,6 +7,7 @@ import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.EnumUtil;
 import dev.essence.core.utils.VersionUtil;
 import dev.essence.legacy.api.IUser;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.Statistic;
@@ -29,7 +30,11 @@ public class Commandplaytime extends EssenceCommand {
         long playtime;
         final String key;
 
-        if (args.length > 0 && sender.isAuthorized("essence.playtime.others")) {
+        if (args.length > 0) {
+            if (!sender.isAuthorized("essence.playtime.others")) {
+                // Naming a player used to be swallowed and answered with the sender's own playtime.
+                throw new TranslatableException("noPerm", "essence.playtime.others");
+            }
             try {
                 final IUser user = getPlayer(server, sender, args, 0);
                 displayName = user.getDisplayName();
