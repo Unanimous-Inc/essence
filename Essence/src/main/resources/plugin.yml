@@ -908,6 +908,14 @@ permissions:
     description: Allows the bearer to set experience for themselves
   essence.exp.set.others:
     description: Allows the bearer to set experience for other players
+  essence.exp.take:
+    description: Allows the bearer to take experience from themselves
+  essence.exp.take.others:
+    description: Allows the bearer to take experience from other players
+  essence.exp.reset:
+    description: Allows the bearer to reset their own experience
+  essence.exp.reset.others:
+    description: Allows the bearer to reset the experience of other players
   essence.ext:
     description: Allows access to the /ext command
   essence.ext.others:
