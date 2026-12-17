@@ -22,6 +22,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.perm.IPermissionsHandler;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
@@ -29,6 +30,7 @@ import org.bukkit.World;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,6 +77,7 @@ public class SpawnCommandTest {
     private Commandsetspawn setspawn;
     private Commandspawn spawn;
     private TeleportRecorder recorder;
+    private IPermissionsHandler pluginPermissions;
 
     @BeforeAll
     public void loadServerAndPlugin() {
@@ -97,6 +100,7 @@ public class SpawnCommandTest {
         this.setspawn.setEssence(this.ess);
         this.spawn = new Commandspawn();
         this.spawn.setEssence(this.ess);
+        this.pluginPermissions = PermissionBackends.backend(this.ess);
 
         this.player = this.server.addPlayer("villager");
         this.user = this.ess.getUser(this.player);
@@ -121,6 +125,13 @@ public class SpawnCommandTest {
         this.traveller.clearTeleported();
         this.collectMessages(this.player);
         this.collectMessages(this.traveller);
+    }
+
+    @AfterEach
+    public void restorePerWarpPermissionAndBackend() {
+        this.setPerWarpPermission(false);
+        PermissionBackends.use(this.ess, this.pluginPermissions);
+        Essence.TESTING = true;
     }
 
     @Test
@@ -233,6 +244,20 @@ public class SpawnCommandTest {
     }
 
     @Test
+    public void spawnUsesTheStoredSpellingOfTheSpawnWarpNode() throws Exception {
+        this.setPerWarpPermission(true);
+        this.ess.getWarps().setWarp("Spawn", this.at(10.5, 64.0, 20.5));
+        Essence.TESTING = false;
+        PermissionBackends.use(this.ess, PermissionBackends.exactWarpNodes("essence.warps.Spawn"));
+
+        this.runAsPlayer(this.spawn);
+
+        final PreTeleportEvent teleport = this.recorder.onlyPreTeleport();
+        this.assertSameBlock(this.at(10.5, 64.0, 20.5), teleport.getTarget().getLocation(),
+                "/spawn was refused or misdirected for the warp stored as 'Spawn' while the sender holds essence.warps.Spawn: if Commandspawn#warpUser built the node from SPAWN_WARP, it asked for essence.warps.spawn, while /warp lists this warp as 'Spawn' and that is the node an operator grants");
+    }
+
+    @Test
     public void spawnWithAnArgumentSendsTheNamedPlayerToTheSpawnWarp() throws Exception {
         this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
         Essence.TESTING = false;
@@ -318,6 +343,23 @@ public class SpawnCommandTest {
             config.setProperty("newbies.spawnpoint", name);
         } catch (final ReflectiveOperationException ex) {
             throw new AssertionError("Settings no longer holds its configuration in a config field, so newbies.spawnpoint cannot be set for the test", ex);
+        }
+    }
+
+    /**
+     * Flips {@code per-warp-permission}, which {@code Settings} reads from its live configuration on every call, so
+     * the spawn warp's node can be exercised without reloading the plugin.
+     *
+     * @param value whether per-warp permissions are enforced
+     */
+    private void setPerWarpPermission(final boolean value) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
+            config.setProperty("per-warp-permission", value);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field, so per-warp-permission cannot be toggled", ex);
         }
     }
 
