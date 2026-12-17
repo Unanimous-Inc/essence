@@ -90,6 +90,20 @@ public interface IWarps extends IConf {
     boolean isEmpty();
 
     /**
+     * The spelling a warp is stored under, resolved whatever case the caller typed, because the per-warp
+     * permission node and the warp's trade name are configured against the spelling the listing shows.
+     *
+     * <p>A name no warp answers to is returned as given: existence is {@link #isWarp(String)}'s answer, and a store
+     * that cannot say keeps the name it was handed rather than silently resolving it to something else.</p>
+     *
+     * @param warp - Name of warp
+     * @return the stored spelling, or {@code warp} when this store has no warp by that name
+     */
+    default String canonicalName(String warp) {
+        return warp;
+    }
+
+    /**
      * Gets the name of the world a warp is recorded in, whether or not that world is currently loaded.
      *
      * <p>{@link #getWarp(String)} cannot answer this: it resolves the recorded location, so a warp whose world is
