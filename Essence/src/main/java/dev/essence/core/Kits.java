@@ -1,7 +1,12 @@
 package dev.essence.core;
 
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigNodes;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import org.spongepowered.configurate.CommentedConfigurationNode;
@@ -9,7 +14,9 @@ import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,8 +28,8 @@ import static dev.essence.core.I18n.capitalCase;
 public class Kits implements IConf {
     private final IEssence ess;
     private final EssenceConfiguration rootConfig;
-    private final Map<String, EssenceConfiguration> kitToConfigMap = new HashMap<>();
-    private final Map<String, Map<String, Object>> kitMap = new HashMap<>();
+    private Map<String, EssenceConfiguration> kitToConfigMap = new HashMap<>();
+    private Map<String, Map<String, Object>> kitMap = new HashMap<>();
 
     public Kits(final IEssence essence) {
         this.ess = essence;
@@ -35,6 +42,134 @@ public class Kits implements IConf {
     public void reloadConfig() {
         rootConfig.load();
         parseKits();
+    }
+
+    /**
+     * Parses and validates {@code kits.yml} and every file in the {@code kits} folder into a candidate, leaving the
+     * kits the plugin is serving untouched.
+     *
+     * <p>A kit is validated with the rules {@link Kit} applies when it hands the kit out: a delay has to be a number
+     * and the item list has to be lines of text. A kit that breaks either is refused here, by file and key, instead of
+     * failing at the claim with {@code kitError2}.</p>
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when a file does not parse or a kit cannot be read as written
+     */
+    public Candidate readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode rootCandidate = this.rootConfig.readCandidate();
+        final Map<String, EssenceConfiguration> sources = new HashMap<>();
+        final Map<String, Map<String, Object>> kits = new LinkedHashMap<>();
+        final List<ConfigProblem> problems = new ArrayList<>();
+        this.collect(rootCandidate, this.rootConfig, sources, kits, problems);
+
+        final File kitsFolder = new File(this.ess.getDataFolder(), "kits");
+        final Map<String, EssenceConfiguration> live = this.liveConfigurations();
+        final File[] files = kitsFolder.isDirectory() ? kitsFolder.listFiles() : null;
+        if (files != null) {
+            for (final File file : files) {
+                if (!file.getName().endsWith(".yml")) {
+                    continue;
+                }
+                final EssenceConfiguration known = live.get(file.getName());
+                final EssenceConfiguration source = known == null ? new EssenceConfiguration(file) : known;
+                try {
+                    this.collect(source.readCandidate(), source, sources, kits, problems);
+                } catch (final ConfigCandidateException refused) {
+                    problems.addAll(refused.problems());
+                }
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new ConfigCandidateException(problems);
+        }
+        return new Candidate(rootCandidate, sources, kits);
+    }
+
+    /**
+     * Makes a candidate this store already validated the kits the plugin serves.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many entries {@code kits.yml} changed
+     */
+    public ChangeCounts applyCandidate(final Candidate candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.rootConfig.getRootNode(), candidate.root);
+        this.rootConfig.swap(candidate.root);
+        this.kitToConfigMap = candidate.sources;
+        this.kitMap = candidate.kits;
+        return counts;
+    }
+
+    private void collect(final CommentedConfigurationNode root, final EssenceConfiguration source,
+                         final Map<String, EssenceConfiguration> sources,
+                         final Map<String, Map<String, Object>> kits, final List<ConfigProblem> problems) {
+        final CommentedConfigurationNode section = root.node("kits");
+        if (section.virtual() || !section.isMap()) {
+            return;
+        }
+        for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : section.childrenMap().entrySet()) {
+            final String name = String.valueOf(entry.getKey()).toLowerCase(Locale.ENGLISH);
+            final CommentedConfigurationNode kit = entry.getValue();
+            final String path = "kits." + entry.getKey();
+            if (!kit.isMap()) {
+                problems.add(ConfigProblem.of(source.getFile(), path, "a section of kit settings",
+                        ConfigNodes.describe(kit)));
+                continue;
+            }
+            final Map<String, Object> values = ConfigurateUtil.getRawMap(kit);
+            validateKit(source.getFile(), path, values, problems);
+            kits.put(name, values);
+            sources.put(name, source);
+        }
+    }
+
+    private static void validateKit(final File file, final String path, final Map<String, Object> values,
+                                    final List<ConfigProblem> problems) {
+        if (values.containsKey("delay") && !(values.get("delay") instanceof Number)) {
+            problems.add(ConfigProblem.of(file, path + ".delay", "a number of seconds",
+                    String.valueOf(values.get("delay"))));
+        }
+        final Object items = values.get("items");
+        if (items == null) {
+            return;
+        }
+        if (!(items instanceof List)) {
+            problems.add(ConfigProblem.of(file, path + ".items", "a list of item lines", String.valueOf(items)));
+            return;
+        }
+        for (final Object item : (List<?>) items) {
+            if (!(item instanceof String)) {
+                problems.add(ConfigProblem.of(file, path + ".items", "item lines of text", String.valueOf(item)));
+                return;
+            }
+        }
+    }
+
+    /**
+     * The configuration instances the running kits were loaded through, by file name, so a candidate parse of a kits
+     * file waits for the same queued write the {@code /createkit} that wrote it registered on.
+     *
+     * @return the live instances by file name
+     */
+    private Map<String, EssenceConfiguration> liveConfigurations() {
+        final Map<String, EssenceConfiguration> live = new HashMap<>();
+        for (final EssenceConfiguration source : this.kitToConfigMap.values()) {
+            live.put(source.getFile().getName(), source);
+        }
+        return live;
+    }
+
+    /** A parsed, validated set of kits waiting for the tick that swaps it in. */
+    public static final class Candidate {
+        private final CommentedConfigurationNode root;
+        private final Map<String, EssenceConfiguration> sources;
+        private final Map<String, Map<String, Object>> kits;
+
+        private Candidate(final CommentedConfigurationNode root, final Map<String, EssenceConfiguration> sources,
+                          final Map<String, Map<String, Object>> kits) {
+            this.root = root;
+            this.sources = sources;
+            this.kits = kits;
+        }
     }
 
     public File getFile() {

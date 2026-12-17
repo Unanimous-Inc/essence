@@ -2,12 +2,17 @@ package dev.essence.core;
 
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.commands.WarpNotFoundException;
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.entities.LazyLocation;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.core.utils.StringUtil;
 import dev.essence.legacy.api.InvalidNameException;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -22,7 +27,7 @@ import java.util.logging.Level;
 import static dev.essence.core.I18n.tlLiteral;
 
 public class Warps implements IConf, dev.essence.legacy.api.IWarps {
-    private final Map<StringIgnoreCase, EssenceConfiguration> warpPoints = new HashMap<>();
+    private Map<StringIgnoreCase, EssenceConfiguration> warpPoints = new HashMap<>();
     private final File warpsFolder;
 
     public Warps(final File dataFolder) {
@@ -165,6 +170,134 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
         // while that write is pending and drops it once the file is really gone, so a hand-deleted file still goes.
         for (final EssenceConfiguration conf : liveConfigs.values()) {
             loadWarp(conf, conf.getFile().getName());
+        }
+    }
+
+    /**
+     * Parses and validates every file in the {@code warps} folder into a candidate, leaving the warps the plugin is
+     * serving untouched.
+     *
+     * <p>Each file is read through the configuration instance the running warp was loaded through, so a candidate parse
+     * waits for a queued {@code /setwarp} write exactly as {@link #reloadConfig()} does. A file missing its name or its
+     * world is refused by file and key; today that file is skipped silently and the warp disappears until the next
+     * successful reload.</p>
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when a warp file does not parse or holds no name or world
+     */
+    public Candidate readCandidate() throws ConfigCandidateException {
+        final List<LoadedWarp> loaded = new ArrayList<>();
+        final List<ConfigProblem> problems = new ArrayList<>();
+        final Map<String, EssenceConfiguration> live = new HashMap<>();
+        for (final EssenceConfiguration conf : this.warpPoints.values()) {
+            live.put(conf.getFile().getAbsolutePath(), conf);
+        }
+
+        final File[] files = this.warpsFolder.listFiles();
+        if (files != null) {
+            for (final File file : files) {
+                if (!file.isFile() || !file.getName().endsWith(".yml")) {
+                    continue;
+                }
+                EssenceConfiguration conf = live.remove(file.getAbsolutePath());
+                if (conf == null) {
+                    conf = new EssenceConfiguration(file);
+                }
+                this.readWarp(conf, loaded, problems);
+            }
+        }
+
+        // A warp whose write is still queued has no file to list yet; its live configuration is read after the write
+        // lands, and a warp whose file is really gone is dropped instead of being reported as a broken file.
+        for (final EssenceConfiguration conf : live.values()) {
+            if (!conf.getFile().isFile()) {
+                continue;
+            }
+            this.readWarp(conf, loaded, problems);
+        }
+
+        if (!problems.isEmpty()) {
+            throw new ConfigCandidateException(problems);
+        }
+        return new Candidate(loaded);
+    }
+
+    /**
+     * Makes a candidate this store already validated the warps the plugin serves.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many warps the candidate added, changed and removed
+     */
+    public ChangeCounts applyCandidate(final Candidate candidate) {
+        final Map<StringIgnoreCase, EssenceConfiguration> rebuilt = new HashMap<>();
+        int added = 0;
+        int changed = 0;
+        for (final LoadedWarp warp : candidate.loaded) {
+            final EssenceConfiguration running = this.warpPoints.get(new StringIgnoreCase(warp.name));
+            if (running == null) {
+                added++;
+            } else if (!ConfigDiff.between(running.getRootNode(), warp.node).isEmpty()) {
+                changed++;
+            }
+            warp.source.swap(warp.node);
+            rebuilt.put(new StringIgnoreCase(warp.name), warp.source);
+        }
+        int removed = 0;
+        for (final StringIgnoreCase existing : this.warpPoints.keySet()) {
+            if (!rebuilt.containsKey(existing)) {
+                removed++;
+            }
+        }
+        this.warpPoints = rebuilt;
+        return ChangeCounts.of(added, changed, removed);
+    }
+
+    private void readWarp(final EssenceConfiguration conf, final List<LoadedWarp> loaded,
+                          final List<ConfigProblem> problems) {
+        final CommentedConfigurationNode node;
+        try {
+            node = conf.readCandidate();
+        } catch (final ConfigCandidateException refused) {
+            if (!conf.getFile().isFile()) {
+                return;
+            }
+            problems.addAll(refused.problems());
+            return;
+        }
+        final File file = conf.getFile();
+        // getString(String) refuses a null default, so an absent key is read as empty and reported as missing.
+        final String name = node.node("name").getString("");
+        if (name == null || name.trim().isEmpty()) {
+            problems.add(ConfigProblem.of(file, "name", "the warp's name", "nothing"));
+            return;
+        }
+        final String world = node.node("world").getString("");
+        if (world == null || world.trim().isEmpty()) {
+            problems.add(ConfigProblem.of(file, "world", "the name of the world it teleports to", "nothing"));
+            return;
+        }
+        loaded.add(new LoadedWarp(name, conf, node));
+    }
+
+    /** One warp a candidate parse loaded, with the node and the instance that has to swap it in. */
+    private static final class LoadedWarp {
+        private final String name;
+        private final EssenceConfiguration source;
+        private final CommentedConfigurationNode node;
+
+        private LoadedWarp(final String name, final EssenceConfiguration source, final CommentedConfigurationNode node) {
+            this.name = name;
+            this.source = source;
+            this.node = node;
+        }
+    }
+
+    /** A parsed, validated set of warps waiting for the tick that swaps it in. */
+    public static final class Candidate {
+        private final List<LoadedWarp> loaded;
+
+        private Candidate(final List<LoadedWarp> loaded) {
+            this.loaded = loaded;
         }
     }
 

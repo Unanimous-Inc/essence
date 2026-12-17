@@ -3,8 +3,13 @@ package dev.essence.core;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.api.IItemDb;
 import dev.essence.core.commands.IEssenceCommand;
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigNodes;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.core.signs.EssenceSign;
 import dev.essence.core.signs.Signs;
 import dev.essence.core.textreader.IText;
@@ -60,6 +65,19 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     private static final BigDecimal DEFAULT_MIN_MONEY = new BigDecimal("-10000000000000");
     private static final String DEFAULT_PRIMARY_COLOR = NamedTextColor.GOLD.toString();
     private static final String DEFAULT_SECONDARY_COLOR = NamedTextColor.RED.toString();
+    /**
+     * The keys this class reads with {@code getList}; a scalar there reads as an empty list and loses the setting.
+     * {@code spawn-on-join} is deliberately absent: it is read as either a list of groups or a boolean, and the shipped
+     * config.yml sets it to {@code false}.
+     */
+    private static final List<String> LIST_KEYS = Arrays.asList(
+            "afk-timeout-commands", "default-enabled-confirm-commands", "disabled-commands", "enabledSigns",
+            "mute-commands", "nick-blacklist", "no-god-in-worlds", "overridden-commands", "player-commands",
+            "selectors.deny", "selectors.other-plugins", "socialspy-commands", "unprotected-sign-names");
+    /** The keys this class reads with {@code getSection}; a list or scalar there reads as an empty section. */
+    private static final List<String> MAP_KEYS = Arrays.asList(
+            "chat.world-aliases", "command-cooldowns", "command-costs", "kits", "list", "sell-multipliers",
+            "sethome-multiple");
     private final transient EssenceConfiguration config;
     private final transient IEssence ess;
     private final transient AtomicInteger reloadCount = new AtomicInteger(0);
@@ -817,6 +835,65 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     @Override
     public void reloadConfig() {
         config.load();
+        applyLoadedConfig();
+    }
+
+    /**
+     * Parses and validates {@code config.yml} into a candidate, leaving the running settings untouched.
+     *
+     * <p>The checks are the ones the readers below apply silently: a key this class reads as a list or a section has
+     * to hold one, and the currency pattern has to be one {@link DecimalFormat} accepts, because that is the only
+     * reader here that throws instead of falling back.</p>
+     *
+     * @return the candidate node
+     * @throws ConfigCandidateException when the file does not parse or an entry cannot be read as written
+     */
+    public CommentedConfigurationNode readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode candidate = this.config.readCandidate();
+        final List<ConfigProblem> problems = new ArrayList<>();
+        for (final String key : LIST_KEYS) {
+            final CommentedConfigurationNode node = candidate.node(key.split("\\."));
+            if (!node.virtual() && node.raw() != null && !node.isList()) {
+                problems.add(ConfigProblem.of(this.config.getFile(), key, "a list", ConfigNodes.describe(node)));
+            }
+        }
+        for (final String key : MAP_KEYS) {
+            final CommentedConfigurationNode node = candidate.node(key.split("\\."));
+            if (!node.virtual() && node.raw() != null && !node.isMap()) {
+                problems.add(ConfigProblem.of(this.config.getFile(), key, "a section of keys", ConfigNodes.describe(node)));
+            }
+        }
+        final String pattern = candidate.node("currency-format").getString("#,##0.00");
+        try {
+            new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(Locale.US));
+        } catch (final IllegalArgumentException refused) {
+            problems.add(ConfigProblem.of(this.config.getFile(), "currency-format",
+                    "a decimal pattern such as #,##0.00", "'" + pattern + "' (" + refused.getMessage() + ")"));
+        }
+        if (!problems.isEmpty()) {
+            throw new ConfigCandidateException(problems);
+        }
+        return candidate;
+    }
+
+    /**
+     * Makes a candidate this class already validated the settings the plugin runs on.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final CommentedConfigurationNode candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate);
+        this.config.swap(candidate);
+        this.applyLoadedConfig();
+        return counts;
+    }
+
+    /**
+     * Derives every setting from the node this configuration holds. Split from {@link #reloadConfig()} so a reload can
+     * swap a node it parsed and validated without reading the file a second time.
+     */
+    private void applyLoadedConfig() {
         noGodWorlds = new HashSet<>(config.getList("no-god-in-worlds", String.class));
         enabledSigns = _getEnabledSigns();
         teleportSafety = _isTeleportSafetyEnabled();

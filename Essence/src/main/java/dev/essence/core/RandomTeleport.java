@@ -1,8 +1,13 @@
 package dev.essence.core;
 
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigNodes;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.entities.LazyLocation;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.core.utils.LocationUtil;
 import dev.essence.core.utils.VersionUtil;
 import dev.essence.legacy.api.TranslatableException;
@@ -13,6 +18,8 @@ import dev.essence.legacy.provider.WorldInfoProvider;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -54,6 +61,96 @@ public class RandomTeleport implements IConf {
     public void reloadConfig() {
         worldInfoProvider = ess.provider(WorldInfoProvider.class);
         config.load();
+        this.clearDerived();
+    }
+
+    /**
+     * Parses and validates {@code tpr.yml} into a candidate, leaving the locations the plugin is serving untouched.
+     *
+     * <p>The rules are the ones the readers apply: {@code locations} has to be a section, each {@code center} has to be
+     * a location the serializer accepts (the reader reports a centre it cannot parse as an unloaded world and picks
+     * another one), and the ranges and attempts have to be numbers.</p>
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when the file does not parse or an entry cannot be read as written
+     */
+    public CommentedConfigurationNode readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode candidate = this.config.readCandidate();
+        final List<ConfigProblem> problems = new ArrayList<>();
+        final CommentedConfigurationNode locations = candidate.node("locations");
+        if (!locations.virtual() && locations.raw() != null && !locations.isMap()) {
+            problems.add(ConfigProblem.of(this.config.getFile(), "locations", "a section of locations",
+                    ConfigNodes.describe(locations)));
+        }
+        if (locations.isMap()) {
+            for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : locations.childrenMap().entrySet()) {
+                final String path = "locations." + entry.getKey();
+                final CommentedConfigurationNode location = entry.getValue();
+                if (!location.isMap()) {
+                    problems.add(ConfigProblem.of(this.config.getFile(), path, "a section of location settings",
+                            ConfigNodes.describe(location)));
+                    continue;
+                }
+                final CommentedConfigurationNode center = location.node("center");
+                if (!center.virtual() && center.raw() != null) {
+                    try {
+                        if (center.get(LazyLocation.class) == null) {
+                            problems.add(ConfigProblem.of(this.config.getFile(), path + ".center",
+                                    "a location: world, x, y and z", ConfigNodes.describe(center)));
+                        }
+                    } catch (final SerializationException unreadable) {
+                        problems.add(ConfigProblem.of(this.config.getFile(), path + ".center",
+                                "a location: world, x, y and z", unreadable.getMessage()));
+                    }
+                }
+                this.checkNumber(this.config.getFile(), path + ".min-range", location.node("min-range"), problems);
+                this.checkNumber(this.config.getFile(), path + ".max-range", location.node("max-range"), problems);
+            }
+        }
+        this.checkNumber(this.config.getFile(), "find-attempts", candidate.node("find-attempts"), problems);
+        this.checkNumber(this.config.getFile(), "cache-threshold", candidate.node("cache-threshold"), problems);
+        if (!problems.isEmpty()) {
+            throw new ConfigCandidateException(problems);
+        }
+        return candidate;
+    }
+
+    /**
+     * Makes a candidate this store already validated the locations the plugin is serving.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final CommentedConfigurationNode candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate);
+        this.config.swap(candidate);
+        this.clearDerived();
+        return counts;
+    }
+
+    private void checkNumber(final File file, final String path, final CommentedConfigurationNode node,
+                             final List<ConfigProblem> problems) {
+        final Object raw = node.virtual() ? null : node.raw();
+        if (raw == null) {
+            return;
+        }
+        if (raw instanceof Number) {
+            return;
+        }
+        if (raw instanceof String) {
+            try {
+                Double.parseDouble(((String) raw).trim());
+                return;
+            } catch (final NumberFormatException notANumber) {
+                problems.add(ConfigProblem.of(file, path, "a number", "'" + raw + "'"));
+                return;
+            }
+        }
+        problems.add(ConfigProblem.of(file, path, "a number", ConfigNodes.describe(node)));
+    }
+
+    /** Drops everything derived from the last load, so cached centres never outlive the file that named them. */
+    private void clearDerived() {
         cachedLocations.clear();
         defaultCenters.clear();
         reportedUnloadedWorlds.clear();

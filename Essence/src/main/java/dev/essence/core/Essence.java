@@ -196,6 +196,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient ProviderListener recipeBookEventProvider;
     private transient Kits kits;
     private transient RandomTeleport randomTeleport;
+    private transient dev.essence.core.config.reload.ConfigReloadService configReload;
     private transient UpdateChecker updateChecker;
     private transient AdventureFacet adventureFacet;
 
@@ -362,6 +363,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             bossBars = new dev.essence.core.bossbar.BossBars(this);
             confList.add(bossBars);
             execTimer.mark("Init(BossBars)");
+
+            configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
+            registerReloadTargets();
+            execTimer.mark("Init(ConfigReload)");
 
             EconomyLayers.onEnable(this);
             execTimer.mark("Init(EconomyLayers)");
@@ -736,6 +741,21 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         registerListeners(pm);
 
         initAdventureFacet();
+    }
+
+    /**
+     * Registers the files {@code /essence reload <file>} accepts, each with the store that reads it and the rule that
+     * refuses it, so a reload never swaps a file the store itself could not use.
+     */
+    private void registerReloadTargets() {
+        // The settings field is typed as the legacy interface, which predates the candidate reader and cannot grow a
+        // method without breaking every plugin compiled against it.
+        final Settings settingsStore = (Settings) this.settings;
+        configReload.register("config.yml", settingsStore::readCandidate, settingsStore::applyCandidate);
+        configReload.register("kits.yml", kits::readCandidate, kits::applyCandidate);
+        configReload.register("warps", warps::readCandidate, warps::applyCandidate);
+        configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
+        configReload.register("messages", i18n::readCandidate, i18n::applyCandidate);
     }
 
     private void initAdventureFacet() {
@@ -1531,6 +1551,16 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     @Override
     public I18n getI18n() {
         return i18n;
+    }
+
+    /**
+     * The per-file reload this plugin serves, so {@code /essence reload <file>} and the menus reload one file from a
+     * candidate that was parsed and validated first.
+     *
+     * @return the reload service
+     */
+    public dev.essence.core.config.reload.ConfigReloadService getConfigReload() {
+        return configReload;
     }
 
     @Override
