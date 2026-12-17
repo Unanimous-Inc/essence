@@ -110,6 +110,25 @@ public final class ConfigReloadService {
         }, 1L);
     }
 
+    /**
+     * Parses and validates one file without swapping it, so a caller that has just written an edit can refuse it
+     * before the plugin serves it.
+     *
+     * @param id the file to check
+     * @throws ConfigCandidateException when the file is refused, naming file, line and expectation
+     */
+    public void verify(final String id) throws ConfigCandidateException {
+        final ReloadTarget<?> target = this.targets.get(id);
+        if (target == null) {
+            throw new IllegalArgumentException("no reload target is named " + id);
+        }
+        this.read(target);
+    }
+
+    private <C> void read(final ReloadTarget<C> target) throws ConfigCandidateException {
+        target.read();
+    }
+
     private <C> void accept(final ReloadTarget<C> target, final List<ReloadResult> results,
                             final List<PendingSwap<?>> swaps) {
         try {
