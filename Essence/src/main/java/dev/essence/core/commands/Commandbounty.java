@@ -98,15 +98,16 @@ public class Commandbounty extends EssenceCommand {
         }
     }
 
-    private static BigDecimal parseAmount(final String raw) throws TranslatableException {
+    private static BigDecimal parseAmount(final String raw) throws TranslatableException, NotEnoughArgumentsException {
         if (raw.contains("-")) {
             throw new TranslatableException("bountyInvalidAmount");
         }
         final BigDecimal amount;
         try {
-            amount = NumberUtil.parseStringToBDecimal(raw);
+            // The lenient parse paid the prefix of '1.2.3', putting a bounty on an amount nobody typed.
+            amount = NumberUtil.parseStringToBDecimalStrict(raw);
         } catch (final ParseException | InvalidModifierException e) {
-            throw new TranslatableException("bountyInvalidAmount");
+            throw new NotEnoughArgumentsException(e);
         }
         if (amount.compareTo(BigDecimal.ZERO) <= 0) {
             throw new TranslatableException("bountyInvalidAmount");
