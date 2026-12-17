@@ -132,7 +132,8 @@ per combination of targets, and a line above the cap is refused.
   entries across 9 categories (Economy, Moderation, Teleport, Items, Chat, Utilities,
   World, Fun, Admin), 30 `PLAYER_ACTIONS` for the per-player detail menu, and
   `HOME_DETAIL_ACTIONS` / `WARP_DETAIL_ACTIONS` / `KIT_DETAIL_ACTIONS` for the per-item
-  screens and `KIT_SCREEN_ACTIONS` for the kits screen's own build-from-inventory button.
+  screens, `KIT_SCREEN_ACTIONS` for the kits screen's own build-from-inventory button, and
+  `EXP_ACTIONS` / `JAIL_DETAIL_ACTIONS` for the screens added on top of them.
   Entry format is `id|arguments|command|material|confirm|description`; lines beginning
   with `@` start a category, and a screen action adds a seventh `permission` field naming
   the node its command checks. `{target}` in an action is the home or warp the screen was
@@ -144,8 +145,9 @@ per combination of targets, and a line above the cap is refused.
   when those nodes exist in `plugin.yml`; an entry that names its own node is checked
   against that node alone — so players only see what they may run. A screen that lists
   gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `KITS`, `KIT_DETAIL` on
-  `essence.kit`, `TELEPORT` on `essence.tpa`, `REQUESTS` on `essence.tpaccept`, `EXP`
-  on `essence.exp`) is refused at open time with
+  `essence.kit`, `TELEPORT` on `essence.tpa`, `REQUESTS` on `essence.tpaccept`, `EXP` on
+  `essence.exp`, `JAILS`/`JAIL_DETAIL` on `essence.jails`, `JAILED_PLAYERS` on
+  `essence.jailedplayers`) is refused at open time with
   the command dispatch's own `noPerm` line, and the main menu omits it while the node is
   missing. With `per-warp-permission` on, the warps list hides a warp the player's
   `essence.warps.<name>` does not cover and a click repeats the check; the kits list
@@ -156,7 +158,11 @@ per combination of targets, and a line above the cap is refused.
   opens claim/preview/reset/delete, and slot 48 builds a kit from the inventory when
   `essence.createkit` is held; the teleport list's slot 48 opens the requests screen
   (accept/deny incoming, cancel sent); the main experience entry opens the exp screen,
-  whose sub-command buttons refuse in `/exp`'s own words. Entries flagged `confirm` need a
+  whose sub-command buttons refuse in `/exp`'s own words. The moderation category carries
+  two more tabs at slots 46 and 48: the jails screen (a jail opens a detail screen with
+  `setjail` here and `deljail` behind a confirming click) and the jailed-players screen,
+  whose left-click releases through `/togglejail` while right-click opens the player.
+  Entries flagged `confirm` need a
   second confirming click; commands needing arguments create a `PendingInput` and call
   `prompt()`.
 - `prompt()` uses a real temporary sign on Paper, else a chat prompt with a 30 s timeout
