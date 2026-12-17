@@ -164,6 +164,10 @@ public final class MenuManager {
             open(player, holder.getType(), holder.getPage() + 1, holder.getTarget(), holder.getCategory(), holder.getParent());
             return;
         }
+        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.TELEPORT) {
+            open(player, MenuHolder.Type.REQUESTS, 0, null, null, MenuHolder.Type.TELEPORT);
+            return;
+        }
         if (slot < 0 || slot >= MenuHolder.PAGE_SIZE) {
             return;
         }
@@ -249,6 +253,21 @@ public final class MenuManager {
                 player.performCommand(click == ClickType.RIGHT ? "tp " + entry : "tpa " + entry);
                 player.closeInventory();
                 break;
+            case REQUESTS: {
+                final String action = requestAction(entry, click);
+                final String target = requestName(entry);
+                if (action != null && target != null) {
+                    final String node = "essence." + action;
+                    final User user = ess.getUser(player);
+                    if (user != null && !user.isAuthorized(node)) {
+                        user.sendTl("noPerm", node);
+                        break;
+                    }
+                    player.performCommand(action + " " + target);
+                    player.closeInventory();
+                }
+                break;
+            }
             case ECONOMY:
                 openCategory(player, GuiCommandRegistry.ECONOMY);
                 break;
@@ -515,6 +534,23 @@ public final class MenuManager {
         return false;
     }
 
+    /** The command a request entry runs for this click, or null when it has none. */
+    private static String requestAction(final String entry, final ClickType click) {
+        if (entry.startsWith("in:")) {
+            return click == ClickType.RIGHT ? "tpdeny" : "tpaccept";
+        }
+        if (entry.startsWith("out:") && click != ClickType.RIGHT) {
+            return "tpacancel";
+        }
+        return null;
+    }
+
+    /** The player name inside a request entry. */
+    private static String requestName(final String entry) {
+        final int colon = entry.indexOf(':');
+        return colon < 0 || colon + 1 >= entry.length() ? null : entry.substring(colon + 1);
+    }
+
     /**
      * A screen opens only for a player the commands behind it would accept. The
      * refusal is the command dispatch's own {@code noPerm} line, naming the node
@@ -544,6 +580,10 @@ public final class MenuManager {
             case WARPS:
             case WARP_DETAIL:
                 return "essence.warp";
+            case TELEPORT:
+                return "essence.tpa";
+            case REQUESTS:
+                return "essence.tpaccept";
             default:
                 return null;
         }
@@ -556,6 +596,9 @@ public final class MenuManager {
         }
         if ("warps".equals(entry)) {
             return "essence.warp";
+        }
+        if ("teleport".equals(entry)) {
+            return "essence.tpa";
         }
         return null;
     }
@@ -695,6 +738,26 @@ public final class MenuManager {
             }
             case KITS:
                 return new ArrayList<>(ess.getKits().getKitKeys());
+            case REQUESTS: {
+                final List<String> requests = new ArrayList<>();
+                if (user != null) {
+                    for (final String requester : user.getPendingTpaKeys()) {
+                        requests.add("in:" + requester);
+                    }
+                    if (user.isAuthorized("essence.tpacancel")) {
+                        for (final Player online : Bukkit.getOnlinePlayers()) {
+                            final User other = ess.getUser(online);
+                            if (other != null && !other.equals(user)
+                                    && (other.hasOutstandingTpaRequest(user.getName(), false)
+                                    || other.hasOutstandingTpaRequest(user.getName(), true))) {
+                                requests.add("out:" + online.getName());
+                            }
+                        }
+                    }
+                }
+                Collections.sort(requests, String.CASE_INSENSITIVE_ORDER);
+                return requests;
+            }
             case TELEPORT:
             case INFO: {
                 final List<String> names = new ArrayList<>();
@@ -740,6 +803,14 @@ public final class MenuManager {
         }
         if ((holder.getPage() + 1) * MenuHolder.PAGE_SIZE < entries.size()) {
             inventory.setItem(MenuHolder.SLOT_NEXT, item("next", colorize("&f&lNext »"), null));
+        }
+        if (holder.getType() == MenuHolder.Type.TELEPORT) {
+            final User user = ess.getUser(player);
+            if (user != null && user.isAuthorized("essence.tpaccept")) {
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("action-teleport-requests",
+                        colorize("&a&l" + colorizeFor(player, message(player, "action-teleport-requests"))),
+                        colorizeFor(player, message(player, "teleport-requests-hint"))));
+            }
         }
         inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
         inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
@@ -829,6 +900,14 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "info-hint"));
                 itemKey = "player";
                 break;
+            case REQUESTS: {
+                final String name = requestName(entry);
+                display = colorize("&b&l" + (name == null ? entry : name));
+                final String key = entry.startsWith("in:") ? "request-in-hint" : "request-out-hint";
+                lore = colorizeFor(player, message(player, key));
+                itemKey = "player";
+                break;
+            }
             default:
                 display = colorize("&e" + entry);
                 lore = null;

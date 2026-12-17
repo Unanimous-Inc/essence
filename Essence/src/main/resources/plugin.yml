@@ -34,7 +34,7 @@ commands:
     aliases: [bal,ebal,ebalance,money,emoney]
   balancetop:
     description: Gets the top balance values.
-    usage: /<command> [page]
+    usage: /<command> [page|force]
     aliases: [ebalancetop,baltop,ebaltop]
   ban:
     description: Bans a player.
@@ -121,7 +121,7 @@ commands:
     aliases: [edeljail,remjail,eremjail,rmjail,ermjail]
   delkit:
     description: Deletes the specified kit.
-    usage: /<command> <kit>
+    usage: /<command> [kit]
     aliases: [edelkit,remkit,eremkit,rmkit,ermkit,deletekit,edeletekit]
   delwarp:
     description: Deletes the specified warp.

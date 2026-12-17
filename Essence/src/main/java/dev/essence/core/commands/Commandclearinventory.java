@@ -63,6 +63,11 @@ public class Commandclearinventory extends EssenceCommand {
         }
 
         if (players.size() < 1) {
+            if (!sender.isPlayer() && args.length == 0) {
+                // The console has no inventory of its own, so a bare /clearinventory is a missing target
+                // rather than a player it could not find.
+                throw new NotEnoughArgumentsException();
+            }
             throw new PlayerNotFoundException();
         }
 
@@ -81,12 +86,16 @@ public class Commandclearinventory extends EssenceCommand {
         }
     }
 
-    protected void clearHandler(final CommandSource sender, final Player player, final String[] args, final int offset, final boolean showExtended) throws TranslatableException {
+    protected void clearHandler(final CommandSource sender, final Player player, final String[] args, final int offset, final boolean showExtended) throws TranslatableException, NotEnoughArgumentsException {
         ClearHandlerType type = ClearHandlerType.ALL_EXCEPT_ARMOR;
         final Set<Item> items = new HashSet<>();
         int amount = -1;
 
-        if (args.length > (offset + 1) && NumberUtil.isInt(args[offset + 1])) {
+        if (args.length > (offset + 1)) {
+            if (!NumberUtil.isInt(args[offset + 1])) {
+                // Silently ignoring the amount cleared everything the player meant to keep part of.
+                throw new NotEnoughArgumentsException();
+            }
             amount = Integer.parseInt(args[offset + 1]);
         }
         if (args.length > offset) {
@@ -106,6 +115,11 @@ public class Commandclearinventory extends EssenceCommand {
                         items.add(new Item(ess.getItemDb().get(itemParts[0]).getType(), data));
                     } catch (final Exception ignored) {
                     }
+                }
+                if (items.isEmpty()) {
+                    // Neither an item nor "**": saying nothing cleared nothing, and the player had no way to
+                    // know the name was the reason.
+                    throw new TranslatableException("unknownItemInList", args[offset], "clear");
                 }
                 type = ClearHandlerType.SPECIFIC_ITEM;
             }

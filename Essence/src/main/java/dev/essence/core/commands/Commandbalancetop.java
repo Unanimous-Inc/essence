@@ -55,11 +55,15 @@ public class Commandbalancetop extends EssenceCommand {
         int page = 0;
         boolean force = false;
         if (args.length > 0) {
-            try {
-                page = Integer.parseInt(args[0]);
-            } catch (final NumberFormatException ex) {
-                if (args[0].equalsIgnoreCase("force") && (!sender.isPlayer() || ess.getUser(sender.getPlayer()).isAuthorized("essence.balancetop.force"))) {
-                    force = true;
+            if (args[0].equalsIgnoreCase("force") && (!sender.isPlayer() || ess.getUser(sender.getPlayer()).isAuthorized("essence.balancetop.force"))) {
+                force = true;
+            } else {
+                try {
+                    page = Integer.parseInt(args[0]);
+                } catch (final NumberFormatException ex) {
+                    // "tree" is neither a page nor a refresh: answer with the usage line instead of
+                    // quietly showing the first page and leaving the typo unexplained.
+                    throw new NotEnoughArgumentsException();
                 }
             }
         }

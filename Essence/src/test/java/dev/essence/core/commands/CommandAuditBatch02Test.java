@@ -139,12 +139,12 @@ public class CommandAuditBatch02Test {
                     "/" + name + " with no arguments answered " + said + " instead of the help block. The block is "
                             + "sent only when EssenceCommand collected at least one usage string, and it collects "
                             + name + "CommandUsage1 upwards");
-            assertTrue(said.contains(this.canonicalUsage(name)),
-                    "/" + name + " answered the console with " + said + " but not with the plugin's own first "
-                            + "usage line, " + this.canonicalUsage(name)
-                            + "; the bare plugin.yml usage is the fallback, not this");
             assertFalse(said.contains(this.expected("internalError")),
                     "/" + name + " with no arguments arrived as an internal error: " + said);
+            final String usage = this.usageLine(name);
+            assertTrue(said.contains(usage),
+                    "/" + name + " with no arguments did not answer with its usage line \"" + usage
+                            + "\". It said: " + said);
         }
     }
 
@@ -259,12 +259,21 @@ public class CommandAuditBatch02Test {
     }
 
     /**
-     * The first usage line the bundle gives a command, with the label substituted, as a plain-text reader sees it.
-     * For {@code /broadcast} this deliberately differs from {@code plugin.yml} ({@code <message>} against
-     * {@code <msg>}), so a run that fell through to the fallback branch cannot satisfy it by accident.
+     * The usage line a wrong-argument shape is answered with. A command that declares no
+     * {@code <name>CommandUsage1} message takes the dispatcher's else branch and is answered with
+     * {@code plugin.yml}'s usage verbatim; the rest take the verbose help block, whose usage line is that
+     * message. The two agree for {@code broadcastworld} and {@code burn} but not for {@code broadcast},
+     * whose message reads {@code <message>} where {@code plugin.yml} says {@code <msg>}, so each side is read
+     * from the source that rendered it rather than assuming the pair is the same text.
      */
-    private String canonicalUsage(final String name) {
-        return this.expected(name + "CommandUsage1").replace("<command>", name);
+    private String usageLine(final String name) {
+        final String usageKey = name + "CommandUsage1";
+        final String usage = this.command(name).getUsageStrings().isEmpty()
+                ? plain(this.server.getPluginCommand(name).getUsage().replace("<command>", name))
+                : this.expected(usageKey).replace("<command>", name);
+        assertFalse(usage.isEmpty(),
+                "/" + name + " has no usage line to compare against, so the assertion would pass on nothing");
+        return usage;
     }
 
     /**

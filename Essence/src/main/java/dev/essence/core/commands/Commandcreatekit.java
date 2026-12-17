@@ -39,6 +39,11 @@ public class Commandcreatekit extends EssenceCommand {
 
         // Command handler will auto fail if this fails.
         final long delay = Long.parseLong(args[1]);
+        if (delay < 0) {
+            // The delay is the number of seconds before the kit may be claimed again, so a negative one is
+            // not a duration; the usage line is the answer to it.
+            throw new NotEnoughArgumentsException();
+        }
         final String kitname = args[0];
         final ItemStack[] items = Inventories.getInventory(user.getBase(), true);
         final List<String> list = new ArrayList<>();
