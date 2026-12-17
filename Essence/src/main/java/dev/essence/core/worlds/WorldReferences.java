@@ -41,7 +41,9 @@ import java.util.logging.Level;
  *
  * <p>The home scan reads every userdata file rather than the cached users: the homes that matter are exactly the ones
  * belonging to players who are offline, and loading every account into the cache to answer an admin's question would
- * cost more than reading the files.</p>
+ * cost more than reading the files. That scan is why {@link #to(String)} belongs on a command's path and nowhere else -
+ * it is one file read per account on the server, which is the right price for an operator retiring a world and the
+ * wrong one for anything that runs per tick, per join or per teleport.</p>
  */
 public final class WorldReferences {
     /** How many names of one kind a phrase lists before summarising the rest. */

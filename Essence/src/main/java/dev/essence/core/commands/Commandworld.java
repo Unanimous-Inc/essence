@@ -27,6 +27,7 @@ import dev.essence.core.User;
 import dev.essence.core.Worlds;
 import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigProblem;
+import dev.essence.core.worlds.WorldFactory;
 import dev.essence.core.worlds.WorldLifecycle;
 import dev.essence.core.worlds.WorldReferences;
 import dev.essence.legacy.api.TranslatableException;
@@ -66,8 +67,20 @@ public class Commandworld extends EssenceCommand {
     private static final List<String> SETTINGS = Collections.unmodifiableList(Arrays.asList(
             "difficulty", "pvp", "view-distance", "keep-spawn-loaded", "spawn"));
 
+    /** How a world is created; replaced in tests so the success path runs without the server making one. */
+    private WorldFactory factory = WorldFactory::withWorldCreator;
+
     public Commandworld() {
         super("world");
+    }
+
+    /**
+     * Replaces the way this command creates a world.
+     *
+     * @param factory the factory to use
+     */
+    void setWorldFactory(final WorldFactory factory) {
+        this.factory = factory;
     }
 
     @Override
@@ -296,7 +309,7 @@ public class Commandworld extends EssenceCommand {
         }
         final World.Environment type = readEnvironment(args[1]);
         final Long seed = args.length >= 3 ? Long.valueOf(args[2]) : null;
-        final World world = new WorldLifecycle(ess).create(args[0], type, seed);
+        final World world = new WorldLifecycle(ess, this.factory).create(args[0], type, seed);
         this.record(sender, world, type, seed);
         sender.sendTl("worldCreated", world.getName(), type.name());
     }
