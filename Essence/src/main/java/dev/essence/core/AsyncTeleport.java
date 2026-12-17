@@ -164,14 +164,14 @@ public class AsyncTeleport implements IAsyncTeleport {
 
         if (!ess.getSettings().isForcePassengerTeleport() && !teleportee.getBase().isEmpty()) {
             if (!ess.getSettings().isTeleportPassengerDismount()) {
-                future.completeExceptionally(new TranslatableException("passengerTeleportFail"));
+                failTeleport(teleportee, future, new TranslatableException("passengerTeleportFail"));
                 return;
             }
 
             try {
                 runOnMain(() -> teleportee.getBase().eject()); //EntityDismountEvent requires a sync context.
             } catch (final ExecutionException | InterruptedException e) {
-                future.completeExceptionally(e);
+                failTeleport(teleportee, future, e);
                 return;
             }
         }
@@ -197,12 +197,12 @@ public class AsyncTeleport implements IAsyncTeleport {
                             //There's a chance the safer location is outside the loaded chunk so still teleport async here.
                             PaperLib.teleportAsync(teleportee.getBase(), LocationUtil.getSafeDestination(ess, teleportee, loc), cause);
                         } catch (final Exception e) {
-                            future.completeExceptionally(e);
+                            failTeleport(teleportee, future, e);
                             return;
                         }
                     }
                 } else {
-                    future.completeExceptionally(new TranslatableException("unsafeTeleportDestination", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
+                    failTeleport(teleportee, future, new TranslatableException("unsafeTeleportDestination", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
                     return;
                 }
             } else {
@@ -219,9 +219,27 @@ public class AsyncTeleport implements IAsyncTeleport {
             }
             future.complete(true);
         }).exceptionally(th -> {
-            future.completeExceptionally(th);
+            failTeleport(teleportee, future, th);
             return null;
         });
+    }
+
+    /**
+     * Hands a failure that stopped a teleport to the future the teleport was started with.
+     *
+     * <p>That future is completed optimistically as soon as the teleport is under way, so a failure
+     * arriving afterwards is refused by it and would leave no trace at all: no message, no
+     * {@code showError}, no log. A failure the future refuses is reported here instead. One it
+     * accepts is left to whoever observes the future, so the same failure is never reported twice.</p>
+     *
+     * @param teleportee the user whose teleport failed; their source is where the failure is reported
+     * @param future the future the teleport was started with
+     * @param throwable what stopped the teleport
+     */
+    private void failTeleport(final IUser teleportee, final CompletableFuture<Boolean> future, final Throwable throwable) {
+        if (!future.completeExceptionally(throwable)) {
+            ess.showError(teleportee.getSource(), throwable, "\\ teleport");
+        }
     }
 
     @Override
@@ -287,8 +305,7 @@ public class AsyncTeleport implements IAsyncTeleport {
                 future.complete(false);
                 return;
             }
-            nowAsync(teleportee, target, cause, future);
-            if (cashCharge != null) {
+            nowAsync(teleportee, target, cause, future);            if (cashCharge != null) {
                 cashCharge.charge(teleportOwner, future);
                 if (future.isCompletedExceptionally()) {
                     return;
@@ -339,8 +356,7 @@ public class AsyncTeleport implements IAsyncTeleport {
                 return;
             }
 
-            nowAsync(teleportee, target, cause, future);
-            if (teleporter != null && cashCharge != null) {
+            nowAsync(teleportee, target, cause, future);            if (teleporter != null && cashCharge != null) {
                 cashCharge.charge(teleporter, future);
                 if (future.isCompletedExceptionally()) {
                     return;
@@ -379,8 +395,7 @@ public class AsyncTeleport implements IAsyncTeleport {
             if (cooldown(false, future)) {
                 return;
             }
-            respawnNow(teleportOwner, cause, future);
-            if (chargeFor != null) {
+            respawnNow(teleportOwner, cause, future);            if (chargeFor != null) {
                 chargeFor.charge(teleportOwner, future);
             }
             future.complete(true);
@@ -406,7 +421,7 @@ public class AsyncTeleport implements IAsyncTeleport {
                 nowAsync(teleportee, new LocationTarget(pre.getRespawnLocation()), cause, future);
             }
         }).exceptionally(th -> {
-            future.completeExceptionally(th);
+            failTeleport(teleportee, future, th);
             return null;
         });
     }
