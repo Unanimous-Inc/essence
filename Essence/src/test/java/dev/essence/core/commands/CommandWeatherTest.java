@@ -22,6 +22,8 @@ import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.User;
 import org.bukkit.World;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -48,7 +51,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code weatherConsoleUsage} line: {@code Commandweather}'s console guard throws that as a
  * {@link NotEnoughArgumentsException}, which the dispatcher renders as usage text, instead of the bare
  * {@code Exception} that used to arrive as "That command failed before it could start". A duration that does not
- * parse is reported from the same place, as the command's {@code plugin.yml} usage line.</p>
+ * parse answers the same way, as the command's own argument refusal, rather than as a {@code NumberFormatException}
+ * that the dispatcher has to recognise as one.</p>
  *
  * <p>The plugin is loaded once for the whole class, as in {@link dev.essence.core.MailTest}, because a per-test
  * MockBukkit load costs more memory than the CI worker has.</p>
@@ -96,6 +100,45 @@ public class CommandWeatherTest {
     private static void runAsConsole(final String... args) throws Exception {
         final CommandSource console = new CommandSource(ess, server.getConsoleSender());
         command().run(server, console, "weather", args);
+    }
+
+    /**
+     * Whether an answer carries the command's usage. Which of the two forms prints depends on the server's
+     * verbose-usages setting: the help block headed by {@code commandHelpLine1}, or {@code plugin.yml}'s own usage
+     * line. The bundle's sub-command list is not compared textually because the dispatcher parses it as
+     * MiniMessage, which consumes the {@code <storm|sun>} in it.
+     */
+    private static boolean answersWithTheUsage(final String answer) {
+        final PluginCommand command = server.getPluginCommand("weather");
+        assertNotNull(command, "plugin.yml no longer declares /weather");
+        return answer.contains("Command Help")
+                || answer.contains(command.getUsage().replace("<command>", "weather"));
+    }
+
+    /** Runs the player form through the dispatcher, the way the server would, and reads what the player answered. */
+    private static String dispatchAsPlayer(final PlayerMock player, final String... args) throws Exception {
+        final PluginCommand command = server.getPluginCommand("weather");
+        assertNotNull(command, "plugin.yml no longer declares /weather");
+        final PermissionAttachment attachment = player.addAttachment(ess, "essence.weather", true);
+        final boolean testing = Essence.TESTING;
+        try {
+            Essence.TESTING = false;
+            ess.onCommand(player, command, "weather", args);
+        } finally {
+            Essence.TESTING = testing;
+            attachment.remove();
+        }
+        return messages(player);
+    }
+
+    /** Runs the console form through the dispatcher and reads what the console answered. */
+    private static String dispatchAsConsole(final String... args) {
+        final PluginCommand command = server.getPluginCommand("weather");
+        assertNotNull(command, "plugin.yml no longer declares /weather");
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        drainMessages(console);
+        ess.onCommand(console, command, "weather", args);
+        return drainMessages(console);
     }
 
     private static void drainMessages(final PlayerMock player) {
@@ -173,16 +216,15 @@ public class CommandWeatherTest {
         world.setStorm(false);
         world.setWeatherDuration(1);
 
-        final NumberFormatException thrown = assertThrows(NumberFormatException.class,
-                () -> runAsPlayer(player, "storm", "abc"));
+        final String message = dispatchAsPlayer(player, "storm", "abc");
+
         assertFalse(world.hasStorm(), "a duration that did not parse must change nothing in the world");
         assertEquals(1, world.getWeatherDuration(), "a duration that did not parse must change nothing in the world");
-
-        ess.showError(new CommandSource(ess, player), thrown, "weather");
-
-        final String message = messages(player);
-        assertTrue(message.contains("/weather <storm/sun> [duration]"), message);
+        assertTrue(answersWithTheUsage(message),
+                "a duration that did not parse must answer with the usage, not with a plugin failure: " + message);
         assertFalse(message.contains("For input string"), "raw Java must not reach the player: " + message);
+        assertFalse(message.contains("failed before it could start"),
+                "a bad argument is not a plugin failure: " + message);
     }
 
     @Test
@@ -217,19 +259,16 @@ public class CommandWeatherTest {
         final World world = server.getWorld("world");
         world.setStorm(false);
         world.setWeatherDuration(1);
-        final ConsoleCommandSenderMock console = server.getConsoleSender();
-        drainMessages(console);
 
-        final NumberFormatException thrown = assertThrows(NumberFormatException.class,
-                () -> runAsConsole("world", "storm", "abc"));
+        final String said = dispatchAsConsole("world", "storm", "abc");
+
         assertFalse(world.hasStorm(), "a duration that did not parse must change nothing in the world");
         assertEquals(1, world.getWeatherDuration(), "a duration that did not parse must change nothing in the world");
-
-        ess.showError(new CommandSource(ess, console), thrown, "weather");
-
-        final String said = drainMessages(console);
-        assertTrue(said.contains("/weather <storm/sun> [duration]"), said);
+        assertTrue(answersWithTheUsage(said),
+                "a duration that did not parse must answer with the usage, not with a plugin failure: " + said);
         assertFalse(said.contains("For input string"), "raw Java must not reach the console: " + said);
+        assertFalse(said.contains("failed before it could start"),
+                "a bad argument is not a plugin failure: " + said);
     }
 
     @Test

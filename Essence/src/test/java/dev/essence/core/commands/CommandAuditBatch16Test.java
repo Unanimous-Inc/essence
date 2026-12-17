@@ -45,8 +45,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code warp}, {@code warpinfo}, {@code weather}, {@code whois}, {@code workbench}, {@code world},
  * {@code worth} and {@code x}.
  *
- * <p>Three cases here failed before this batch, all the same shape: a number the sender typed reaches the
- * parse call unguarded, so the dispatcher reports an internal error where the usage line belongs.</p>
+ * <p>Three cases here failed before this batch, all the same shape: a number the sender typed reached the
+ * parse call unguarded, so the failure escaped the command as a parse exception. The dispatcher recognises that
+ * class of exception and answers with the bare {@code plugin.yml} usage line, but it logs every one of them as a
+ * command failure with a stack trace, and the command's own help header never prints. These cases pin the
+ * answer as the command's argument refusal instead.</p>
  *
  * <ul>
  *   <li>{@code /weather <storm|sun> <seconds>} read its duration with {@code Integer.parseInt}.</li>
@@ -139,8 +142,8 @@ public class CommandAuditBatch16Test {
 
         assertThrows(NotEnoughArgumentsException.class,
                 () -> this.command("weather").run(this.server, user, "weather", new String[]{"storm", "soon"}),
-                "/weather storm soon read its duration with Integer.parseInt, so the sender saw an internal "
-                        + "error instead of the usage line");
+                "/weather storm soon read its duration with Integer.parseInt, so the sender saw a parse "
+                        + "exception instead of the usage line");
     }
 
     @Test
@@ -151,7 +154,7 @@ public class CommandAuditBatch16Test {
 
         final String said = this.drainConsole();
         assertFalse(said.contains(this.expected("internalError")),
-                "/weather <world> storm soon from the console arrived as an internal error: " + said);
+                "/weather <world> storm soon from the console still read as a plugin failure: " + said);
         assertTrue(said.contains(this.expected("commandHelpLine1", "weather")),
                 "/weather <world> storm soon from the console did not answer with the usage line: " + said);
     }
@@ -167,7 +170,7 @@ public class CommandAuditBatch16Test {
 
         final String said = this.drainConsole();
         assertFalse(said.contains(this.expected("internalError")),
-                "/world tp <player> <world> 1 2 north from the console arrived as an internal error: " + said);
+                "/world tp <player> <world> 1 2 north from the console still read as a plugin failure: " + said);
         assertTrue(said.contains(this.expected("commandHelpLine1", "world")),
                 "/world tp <player> <world> 1 2 north from the console did not answer with the usage line: "
                         + said);
