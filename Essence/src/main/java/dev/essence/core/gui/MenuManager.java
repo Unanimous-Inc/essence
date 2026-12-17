@@ -276,6 +276,13 @@ public final class MenuManager {
                     player.closeInventory();
                 }
                 break;
+            case KIT_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("kit-detail:" + entry);
+                if (action != null && (!kitNeedsNode(action.getId()) || kitAllowed(player, holder.getTarget()))) {
+                    startCommand(player, action, holder.getTarget(), click);
+                }
+                break;
+            }
             case TELEPORT:
                 player.performCommand(click == ClickType.RIGHT ? "tp " + entry : "tpa " + entry);
                 player.closeInventory();
@@ -666,6 +673,11 @@ public final class MenuManager {
         return false;
     }
 
+    /** Whether the kit action runs through a per-kit permission as well as its own node. */
+    private static boolean kitNeedsNode(final String action) {
+        return "claim".equals(action) || "delete".equals(action);
+    }
+
     /**
      * A screen opens only for a player the commands behind it would accept. The
      * refusal is the command dispatch's own {@code noPerm} line, naming the node
@@ -900,6 +912,15 @@ public final class MenuManager {
                 }
                 return visible;
             }
+            case KIT_DETAIL: {
+                final List<String> actions = new ArrayList<>();
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("kit-detail")) {
+                    if (canUse(user, action, target) && (!kitNeedsNode(action.getId()) || kitPermitted(user, target))) {
+                        actions.add(action.getId());
+                    }
+                }
+                return actions;
+            }
             case TELEPORT:
             case INFO: {
                 final List<String> names = new ArrayList<>();
@@ -1093,6 +1114,16 @@ public final class MenuManager {
                 lore = kitHint(player, entry);
                 itemKey = "kit";
                 break;
+            case KIT_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("kit-detail:" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-kit-detail-" + entry)));
+                lore = commandLore(player, action, holder.getTarget());
+                itemKey = "action-kit-detail-" + entry;
+                break;
+            }
             case TELEPORT:
                 display = colorize("&b" + entry);
                 lore = colorizeFor(player, message(player, "tpa-hint"));

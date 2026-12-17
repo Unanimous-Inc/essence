@@ -334,6 +334,13 @@ public final class GuiCommandRegistry {
         "delete|{target}|delwarp||true||essence.delwarp"
     };
 
+    /** Actions shown on a kit's detail screen. */
+    public static final String[] KIT_DETAIL_ACTIONS = {"claim|{target}|kit||false||essence.kit",
+        "preview|{target}|showkit||false||essence.showkit",
+        "reset|{target}|kitreset||false||essence.kitreset",
+        "delete|{target}|delkit||true||essence.delkit"
+    };
+
     /** The action the kits screen itself offers: build a kit from this inventory. */
     public static final String[] KIT_SCREEN_ACTIONS = {"create|<name> <delay>|createkit||false||essence.createkit"};
 
@@ -389,6 +396,7 @@ public final class GuiCommandRegistry {
         screen("home-detail", HOME_DETAIL_ACTIONS);
         screen("warp-detail", WARP_DETAIL_ACTIONS);
         screen("economy-detail", ECONOMY_DETAIL_ACTIONS);
+        screen("kit-detail", KIT_DETAIL_ACTIONS);
         screen("kit-screen", KIT_SCREEN_ACTIONS);
     }
 
