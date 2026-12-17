@@ -276,6 +276,8 @@ public class ConfigEditMenuTest {
         this.clearBackups();
 
         this.clickSlot(player, 0, ClickType.RIGHT);
+        // The reload swaps a tick after the write, so the store is read once that has run.
+        this.server.getScheduler().performTicks(3L);
 
         assertTrue(this.items().isEmpty(), "the kit still hands out the removed entry: " + this.items());
         assertEquals(1, this.backupNames().size(), "one removal is one backup: " + this.backupNames());
