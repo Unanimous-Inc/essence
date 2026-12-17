@@ -33,7 +33,7 @@ public class Commandweather extends EssenceCommand {
         final World world = user.getWorld();
 
         if (args.length > 1) {
-            final int ticks = toTicks(Integer.parseInt(args[1]));
+            final int ticks = parseDuration(args[1]);
             world.setStorm(isStorm);
             world.setWeatherDuration(ticks);
             user.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), String.valueOf(ticks / 20));
@@ -56,7 +56,7 @@ public class Commandweather extends EssenceCommand {
         }
 
         if (args.length > 2) {
-            final int ticks = toTicks(Integer.parseInt(args[2]));
+            final int ticks = parseDuration(args[2]);
             world.setStorm(isStorm);
             world.setWeatherDuration(ticks);
             sender.sendTl(isStorm ? "weatherStormFor" : "weatherSunFor", world.getName(), String.valueOf(ticks / 20));
@@ -64,6 +64,22 @@ public class Commandweather extends EssenceCommand {
         }
         world.setStorm(isStorm);
         sender.sendTl(isStorm ? "weatherStorm" : "weatherSun", world.getName());
+    }
+
+    /**
+     * The duration the sender typed, as ticks. A duration that is not a number is the sender's mistake and
+     * belongs on the usage line, not as {@code Integer.parseInt}'s exception under an internal error.
+     *
+     * @param arg the duration as it was typed
+     * @return the number of ticks to apply
+     * @throws NotEnoughArgumentsException when the argument is not a number
+     */
+    private static int parseDuration(final String arg) throws NotEnoughArgumentsException {
+        try {
+            return toTicks(Integer.parseInt(arg));
+        } catch (final NumberFormatException ex) {
+            throw new NotEnoughArgumentsException(ex);
+        }
     }
 
     /**
