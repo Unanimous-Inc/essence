@@ -143,8 +143,8 @@ per combination of targets, and a line above the cap is refused.
   when those nodes exist in `plugin.yml`; an entry that names its own node is checked
   against that node alone — so players only see what they may run. A screen that lists
   gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `KITS`, `KIT_DETAIL` on
-  `essence.kit`, `TELEPORT` on `essence.tpa`, `REQUESTS` on `essence.tpaccept`) is
-  refused at open time with
+  `essence.kit`, `TELEPORT` on `essence.tpa`, `REQUESTS` on `essence.tpaccept`, `EXP`
+  on `essence.exp`) is refused at open time with
   the command dispatch's own `noPerm` line, and the main menu omits it while the node is
   missing. With `per-warp-permission` on, the warps list hides a warp the player's
   `essence.warps.<name>` does not cover and a click repeats the check; the kits list
@@ -153,7 +153,9 @@ per combination of targets, and a line above the cap is refused.
 - Clicks: homes left-click teleports, right-click opens the home detail screen (teleport,
   set here, rename, delete); warps behave the same way; kits left-click claims, right-click
   opens claim/preview/reset/delete, and slot 48 builds a kit from the inventory when
-  `essence.createkit` is held. Entries flagged `confirm` need a
+  `essence.createkit` is held; the teleport list's slot 48 opens the requests screen
+  (accept/deny incoming, cancel sent); the main experience entry opens the exp screen,
+  whose sub-command buttons refuse in `/exp`'s own words. Entries flagged `confirm` need a
   second confirming click; commands needing arguments create a `PendingInput` and call
   `prompt()`.
 - `prompt()` uses a real temporary sign on Paper, else a chat prompt with a 30 s timeout
