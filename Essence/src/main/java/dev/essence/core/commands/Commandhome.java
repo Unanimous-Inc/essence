@@ -136,6 +136,12 @@ public class Commandhome extends EssenceCommand {
         }
         final Location loc = player.getHome(home);
         if (loc == null) {
+            // A home whose world is not loaded resolves to nothing, and the usage line would send the player
+            // looking for a home that is still set. Name the world instead, as /spawn does for its own warp.
+            final String world = player.getHomeWorld(home);
+            if (world != null) {
+                throw new TranslatableException("homeWorldNotLoaded", home, world);
+            }
             throw new NotEnoughArgumentsException();
         }
         if (user.getWorld() != loc.getWorld() && ess.getSettings().isWorldHomePermissions() && !user.isAuthorized("essence.worlds." + loc.getWorld().getName())) {

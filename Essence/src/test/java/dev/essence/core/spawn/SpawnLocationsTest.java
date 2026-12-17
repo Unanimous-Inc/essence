@@ -35,6 +35,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -45,6 +46,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -61,6 +63,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class SpawnLocationsTest {
+
+    /** A world a spawn warp is set up for, created per test and removed before the spawn is resolved. */
+    private static final String GONE_WORLD = "goneWorld";
 
     private ServerMock server;
     private Essence ess;
@@ -104,6 +109,7 @@ public class SpawnLocationsTest {
         this.setSpawnOnJoinGroups(Collections.<String>emptyList());
         this.setNewbieSpawn("none");
         this.removeAllWarps();
+        this.removeGoneWorldIfPresent();
         this.recorder.clear();
         this.player.teleport(this.at(70.5, 68.0, -20.5));
         this.player.clearTeleported();
@@ -146,6 +152,94 @@ public class SpawnLocationsTest {
         assertEquals(-321, spawn.getBlockX(), "the final fallback is no longer the world spawn: if SpawnLocations#getWorldSpawn was dropped, a server with no spawn warp has nowhere to send a respawning player");
         assertEquals(65, spawn.getBlockY(), "the world spawn fallback lost its Y coordinate");
         assertEquals(123, spawn.getBlockZ(), "the world spawn fallback lost its Z coordinate");
+    }
+
+    @Test
+    public void spawnWarpInAnUnloadedWorldIsRefusedInsteadOfAnotherWorldsSpawn() throws Exception {
+        final WorldMock doomed = this.server.addSimpleWorld(GONE_WORLD);
+        this.ess.getWarps().setWarp("spawn", new Location(doomed, 10.5, 64.0, 20.5));
+        this.assertSameBlock(new Location(doomed, 10.5, 64.0, 20.5), this.locations.getSpawn(null),
+                "the spawn warp did not resolve while its world was loaded, so the case below would pass for the wrong reason");
+        for (final World loaded : this.server.getWorlds()) {
+            loaded.setSpawnLocation(-321, 65, 123);
+        }
+
+        assertTrue(this.server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+        final Location spawn = this.locations.getSpawn(null);
+
+        assertNull(spawn, "SpawnLocations#getSpawn answered with a location after the world its spawn warp is set up for "
+                + "was removed: it must refuse rather than substitute (the substituted location here would be the world "
+                + "spawn of " + this.world.getName() + " at -321,65,123, i.e. a different world from the one the spawn "
+                + "warp names, which is the silent wrong-world respawn this change exists to stop)");
+    }
+
+    @Test
+    public void aGroupWarpInAnUnloadedWorldIsRefusedRatherThanFallingThroughToTheSpawnWarp() throws Exception {
+        final WorldMock doomed = this.server.addSimpleWorld(GONE_WORLD);
+        this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, 20.5));
+        this.ess.getWarps().setWarp("guests", new Location(doomed, -100.5, 70.0, 55.5));
+
+        assertTrue(this.server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+        final Location spawn = this.locations.getSpawn("guests");
+
+        assertNull(spawn, "a group whose own warp is set up for an unloaded world resolved to the warp named spawn in "
+                + "another world: SpawnLocations#getSpawn has to stop the chain at the group warp it cannot resolve "
+                + "instead of answering with a spawn nobody configured for that group");
+    }
+
+    @Test
+    public void respawnDoesNotSubstituteAnotherWorldForAnUnloadedSpawnWorld() throws Exception {
+        final WorldMock doomed = this.server.addSimpleWorld(GONE_WORLD);
+        this.ess.getWarps().setWarp("spawn", new Location(doomed, 10.5, 64.0, 20.5));
+        for (final World loaded : this.server.getWorlds()) {
+            loaded.setSpawnLocation(-321, 65, 123);
+        }
+        assertTrue(this.server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+
+        final Location deathSpot = this.at(70.5, 68.0, -20.5);
+        final PlayerRespawnEvent event = new PlayerRespawnEvent(this.player, deathSpot, false);
+        new SpawnListener(this.ess).onPlayerRespawn(event);
+
+        this.assertSameBlock(deathSpot, event.getRespawnLocation(),
+                "respawn replaced the event location after the spawn warp's world was removed: SpawnListener"
+                        + "#onPlayerRespawn must leave the event alone (SpawnLocations#getSpawn answers null and logs "
+                        + "the world), because setting a location here respawns the player in a world the spawn warp "
+                        + "does not name");
+        assertTrue(this.recorder.preTeleports().isEmpty(), "respawn resolved a spawn and attempted a teleport although "
+                + "the world the spawn warp is set up for is not loaded");
+    }
+
+    @Test
+    public void spawnOnJoinLeavesThePlayerAloneWhenTheSpawnWorldIsNotLoaded() throws Exception {
+        final WorldMock doomed = this.server.addSimpleWorld(GONE_WORLD);
+        this.ess.getWarps().setWarp("spawn", new Location(doomed, 10.5, 64.0, 20.5));
+        this.setSpawnOnJoinGroups(Collections.singletonList("*"));
+        assertTrue(this.server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+
+        new SpawnListener(this.ess).onUserDataLoad(new AsyncUserDataLoadEvent(this.user, null, false));
+        this.server.getScheduler().performTicks(2L);
+
+        assertFalse(this.player.hasTeleported(), "spawn-on-join teleported the player after the spawn warp's world was "
+                + "removed: SpawnListener#delayedJoin must skip the teleport when SpawnLocations#getSpawn answers null, "
+                + "because the only location left to use would be another world's spawn");
+        assertTrue(this.recorder.preTeleports().isEmpty(), "spawn-on-join attempted a teleport into another world: the "
+                + "recorded targets are " + this.recorder.preTeleports());
+    }
+
+    @Test
+    public void firstJoinLeavesThePlayerAloneWhenTheSpawnWorldIsNotLoaded() throws Exception {
+        final WorldMock doomed = this.server.addSimpleWorld(GONE_WORLD);
+        this.ess.getWarps().setWarp("spawn", new Location(doomed, 10.5, 64.0, 20.5));
+        this.setNewbieSpawn("spawn");
+        assertTrue(this.server.removeWorld(doomed), "the world under test has to be gone for this case to mean anything");
+
+        new SpawnListener(this.ess).onUserDataLoad(new AsyncUserDataLoadEvent(this.user, null, true));
+        this.server.getScheduler().performTicks(3L);
+
+        assertTrue(this.recorder.preTeleports().isEmpty(), "first join teleported the player after the spawn warp's world "
+                + "was removed: SpawnListener#NewPlayerTeleport must skip the teleport when SpawnLocations#getSpawn "
+                + "answers null, because the only location left to use would be another world's spawn; the recorded "
+                + "targets are " + this.recorder.preTeleports());
     }
 
     @Test
@@ -199,6 +293,17 @@ public class SpawnLocationsTest {
 
     private Location at(final double x, final double y, final double z) {
         return new Location(this.world, x, y, z);
+    }
+
+    /**
+     * Removes the throwaway world a refusal test is set up for, if a failed assertion left it behind: the next test
+     * has to be able to create it again under the same name.
+     */
+    private void removeGoneWorldIfPresent() {
+        final World gone = this.server.getWorld(GONE_WORLD);
+        if (gone != null) {
+            this.server.removeWorld((WorldMock) gone);
+        }
     }
 
     /**
