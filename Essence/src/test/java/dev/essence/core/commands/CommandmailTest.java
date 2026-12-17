@@ -21,6 +21,7 @@ import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
@@ -38,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -54,9 +56,9 @@ import static org.junit.jupiter.api.Assertions.fail;
  * read, and {@link dev.essence.core.StorageTest} holds one message round-tripping through disk. Nothing here repeats
  * those; what is left is the command itself, which decided all of the above and was otherwise untouched by a test.</p>
  *
- * <p>Deliberately not pinned: {@code Commandmail} counts sent mail in one static pair of fields shared by the whole
- * server rather than per sender. Pinning that would freeze the disagreement with the {@code mails-per-minute} config
- * comment instead of the behaviour anyone wants, so it stays a reported finding rather than a test.</p>
+ * <p>The rate limit is per sender: a player's UUID and the console each keep their own allowance of
+ * {@code mails-per-minute} mail over {@link Commandmail#MAIL_WINDOW_MILLIS}, and a sender's window is dropped once
+ * their minute has run out, so neither a busy server-mate nor the map itself grows without bound.</p>
  *
  * <p>The plugin is loaded once for the class, as in {@link dev.essence.core.PayCommandTest}, because a per-test
  * MockBukkit load costs more memory than the CI worker has.</p>
@@ -249,6 +251,68 @@ public class CommandmailTest {
         } finally {
             Essence.TESTING = true;
             attachment.remove();
+        }
+    }
+
+    /**
+     * The same, for a body that sends as two different players: one {@code Essence.TESTING} flip cannot be nested, so
+     * both attachments are held for the whole body instead.
+     */
+    private static void asBothPermitted(final PlayerMock first, final PlayerMock second, final String node,
+            final MailRun body) throws Exception {
+        final PermissionAttachment firstAttachment = first.addAttachment(ess, node, true);
+        final PermissionAttachment secondAttachment = second.addAttachment(ess, node, true);
+        try {
+            Essence.TESTING = false;
+            body.run();
+        } finally {
+            Essence.TESTING = true;
+            firstAttachment.remove();
+            secondAttachment.remove();
+        }
+    }
+
+    /**
+     * Puts {@code limit} into {@code mails-per-minute} for the body and writes the file back afterwards. The command
+     * reads the limit through the settings every other command reads, so the test drives the config rather than a
+     * field no production code would look at.
+     */
+    private static void withMailLimit(final int limit, final MailRun body) throws Exception {
+        final File configFile = ess.getSettings().getConfigFile();
+        final String original = readFile(configFile);
+        if (original == null) {
+            fail("the file Settings reads mails-per-minute from does not exist: " + configFile);
+        }
+        try {
+            saveConfig(configFile, original.replaceAll("(?m)^mails-per-minute:.*$", "mails-per-minute: " + limit));
+            ess.getSettings().reloadConfig();
+            assertEquals(limit, ess.getSettings().getMailsPerMinute(),
+                    "the test could not put " + limit + " into mails-per-minute, so the case below would be reading the "
+                            + "1000 it ships with and every assertion after it would be about the wrong limit");
+            body.run();
+        } finally {
+            saveConfig(configFile, original);
+            ess.getSettings().reloadConfig();
+        }
+    }
+
+    private static void saveConfig(final File configFile, final String text) throws IOException {
+        EssenceConfiguration.flushPendingWrites();
+        Files.write(configFile.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        EssenceConfiguration.flushPendingWrites();
+    }
+
+    /**
+     * Fixes the clock the rate windows are measured against for the body, so a minute can be crossed without sleeping
+     * through it.
+     */
+    private static void atTime(final long now, final MailRun body) throws Exception {
+        final LongSupplier previous = Commandmail.clock;
+        Commandmail.clock = () -> now;
+        try {
+            body.run();
+        } finally {
+            Commandmail.clock = previous;
         }
     }
 
@@ -571,6 +635,105 @@ public class CommandmailTest {
                         + "mailTooLong; removing the cap turns this red");
         assertEquals("mailTooLong", failure.getTlKey(), "the refusal names the length");
         assertEquals(0, recipient.getMailMessages().size(), "an overlong mail is never stored");
+    }
+
+    @Test
+    public void twoSendersEachGetTheirOwnAllowanceInTheSameMinute() throws Exception {
+        final User recipient = newUser("limiter1");
+        final User first = newUser("limiter2");
+        final User second = newUser("limiter3");
+        final long now = System.currentTimeMillis();
+
+        withMailLimit(2, () -> atTime(now,
+                () -> asBothPermitted((PlayerMock) first.getBase(), (PlayerMock) second.getBase(), "essence.mail.send",
+                        () -> {
+                            runMail(first, "send", recipient.getName(), "first-1");
+                            runMail(first, "send", recipient.getName(), "first-2");
+                            runMail(second, "send", recipient.getName(), "second-1");
+                            runMail(second, "send", recipient.getName(), "second-2");
+
+                            final TranslatableException refusal = assertThrows(TranslatableException.class,
+                                    () -> runMail(first, "send", recipient.getName(), "first-3"),
+                                    "Commandmail:129 charges a mail to the window keyed by user.getUUID() in the map at "
+                                            + "Commandmail:46, and Commandmail:340 refuses the third for that one sender; "
+                                            + "one counter shared by the server, the way the old static pair shared it, "
+                                            + "counts the other sender's two mails against this one and lets this "
+                                            + "send through");
+                            assertEquals("mailDelay", refusal.getTlKey(),
+                                    "the over-limit send is refused by the mailDelay at Commandmail:130");
+                            assertEquals(2, ((Number) refusal.getArgs()[0]).intValue(),
+                                    "the refusal quotes the configured mails-per-minute it enforced");
+                        })));
+
+        assertEquals(Arrays.asList("second-2", "second-1", "first-2", "first-1"), bodies(recipient),
+                "each sender's own allowance of two lets both of them through in the same minute, and the refused third "
+                        + "mail from the first sender never arrives");
+    }
+
+    @Test
+    public void theRefusalLiftsOnceTheSendersMinuteHasRunOut() throws Exception {
+        final User recipient = newUser("limiter4");
+        final User sender = newUser("limiter5");
+        // Far enough ahead that the sweep below sees this case's windows and nothing an earlier case left behind.
+        final long start = System.currentTimeMillis() + 5 * Commandmail.MAIL_WINDOW_MILLIS;
+
+        withMailLimit(1, () -> {
+            atTime(start, () -> asPermitted((PlayerMock) sender.getBase(), "essence.mail.send", () -> {
+                runMail(sender, "send", recipient.getName(), "inside-the-minute");
+                final TranslatableException refusal = assertThrows(TranslatableException.class,
+                        () -> runMail(sender, "send", recipient.getName(), "still-inside-the-minute"),
+                        "Commandmail:340 counts the second mail against the window at Commandmail:46 and compares it "
+                                + "with the limit, so with mails-per-minute at 1 the second send inside the same minute "
+                                + "is refused; a window that does not count a send, or one compared with >= instead of "
+                                + ">, lets it through");
+                assertEquals("mailDelay", refusal.getTlKey(), "the refusal is the rate limit, not another guard");
+            }));
+            atTime(start + Commandmail.MAIL_WINDOW_MILLIS + 1L,
+                    () -> asPermitted((PlayerMock) sender.getBase(), "essence.mail.send", () -> {
+                        runMail(sender, "send", recipient.getName(), "after-the-minute");
+                    }));
+        });
+
+        assertEquals(Arrays.asList("after-the-minute", "inside-the-minute"), bodies(recipient),
+                "Commandmail:345 drops a window once more than MAIL_WINDOW_MILLIS of Commandmail:34 has passed since it "
+                        + "opened, so the same sender's next mail starts a fresh one and is delivered; a window that "
+                        + "never expires keeps the sender refused for the rest of the server's life");
+        assertEquals(1, Commandmail.trackedSenders(),
+                "the map at Commandmail:46 keeps only the senders whose minute is still running, so after the sweep one "
+                        + "entry is left for this sender and every other sender's window with it; keeping a window per "
+                        + "sender that ever mailed grows the map without bound");
+    }
+
+    @Test
+    public void theConsoleHasAnAllowanceOfItsOwnRatherThanAPlayers() throws Exception {
+        final User recipient = newUser("limiter6");
+        final User sender = newUser("limiter7");
+        final long now = System.currentTimeMillis();
+
+        withMailLimit(1, () -> atTime(now, () -> asPermitted((PlayerMock) sender.getBase(), "essence.mail.send",
+                () -> {
+                    runMail(sender, "send", recipient.getName(), "from-the-player");
+                    consoleMail("send", recipient.getName(), "from-the-console");
+
+                    final TranslatableException playerRefusal = assertThrows(TranslatableException.class,
+                            () -> runMail(sender, "send", recipient.getName(), "from-the-player-again"),
+                            "Commandmail:129 is past its allowance with mails-per-minute at 1, so the console's mail "
+                                    + "cannot have been counted against it: one window shared by every sender lets the "
+                                    + "console's send push the player over here instead of on their own second mail");
+                    assertEquals("mailDelay", playerRefusal.getTlKey(),
+                            "the player is refused by the rate limit at Commandmail:130");
+
+                    final TranslatableException consoleRefusal = assertThrows(TranslatableException.class,
+                            () -> consoleMail("send", recipient.getName(), "from-the-console-again"),
+                            "Commandmail:286 counts the console as the single sender at Commandmail:39, so its second "
+                                    + "mail in the minute is refused as well; exempting the console from the limit, or "
+                                    + "letting it spend a player's allowance, turns this red");
+                    assertEquals("mailDelay", consoleRefusal.getTlKey(),
+                            "the console's refusal is the same mailDelay the player form uses");
+                })));
+
+        assertEquals(Arrays.asList("from-the-console", "from-the-player"), bodies(recipient),
+                "the second mail of each sender is refused, so the inbox holds exactly the first from each of them");
     }
 
     @Test
