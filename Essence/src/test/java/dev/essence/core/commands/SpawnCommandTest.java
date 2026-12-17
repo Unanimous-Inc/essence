@@ -217,6 +217,9 @@ public class SpawnCommandTest {
                 "/spawn <player> teleported someone other than the named player: if Commandspawn#run resolved the argument to the sender, the wrong player is moved");
         this.assertSameBlock(this.at(10.5, 64.0, 20.5), teleport.getTarget().getLocation(),
                 "/spawn <player> sent the named player somewhere other than the spawn warp: if the other-player branch built its own warp name, the two /spawn paths disagree");
+        assertFalse(this.collectMessages(this.player).contains("essence.spawn.others"),
+                "Commandspawn.java:56 must not refuse a sender who holds essence.spawn.others; a refusal naming the "
+                        + "node here means the guard read a different node than the one this sender was granted");
     }
 
     @Test
@@ -226,8 +229,16 @@ public class SpawnCommandTest {
         final TranslatableException thrown = assertThrows(TranslatableException.class,
                 () -> this.runAsPlayer(this.spawn, this.traveller.getName()));
 
-        assertEquals("noAccessCommand", thrown.getTlKey(),
-                "/spawn <player> no longer requires essence.spawn.others: if the gate in Commandspawn#run was dropped, any player can teleport anyone");
+        assertEquals("noPerm", thrown.getTlKey(),
+                "Commandspawn.java:56 answers /spawn <player> with noPerm naming the node the guard above it checks; "
+                        + "reverting that line to TranslatableException(\"noAccessCommand\") leaves the operator with "
+                        + "\"You do not have access to that command.\" and no node to grant");
+        assertEquals("essence.spawn.others", thrown.getArgs()[0],
+                "Commandspawn.java:56 passes essence.spawn.others, the node isAuthorized(\"essence.spawn.others\") "
+                        + "just read; any other argument names a node this guard never checks");
+        assertTrue(thrown.getMessage().contains("essence.spawn.others"),
+                "/spawn <player> must tell the sender which node is missing, not just that the command is denied: "
+                        + thrown.getMessage());
         assertTrue(this.recorder.preTeleports().isEmpty(), "/spawn <player> teleported without the others node");
     }
 
