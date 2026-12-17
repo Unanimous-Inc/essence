@@ -1486,6 +1486,11 @@ public final class MenuManager {
         if (type == MenuHolder.Type.COMMANDS) {
             configKey = "titles.commands";
         }
+        if (type == MenuHolder.Type.PLAYERS && PURPOSE_ECONOMY.equals(category)) {
+            // The shared picker says which screen it is picking for, so the two purposes never
+            // look like the same list.
+            configKey = "titles.economy";
+        }
         String raw = ess.getGuiConfig().getConfig().getString(configKey, "&6Essence");
         raw = raw.replace("{page}", page > 0 ? "&8(&7" + (page + 1) + "&8)" : "");
         raw = raw.replace("{category}", category == null ? "" : titleCase(category));
@@ -1494,6 +1499,7 @@ public final class MenuManager {
         raw = raw.replace("{home}", target == null ? "" : target);
         raw = raw.replace("{warp}", target == null ? "" : target);
         raw = raw.replace("{search}", type == MenuHolder.Type.SEARCH && target != null ? target : "");
+
         if (raw.contains("{balance}")) {
             final User account = economyTarget(target);
             raw = raw.replace("{balance}", account == null ? "" : NumberUtil.displayCurrency(account.getMoney(), ess));
