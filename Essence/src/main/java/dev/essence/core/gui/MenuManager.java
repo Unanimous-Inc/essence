@@ -33,6 +33,8 @@ import dev.essence.core.placeholders.PlaceholderSupport;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import net.kyori.adventure.text.Component;
+import org.bukkit.BanEntry;
+import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -215,6 +217,10 @@ public final class MenuManager {
                 open(player, MenuHolder.Type.WARNINGS, 0, null, GuiCommandRegistry.MODERATION, MenuHolder.Type.COMMANDS);
                 return;
             }
+            if (slot == MenuHolder.SLOT_ACTION_5 && tabUser != null && tabUser.isAuthorized("essence.ban")) {
+                open(player, MenuHolder.Type.BANS, 0, null, GuiCommandRegistry.MODERATION, MenuHolder.Type.COMMANDS);
+                return;
+            }
             if (slot == MenuHolder.SLOT_ACTION_4 && tabUser != null && tabUser.isAuthorized("essence.mute")) {
                 open(player, MenuHolder.Type.MUTES, 0, null, GuiCommandRegistry.MODERATION, MenuHolder.Type.COMMANDS);
                 return;
@@ -304,6 +310,20 @@ public final class MenuManager {
                     startCommand(player, action, holder.getTarget(), click);
                 } else if (!entry.startsWith("w")) {
                     player.sendMessage(colorizeFor(player, message(player, "invalid-entry")));
+                }
+                break;
+            }
+            case BANS: {
+                if (click == ClickType.RIGHT) {
+                    openPlayerDetail(player, entry, MenuHolder.Type.BANS);
+                } else {
+                    final User user = ess.getUser(player);
+                    if (user != null && !user.isAuthorized("essence.unban")) {
+                        user.sendTl("noPerm", "essence.unban");
+                        break;
+                    }
+                    player.performCommand("unban " + entry);
+                    player.closeInventory();
                 }
                 break;
             }
@@ -1023,6 +1043,17 @@ public final class MenuManager {
         return false;
     }
 
+    /** The ban record for a name, or null when the name is not banned. */
+    private BanEntry banEntry(final String name) {
+        for (final Object raw : ess.getServer().getBanList(BanList.Type.NAME).getBanEntries()) {
+            final BanEntry ban = (BanEntry) raw;
+            if (ban.getTarget().equalsIgnoreCase(name)) {
+                return ban;
+            }
+        }
+        return null;
+    }
+
     /** The node /exp checks for one of its sub-commands. */
     private static String expNode(final String action) {
         return "show".equals(action) ? "essence.exp" : "essence.exp." + action;
@@ -1112,6 +1143,8 @@ public final class MenuManager {
                 return "essence.warn";
             case MUTES:
                 return "essence.mute";
+            case BANS:
+                return "essence.ban";
             case REQUESTS:
                 return "essence.tpaccept";
             case ECONOMY_PLAYER:
@@ -1256,6 +1289,15 @@ public final class MenuManager {
                     }
                 }
                 return entries;
+            }
+            case BANS: {
+                final List<String> names = new ArrayList<>();
+                for (final Object raw : ess.getServer().getBanList(BanList.Type.NAME).getBanEntries()) {
+                    final BanEntry ban = (BanEntry) raw;
+                    names.add(ban.getTarget());
+                }
+                Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+                return names;
             }
             case MUTES: {
                 final List<String> names = new ArrayList<>();
@@ -1523,6 +1565,11 @@ public final class MenuManager {
                         colorize("&e&l" + colorizeFor(player, message(player, "action-moderation-warnings"))),
                         colorizeFor(player, message(player, "moderation-warnings-hint"))));
             }
+            if (tabUser != null && tabUser.isAuthorized("essence.ban")) {
+                inventory.setItem(MenuHolder.SLOT_ACTION_5, item("action-moderation-bans",
+                        colorize("&4&l" + colorizeFor(player, message(player, "action-moderation-bans"))),
+                        colorizeFor(player, message(player, "moderation-bans-hint"))));
+            }
             if (tabUser != null && tabUser.isAuthorized("essence.mute")) {
                 inventory.setItem(MenuHolder.SLOT_ACTION_4, item("action-moderation-mutes",
                         colorize("&8&l" + colorizeFor(player, message(player, "action-moderation-mutes"))),
@@ -1622,6 +1669,18 @@ public final class MenuManager {
                         .replace("{issuer}", warning.getIssuer())
                         .replace("{date}", DATE_FORMAT.format(Instant.ofEpochMilli(warning.getTime()))));
                 itemKey = "warn";
+                break;
+            }
+            case BANS: {
+                final BanEntry ban = banEntry(entry);
+                display = colorize("&4&l" + entry);
+                lore = ban == null ? colorizeFor(player, message(player, "ban-hint"))
+                        : colorizeFor(player, message(player, "ban-detail-hint")
+                                .replace("{issuer}", String.valueOf(ban.getSource()))
+                                .replace("{reason}", String.valueOf(ban.getReason()))
+                                .replace("{expires}", ban.getExpiration() == null
+                                        ? message(player, "ban-permanent") : DATE_FORMAT.format(ban.getExpiration().toInstant())));
+                itemKey = "player";
                 break;
             }
             case MUTES:
