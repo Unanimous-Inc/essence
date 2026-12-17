@@ -22,7 +22,7 @@ titles:
   categories: '&6&lEssence &8- &7Command Categories {page}'
   commands: '&6&lEssence &8- &7{category} Commands {page}'
   player-detail: '&6&lEssence &8- &7{player} {page}'
-  search: '&6&lEssence &8- &7Search {page}'
+  search: '&6&lEssence &8- &7Search &8(&e{search}&8) {page}'
 
 items:
   main-homes: CHEST
@@ -80,6 +80,8 @@ items:
   action-warp-detail-info: PAPER
   action-warp-detail-set: EMERALD_BLOCK
   action-warp-detail-delete: BARRIER
+  players-search: COMPASS
+  search-offline: GRAY_DYE
   economy-balance: GOLD_INGOT
   economy-give: EMERALD
   economy-take: REDSTONE
@@ -144,6 +146,12 @@ messages:
   action-warp-detail-info: 'Info'
   action-warp-detail-set: 'Set here'
   action-warp-detail-delete: 'Delete'
+  search-command: '&7the player list'
+  search-open-hint: '&7Search every known player, online or stored'
+  search-again-hint: '&7Search by a different name'
+  search-empty: '&cType a name to search for.'
+  search-no-match: '&cNo player matches &e{prefix}&c.'
+  search-offline-hint: '&7Not online &8- &7an action that needs them there will refuse'
   economy-picker-hint: '&aLeft-click &7to manage this player''s balance'
   economy-commands-hint: '&7Browse every economy command'
   economy-card-player: '&7Account: &e{player}'

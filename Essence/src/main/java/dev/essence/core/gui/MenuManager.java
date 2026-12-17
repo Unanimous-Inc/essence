@@ -75,6 +75,9 @@ public final class MenuManager {
     /** What a player picker hands its choice to: a player's detail page, or their balance page. */
     private static final String PURPOSE_INFO = "info";
     private static final String PURPOSE_ECONOMY = "economy";
+    /** Entries of a search result, so a name that is not online reads as one at a glance. */
+    private static final String OFFLINE_PREFIX = "offline:";
+    private static final String SEARCH_TOKEN = "<name>";
     private static final long CONFIRM_WINDOW_MS = 5000L;
     private static final long INPUT_TIMEOUT_MS = 30000L;
 
@@ -194,6 +197,14 @@ public final class MenuManager {
             }
             return;
         }
+        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.PLAYERS) {
+            openSearch(player, holder.getCategory(), holder.getParent());
+            return;
+        }
+        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.SEARCH) {
+            openSearch(player, holder.getCategory(), holder.getParent());
+            return;
+        }
         if (slot < 0 || slot >= MenuHolder.PAGE_SIZE) {
             return;
         }
@@ -213,14 +224,16 @@ public final class MenuManager {
             case CATEGORIES:
                 openCategory(player, entry);
                 break;
-            case COMMANDS:
-            case SEARCH: {
+            case COMMANDS: {
                 final GuiCommand command = GuiCommandRegistry.get(entry);
                 if (command != null) {
                     startCommand(player, command, null, click);
                 }
                 break;
             }
+            case SEARCH:
+                openChosenPlayer(player, entryName(entry), holder.getCategory(), holder.getParent());
+                break;
             case PLAYERS:
                 openChosenPlayer(player, entry, holder.getCategory(), holder.getParent());
                 break;
@@ -425,6 +438,79 @@ public final class MenuManager {
         open(player, MenuHolder.Type.PLAYERS, 0, null, purpose, parent);
     }
 
+    /**
+     * Asks for a name on the menu's own prompt, then shows what matches. The prompt is the one the
+     * command entries use: a sign editor where the server offers it, chat otherwise.
+     */
+    public void openSearch(final Player player, final String purpose, final MenuHolder.Type parent) {
+        final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
+        final boolean useSign = SignInputSupport.isAvailable();
+        final PendingInput input = new PendingInput(null, null, prompts, new ArrayList<String>(),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
+                colorizeFor(player, message(player, "search-command")),
+                new PromptAnswer() {
+                    @Override
+                    public void accept(final Player searcher, final List<String> answers) {
+                        openSearchResults(searcher, answers.get(0), purpose, parent);
+                    }
+                });
+        pendingInputs.put(player.getUniqueId(), input);
+        prompt(player, input, prompts.get(0));
+    }
+
+    /** Opens the result page, or says plainly that nothing matched and leaves the picker in reach. */
+    private void openSearchResults(final Player player, final String prefix, final String purpose,
+                                   final MenuHolder.Type parent) {
+        if (prefix == null || prefix.trim().isEmpty()) {
+            refuse(player, message(player, "search-empty"));
+            open(player, MenuHolder.Type.PLAYERS, 0, null, purpose, parent);
+            return;
+        }
+        if (searchEntries(player, prefix).isEmpty()) {
+            refuse(player, message(player, "search-no-match").replace("{prefix}", prefix));
+            open(player, MenuHolder.Type.PLAYERS, 0, null, purpose, parent);
+            return;
+        }
+        open(player, MenuHolder.Type.SEARCH, 0, prefix, purpose, parent);
+    }
+
+    /**
+     * Names starting with the prefix, online first-listed and stored users behind them, capped at one
+     * page so a one-letter prefix cannot build a list nobody can navigate.
+     */
+    private List<String> searchEntries(final Player player, final String prefix) {
+        final String needle = prefix == null ? "" : prefix.trim().toLowerCase(Locale.ENGLISH);
+        final List<String> matches = new ArrayList<>();
+        final Set<String> online = new HashSet<>();
+        for (final Player candidate : Bukkit.getOnlinePlayers()) {
+            if (!isVisible(player, candidate)) {
+                continue;
+            }
+            final String name = candidate.getName();
+            online.add(name.toLowerCase(Locale.ENGLISH));
+            if (matches.size() < MenuHolder.PAGE_SIZE && name.toLowerCase(Locale.ENGLISH).startsWith(needle)) {
+                matches.add(name);
+            }
+        }
+        for (final String stored : ess.getUsers().getNameCache().keySet()) {
+            if (matches.size() >= MenuHolder.PAGE_SIZE) {
+                break;
+            }
+            final String lower = stored.toLowerCase(Locale.ENGLISH);
+            if (online.contains(lower) || !lower.startsWith(needle)) {
+                continue;
+            }
+            matches.add(OFFLINE_PREFIX + stored);
+        }
+        Collections.sort(matches, String.CASE_INSENSITIVE_ORDER);
+        return matches;
+    }
+
+    /** The player name an entry names, which for a stored user is behind the offline marker. */
+    private static String entryName(final String entry) {
+        return entry.startsWith(OFFLINE_PREFIX) ? entry.substring(OFFLINE_PREFIX.length()) : entry;
+    }
+
     /** Hands a chosen player to the screen its picker was opened for. */
     private void openChosenPlayer(final Player player, final String name, final String purpose,
                                   final MenuHolder.Type parent) {
@@ -484,7 +570,8 @@ public final class MenuManager {
         final boolean useSign = SignInputSupport.isAvailable();
         final Location signLocation = useSign ? signLocation(player, 0) : null;
         final PendingInput input = new PendingInput(command, target, prompts, new ArrayList<String>(),
-                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation);
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation,
+                "/" + command.getId() + (target == null ? "" : " " + target), null);
         pendingInputs.put(uuid, input);
         prompt(player, input, prompts.get(0));
     }
@@ -511,7 +598,8 @@ public final class MenuManager {
         if (answers.size() < input.prompts.size()) {
             final Location nextLocation = input.useSign ? signLocation(player, answers.size()) : null;
             final PendingInput next = new PendingInput(input.command, input.target, input.prompts, answers,
-                    System.currentTimeMillis() + INPUT_TIMEOUT_MS, input.useSign, nextLocation);
+                    System.currentTimeMillis() + INPUT_TIMEOUT_MS, input.useSign, nextLocation, input.hint,
+                    input.answer);
             pendingInputs.put(uuid, next);
             prompt(player, next, input.prompts.get(answers.size()));
             return true;
@@ -520,7 +608,11 @@ public final class MenuManager {
         Bukkit.getScheduler().runTask(ess, new Runnable() {
             @Override
             public void run() {
-                runCommand(player, input.command, input.target, answers);
+                if (input.answer != null) {
+                    input.answer.accept(player, answers);
+                } else {
+                    runCommand(player, input.command, input.target, answers);
+                }
             }
         });
         return true;
@@ -550,8 +642,7 @@ public final class MenuManager {
         final String key = useSign ? "messages.sign-prompt" : "messages.input-prompt";
         final String def = useSign ? "&eEnter {value} for &6{command} &eon the sign &8(&7type &ccancel &7to abort&8)"
                 : "&eType {value} &8(or &ccancel&8)&e:";
-        final String command = "/" + input.command.getId()
-                + (input.target == null ? "" : " " + input.target);
+        final String command = input.hint;
         final String text = colorizeFor(player, configMessage(key, def).replace("{value}", name)
                 .replace("{command}", command));
         Bukkit.getScheduler().runTask(ess, new Runnable() {
@@ -986,6 +1077,8 @@ public final class MenuManager {
             }
             case PLAYERS:
                 return playerEntries(player);
+            case SEARCH:
+                return searchEntries(player, target);
             case TELEPORT: {
                 final List<String> names = new ArrayList<>();
                 for (final Player online : Bukkit.getOnlinePlayers()) {
@@ -1101,6 +1194,14 @@ public final class MenuManager {
                         colorizeFor(player, message(player, "kit-create-hint"))));
             }
         }
+        if (holder.getType() == MenuHolder.Type.PLAYERS) {
+            inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch"),
+                    colorizeFor(player, message(player, "search-open-hint"))));
+        }
+        if (holder.getType() == MenuHolder.Type.SEARCH) {
+            inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch Again"),
+                    colorizeFor(player, message(player, "search-again-hint"))));
+        }
         inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
         inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
     }
@@ -1215,6 +1316,12 @@ public final class MenuManager {
                 itemKey = "economy-" + entry;
                 break;
             }
+            case SEARCH:
+                display = colorize("&b" + entryName(entry));
+                lore = colorizeFor(player, message(player, entry.startsWith(OFFLINE_PREFIX)
+                        ? "search-offline-hint" : "info-hint"));
+                itemKey = entry.startsWith(OFFLINE_PREFIX) ? "search-offline" : "player";
+                break;
             case PLAYERS:
                 display = colorize("&b" + entry);
                 lore = colorizeFor(player, message(player, PURPOSE_ECONOMY.equals(holder.getCategory())
@@ -1392,6 +1499,7 @@ public final class MenuManager {
         raw = raw.replace("{target}", target == null ? "" : target);
         raw = raw.replace("{home}", target == null ? "" : target);
         raw = raw.replace("{warp}", target == null ? "" : target);
+        raw = raw.replace("{search}", type == MenuHolder.Type.SEARCH && target != null ? target : "");
         if (raw.contains("{balance}")) {
             final User account = economyTarget(target);
             raw = raw.replace("{balance}", account == null ? "" : NumberUtil.displayCurrency(account.getMoney(), ess));
@@ -1425,6 +1533,11 @@ public final class MenuManager {
         }
     }
 
+    /** What a menu does with the answer when the answer is not an argument to a command. */
+    private interface PromptAnswer {
+        void accept(Player player, List<String> answers);
+    }
+
     private static final class PendingInput {
         private final GuiCommand command;
         private final String target;
@@ -1433,10 +1546,14 @@ public final class MenuManager {
         private final long expiresAt;
         private final boolean useSign;
         private final Location signLocation;
+        /** What the prompt names as its subject: the command with its target, or the screen asking. */
+        private final String hint;
+        /** Runs instead of a command when this question belongs to a screen rather than to an entry. */
+        private final PromptAnswer answer;
 
         private PendingInput(final GuiCommand command, final String target, final List<String> prompts,
                              final List<String> answers, final long expiresAt, final boolean useSign,
-                             final Location signLocation) {
+                             final Location signLocation, final String hint, final PromptAnswer answer) {
             this.command = command;
             this.target = target;
             this.prompts = prompts;
@@ -1444,6 +1561,8 @@ public final class MenuManager {
             this.expiresAt = expiresAt;
             this.useSign = useSign;
             this.signLocation = signLocation;
+            this.hint = hint;
+            this.answer = answer;
         }
     }
 }
