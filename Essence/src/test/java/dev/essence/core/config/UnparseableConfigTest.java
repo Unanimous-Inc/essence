@@ -173,8 +173,11 @@ public class UnparseableConfigTest {
     @Test
     @DisplayName("a backup an older version left beside the file is reported and not replaced")
     public void aBackupAnOlderVersionLeftIsReportedWithoutMakingAnother() throws IOException {
-        final File file = new File(tempDir.toFile(), "config.yml");
-        final File legacy = new File(tempDir.toFile(), "config.yml.broken.1700000000000");
+        // Its own folder: the copy it leaves behind would otherwise be beside the file the other test breaks.
+        final File folder = new File(tempDir.toFile(), "with-a-copy-an-older-version-left");
+        assertTrue(folder.mkdirs(), "the fixture needs its own folder");
+        final File file = new File(folder, "config.yml");
+        final File legacy = new File(folder, "config.yml.broken.1700000000000");
         write(legacy, VALID_CONFIG);
         write(file, BROKEN_CONFIG);
         final EssenceConfiguration config = new EssenceConfiguration(file);

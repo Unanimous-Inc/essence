@@ -360,7 +360,10 @@ public class EssenceConfiguration {
 
         /**
          * Keeps the prose of a parser message and drops the file mark and the source excerpt under it, so the reply
-         * reads {@code expected <block end>, but found '['} instead of a screenful of YAML.
+         * reads {@code expected (block end), but found '['} instead of a screenful of YAML.
+         * <p>
+         * The angle brackets the parser writes its placeholders with become parentheses, because the reply is text a
+         * player reads through a formatter that would read {@code <block end>} as markup and print it as nothing.
          */
         private static String expectationOf(final String message) {
             final StringBuilder expectation = new StringBuilder();
@@ -383,7 +386,7 @@ public class EssenceConfiguration {
                 expectation.setLength(MAX_EXPECTATION_LENGTH);
                 expectation.append("...");
             }
-            return expectation.toString();
+            return expectation.toString().replace('<', '(').replace('>', ')');
         }
     }
 

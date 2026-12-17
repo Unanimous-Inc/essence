@@ -113,7 +113,7 @@ public class EssenceTreePermissionsTest {
 
     @Test
     public void reloadIsRefusedWithoutItsOwnNode() throws Exception {
-        this.assertRefused(this.staff("reloadDenied"), "essence.essence.reload", "reload");
+        this.assertRefused(this.staff("reloadDenied"), "essence.reload", "reload");
     }
 
     @Test
