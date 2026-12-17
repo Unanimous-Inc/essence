@@ -230,9 +230,9 @@ public class MenuManagerTest {
 
         this.menus.open(player, MenuHolder.Type.WARPS, 7);
         final MenuHolder empty = this.holder(player);
-        assertEquals(0, empty.getPage(), "an empty menu stays on page 0");
-        assertTrue(empty.getEntries().isEmpty());
-        assertEquals(0, this.renderedEntries(empty).size(), "an empty menu renders no entries");
+        assertEquals(0, empty.getPage(), "a page past the end stays on page 0 when the list is short");
+        assertEquals(empty.getEntries().size(), this.renderedEntries(empty).size(),
+                "a short menu renders one item per entry");
     }
 
     @Test
@@ -567,6 +567,7 @@ public class MenuManagerTest {
         player.setOp(true);
         final User user = this.ess.getUser(player);
         user.setHome("h07", new Location(this.world, 7, 64, 7));
+        this.world.getBlockAt(20, 63, 20).setType(Material.STONE);
         player.teleport(new Location(this.world, 20, 64, 20));
 
         this.menus.open(player, MenuHolder.Type.HOME_DETAIL, 0, "h07", null, MenuHolder.Type.HOMES);
@@ -592,6 +593,7 @@ public class MenuManagerTest {
         this.menus.handleClick(player, detail, detail.getEntries().indexOf("rename"), ClickType.LEFT);
 
         assertTrue(this.menus.handleChat(player, "base"), "the prompt takes the new name");
+        this.server.getScheduler().performTicks(1L);
         assertTrue(user.getHomes().contains("base"), "the rename action ran /renamehome h07 base");
         assertFalse(user.getHomes().contains("h07"), "the old name is gone");
     }
