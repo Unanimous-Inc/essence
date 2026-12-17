@@ -65,7 +65,6 @@ public final class MenuManager {
 
     private final Essence ess;
     private final Map<UUID, MenuHolder> openMenus = new HashMap<>();
-    private final Map<UUID, PendingDelete> pendingDeletes = new HashMap<>();
     private final Map<UUID, PendingAction> pendingConfirms = new HashMap<>();
     private final ConcurrentHashMap<UUID, PendingInput> pendingInputs = new ConcurrentHashMap<>();
     private final Set<String> definedPermissions = new HashSet<>();
@@ -130,7 +129,6 @@ public final class MenuManager {
             inventory.clear();
         }
         openMenus.clear();
-        pendingDeletes.clear();
         pendingConfirms.clear();
         pendingInputs.clear();
     }
@@ -143,7 +141,6 @@ public final class MenuManager {
         final UUID uuid = player.getUniqueId();
         SignInputSupport.onQuit(player);
         openMenus.remove(uuid);
-        pendingDeletes.remove(uuid);
         pendingConfirms.remove(uuid);
         pendingInputs.remove(uuid);
     }
@@ -209,7 +206,7 @@ public final class MenuManager {
                 break;
             case HOMES: {
                 if (click == ClickType.RIGHT) {
-                    confirmDelete(player, entry);
+                    open(player, MenuHolder.Type.HOME_DETAIL, 0, entry, null, MenuHolder.Type.HOMES);
                     break;
                 }
                 final User user = ess.getUser(player);
@@ -219,6 +216,13 @@ public final class MenuManager {
                     player.closeInventory();
                 } else {
                     ess.showError(user.getSource(), new TranslatableException("noPerm", refusal), "home");
+                }
+                break;
+            }
+            case HOME_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("home-detail:" + entry);
+                if (action != null) {
+                    startCommand(player, action, holder.getTarget(), click);
                 }
                 break;
             }
@@ -274,21 +278,6 @@ public final class MenuManager {
         return type == MenuHolder.Type.HOMES || type == MenuHolder.Type.WARPS
                 || type == MenuHolder.Type.KITS || type == MenuHolder.Type.TELEPORT
                 || type == MenuHolder.Type.INFO || type == MenuHolder.Type.WARNINGS;
-    }
-
-    /** Two-step confirmation prevents a right-click misclick from deleting a home. */
-    private void confirmDelete(final Player player, final String home) {
-        final UUID uuid = player.getUniqueId();
-        final PendingDelete pending = pendingDeletes.get(uuid);
-        final long now = System.currentTimeMillis();
-        if (pending != null && pending.home.equals(home) && pending.at > 0 && now - pending.at <= CONFIRM_WINDOW_MS) {
-            pendingDeletes.remove(uuid);
-            player.performCommand("delhome " + home);
-            player.closeInventory();
-            return;
-        }
-        pendingDeletes.put(uuid, new PendingDelete(home, now));
-        notify(player, colorizeFor(player, message(player, "confirm-delete").replace("{home}", home)));
     }
 
     private void startCommand(final Player player, final GuiCommand command, final String target, final ClickType click) {
@@ -668,6 +657,15 @@ public final class MenuManager {
                 }
                 return homes;
             }
+            case HOME_DETAIL: {
+                final List<String> actions = new ArrayList<>();
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("home-detail")) {
+                    if (canUse(user, action, target)) {
+                        actions.add(action.getId());
+                    }
+                }
+                return actions;
+            }
             case WARPS: {
                 final List<String> warps = new ArrayList<>();
                 for (final String warp : ess.getWarps().getList()) {
@@ -781,6 +779,16 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "teleport-hint"));
                 itemKey = "home";
                 break;
+            case HOME_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("home-detail:" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-home-detail-" + entry)));
+                lore = commandLore(player, action, holder.getTarget());
+                itemKey = "action-home-detail-" + entry;
+                break;
+            }
             case WARPS:
                 display = colorize("&e&l" + entry);
                 lore = colorizeFor(player, message(player, "warp-hint"));
@@ -813,9 +821,17 @@ public final class MenuManager {
     }
 
     private String commandLore(final Player player, final GuiCommand command) {
+        return commandLore(player, command, null);
+    }
+
+    private String commandLore(final Player player, final GuiCommand command, final String target) {
         final StringBuilder usage = new StringBuilder("/").append(command.getCommand());
         for (final String token : command.getArguments()) {
-            usage.append(' ').append(token);
+            if (target != null && ("{target}".equals(token) || "{player}".equals(token))) {
+                usage.append(' ').append(target);
+            } else {
+                usage.append(' ').append(token);
+            }
         }
         final String base = colorizeFor(player, message(player, "command-hint").replace("{usage}", usage.toString()));
         if (command.isConfirm()) {
@@ -888,6 +904,8 @@ public final class MenuManager {
         raw = raw.replace("{page}", page > 0 ? "&8(&7" + (page + 1) + "&8)" : "");
         raw = raw.replace("{category}", category == null ? "" : titleCase(category));
         raw = raw.replace("{player}", target == null ? "" : target);
+        raw = raw.replace("{home}", target == null ? "" : target);
+        raw = raw.replace("{target}", target == null ? "" : target);
         return colorizeFor(player, raw);
     }
 
@@ -905,16 +923,6 @@ public final class MenuManager {
 
     private static String colorize(final String input) {
         return input == null ? "" : ChatColor.translateAlternateColorCodes('&', input);
-    }
-
-    private static final class PendingDelete {
-        private final String home;
-        private final long at;
-
-        private PendingDelete(final String home, final long at) {
-            this.home = home;
-            this.at = at;
-        }
     }
 
     private static final class PendingAction {
