@@ -469,6 +469,23 @@ public class EssenceConfiguration {
     }
 
     /**
+     * Parses this configuration's file into a candidate, reading a file that does not exist as an empty one.
+     *
+     * <p>{@link #load()} reads a missing file that way: a store the plugin has never written is empty rather than
+     * broken. A reload of such a store must say the same thing, or every server that never used a feature would be
+     * told its file could not be reloaded.</p>
+     *
+     * @return the parsed candidate, or an empty node when the file has never been written
+     * @throws ConfigCandidateException when the file exists and does not parse, naming file, line and expectation
+     */
+    public synchronized CommentedConfigurationNode readCandidateOrEmpty() throws ConfigCandidateException {
+        if (!this.configFile.isFile()) {
+            return this.loader.createNode();
+        }
+        return this.readCandidate();
+    }
+
+    /**
      * Makes a candidate this configuration already parsed and validated the node the plugin runs on. Callers do this
      * on the server thread so no reader sees a node that has not been through validation.
      *
