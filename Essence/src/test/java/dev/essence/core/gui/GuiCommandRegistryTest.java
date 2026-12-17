@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -86,6 +87,19 @@ public class GuiCommandRegistryTest {
         assertNotNull(sudoChat);
         assertTrue(sudoChat.getArguments().contains("c:<text>"));
         assertTrue(GuiCommandRegistry.get("player:sudo silent").getArguments().contains("-s"));
+    }
+
+    @Test
+    public void funEntriesRunTheirEssenceTreeNodes() {
+        final GuiCommand nyan = GuiCommandRegistry.get("nyan");
+        assertNotNull(nyan, "the fun category lists nyan");
+        assertEquals("essence", nyan.getCommand(), "nyan is an /essence tree node, not a Bukkit command");
+        assertEquals(Collections.singletonList("nyan"), nyan.getArguments());
+
+        final GuiCommand moo = GuiCommandRegistry.get("moo");
+        assertNotNull(moo, "the fun category lists moo");
+        assertEquals("essence", moo.getCommand(), "moo is an /essence tree node, not a Bukkit command");
+        assertEquals(Collections.singletonList("moo"), moo.getArguments());
     }
 
     private static List<String> pluginCommands() throws IOException {
