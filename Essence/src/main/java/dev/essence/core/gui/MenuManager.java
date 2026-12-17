@@ -19,6 +19,7 @@ package dev.essence.core.gui;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.Kit;
 import dev.essence.core.User;
 import dev.essence.core.commands.PlayerNotFoundException;
 import dev.essence.core.config.EssenceConfiguration;
@@ -183,6 +184,13 @@ public final class MenuManager {
             openCategory(player, GuiCommandRegistry.ECONOMY);
             return;
         }
+        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.KITS) {
+            final GuiCommand create = GuiCommandRegistry.get("kit-screen:create");
+            if (create != null) {
+                startCommand(player, create, null, click);
+            }
+            return;
+        }
         if (slot < 0 || slot >= MenuHolder.PAGE_SIZE) {
             return;
         }
@@ -261,8 +269,12 @@ public final class MenuManager {
                 break;
             }
             case KITS:
-                player.performCommand("kit " + entry);
-                player.closeInventory();
+                if (click == ClickType.RIGHT) {
+                    open(player, MenuHolder.Type.KIT_DETAIL, 0, entry, null, MenuHolder.Type.KITS);
+                } else if (kitAllowed(player, entry)) {
+                    player.performCommand("kit " + entry);
+                    player.closeInventory();
+                }
                 break;
             case TELEPORT:
                 player.performCommand(click == ClickType.RIGHT ? "tp " + entry : "tpa " + entry);
@@ -635,6 +647,26 @@ public final class MenuManager {
     }
 
     /**
+     * /kit refuses a kit the per-kit permission does not cover, and /delkit
+     * repeats the same check, so the screen neither lists one nor claims from a
+     * menu built while the node was held.
+     */
+    private boolean kitPermitted(final User user, final String kit) {
+        return user != null && user.isAuthorized("essence.kits." + kit);
+    }
+
+    private boolean kitAllowed(final Player player, final String kit) {
+        final User user = ess.getUser(player);
+        if (kitPermitted(user, kit)) {
+            return true;
+        }
+        if (user != null) {
+            ess.showError(user.getSource(), new TranslatableException("noKitPermission", "essence.kits." + kit), "kit");
+        }
+        return false;
+    }
+
+    /**
      * A screen opens only for a player the commands behind it would accept. The
      * refusal is the command dispatch's own {@code noPerm} line, naming the node
      * the command checks, so a player who cannot run {@code /home} is told the
@@ -669,6 +701,9 @@ public final class MenuManager {
                 return "essence.tpaccept";
             case ECONOMY_PLAYER:
                 return "essence.eco";
+            case KITS:
+            case KIT_DETAIL:
+                return "essence.kit";
             default:
                 return null;
         }
@@ -684,6 +719,9 @@ public final class MenuManager {
         }
         if ("teleport".equals(entry)) {
             return "essence.tpa";
+        }
+        if ("kits".equals(entry)) {
+            return "essence.kit";
         }
         return null;
     }
@@ -831,8 +869,6 @@ public final class MenuManager {
                 }
                 return actions;
             }
-            case KITS:
-                return new ArrayList<>(ess.getKits().getKitKeys());
             case REQUESTS: {
                 final List<String> requests = new ArrayList<>();
                 if (user != null) {
@@ -852,6 +888,17 @@ public final class MenuManager {
                 }
                 Collections.sort(requests, String.CASE_INSENSITIVE_ORDER);
                 return requests;
+            }
+            case KITS: {
+                final List<String> kits = new ArrayList<>(ess.getKits().getKitKeys());
+                Collections.sort(kits, String.CASE_INSENSITIVE_ORDER);
+                final List<String> visible = new ArrayList<>();
+                for (final String kit : kits) {
+                    if (kitPermitted(user, kit)) {
+                        visible.add(kit);
+                    }
+                }
+                return visible;
             }
             case TELEPORT:
             case INFO: {
@@ -961,6 +1008,14 @@ public final class MenuManager {
             inventory.setItem(MenuHolder.SLOT_ACTION, item("economy-commands", colorize("&6&lEconomy Commands"),
                     colorizeFor(player, message(player, "economy-commands-hint"))));
         }
+        if (holder.getType() == MenuHolder.Type.KITS) {
+            final GuiCommand create = GuiCommandRegistry.get("kit-screen:create");
+            if (create != null && canUse(ess.getUser(player), create, null)) {
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("action-kit-screen-create",
+                        colorize("&a&l" + colorizeFor(player, message(player, "action-kit-screen-create"))),
+                        colorizeFor(player, message(player, "kit-create-hint"))));
+            }
+        }
         inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
         inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
     }
@@ -1035,7 +1090,7 @@ public final class MenuManager {
                 break;
             case KITS:
                 display = colorize("&e&l" + entry);
-                lore = colorizeFor(player, message(player, "kit-hint"));
+                lore = kitHint(player, entry);
                 itemKey = "kit";
                 break;
             case TELEPORT:
@@ -1119,6 +1174,29 @@ public final class MenuManager {
             lore.append(colorizeFor(player, line));
         }
         return lore.toString();
+    }
+
+    /**
+     * The kits list says whether the click would hand anything over: /kit refuses
+     * on its own cooldown before it looks at the inventory.
+     */
+    private String kitHint(final Player player, final String kit) {
+        final User user = ess.getUser(player);
+        if (user == null) {
+            return colorizeFor(player, message(player, "kit-hint"));
+        }
+        try {
+            final long nextUse = new Kit(kit, ess).getNextUse(user);
+            if (nextUse == 0L) {
+                return colorizeFor(player, message(player, "kit-ready"));
+            }
+            if (nextUse < 0L) {
+                return colorizeFor(player, message(player, "kit-once-used"));
+            }
+            return colorizeFor(player, message(player, "kit-cooldown"));
+        } catch (final Exception ex) {
+            return colorizeFor(player, message(player, "kit-hint"));
+        }
     }
 
     private String commandLore(final Player player, final GuiCommand command) {

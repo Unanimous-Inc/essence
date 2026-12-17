@@ -41,7 +41,7 @@ public final class MenuHolder implements InventoryHolder {
     public static final int SLOT_PREVIOUS = 45;
     public static final int SLOT_NEXT = 53;
     public static final int SLOT_CLOSE = 50;
-    /** A screen-specific action, e.g. the requests tab on the teleport screen. */
+    /** A screen-specific action, e.g. the requests tab or a kit built from the kits screen. */
     public static final int SLOT_ACTION = 48;
 
     private final Type type;
