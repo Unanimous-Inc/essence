@@ -5,6 +5,7 @@ import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.entities.LazyLocation;
 import dev.essence.core.utils.LocationUtil;
 import dev.essence.core.utils.VersionUtil;
+import dev.essence.legacy.api.TranslatableException;
 import io.papermc.lib.PaperLib;
 import dev.essence.legacy.provider.BiomeKeyProvider;
 import dev.essence.legacy.provider.BiomeNameProvider;
@@ -23,7 +24,9 @@ import java.util.Queue;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.logging.Level;
 
 public class RandomTeleport implements IConf {
     private static final Random RANDOM = new Random();
@@ -31,6 +34,10 @@ public class RandomTeleport implements IConf {
     private final IEssence ess;
     private final EssenceConfiguration config;
     private final Map<String, ConcurrentLinkedQueue<Location>> cachedLocations = new HashMap<>();
+    /** The default centre of a group that has none configured, kept for this run only and never written to tpr.yml. */
+    private final Map<String, Location> defaultCenters = new ConcurrentHashMap<>();
+    /** Groups already reported as pointing at an unloaded world, so one broken entry logs once per load. */
+    private final Set<String> reportedUnloadedWorlds = ConcurrentHashMap.newKeySet();
     private WorldInfoProvider worldInfoProvider;
 
     public RandomTeleport(final IEssence essence) {
@@ -48,27 +55,80 @@ public class RandomTeleport implements IConf {
         worldInfoProvider = ess.provider(WorldInfoProvider.class);
         config.load();
         cachedLocations.clear();
+        defaultCenters.clear();
+        reportedUnloadedWorlds.clear();
     }
 
     public boolean hasLocation(final String name) {
         return config.hasProperty("locations." + name);
     }
 
+    /**
+     * Returns the centre of a random teleport location in the world it is configured for, or {@code null} when that
+     * world is not loaded.
+     *
+     * <p>A location with no centre configured falls back to the border centre of the first loaded world. That default
+     * is cached for this run and never written back to {@code tpr.yml}: it is what a missing setting resolves to, not
+     * a setting an admin made. Writing it back turned one unloaded world into a permanently retargeted entry, because
+     * the world the admin configured was replaced on disk and the next load believed the wrong world was intended.</p>
+     *
+     * @param name the random teleport location
+     * @return the centre, or {@code null} when the configured centre names a world this server does not have
+     */
     public Location getCenter(final String name) {
-        final LazyLocation center = config.getLocation(locationKey(name, "center"));
-        if (center != null && center.location() != null) {
-            return center.location();
+        final LazyLocation configured = config.getLocation(locationKey(name, "center"));
+        if (configured != null) {
+            final Location center = configured.location();
+            if (center != null) {
+                return center;
+            }
+            this.reportUnloadedWorld(name);
+            return null;
         }
+        if (config.hasProperty(locationKey(name, "center"))) {
+            // An entry that will not parse names no usable world either.
+            this.reportUnloadedWorld(name);
+            return null;
+        }
+        return this.getDefaultCenter(name);
+    }
 
-        final Location worldCenter = ess.getServer().getWorlds().get(0).getWorldBorder().getCenter();
-        worldCenter.setY(worldCenter.getWorld().getHighestBlockYAt(worldCenter) + HIGHEST_BLOCK_Y_OFFSET);
-        setCenter(name, worldCenter);
-        return worldCenter;
+    private Location getDefaultCenter(final String name) {
+        Location center = this.defaultCenters.get(name);
+        if (center != null) {
+            return center;
+        }
+        center = ess.getServer().getWorlds().get(0).getWorldBorder().getCenter();
+        center.setY(center.getWorld().getHighestBlockYAt(center) + HIGHEST_BLOCK_Y_OFFSET);
+        this.defaultCenters.put(name, center);
+        return center;
+    }
+
+    /** Names the broken entry in the log once per load, so an admin can see which location and world disagree. */
+    private void reportUnloadedWorld(final String name) {
+        if (!this.reportedUnloadedWorlds.add(name)) {
+            return;
+        }
+        ess.getLogger().log(Level.WARNING, "Random teleport location '" + name + "' is set up for world '"
+                + this.getConfiguredCenterWorld(name) + "', which is not loaded: /tpr " + name
+                + " will refuse until that world is available.");
+    }
+
+    /** The world a location's centre is configured for, as it is written in {@code tpr.yml}. */
+    private String getConfiguredCenterWorld(final String name) {
+        final String worldName = config.getString(locationKey(name, "world-name"), "");
+        if (worldName != null && !worldName.isEmpty()) {
+            return worldName;
+        }
+        final String world = config.getString(locationKey(name, "world"), "");
+        return world == null || world.isEmpty() ? "unknown" : world;
     }
 
     public void setCenter(final String name, final Location center) {
         config.setProperty(locationKey(name, "center"), center);
         config.save();
+        this.defaultCenters.remove(name);
+        this.reportedUnloadedWorlds.remove(name);
         // Clear cached locations since center changed
         this.getCachedLocations(name).clear();
     }
@@ -85,7 +145,11 @@ public class RandomTeleport implements IConf {
     }
 
     public double getMaxRange(final String name) {
-        return config.getDouble(locationKey(name, "max-range"), getCenter(name).getWorld().getWorldBorder().getSize() / 2);
+        final Location center = this.getCenter(name);
+        if (center == null) {
+            return config.getDouble(locationKey(name, "max-range"), 0d);
+        }
+        return config.getDouble(locationKey(name, "max-range"), center.getWorld().getWorldBorder().getSize() / 2);
     }
 
     public void setMaxRange(final String name, final double maxRange) {
@@ -130,6 +194,12 @@ public class RandomTeleport implements IConf {
 
     // Get a named random teleport location; cached if possible, otherwise on demand.
     public CompletableFuture<Location> getRandomLocation(final String name) {
+        final Location center = this.getCenter(name);
+        if (center == null) {
+            final CompletableFuture<Location> failed = new CompletableFuture<>();
+            failed.completeExceptionally(new TranslatableException("tprWorldNotLoaded", name));
+            return failed;
+        }
         final Queue<Location> cached = this.getCachedLocations(name);
         // Try to build up the cache if it is below the threshold
         if (cached.size() < this.getCacheThreshold()) {
@@ -139,7 +209,6 @@ public class RandomTeleport implements IConf {
         // Return a random location immediately if one is available, otherwise try to find one now
         if (cached.isEmpty()) {
             final int findAttempts = this.getFindAttempts();
-            final Location center = this.getCenter(name);
             final double minRange = this.getMinRange(name);
             final double maxRange = this.getMaxRange(name);
             attemptRandomLocation(findAttempts, center, minRange, maxRange).thenAccept(future::complete);
@@ -157,8 +226,14 @@ public class RandomTeleport implements IConf {
     // Prompts caching random valid locations, up to a maximum number of attempts.
     public void cacheRandomLocations(final String name) {
         ess.getServer().getScheduler().scheduleSyncDelayedTask(ess, () -> {
+            final Location center = this.getCenter(name);
+            if (center == null) {
+                return;
+            }
+            final double minRange = this.getMinRange(name);
+            final double maxRange = this.getMaxRange(name);
             for (int i = 0; i < this.getFindAttempts(); ++i) {
-                calculateRandomLocation(getCenter(name), getMinRange(name), getMaxRange(name)).thenAccept(location -> {
+                calculateRandomLocation(center, minRange, maxRange).thenAccept(location -> {
                     if (isValidRandomLocation(location)) {
                         this.getCachedLocations(name).add(location);
                     }

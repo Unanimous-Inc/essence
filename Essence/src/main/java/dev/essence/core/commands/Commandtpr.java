@@ -6,6 +6,7 @@ import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.UserRandomTeleportEvent;
+import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
@@ -50,7 +51,13 @@ public class Commandtpr extends EssenceCommand {
             }
         }
 
-        final UserRandomTeleportEvent event = new UserRandomTeleportEvent(target, randomLocationName, randomTeleport.getCenter(randomLocationName), randomTeleport.getMinRange(randomLocationName), randomTeleport.getMaxRange(randomLocationName));
+        // A location whose world is not loaded has no centre: refuse it rather than teleport to another world.
+        final Location center = randomTeleport.getCenter(randomLocationName);
+        if (center == null) {
+            throw new TranslatableException("tprWorldNotLoaded", randomLocationName);
+        }
+
+        final UserRandomTeleportEvent event = new UserRandomTeleportEvent(target, randomLocationName, center, randomTeleport.getMinRange(randomLocationName), randomTeleport.getMaxRange(randomLocationName));
         server.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             return;
@@ -88,7 +95,12 @@ public class Commandtpr extends EssenceCommand {
             throw new TranslatableException("tprNotExist");
         }
 
-        final UserRandomTeleportEvent event = new UserRandomTeleportEvent(userToTeleport, potentialLocation, randomTeleport.getCenter(potentialLocation), randomTeleport.getMinRange(potentialLocation), randomTeleport.getMaxRange(potentialLocation));
+        final Location center = randomTeleport.getCenter(potentialLocation);
+        if (center == null) {
+            throw new TranslatableException("tprWorldNotLoaded", potentialLocation);
+        }
+
+        final UserRandomTeleportEvent event = new UserRandomTeleportEvent(userToTeleport, potentialLocation, center, randomTeleport.getMinRange(potentialLocation), randomTeleport.getMaxRange(potentialLocation));
         server.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             return;
