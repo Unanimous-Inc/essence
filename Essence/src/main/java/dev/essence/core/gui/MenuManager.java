@@ -22,6 +22,7 @@ import dev.essence.core.Kit;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
@@ -165,6 +166,10 @@ public final class MenuManager {
             open(player, holder.getType(), holder.getPage() + 1, holder.getTarget(), holder.getCategory(), holder.getParent());
             return;
         }
+        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.WALLET) {
+            openCategory(player, GuiCommandRegistry.ECONOMY);
+            return;
+        }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.KITS) {
             final GuiCommand create = GuiCommandRegistry.get("kit-screen:create");
             if (create != null) {
@@ -268,6 +273,13 @@ public final class MenuManager {
                 player.performCommand(click == ClickType.RIGHT ? "tp " + entry : "tpa " + entry);
                 player.closeInventory();
                 break;
+            case WALLET: {
+                final GuiCommand action = GuiCommandRegistry.get("wallet:" + entry);
+                if (action != null) {
+                    startCommand(player, action, null, click);
+                }
+                break;
+            }
             case ECONOMY:
                 openCategory(player, GuiCommandRegistry.ECONOMY);
                 break;
@@ -291,6 +303,10 @@ public final class MenuManager {
     private void openFromMain(final Player player, final String entry) {
         if ("commands".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.CATEGORIES, 0);
+            return;
+        }
+        if ("economy".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.WALLET, 0);
             return;
         }
         for (final MenuHolder.Type type : MenuHolder.Type.values()) {
@@ -591,6 +607,8 @@ public final class MenuManager {
             case KITS:
             case KIT_DETAIL:
                 return "essence.kit";
+            case WALLET:
+                return "essence.balance";
             default:
                 return null;
         }
@@ -606,6 +624,9 @@ public final class MenuManager {
         }
         if ("kits".equals(entry)) {
             return "essence.kit";
+        }
+        if ("economy".equals(entry)) {
+            return "essence.balance";
         }
         return null;
     }
@@ -774,6 +795,15 @@ public final class MenuManager {
                 Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
                 return names;
             }
+            case WALLET: {
+                final List<String> actions = new ArrayList<>();
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("wallet")) {
+                    if (canUse(user, action, null)) {
+                        actions.add(action.getId());
+                    }
+                }
+                return actions;
+            }
             case ECONOMY:
             case MODERATION: {
                 final String id = type == MenuHolder.Type.ECONOMY
@@ -808,6 +838,11 @@ public final class MenuManager {
         }
         if ((holder.getPage() + 1) * MenuHolder.PAGE_SIZE < entries.size()) {
             inventory.setItem(MenuHolder.SLOT_NEXT, item("next", colorize("&f&lNext »"), null));
+        }
+        if (holder.getType() == MenuHolder.Type.WALLET) {
+            inventory.setItem(MenuHolder.SLOT_ACTION, item("action-wallet-commands",
+                    colorize("&a&l" + colorizeFor(player, message(player, "action-wallet-commands"))),
+                    colorizeFor(player, message(player, "wallet-commands-hint"))));
         }
         if (holder.getType() == MenuHolder.Type.KITS) {
             final GuiCommand create = GuiCommandRegistry.get("kit-screen:create");
@@ -903,6 +938,16 @@ public final class MenuManager {
                 display = colorize("&e&l" + colorizeFor(player, message(player, "action-kit-detail-" + entry)));
                 lore = commandLore(player, action, holder.getTarget());
                 itemKey = "action-kit-detail-" + entry;
+                break;
+            }
+            case WALLET: {
+                final GuiCommand action = GuiCommandRegistry.get("wallet:" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-wallet-" + entry)));
+                lore = commandLore(player, action);
+                itemKey = "action-wallet-" + entry;
                 break;
             }
             case TELEPORT:

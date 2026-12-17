@@ -11,6 +11,7 @@ titles:
   kit-detail: '&6&lEssence &8- &7Kit {target} {page}'
   teleport: '&6&lEssence &8- &7Teleport {page}'
   economy: '&6&lEssence &8- &7Economy {page}'
+  wallet: '&6&lEssence &8- &7Wallet {page}'
   moderation: '&6&lEssence &8- &7Moderation {page}'
   info: '&6&lEssence &8- &7Players {page}'
   players: '&6&lEssence &8- &7Players {page}'
@@ -75,6 +76,15 @@ items:
   action-warp-detail-set: EMERALD_BLOCK
   action-warp-detail-delete: BARRIER
   action-kit-screen-create: ANVIL
+  action-wallet-commands: COMMAND_BLOCK
+  action-wallet-balance: GOLD_INGOT
+  action-wallet-pay: GOLD_NUGGET
+  action-wallet-worth: EMERALD
+  action-wallet-sell: HOPPER
+  action-wallet-bounty: IRON_SWORD
+  action-wallet-paytoggle: LEVER
+  action-wallet-payconfirmtoggle: LEVER
+
   action-kit-detail-claim: CHEST
   action-kit-detail-preview: BOOK
   action-kit-detail-reset: CLOCK
@@ -132,6 +142,18 @@ messages:
   action-kit-detail-preview: 'Preview'
   action-kit-detail-reset: 'Reset cooldown'
   action-kit-detail-delete: 'Delete'
+  action-wallet-commands: 'All economy commands'
+  action-wallet-balance: 'Balance'
+  action-wallet-pay: 'Pay'
+  action-wallet-worth: 'Worth'
+  action-wallet-sell: 'Sell'
+  action-wallet-bounty: 'Bounties'
+  action-wallet-paytoggle: 'Toggle payments'
+  action-wallet-payconfirmtoggle: 'Toggle pay confirmation'
+  action-wallet-top: 'Balance top'
+  wallet-commands-hint: '&7Every economy command in one list'
+  wallet-top-hint: '&aClick &7to see the richest players'
+  balance-top-hint: '&e{balance}'
   tpa-hint: '&aLeft-click &7to request teleport  |  &cRight-click &7to teleport directly'
   economy-hint: '&aLeft-click &7to see balance  |  &cRight-click &7to open the worth list'
   moderation-hint: '&aLeft-click &7to list jailed players'
