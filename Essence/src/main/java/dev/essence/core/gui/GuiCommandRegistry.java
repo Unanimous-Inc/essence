@@ -345,7 +345,7 @@ public final class GuiCommandRegistry {
     public static final String[] KIT_SCREEN_ACTIONS = {"create|<name> <delay>|createkit||false||essence.createkit"};
 
     /** Actions shown on the experience screen. */
-    public static final String[] EXP_ACTIONS = {"show||exp|exp||false||essence.exp",
+    public static final String[] EXP_ACTIONS = {"show||exp|EXPERIENCE_BOTTLE|false||essence.exp",
         "give|<amount>|exp||false||essence.exp.give",
         "take|<amount>|exp||false||essence.exp.take",
         "set|<amount>|exp||false||essence.exp.set",
@@ -430,17 +430,40 @@ public final class GuiCommandRegistry {
     private static void screen(final String screen, final String[] actions) {
         final List<GuiCommand> entries = new ArrayList<>();
         for (final String raw : actions) {
-            final String[] fields = raw.split("\\|", -1);
-            final String id = field(fields, 0);
-            final GuiCommand entry = new GuiCommand(id, field(fields, 2), screen, field(fields, 1),
-                    field(fields, 3), "true".equalsIgnoreCase(field(fields, 4)), field(fields, 5),
-                    field(fields, 6));
-            BY_ID.put(screen + ":" + id, entry);
+            final GuiCommand entry = screenAction(screen, raw);
+            BY_ID.put(screen + ":" + entry.getId(), entry);
             entries.add(entry);
             COMMANDS.add(entry.getCommand().toLowerCase(Locale.ENGLISH));
         }
         BY_SCREEN.put(screen, entries);
     }
+
+    /**
+     * Builds one screen action, refusing a row that cannot name its node.
+     *
+     * <p>A row is {@code id|arguments|command|material|confirm|description|permission}. A row with
+     * the wrong number of fields shifts every field after the mistake, and a row with an empty
+     * permission silently falls back to the node derived from its command — the screen then lists
+     * an entry whose click refuses. Both are refused here, where the table is built, rather than
+     * being discovered on a live server.
+     */
+    static GuiCommand screenAction(final String screen, final String raw) {
+        final String[] fields = raw.split("\\|", -1);
+        if (fields.length != SCREEN_ACTION_FIELDS) {
+            throw new IllegalArgumentException("screen '" + screen + "' action '" + raw + "' has "
+                    + fields.length + " fields, not " + SCREEN_ACTION_FIELDS);
+        }
+        final String permission = fields[6].trim();
+        if (permission.isEmpty()) {
+            throw new IllegalArgumentException("screen '" + screen + "' action '" + raw
+                    + "' names no permission node");
+        }
+        return new GuiCommand(fields[0], fields[2], screen, fields[1], fields[3],
+                "true".equalsIgnoreCase(fields[4]), fields[5], permission);
+    }
+
+    /** The fields one screen action names: id, arguments, command, material, confirm, description, node. */
+    private static final int SCREEN_ACTION_FIELDS = 7;
 
     private static String field(final String[] fields, final int index) {
         return index < fields.length ? fields[index] : "";

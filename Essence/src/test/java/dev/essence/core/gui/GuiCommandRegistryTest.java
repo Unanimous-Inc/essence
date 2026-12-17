@@ -14,6 +14,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Guarantees that every command declared by the plugin is reachable from a menu. */
@@ -29,6 +30,32 @@ public class GuiCommandRegistryTest {
             }
         }
         assertTrue(missing.isEmpty(), "Commands missing from the GUI registry: " + missing);
+    }
+
+    @Test
+    public void aScreenActionWithTheWrongFieldCountIsRefused() {
+        final IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                () -> GuiCommandRegistry.screenAction("settings",
+                        "paytoggle||paytoggle|GOLD_INGOT||false||essence.paytoggle"));
+
+        assertTrue(thrown.getMessage().contains("8 fields"), thrown.getMessage());
+        assertTrue(thrown.getMessage().contains("settings"), "the message names the table: " + thrown.getMessage());
+    }
+
+    @Test
+    public void aScreenActionThatNamesNoPermissionIsRefused() {
+        final IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                () -> GuiCommandRegistry.screenAction("settings", "paytoggle||paytoggle|GOLD_INGOT|false||"));
+
+        assertTrue(thrown.getMessage().contains("names no permission node"), thrown.getMessage());
+    }
+
+    @Test
+    public void everyScreenActionNamesItsPermission() {
+        for (final GuiCommand action : GuiCommandRegistry.forScreen("settings")) {
+            assertNotNull(action.getPermissionNode(), action.getId() + " names a node");
+            assertFalse(action.getPermissionNode().isEmpty(), action.getId() + " names a node");
+        }
     }
 
     @Test
