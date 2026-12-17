@@ -21,6 +21,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -34,6 +35,10 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
+
+import java.io.File;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -41,15 +46,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins the nodes the destructive sub-commands of the {@code /essence} tree check for themselves:
- * {@code /essence cleanup}, {@code /essence homes delete}, {@code /essence reload},
- * {@code /essence debug} and {@code /essence dump}.
+ * {@code /essence cleanup}, {@code /essence homes delete}, {@code /essence homes fix},
+ * {@code /essence reload}, {@code /essence debug} and {@code /essence dump}.
  *
  * <p>{@code essence.essence} only says "may use {@code /essence}", and it is the node a helper is
- * given so they can read {@code /essence version}. Each of those five now also checks a node of its
+ * given so they can read {@code /essence version}. Each of those six now also checks a node of its
  * own, so that grant alone no longer reaches {@code /essence cleanup 30} — which deletes every
- * dormant userdata file on the server — or {@code /essence homes delete}, which deletes every home
- * of every user. The refusals are pinned here as the {@code noPerm} wording naming the node, because
- * a refusal that does not name the node leaves the admin with nothing to grant.</p>
+ * dormant userdata file on the server — {@code /essence homes delete}, which deletes every home of
+ * every user, or {@code /essence homes fix}, which deletes the homes of a world that is not loaded.
+ * The refusals are pinned here as the {@code noPerm} wording naming the node, because a refusal that
+ * does not name the node leaves the admin with nothing to grant.</p>
  *
  * <p>Every case is driven through {@link Essence#onCommand} with the {@code /essence} command
  * {@code plugin.yml} declares, so the parent {@code essence.essence} gate runs first and the node
@@ -97,6 +103,31 @@ public class EssenceTreePermissionsTest {
     }
 
     @Test
+    public void cleanupRefusedLeavesTheDormantUserdataFileOnDisk() throws Exception {
+        final PlayerMock staff = this.staff("cleanupDataDenied");
+        final PlayerMock dormant = this.server.addPlayer("dormantAccount");
+        final User user = this.ess.getUser(dormant);
+        TestTeardown.settleAsyncWork(this.server);
+        final long stale = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(40L);
+        user.setLastLogin(stale);
+        user.setLastLogout(stale);
+        user.save();
+        EssenceConfiguration.flushPendingWrites();
+        final File data = new File(new File(this.ess.getDataFolder(), "userdata"),
+                dormant.getUniqueId() + ".yml");
+        assertTrue(data.isFile(),
+            "the dormant account has no userdata file, so a refused /essence cleanup would pass this case "
+                + "with nothing to delete");
+
+        this.assertRefused(staff, "essence.essence.cleanup", "cleanup", "30");
+
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(data.isFile(),
+            "/essence cleanup deleted a dormant account's userdata for a sender holding only essence.essence: "
+                + "the guard for essence.essence.cleanup must return before the deletion loop starts");
+    }
+
+    @Test
     public void homesDeleteIsRefusedWithoutItsOwnNodeAndDeletesNoHome() throws Exception {
         final PlayerMock staff = this.staff("homesDeleteDenied");
         final PlayerMock owner = this.server.addPlayer("homeOwner");
@@ -109,6 +140,44 @@ public class EssenceTreePermissionsTest {
             "/essence homes delete deleted a home for a sender holding only essence.essence: the guard for "
                 + "essence.essence.homes.delete must return before the deletion loop starts, or one grant of the "
                 + "generic /essence node wipes every home on the server");
+    }
+
+    @Test
+    public void homesFixIsRefusedWithoutItsOwnNodeAndDeletesNoHome() throws Exception {
+        final PlayerMock staff = this.staff("homesFixDenied");
+        final PlayerMock owner = this.server.addPlayer("homesFixOwner");
+        final User user = this.ess.getUser(owner);
+        final WorldMock gone = this.server.addSimpleWorld("homesFixGoneWorld");
+        user.setHome("lost", new Location(gone, 0.5, 64.0, 0.5));
+        assertTrue(this.server.removeWorld(gone),
+            "the world holding the home could not be removed, so no home is deletable and the case proves nothing");
+
+        this.assertRefused(staff, "essence.essence.homes.fix", "homes", "fix");
+
+        assertTrue(user.getHomes().contains("lost"),
+            "/essence homes fix deleted a home for a sender holding only essence.essence: the guard for "
+                + "essence.essence.homes.fix must return before the deletion loop starts, or one grant of the "
+                + "generic /essence node wipes the homes of every world that is not currently loaded");
+    }
+
+    @Test
+    public void homesFixRunsForAHolderOfItsNode() throws Exception {
+        final PlayerMock staff = this.staff("homesFixAllowed");
+        final PlayerMock owner = this.server.addPlayer("homesFixOwner2");
+        final User user = this.ess.getUser(owner);
+        final WorldMock gone = this.server.addSimpleWorld("homesFixGoneWorld2");
+        user.setHome("lost", new Location(gone, 0.5, 64.0, 0.5));
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(this.server.removeWorld(gone),
+            "the world holding the home could not be removed, so the home is not deletable and the case proves nothing");
+        this.drain(staff);
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "homes", "fix"), "essence.essence.homes.fix");
+        TestTeardown.settleAsyncWork(this.server);
+
+        assertTrue(this.drain(staff).contains(this.expected("fixedHomes")),
+            "/essence homes fix did not run to completion for a sender holding essence.essence.homes.fix: the guard "
+                + "must refuse only a sender without the node, so granting it has to reach the body");
     }
 
     @Test
@@ -173,6 +242,19 @@ public class EssenceTreePermissionsTest {
         } finally {
             this.ess.getSettings().setDebug(before);
         }
+    }
+
+    @Test
+    public void versionStillRunsForAHolderOfTheParentNode() throws Exception {
+        final PlayerMock staff = this.staff("versionAllowed");
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "version"), "essence.version");
+
+        final String said = this.drain(staff);
+        assertTrue(said.contains(this.ess.getDescription().getVersion()),
+            "/essence version was refused for a sender holding essence.essence and essence.version: the tree's base "
+                + "node must keep reaching the harmless sub-commands, or every helper's /essence version breaks. "
+                + "The sender read: " + said);
     }
 
     /**
