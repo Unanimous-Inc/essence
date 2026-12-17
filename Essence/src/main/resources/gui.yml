@@ -73,6 +73,7 @@ items:
   action-warp-detail-info: PAPER
   action-warp-detail-set: EMERALD_BLOCK
   action-warp-detail-delete: BARRIER
+  action-kit-screen-create: ANVIL
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -116,7 +117,12 @@ messages:
   action-warp-detail-info: 'Info'
   action-warp-detail-set: 'Set here'
   action-warp-detail-delete: 'Delete'
-  kit-hint: '&aLeft-click &7to claim this kit'
+  kit-hint: '&aLeft-click &7to claim this kit  |  &eRight-click &7to manage'
+  kit-create-hint: '&aClick &7to build a kit from this inventory'
+  kit-ready: '&aReady to claim'
+  kit-cooldown: '&eOn cooldown'
+  kit-once-used: '&cAlready claimed once'
+  action-kit-screen-create: 'Create kit'
   tpa-hint: '&aLeft-click &7to request teleport  |  &cRight-click &7to teleport directly'
   economy-hint: '&aLeft-click &7to see balance  |  &cRight-click &7to open the worth list'
   moderation-hint: '&aLeft-click &7to list jailed players'

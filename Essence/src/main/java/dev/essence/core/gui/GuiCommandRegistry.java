@@ -324,6 +324,9 @@ public final class GuiCommandRegistry {
         "delete|{target}|delwarp||true||essence.delwarp"
     };
 
+    /** The action the kits screen itself offers: build a kit from this inventory. */
+    public static final String[] KIT_SCREEN_ACTIONS = {"create|<name> <delay>|createkit||false||essence.createkit"};
+
     private static final Map<String, GuiCommand> BY_ID = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_CATEGORY = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_SCREEN = new LinkedHashMap<>();
@@ -375,6 +378,7 @@ public final class GuiCommandRegistry {
         }
         screen("home-detail", HOME_DETAIL_ACTIONS);
         screen("warp-detail", WARP_DETAIL_ACTIONS);
+        screen("kit-screen", KIT_SCREEN_ACTIONS);
     }
 
     private static void screen(final String screen, final String[] actions) {
