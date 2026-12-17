@@ -17,6 +17,7 @@
  */
 package dev.essence.core.gui;
 
+import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.Kit;
@@ -68,7 +69,7 @@ public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation",
-            "info", "exp", "commands", "warnings", "settings");
+            "info", "exp", "commands", "warnings", "mail", "settings");
     private static final List<String> PLAYER_ACTION_IDS = Arrays.asList(
             "whois", "seen", "playtime", "getpos", "balance", "pay", "eco give", "eco take",
             "invsee", "enderchest", "clearinventory", "tphere", "tp", "gamemode", "heal", "feed",
@@ -80,6 +81,14 @@ public final class MenuManager {
     private static final List<String> ECONOMY_ACTION_IDS = Arrays.asList("eco give", "eco take", "eco set");
     /** The economy page's read-only card, which re-reads the balance when it is clicked. */
     private static final String BALANCE_ENTRY = "balance";
+    /** A row of the mail inbox, whose digits are the position {@code /mail clear <n>} takes. */
+    private static final String MAIL_MESSAGE_PREFIX = "m";
+    /** The mail detail's read-only card, which re-reads the message when it is clicked. */
+    private static final String MAIL_CARD = "message";
+    /** The characters of a message a list row shows before it is cut short. */
+    private static final int MAIL_ROW_CHARS = 32;
+    /** The characters of a message one lore line holds. */
+    private static final int MAIL_BODY_CHARS = 40;
     private static final String ECONOMY_SCREEN = "economy-detail";
     /** What a player picker hands its choice to: a player's detail page, or their balance page. */
     private static final String PURPOSE_INFO = "info";
@@ -324,6 +333,21 @@ public final class MenuManager {
                     }
                     player.performCommand("unban " + entry);
                     player.closeInventory();
+                }
+                break;
+            }
+            case MAIL: {
+                if (entry.startsWith(MAIL_MESSAGE_PREFIX)) {
+                    open(player, MenuHolder.Type.MAIL_DETAIL, 0, entry, null, MenuHolder.Type.MAIL);
+                }
+                break;
+            }
+            case MAIL_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("mail-detail:" + entry);
+                if (action != null) {
+                    // /mail clear takes the position as a number, so the row hands over the digits its page
+                    // was opened on rather than the inbox row's own name.
+                    startCommand(player, action, null, mailPosition(holder.getTarget()), click);
                 }
                 break;
             }
@@ -647,6 +671,10 @@ public final class MenuManager {
             openPlayers(player, PURPOSE_INFO, MenuHolder.Type.MAIN);
             return;
         }
+        if ("mail".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.MAIL, 0, null, null, MenuHolder.Type.MAIN);
+            return;
+        }
         for (final MenuHolder.Type type : MenuHolder.Type.values()) {
             if (type.name().equalsIgnoreCase(entry) && isPlayerListOrDynamic(type)) {
                 open(player, type, 0);
@@ -690,7 +718,7 @@ public final class MenuManager {
     public void openSearch(final Player player, final String purpose, final MenuHolder.Type parent) {
         final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
         final boolean useSign = SignInputSupport.isAvailable();
-        final PendingInput input = new PendingInput(null, null, prompts, new ArrayList<String>(),
+        final PendingInput input = new PendingInput(null, null, null, prompts, new ArrayList<String>(),
                 System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
                 colorizeFor(player, message(player, "search-command")),
                 new PromptAnswer() {
@@ -786,6 +814,15 @@ public final class MenuManager {
     }
 
     private void startCommand(final Player player, final GuiCommand command, final String target, final ClickType click) {
+        startCommand(player, command, target, null, click);
+    }
+
+    /**
+     * Runs one entry. {@code entry} is the row the screen stood on when the row's arguments name that row, as an
+     * inbox's per-message delete does; it is never a player, so it is not passed to {@link #canUse} as a target.
+     */
+    private void startCommand(final Player player, final GuiCommand command, final String target, final String entry,
+                              final ClickType click) {
         final User user = ess.getUser(player);
         if (!canUse(user, command, target)) {
             final String node = command.getPermissionNode();
@@ -797,7 +834,7 @@ public final class MenuManager {
             return;
         }
         final UUID uuid = player.getUniqueId();
-        final String key = command.getId() + "|" + (target == null ? "" : target);
+        final String key = command.getId() + "|" + (target == null ? "" : target) + "|" + (entry == null ? "" : entry);
         final PendingAction previous = pendingConfirms.get(uuid);
         final long now = System.currentTimeMillis();
         final boolean confirmed = previous != null && previous.key.equals(key)
@@ -818,7 +855,7 @@ public final class MenuManager {
             }
         }
         if (prompts.isEmpty()) {
-            runCommand(player, command, target, Collections.<String>emptyList());
+            runCommand(player, command, target, entry, Collections.<String>emptyList());
             return;
         }
         if (target == null && command.getArguments().contains("{player}")) {
@@ -827,7 +864,7 @@ public final class MenuManager {
         }
         final boolean useSign = SignInputSupport.isAvailable();
         final Location signLocation = useSign ? signLocation(player, 0) : null;
-        final PendingInput input = new PendingInput(command, target, prompts, new ArrayList<String>(),
+        final PendingInput input = new PendingInput(command, target, entry, prompts, new ArrayList<String>(),
                 System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation,
                 "/" + command.getId() + (target == null ? "" : " " + target), null);
         pendingInputs.put(uuid, input);
@@ -870,7 +907,7 @@ public final class MenuManager {
         answers.add(answer);
         if (answers.size() < input.prompts.size()) {
             final Location nextLocation = input.useSign ? signLocation(player, answers.size()) : null;
-            final PendingInput next = new PendingInput(input.command, input.target, input.prompts, answers,
+            final PendingInput next = new PendingInput(input.command, input.target, input.entry, input.prompts, answers,
                     System.currentTimeMillis() + INPUT_TIMEOUT_MS, input.useSign, nextLocation, input.hint,
                     input.answer);
             pendingInputs.put(uuid, next);
@@ -884,7 +921,7 @@ public final class MenuManager {
                 if (input.answer != null) {
                     input.answer.accept(player, answers);
                 } else {
-                    runCommand(player, input.command, input.target, answers);
+                    runCommand(player, input.command, input.target, input.entry, answers);
                 }
             }
         });
@@ -989,11 +1026,18 @@ public final class MenuManager {
      * Package-private so a test can run a completed answer without ticking the server.
      */
     void runCommand(final Player player, final GuiCommand command, final String target, final List<String> answers) {
+        runCommand(player, command, target, null, answers);
+    }
+
+    void runCommand(final Player player, final GuiCommand command, final String target, final String entry,
+                    final List<String> answers) {
         final List<String> arguments = new ArrayList<>();
         int answerIndex = 0;
         for (final String token : command.getArguments()) {
             if ("{player}".equals(token) || "{target}".equals(token)) {
                 arguments.add(target);
+            } else if ("{entry}".equals(token)) {
+                arguments.add(entry);
             } else if (GuiCommand.isPrompt(token)) {
                 final String answer = answerIndex < answers.size() ? answers.get(answerIndex++) : "";
                 if (answer != null && !answer.trim().isEmpty()) {
@@ -1041,6 +1085,66 @@ public final class MenuManager {
             ess.showError(user.getSource(), new TranslatableException("warpUsePermission"), "warp");
         }
         return false;
+    }
+
+    /** The viewer's stored messages, oldest first, as {@code /mail clear <n>} counts them. */
+    private static List<MailMessage> mailMessages(final User user) {
+        if (user == null) {
+            return Collections.emptyList();
+        }
+        final ArrayList<MailMessage> messages = user.getMailMessages();
+        return messages == null ? Collections.<MailMessage>emptyList() : messages;
+    }
+
+    /** The 1-based position an inbox row names, or 0 when it names none. */
+    private static int mailIndex(final String entry) {
+        if (entry == null || !entry.startsWith(MAIL_MESSAGE_PREFIX)) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(entry.substring(MAIL_MESSAGE_PREFIX.length()));
+        } catch (final NumberFormatException notAnIndex) {
+            return 0;
+        }
+    }
+
+    /** The digits of an inbox row, which are the position {@code /mail clear <n>} takes. */
+    private static String mailPosition(final String entry) {
+        final int index = mailIndex(entry);
+        return index > 0 ? String.valueOf(index) : "";
+    }
+
+    /** The message at a 1-based position, or null when the inbox has no such row. */
+    private static MailMessage mailMessage(final User user, final int index) {
+        final List<MailMessage> messages = mailMessages(user);
+        return index >= 1 && index <= messages.size() ? messages.get(index - 1) : null;
+    }
+
+    /** The opening of a message, short enough for a list row. */
+    private static String mailRow(final MailMessage mail) {
+        final String text = ChatColor.stripColor(colorize(mail.getMessage())).replace('\n', ' ').trim();
+        return text.length() <= MAIL_ROW_CHARS ? text : text.substring(0, MAIL_ROW_CHARS) + "...";
+    }
+
+    /** The whole of a message, cut into lines an item's lore can hold. */
+    private static String mailBody(final MailMessage mail) {
+        final String text = ChatColor.stripColor(colorize(mail.getMessage())).replace('\r', ' ');
+        final StringBuilder body = new StringBuilder();
+        for (final String line : text.split("\n")) {
+            String rest = line;
+            while (rest.length() > MAIL_BODY_CHARS) {
+                if (body.length() > 0) {
+                    body.append('\n');
+                }
+                body.append(rest, 0, MAIL_BODY_CHARS);
+                rest = rest.substring(MAIL_BODY_CHARS);
+            }
+            if (body.length() > 0) {
+                body.append('\n');
+            }
+            body.append(rest);
+        }
+        return body.toString();
     }
 
     /** The ban record for a name, or null when the name is not banned. */
@@ -1145,6 +1249,9 @@ public final class MenuManager {
                 return "essence.mute";
             case BANS:
                 return "essence.ban";
+            case MAIL:
+            case MAIL_DETAIL:
+                return "essence.mail";
             case REQUESTS:
                 return "essence.tpaccept";
             case ECONOMY_PLAYER:
@@ -1173,6 +1280,9 @@ public final class MenuManager {
         }
         if ("exp".equals(entry)) {
             return "essence.exp";
+        }
+        if ("mail".equals(entry)) {
+            return "essence.mail";
         }
         return null;
     }
@@ -1298,6 +1408,25 @@ public final class MenuManager {
                 }
                 Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
                 return names;
+            }
+            case MAIL: {
+                final List<String> entries = new ArrayList<>();
+                for (int index = 0; index < mailMessages(user).size(); index++) {
+                    entries.add(MAIL_MESSAGE_PREFIX + (index + 1));
+                }
+                return entries;
+            }
+            case MAIL_DETAIL: {
+                final List<String> entries = new ArrayList<>();
+                if (mailIndex(target) > 0) {
+                    entries.add(MAIL_CARD);
+                }
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("mail-detail")) {
+                    if (canUse(user, action, null)) {
+                        entries.add(action.getId());
+                    }
+                }
+                return entries;
             }
             case MUTES: {
                 final List<String> names = new ArrayList<>();
@@ -1683,6 +1812,42 @@ public final class MenuManager {
                 itemKey = "player";
                 break;
             }
+            case MAIL: {
+                final MailMessage mail = mailMessage(ess.getUser(player), mailIndex(entry));
+                if (mail == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&" + (mail.isRead() ? "7&l" : "e&l") + mailRow(mail));
+                lore = colorizeFor(player, message(player, mail.isRead() ? "mail-read-hint" : "mail-unread-hint"))
+                        .replace("{sender}", String.valueOf(mail.getSenderUsername()))
+                        .replace("{date}", DATE_FORMAT.format(Instant.ofEpochMilli(mail.getTimeSent())))
+                        + colorizeFor(player, mail.isExpired() ? "\n" + message(player, "mail-expired") : "");
+                itemKey = mail.isRead() ? "mail" : "mail-unread";
+                break;
+            }
+            case MAIL_DETAIL: {
+                if (MAIL_CARD.equals(entry)) {
+                    final MailMessage mail = mailMessage(ess.getUser(player), mailIndex(holder.getTarget()));
+                    if (mail == null) {
+                        return item("fallback", colorize("&e" + entry), null);
+                    }
+                    display = colorize("&e&l" + colorizeFor(player, message(player, "mail-card")));
+                    lore = colorizeFor(player, message(player, "mail-card-hint")
+                            .replace("{sender}", String.valueOf(mail.getSenderUsername()))
+                            .replace("{date}", DATE_FORMAT.format(Instant.ofEpochMilli(mail.getTimeSent()))))
+                            + "\n" + colorizeFor(player, mailBody(mail));
+                    itemKey = "mail";
+                    break;
+                }
+                final GuiCommand action = GuiCommandRegistry.get("mail-detail:" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-mail-" + entry)));
+                lore = commandLore(player, action).replace("{entry}", mailPosition(holder.getTarget()));
+                itemKey = "action-mail-" + entry;
+                break;
+            }
             case MUTES:
                 display = colorize("&8&l" + entry);
                 lore = colorizeFor(player, message(player, "mute-hint"));
@@ -2048,6 +2213,8 @@ public final class MenuManager {
     private static final class PendingInput {
         private final GuiCommand command;
         private final String target;
+        /** The row the screen stood on, for a row whose arguments name it. */
+        private final String entry;
         private final List<String> prompts;
         private final List<String> answers;
         private final long expiresAt;
@@ -2058,11 +2225,13 @@ public final class MenuManager {
         /** Runs instead of a command when this question belongs to a screen rather than to an entry. */
         private final PromptAnswer answer;
 
-        private PendingInput(final GuiCommand command, final String target, final List<String> prompts,
-                             final List<String> answers, final long expiresAt, final boolean useSign,
-                             final Location signLocation, final String hint, final PromptAnswer answer) {
+        private PendingInput(final GuiCommand command, final String target, final String entry,
+                             final List<String> prompts, final List<String> answers, final long expiresAt,
+                             final boolean useSign, final Location signLocation, final String hint,
+                             final PromptAnswer answer) {
             this.command = command;
             this.target = target;
+            this.entry = entry;
             this.prompts = prompts;
             this.answers = answers;
             this.expiresAt = expiresAt;
