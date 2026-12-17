@@ -153,10 +153,10 @@ public class CommandAuditBatch02Test {
         assertEquals(Integer.MAX_VALUE, player.getFireTicks(),
                 "214748365 * 20 = 4294967300 ticks has to clamp into the int range");
         final String said = this.drain(player);
-        assertFalse(said.contains("214748365"),
+        assertFalse(said.contains("214748365") || said.contains("214,748,365"),
                 "the message named a duration the world was never given, so the player reads 214748365 "
                         + "seconds for a burn of " + LARGEST_IN_RANGE_SECONDS + ": " + said);
-        assertTrue(said.contains(String.valueOf(LARGEST_IN_RANGE_SECONDS)),
+        assertTrue(said.contains("107374182") || said.contains("107,374,182"),
                 "the message must name the duration the world was given: " + said);
     }
 
@@ -247,7 +247,16 @@ public class CommandAuditBatch02Test {
 
     /** The wording an admin reads for a translation key, rendered the way a sender renders it. */
     private String expected(final String key, final Object... args) {
-        return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args));
+        return plain(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
+    }
+
+    /**
+     * The text without its colour codes. A refusal arrives wrapped by whichever key carried it
+     * ({@code errorWithMessage} prefixes "Error:"), so the codes land in different places for the same
+     * sentence and a comparison of the raw strings compares formatting, not wording.
+     */
+    private static String plain(final String text) {
+        return text == null ? "" : text.replaceAll("\u00a7.", "");
     }
 
     private String drain(final PlayerMock player) {
@@ -257,7 +266,7 @@ public class CommandAuditBatch02Test {
             builder.append(message).append('\n');
             message = player.nextMessage();
         }
-        return builder.toString();
+        return plain(builder.toString());
     }
 
     private String drainConsole() {
@@ -268,6 +277,6 @@ public class CommandAuditBatch02Test {
             builder.append(message).append('\n');
             message = console.nextMessage();
         }
-        return builder.toString();
+        return plain(builder.toString());
     }
 }
