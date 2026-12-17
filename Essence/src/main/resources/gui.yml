@@ -135,6 +135,7 @@ items:
   action-world-spawn: COMPASS
   action-world-gamemode: ENDER_EYE
   action-world-gamemode-enforce: LEVER
+  action-world-delete: BARRIER
   action-moderation-warnings: WRITABLE_BOOK
   action-moderation-mutes: BELL
   action-warnings-detail-add: WRITABLE_BOOK
@@ -297,6 +298,8 @@ messages:
   world-create-hint: '&7Create a normal world with the defaults'
   world-create-command: '&7a new world''s name'
   world-create-empty: '&cType a name with no spaces.'
+  world-delete-command: '&7the name of the world to delete &8(&e{world}&8)'
+  world-delete-mismatch: '&cType &e{world} &cexactly to delete it.'
   world-value-unchanged: 'unchanged'
   world-value-on: 'on'
   world-value-off: 'off'
@@ -314,6 +317,8 @@ messages:
   world-setting-gamemode-action: '&aLeft-click &7to cycle  |  &eRight-click &7to stop enforcing it'
   world-setting-gamemode-enforce-hint: '&7Enforce gamemode: &e{value}'
   world-setting-gamemode-enforce-action: '&aLeft-click &7to switch'
+  world-setting-delete-hint: '&cDelete this world'
+  world-setting-delete-action: '&cLeft-click &7to type its name in confirmation'
   action-world-create: 'Create a world'
   action-world-difficulty: 'Difficulty'
   action-world-pvp: 'PvP'
@@ -322,5 +327,6 @@ messages:
   action-world-spawn: 'Spawn'
   action-world-gamemode: 'Gamemode'
   action-world-gamemode-enforce: 'Enforce gamemode'
+  action-world-delete: 'Delete world'
   no-permission: '&cYou do not have permission to use that menu action.'
   reloaded: '&aEssence menu configuration reloaded.'
