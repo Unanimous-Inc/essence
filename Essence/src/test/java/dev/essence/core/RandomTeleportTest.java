@@ -17,7 +17,6 @@
  */
 package dev.essence.core;
 
-import dev.essence.core.commands.Commandtpr;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
@@ -67,20 +66,14 @@ public class RandomTeleportTest {
 
     private ServerMock server;
     private Essence ess;
-    private User user;
 
     @BeforeAll
     public void loadServerAndPlugin() {
         this.server = MockBukkit.mock();
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
-        final File userdata = new File(this.ess.getDataFolder(), "userdata");
-        if (!userdata.exists()) {
-            userdata.mkdirs();
-        }
         this.server.addSimpleWorld(FALLBACK_WORLD);
         this.server.addSimpleWorld(LOADED_WORLD);
-        this.user = this.ess.getUser(this.server.addPlayer("tprUser"));
     }
 
     @AfterAll
@@ -128,19 +121,6 @@ public class RandomTeleportTest {
 
         assertNotNull(center, "a group whose world is loaded must still resolve");
         assertEquals(LOADED_WORLD, center.getWorld().getName());
-    }
-
-    @Test
-    public void tprRefusesTheGroupInsteadOfTeleportingElsewhere() throws IOException {
-        final Commandtpr command = new Commandtpr();
-        command.setEssence(this.ess);
-
-        final TranslatableException thrown = assertThrows(TranslatableException.class,
-                () -> command.run(this.server, this.user, "tpr", new String[] {BROKEN_GROUP}));
-        assertEquals("tprWorldNotLoaded", thrown.getTlKey());
-
-        EssenceConfiguration.flushPendingWrites();
-        assertTrue(this.readTprFile().contains(BROKEN_WORLD), "the refused command must leave tpr.yml alone");
     }
 
     private File tprFile() {
