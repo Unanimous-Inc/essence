@@ -1,6 +1,9 @@
 package dev.essence.core;
 
 import dev.essence.core.adventure.AdventureUtil;
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigProblem;
+import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.legacy.api.IEssence;
 import org.jetbrains.annotations.NotNull;
 
@@ -16,12 +19,15 @@ import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.MissingResourceException;
 import java.util.PropertyResourceBundle;
 import java.util.ResourceBundle;
@@ -296,6 +302,138 @@ public class I18n implements dev.essence.legacy.api.II18n {
             return new Locale(parts[0], parts[1], parts[2]);
         }
         return instance.currentLocale;
+    }
+
+    /**
+     * Reads every message file the plugin would load into a candidate bundle set, leaving the bundles the plugin is
+     * serving untouched.
+     *
+     * <p>The files in the plugin's {@code messages} folder are parsed as UTF-8 properties first, so a malformed escape
+     * is refused by file rather than thrown from inside a {@link ResourceBundle} the first time a message is asked
+     * for. The bundles are then built for the current locale, English and every locale already loaded, with the same
+     * lookup the running plugin uses.</p>
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when a message file does not parse as properties
+     */
+    public MessageCandidate readCandidate() throws ConfigCandidateException {
+        final List<ConfigProblem> problems = new ArrayList<>();
+        final File messagesFolder = new File(this.ess.getDataFolder(), "messages");
+        final File[] overrides = messagesFolder.listFiles();
+        if (overrides != null) {
+            for (final File override : overrides) {
+                if (!override.isFile() || !override.getName().startsWith(MESSAGES) || !override.getName().endsWith(".properties")) {
+                    continue;
+                }
+                try (InputStream in = new FileInputStream(override)) {
+                    new Properties().load(new InputStreamReader(in, StandardCharsets.UTF_8));
+                } catch (final IOException | IllegalArgumentException unreadable) {
+                    problems.add(ConfigProblem.of(override, null, "a properties file", String.valueOf(unreadable.getMessage())));
+                }
+            }
+        }
+
+        final Set<Locale> locales = new HashSet<>(this.loadedBundles.keySet());
+        locales.add(this.currentLocale);
+        locales.add(Locale.ENGLISH);
+        final Map<Locale, ResourceBundle> bundles = new HashMap<>();
+        for (final Locale locale : locales) {
+            final ResourceBundle bundle = this.bundleFor(locale, messagesFolder, problems);
+            if (bundle != null) {
+                bundles.put(locale, bundle);
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new ConfigCandidateException(problems);
+        }
+        return new MessageCandidate(bundles, bundles.get(this.currentLocale));
+    }
+
+    /**
+     * Loads one locale exactly as the running plugin does: a file in the plugin's {@code messages} folder wins, and a
+     * locale with no override falls back to the bundle in the jar rather than to English.
+     *
+     * @param locale the locale to load
+     * @param messagesFolder the plugin's messages folder
+     * @param problems where a locale that neither source has is reported
+     * @return the bundle, or null when neither source has the locale
+     */
+    private ResourceBundle bundleFor(final Locale locale, final File messagesFolder, final List<ConfigProblem> problems) {
+        try {
+            return ResourceBundle.getBundle(MESSAGES, locale,
+                    new FileResClassLoader(I18n.class.getClassLoader(), this.ess), new UTF8PropertiesControl());
+        } catch (final MissingResourceException noOverride) {
+            try {
+                return ResourceBundle.getBundle(MESSAGES, locale, new UTF8PropertiesControl());
+            } catch (final MissingResourceException noBundle) {
+                problems.add(ConfigProblem.of(new File(messagesFolder, MESSAGES + '_' + locale + ".properties"),
+                        null, "a messages file for this locale", "no file in the plugin folder or the jar"));
+                return null;
+            }
+        }
+    }
+
+    /**
+     * Makes a candidate this class already validated the bundles the plugin is serving.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many keys of the current locale the candidate changed
+     */
+    public ChangeCounts applyCandidate(final MessageCandidate candidate) {
+        final ChangeCounts counts = diff(this.localeBundle, candidate.current);
+        this.loadedBundles.clear();
+        this.loadedBundles.putAll(candidate.bundles);
+        this.localeBundle = candidate.current == null ? NULL_BUNDLE : candidate.current;
+        this.messageFormatCache.clear();
+        return counts;
+    }
+
+    private static ChangeCounts diff(final ResourceBundle before, final ResourceBundle after) {
+        final Set<String> oldKeys = keysOf(before);
+        final Set<String> newKeys = keysOf(after);
+        int added = 0;
+        int changed = 0;
+        int removed = 0;
+        for (final String key : newKeys) {
+            if (!oldKeys.contains(key)) {
+                added++;
+            } else if (!valueOf(after, key).equals(valueOf(before, key))) {
+                changed++;
+            }
+        }
+        for (final String key : oldKeys) {
+            if (!newKeys.contains(key)) {
+                removed++;
+            }
+        }
+        return ChangeCounts.of(added, changed, removed);
+    }
+
+    private static Set<String> keysOf(final ResourceBundle bundle) {
+        if (bundle == null || bundle == NULL_BUNDLE) {
+            return Collections.emptySet();
+        }
+        return bundle.keySet();
+    }
+
+    private static String valueOf(final ResourceBundle bundle, final String key) {
+        try {
+            final String value = bundle.getString(key);
+            return value == null ? "" : value;
+        } catch (final MissingResourceException missing) {
+            return "";
+        }
+    }
+
+    /** A parsed, validated set of message bundles waiting for the tick that swaps it in. */
+    public static final class MessageCandidate {
+        private final Map<Locale, ResourceBundle> bundles;
+        private final ResourceBundle current;
+
+        private MessageCandidate(final Map<Locale, ResourceBundle> bundles, final ResourceBundle current) {
+            this.bundles = bundles;
+            this.current = current;
+        }
     }
 
     /**
