@@ -48,32 +48,6 @@ public final class GuiCommandRegistry {
             ECONOMY, MODERATION, TELEPORT, ITEMS, CHAT, UTILITIES, WORLD, FUN, ADMIN));
 
     /**
-     * Entries whose command gates a permission node narrower than {@code essence.<command>},
-     * as {@code entry-id|node}. The command refuses without that node, so the menu must not
-     * offer the entry without it.
-     */
-    private static final String[] NODES = {
-        "time|essence.time.set",
-        "warn list|essence.warn.list",
-        "warn clear|essence.warn.clear",
-        "player:mail send|essence.mail.send"
-    };
-
-    /**
-     * Commands an addon plugin declares, as {@code command|plugin}. Dispatching one on a
-     * server that has not enabled its addon does nothing, so the menu leaves it out.
-     */
-    private static final String[] ADDONS = {
-        "discord|EssenceDiscord",
-        "discordbroadcast|EssenceDiscord",
-        "link|EssenceDiscord",
-        "unlink|EssenceDiscord",
-        "setxmpp|EssenceXMPP",
-        "xmpp|EssenceXMPP",
-        "xmppspy|EssenceXMPP"
-    };
-
-    /**
      * Entry format: id|arguments|command|material|confirm|description.
      * An empty command field falls back to the id; an empty material field
      * falls back to the category.
@@ -260,8 +234,8 @@ public final class GuiCommandRegistry {
         "kittycannon",
         "nuke|||true",
         "suicide|||true",
-        "nyan||essence nyan",
-        "moo||essence moo",
+        "nyan",
+        "moo",
         "@admin",
         "essence|[node]",
         "spawn|[player]",
@@ -311,18 +285,8 @@ public final class GuiCommandRegistry {
     private static final Map<String, GuiCommand> BY_ID = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_CATEGORY = new LinkedHashMap<>();
     private static final Set<String> COMMANDS = new LinkedHashSet<>();
-    private static final Map<String, String> NODE_BY_ID = new LinkedHashMap<>();
-    private static final Map<String, String> PLUGIN_BY_COMMAND = new LinkedHashMap<>();
 
     static {
-        for (final String raw : NODES) {
-            final String[] fields = raw.split("\\|", -1);
-            NODE_BY_ID.put(field(fields, 0), field(fields, 1));
-        }
-        for (final String raw : ADDONS) {
-            final String[] fields = raw.split("\\|", -1);
-            PLUGIN_BY_COMMAND.put(field(fields, 0), field(fields, 1));
-        }
         String category = ECONOMY;
         for (final String raw : TABLE) {
             final String line = raw.trim();
@@ -341,8 +305,7 @@ public final class GuiCommandRegistry {
             final String material = field(fields, 3);
             final boolean confirm = "true".equalsIgnoreCase(field(fields, 4));
             final String description = field(fields, 5);
-            final GuiCommand entry = new GuiCommand(id, command, category, arguments, material, confirm, description,
-                    NODE_BY_ID.get(id));
+            final GuiCommand entry = new GuiCommand(id, command, category, arguments, material, confirm, description);
             BY_ID.put(id, entry);
             BY_CATEGORY.get(category).add(entry);
             COMMANDS.add(entry.getCommand().toLowerCase(Locale.ENGLISH));
@@ -351,8 +314,7 @@ public final class GuiCommandRegistry {
             final String[] fields = raw.split("\\|", -1);
             final String id = field(fields, 0);
             final GuiCommand entry = new GuiCommand(id, field(fields, 2), "player", field(fields, 1),
-                    field(fields, 3), "true".equalsIgnoreCase(field(fields, 4)), field(fields, 5),
-                    NODE_BY_ID.get("player:" + id));
+                    field(fields, 3), "true".equalsIgnoreCase(field(fields, 4)), field(fields, 5));
             BY_ID.put("player:" + id, entry);
             COMMANDS.add(entry.getCommand().toLowerCase(Locale.ENGLISH));
         }
@@ -385,10 +347,5 @@ public final class GuiCommandRegistry {
 
     public static boolean isCategory(final String category) {
         return BY_CATEGORY.containsKey(category);
-    }
-
-    /** The addon plugin this entry's command needs enabled, or null for a core command. */
-    public static String requiredPlugin(final GuiCommand command) {
-        return command == null ? null : PLUGIN_BY_COMMAND.get(command.getCommand());
     }
 }
