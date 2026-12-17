@@ -750,6 +750,152 @@ public class MenuManagerTest {
                 "the info action appears with essence.warpinfo");
     }
 
+    @Test
+    public void aPlayerWithoutTheKitNodeCannotOpenTheKitsScreen() {
+        final PlayerMock player = this.player("NoKit");
+
+        this.server.dispatchCommand(player, "kit");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/kit refuses the player who lacks essence.kit");
+
+        this.menus.open(player, MenuHolder.Type.KITS, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aKitThePerKitNodeDoesNotCoverIsNotListed() throws Exception {
+        final PlayerMock player = this.player("Kitty");
+        player.addAttachment(this.ess, "essence.kit", true);
+        this.ess.getKits().addKit("starter", Arrays.asList("stone 1"), 0);
+
+        this.menus.open(player, MenuHolder.Type.KITS, 0);
+        assertFalse(this.holder(player).getEntries().contains("starter"),
+                "a kit /kit would refuse is not listed");
+
+        player.addAttachment(this.ess, "essence.kits.starter", true);
+        this.menus.open(player, MenuHolder.Type.KITS, 0);
+        assertTrue(this.holder(player).getEntries().contains("starter"),
+                "the kit is listed once its own node is held");
+    }
+
+    @Test
+    public void aKitOpensItsDetailScreenOnRightClick() throws Exception {
+        final PlayerMock player = this.player("Kitty");
+        player.setOp(true);
+        this.ess.getKits().addKit("starter", Arrays.asList("stone 1"), 0);
+        this.menus.open(player, MenuHolder.Type.KITS, 0);
+        final MenuHolder kits = this.holder(player);
+        final int slot = kits.getEntries().indexOf("starter");
+        assertTrue(slot >= 0, "an operator sees the kit");
+
+        this.menus.handleClick(player, kits, slot, ClickType.RIGHT);
+
+        final MenuHolder detail = this.holder(player);
+        assertEquals(MenuHolder.Type.KIT_DETAIL, detail.getType());
+        assertEquals("starter", detail.getTarget(), "the detail screen is about the clicked kit");
+        assertEquals(Arrays.asList("claim", "preview", "reset", "delete"), detail.getEntries(),
+                "an operator sees every action the kit commands offer");
+    }
+
+    @Test
+    public void aKitDetailOnlyShowsActionsTheCommandWouldAccept() throws Exception {
+        final PlayerMock player = this.player("Kitty");
+        player.addAttachment(this.ess, "essence.kit", true);
+        this.ess.getKits().addKit("starter", Arrays.asList("stone 1"), 0);
+
+        this.menus.open(player, MenuHolder.Type.KIT_DETAIL, 0, "starter", null, MenuHolder.Type.KITS);
+        assertTrue(this.holder(player).getEntries().isEmpty(),
+                "claim also needs essence.kits.starter, which is not held yet");
+
+        player.addAttachment(this.ess, "essence.kits.starter", true);
+        this.menus.open(player, MenuHolder.Type.KIT_DETAIL, 0, "starter", null, MenuHolder.Type.KITS);
+        assertEquals(Arrays.asList("claim"), this.holder(player).getEntries(),
+                "the claim action appears with the per-kit node");
+
+        player.addAttachment(this.ess, "essence.showkit", true);
+        this.menus.open(player, MenuHolder.Type.KIT_DETAIL, 0, "starter", null, MenuHolder.Type.KITS);
+        assertEquals(Arrays.asList("claim", "preview"), this.holder(player).getEntries(),
+                "the preview action appears with essence.showkit");
+    }
+
+    @Test
+    public void clickingAKitThePerKitNodeRefusesIsRefusedWithTheCommandMessage() throws Exception {
+        final PlayerMock player = this.player("Kitty");
+        player.setOp(true);
+        this.ess.getKits().addKit("starter", Arrays.asList("stone 1"), 0);
+        this.menus.open(player, MenuHolder.Type.KIT_DETAIL, 0, "starter", null, MenuHolder.Type.KITS);
+        final MenuHolder detail = this.holder(player);
+        final int slot = detail.getEntries().indexOf("claim");
+        assertTrue(slot >= 0, "an operator sees the claim action");
+
+        player.setOp(false);
+        player.addAttachment(this.ess, "essence.kit", true);
+        this.server.dispatchCommand(player, "kit starter");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/kit refuses the kit the per-kit node does not cover");
+
+        this.menus.handleClick(player, detail, slot, ClickType.LEFT);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen answers with the command's own noKitPermission line");
+        assertNull(player.nextMessage(), "the refusal is sent once");
+        assertSame(detail, this.holder(player), "the refused click leaves the menu open");
+    }
+
+    @Test
+    public void aKitDetailClaimRunsTheCommandTheScreenNames() throws Exception {
+        final PlayerMock player = this.player("Kitty");
+        player.setOp(true);
+        this.ess.getKits().addKit("starter", Arrays.asList("stone 1"), 0);
+        this.menus.open(player, MenuHolder.Type.KIT_DETAIL, 0, "starter", null, MenuHolder.Type.KITS);
+        final MenuHolder detail = this.holder(player);
+
+        this.menus.handleClick(player, detail, detail.getEntries().indexOf("claim"), ClickType.LEFT);
+
+        assertTrue(player.getInventory().contains(Material.STONE),
+                "the claim action ran /kit starter and handed out its items");
+    }
+
+    @Test
+    public void aKitDetailDeleteRemovesTheKitThroughDelkit() throws Exception {
+        final PlayerMock player = this.player("Kitty");
+        player.setOp(true);
+        this.ess.getKits().addKit("starter", Arrays.asList("stone 1"), 0);
+        this.menus.open(player, MenuHolder.Type.KIT_DETAIL, 0, "starter", null, MenuHolder.Type.KITS);
+        final MenuHolder detail = this.holder(player);
+        final int slot = detail.getEntries().indexOf("delete");
+        this.menus.handleClick(player, detail, slot, ClickType.LEFT);
+        assertTrue(this.ess.getKits().getKitKeys().contains("starter"), "the first click only confirms");
+
+        this.menus.handleClick(player, detail, slot, ClickType.LEFT);
+
+        assertFalse(this.ess.getKits().getKitKeys().contains("starter"),
+                "the confirmed delete ran /delkit starter");
+    }
+
+    @Test
+    public void theKitsScreenOffersKitCreationOnlyWithItsNode() {
+        final PlayerMock player = this.player("Kitty");
+        player.addAttachment(this.ess, "essence.kit", true);
+        this.menus.open(player, MenuHolder.Type.KITS, 0);
+        assertTrue(this.isFiller(this.holder(player).getInventory().getItem(MenuHolder.SLOT_ACTION)),
+                "no create button without essence.createkit");
+
+        player.addAttachment(this.ess, "essence.createkit", true);
+        this.menus.open(player, MenuHolder.Type.KITS, 0);
+        final MenuHolder kits = this.holder(player);
+        assertEquals(this.colored(this.guiMessage("action-kit-screen-create")),
+                this.name(kits.getInventory().getItem(MenuHolder.SLOT_ACTION)),
+                "the create button appears with essence.createkit");
+
+        this.menus.handleClick(player, kits, MenuHolder.SLOT_ACTION, ClickType.LEFT);
+        assertTrue(this.menus.handleChat(player, "pvp"), "the button asks for the kit name first");
+        assertTrue(this.menus.handleChat(player, "60"), "then for its delay");
+    }
+
     /**
      * Asserts the page holds one item per entry of that page starting at slot 0, and filler over
      * every entry slot the page does not use.
