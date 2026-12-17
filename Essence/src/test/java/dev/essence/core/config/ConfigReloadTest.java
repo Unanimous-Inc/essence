@@ -20,6 +20,8 @@ package dev.essence.core.config;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.Kit;
+import dev.essence.core.Settings;
+import dev.essence.core.config.reload.ConfigWatcher;
 import org.bukkit.ChatColor;
 import org.bukkit.World;
 import org.junit.jupiter.api.AfterAll;
@@ -35,6 +37,9 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -56,6 +61,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The plugin is loaded once for the whole class, as in {@code MailTest}, because a per-case MockBukkit load costs
  * more memory than the CI worker has. Each case writes the file it needs first, so no case depends on the values the
  * one before it left behind.</p>
+ *
+ * <p>The file watcher is driven through its own seam — the changes it is told about carry the time they were seen —
+ * so the debounce and the one-reload-per-burst rule are pinned without a case sleeping or racing a real watch.</p>
  */
 public class ConfigReloadTest {
 
@@ -219,6 +227,132 @@ public class ConfigReloadTest {
         assertTrue(said.contains("nope.yml"), "the report has to name the file that was asked for, got: " + said);
         assertTrue(said.contains("kits.yml") && said.contains("warps"),
                 "the report has to list the reloadable files, got: " + said);
+    }
+
+    @Test
+    public void theWatchListIsEmptyUntilConfigYmlNamesFiles() throws Exception {
+        final File config = new File(ess.getDataFolder(), "config.yml");
+        assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can test what the watch list holds");
+        assertTrue(settings().getWatchedConfigFiles().isEmpty(),
+                "the shipped config.yml watches files, so a server that never asked for it reloads on its own");
+        final String shipped = new String(Files.readAllBytes(config.toPath()), StandardCharsets.UTF_8);
+        try {
+            write(config, shipped + "\nwatched-config-files:\n- kits.yml\n- messages\n");
+            reload("config.yml");
+            assertEquals(Arrays.asList("kits.yml", "messages"), settings().getWatchedConfigFiles(),
+                    "the plugin does not read the watch list config.yml names");
+        } finally {
+            write(config, shipped);
+            reload("config.yml");
+        }
+        assertTrue(settings().getWatchedConfigFiles().isEmpty(),
+                "a key taken back out of config.yml left the files watched");
+    }
+
+    @Test
+    public void aBurstOfWritesBecomesOneReloadAfterTheFileGoesQuiet() {
+        final List<String> reloaded = new ArrayList<>();
+        final ConfigWatcher watcher = new ConfigWatcher(ess, reloaded::add);
+        watcher.event("kits.yml", 1_000L);
+        assertTrue(watcher.drain(1_000L).isEmpty(), "the first change of a burst reloaded the file it was still writing");
+        watcher.event("kits.yml", 1_500L);
+        watcher.event("kits.yml", 2_600L);
+        assertTrue(watcher.drain(4_000L).isEmpty(),
+                "the file reloaded before the last write of the burst had settled");
+        assertEquals(Collections.singletonList("kits.yml"), watcher.drain(4_600L),
+                "the whole burst has to settle into exactly one reload of the file");
+        assertEquals(Collections.singletonList("kits.yml"), reloaded,
+                "three writes of one file reloaded it " + reloaded.size() + " times");
+        assertTrue(watcher.drain(20_000L).isEmpty(), "the same change reloaded a second time");
+    }
+
+    @Test
+    public void eachWatchedFileSettlesOnItsOwnLastWrite() {
+        final List<String> reloaded = new ArrayList<>();
+        final ConfigWatcher watcher = new ConfigWatcher(ess, reloaded::add);
+        watcher.event("kits.yml", 5_000L);
+        watcher.event("warps", 6_000L);
+        assertEquals(Collections.singletonList("kits.yml"), watcher.drain(7_000L),
+                "a file that had been quiet long enough was held back by another file's burst");
+        assertEquals(Collections.singletonList("warps"), watcher.drain(8_000L),
+                "the second file was not reloaded once its own last write had settled");
+    }
+
+    @Test
+    public void aWatchedFileIsReloadedWithTheCountsTheCommandReports() throws Exception {
+        write(kitsFile(), KITS_WITH_STONE_SIXTEEN);
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        drain(console);
+        final ConfigWatcher watcher = new ConfigWatcher(ess);
+        final long now = System.currentTimeMillis();
+        watcher.event("kits.yml", now);
+
+        assertEquals(Collections.singletonList("kits.yml"), watcher.drain(now + ConfigWatcher.DEBOUNCE_MILLIS),
+                "a file that changed was not reloaded once it had settled");
+        server.getScheduler().performTicks(1L);
+
+        assertTrue(items(ess, "probe").contains("stone 16"),
+                "the reloaded file's amount is not the one the plugin serves: " + items(ess, "probe"));
+        final String said = plain(messages(console));
+        assertTrue(said.contains("kits.yml") && said.contains("1 changed"),
+                "a watcher reload has to name the file and count what moved, got: " + said);
+    }
+
+    @Test
+    public void aBrokenWatchedFileIsRefusedAndTheRunningValuesStay() throws Exception {
+        write(kitsFile(), "kits: [probe\n");
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        drain(console);
+        final ConfigWatcher watcher = new ConfigWatcher(ess);
+        final long now = System.currentTimeMillis();
+        watcher.event("kits.yml", now);
+
+        assertEquals(Collections.singletonList("kits.yml"), watcher.drain(now + ConfigWatcher.DEBOUNCE_MILLIS),
+                "a file that changed was not looked at once it had settled");
+        server.getScheduler().performTicks(1L);
+
+        final String said = plain(messages(console));
+        assertTrue(said.contains("kits.yml") && said.contains("was not reloaded"),
+                "a refused watched file has to say so once, naming it, got: " + said);
+        assertTrue(items(ess, "probe").contains("stone 1"),
+                "a refused watch reload changed the kits the plugin serves: " + items(ess, "probe"));
+    }
+
+    @Test
+    public void theWatcherStartsOnlyForNamedFilesAndStopsCleanly() throws Exception {
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        drain(console);
+        final ConfigWatcher watcher = new ConfigWatcher(ess);
+        try {
+            assertFalse(watcher.start(Collections.<String>emptyList()), "an empty watch list started a watcher");
+            assertFalse(watcher.isRunning(), "a watcher with nothing to watch is running");
+            assertFalse(watcher.start(Collections.singletonList("nope.yml")),
+                    "a name no reloadable file has started a watcher");
+            assertFalse(watcher.isRunning(), "a watcher with nothing to watch is running");
+            final String unknown = plain(messages(console));
+            assertTrue(unknown.contains("nope.yml") && unknown.contains("kits.yml"),
+                    "the line for a name no file has must name it and the files that exist, got: " + unknown);
+            assertFalse(watcher.start(Collections.singletonList("homes")),
+                    "the userdata the plugin writes itself was watched");
+            assertTrue(plain(messages(console)).contains("homes"),
+                    "refusing a file the plugin writes itself has to say so once, naming it");
+
+            assertTrue(watcher.start(Collections.singletonList("kits.yml")), "a named file did not start a watcher");
+            assertTrue(watcher.isRunning(), "a start that succeeded reports not running");
+            assertEquals(Collections.singletonList("kits.yml"), watcher.watching(),
+                    "the watcher is not watching the file it was started for");
+            assertTrue(watcher.start(Arrays.asList("kits.yml", "warps")), "a second start with two files did not run");
+            assertEquals(Arrays.asList("kits.yml", "warps"), watcher.watching(),
+                    "starting again added a second watch instead of replacing the first");
+        } finally {
+            watcher.stop();
+        }
+        assertFalse(watcher.isRunning(), "the watcher kept running after it was stopped");
+        assertTrue(watcher.watching().isEmpty(), "a stopped watcher still lists files it is not watching");
+    }
+
+    private static Settings settings() {
+        return (Settings) ess.getSettings();
     }
 
     private static void reload(final String id) throws Exception {
