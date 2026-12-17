@@ -1643,6 +1643,24 @@ permissions:
     description: Allows access to the /smithingtable command
   essence.world:
     description: Allows access to the /world command
+  essence.world.create:
+    description: Allows creating worlds with '/world create'
+    default: op
+  essence.world.delete:
+    description: Allows deleting worlds with '/world delete'
+    default: op
+  essence.world.load:
+    description: Allows loading worlds with '/world load'
+    default: op
+  essence.world.others:
+    description: Allows sending another player to a world with '/world tp'
+    default: op
+  essence.world.settings:
+    description: Allows changing a world's settings with '/world settings'
+    default: op
+  essence.world.unload:
+    description: Allows unloading worlds with '/world unload'
+    default: op
   essence.worlds.<world-name>:
     description: Allows access to the specific world with various commands
   essence.worth:

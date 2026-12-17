@@ -21,6 +21,36 @@ that keeps the values of the last good load, so a reload of a file you broke whi
 `/essence reload` included - leaves the running server on what it had rather than on defaults nobody
 wrote. Fix the file and reload again to apply it.
 
+## `/world` grows management sub-commands, with nodes of their own
+
+`/world` still switches worlds the way it did. It also takes `list`, `info`, `tp <player> <world> [x y z]`,
+`load <world>`, `unload <world>`, `create <name> <NORMAL|NETHER|THE_END> [seed]`, `delete <world>` and
+`settings <world> <difficulty|pvp|view-distance|keep-spawn-loaded|spawn> [value]`.
+
+Each new one checks a node of its own, all `default: op`, on top of `essence.world`:
+
+```
+lp group admin permission set essence.world.create true
+lp group admin permission set essence.world.delete true
+lp group admin permission set essence.world.load true
+lp group admin permission set essence.world.unload true
+lp group admin permission set essence.world.settings true
+lp group admin permission set essence.world.others true
+```
+
+`essence.world.others` is the one that lets `/world tp` move somebody else; without it a player can still be
+moved only by themselves, and only into worlds `essence.worlds.<world>` allows when
+`world-teleport-permissions` is on.
+
+Two rules the commands hold to:
+
+- `unload` and `delete` refuse the `default-world`, a world players are standing in, and a world a warp, jail
+  cell, random-teleport group or home still points at. The refusal names the world and, for references, a count
+  with up to three examples. `-f` overrides those refusals for an operator who has dealt with them.
+- `delete` never removes anything: it unloads the world and moves its folder to
+  `plugins/Essence/worlds-trash/<world>-<timestamp>/`, and the reply says where it went. Put the folder back
+  under the world container and `/world load` it to undo a delete.
+
 ## A `worlds.yml` appears, and nothing changes
 
 `plugins/Essence/worlds.yml` is new: it records the world this server calls its spawn world and,
