@@ -88,6 +88,13 @@ public interface IEssence extends Plugin {
 
     IWarps getWarps();
 
+    /**
+     * Gets the record of the worlds this server has asked Essence to know about.
+     *
+     * @return the worlds store
+     */
+    dev.essence.api.v2.services.IWorlds getWorlds();
+
     Worth getWorth();
 
     Backup getBackup();

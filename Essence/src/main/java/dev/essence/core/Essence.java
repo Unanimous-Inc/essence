@@ -177,6 +177,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     // Held so a reload re-registers this one listener instead of retaining another per reload.
     private transient EssencePluginListener pluginListener;
     private transient Warps warps;
+    private transient Worlds worlds;
     private transient Worth worth;
     private transient List<IConf> confList;
     private transient Backup backup;
@@ -326,6 +327,13 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             warps = new Warps(this.getDataFolder());
             confList.add(warps);
             execTimer.mark("Init(Warp)");
+
+            // Before the store is built, so a server that has just been given the file starts on what is in it and a
+            // server that never asked for one reports its absence once rather than twice.
+            upgrade.seedWorldsYml();
+            worlds = new Worlds(this.getDataFolder());
+            confList.add(worlds);
+            execTimer.mark("Init(Worlds)");
 
             worth = new Worth(this.getDataFolder());
             confList.add(worth);
@@ -755,6 +763,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("kits.yml", kits::readCandidate, kits::applyCandidate);
         configReload.register("warps", warps::readCandidate, warps::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
+        configReload.register("worlds.yml", worlds::readCandidate, worlds::applyCandidate);
         configReload.register("messages", i18n::readCandidate, i18n::applyCandidate);
     }
 
@@ -1113,6 +1122,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     @Override
     public IJails getJails() {
         return jails;
+    }
+
+    @Override
+    public dev.essence.api.v2.services.IWorlds getWorlds() {
+        return worlds;
     }
 
     public dev.essence.core.config.GuiConfig getGuiConfig() {
