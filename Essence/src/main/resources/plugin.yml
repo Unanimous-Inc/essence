@@ -895,6 +895,9 @@ permissions:
   essence.essence.homes.delete:
     description: Allows access to '/essence homes delete', which deletes every home of every user
     default: op
+  essence.essence.homes.fix:
+    description: Allows access to '/essence homes fix', which deletes homes in worlds that no longer exist
+    default: op
   essence.essence.reload:
     description: Allows access to '/essence reload'
     default: op
