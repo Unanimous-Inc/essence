@@ -23,6 +23,8 @@ import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
+import dev.essence.core.utils.NumberUtil;
+import dev.essence.legacy.api.MaxMoneyException;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -31,6 +33,7 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -41,8 +44,10 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -485,6 +490,135 @@ public class MenuManagerTest {
         }
     }
 
+    /**
+     * The page asks the question the dispatcher asks: a player holding the menu permission but not
+     * the node /eco is authorized on sees no action, and a page built while the node was held is
+     * refused on click with the command's own denial, naming the same node.
+     */
+    @Test
+    public void theEconomyPageRefusesInTheWordsTheCommandUses() {
+        final PlayerMock player = this.player("Cashier");
+        final PlayerMock target = this.player("Payer");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        final PermissionAttachment granted = player.addAttachment(this.ess, "essence.eco", true);
+
+        this.menus.open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, target.getName(), null,
+                MenuHolder.Type.ECONOMY);
+        final MenuHolder holder = this.holder(player);
+        assertTrue(holder.getEntries().contains("give"), "the page offers the action while essence.eco is held");
+
+        granted.setPermission("essence.eco", false);
+
+        this.server.dispatchCommand(player, "eco give " + target.getName() + " 5");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "the command refuses the give");
+
+        this.menus.handleClick(player, holder, holder.getEntries().indexOf("give"), ClickType.LEFT);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the stale page answers with the command's own denial, same node and same words");
+        assertNull(player.nextMessage(), "the refusal is sent once");
+        assertEquals(0, this.ess.getUser(target).getMoney().compareTo(BigDecimal.ZERO), "nothing was given");
+        assertSame(holder, this.holder(player), "the refused click leaves the page open");
+
+        this.menus.open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, target.getName(), null,
+                MenuHolder.Type.ECONOMY);
+        assertEquals(commandSays, player.nextMessage(), "the page does not even open without the node");
+        assertSame(holder, this.holder(player), "the refused open leaves the stale page in place");
+    }
+
+    /** A give typed on the page is /eco give: the balance moves and both sides hear the command's messages. */
+    @Test
+    public void givingThroughTheEconomyScreenRunsTheEcoGiveCommand() {
+        final PlayerMock player = this.player("Cashier");
+        final PlayerMock listed = this.player("Payer");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.eco", true);
+
+        this.menus.openEconomy(player, MenuHolder.Type.MAIN);
+        final MenuHolder picker = this.holder(player);
+        assertEquals(MenuHolder.Type.ECONOMY, picker.getType(), "the family opens on the picker");
+        assertTrue(picker.getEntries().contains(listed.getName()), "the picker lists the players, not the commands");
+
+        String chosen = null;
+        for (final String name : picker.getEntries()) {
+            if (!name.equals(player.getName())) {
+                chosen = name;
+                break;
+            }
+        }
+        assertNotNull(chosen, "the picker lists someone other than the viewer to manage");
+        final int row = picker.getEntries().indexOf(chosen);
+        this.menus.handleClick(player, picker, row, ClickType.LEFT);
+
+        final MenuHolder page = this.holder(player);
+        assertEquals(MenuHolder.Type.ECONOMY_PLAYER, page.getType(), "the picker opens that player's page");
+        assertEquals(chosen, page.getTarget(), "the page is about the player that was clicked");
+
+        final PlayerMock recipient = (PlayerMock) this.server.getPlayerExact(chosen);
+        final User account = this.ess.getUser(recipient);
+        final String recipientName = account.getName();
+        this.setBalance(account, "0");
+
+        final int give = page.getEntries().indexOf("give");
+        assertTrue(give >= 0, "the page offers the give action");
+        this.menus.handleClick(player, page, give, ClickType.LEFT);
+        assertTrue(this.menus.hasPendingSignInput(player), "the button asks for the amount on the menu's prompt");
+        assertTrue(this.menus.handleChat(player, "500"), "the answer is taken by that prompt");
+
+        // A finished prompt is dispatched on the next tick. This class must not tick: its plugin was
+        // loaded under TESTING, which registers no world-info provider, so the first-join teleport a
+        // tick would process fails. Run the very method that tick would have called.
+        this.menus.runCommand(player, GuiCommandRegistry.get("economy-detail:give"), chosen,
+                Collections.singletonList("500"));
+
+        assertEquals(0, account.getMoney().compareTo(new BigDecimal("500")), "the click typed /eco give");
+
+        final String screenSaid = this.lastMessage(player);
+        final List<String> recipientHeard = this.drainMessages(recipient);
+
+        this.setBalance(account, "0");
+        this.server.dispatchCommand(player, "eco give " + recipientName + " 500");
+
+        assertEquals(this.lastMessage(player), screenSaid, "the screen sends the command's own confirmation");
+        assertEquals(recipientHeard, this.drainMessages(recipient), "the recipient hears what the command says");
+        assertEquals(0, account.getMoney().compareTo(new BigDecimal("500")), "the command moved the same balance");
+    }
+
+    /**
+     * The card is read when the page is opened, never held between clicks: the same page re-reads the
+     * balance and the limits the settings allow, and an economy screen that showed a stale number
+     * would be worse than the command list it replaced.
+     */
+    @Test
+    public void theEconomyPageReadsTheBalanceAndLimitsWhenItIsOpened() {
+        final PlayerMock player = this.player("Cashier");
+        final PlayerMock target = this.player("Payer");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.eco", true);
+
+        final User account = this.ess.getUser(target);
+        this.setBalance(account, "250");
+
+        this.menus.open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, target.getName(), null,
+                MenuHolder.Type.ECONOMY);
+        final MenuHolder first = this.holder(player);
+        final String before = this.loreOf(first, "balance");
+        assertTrue(before.contains(this.money("250")), "the card shows the balance the account holds: " + before);
+        assertTrue(before.contains(this.money(this.ess.getSettings().getMaxMoney().toPlainString())),
+                "the card shows the maximum a set would clamp to: " + before);
+        assertTrue(before.contains(this.money(this.ess.getSettings().getMinMoney().toPlainString())),
+                "the card shows the minimum a take refuses to cross: " + before);
+        assertTrue(player.getOpenInventory().getTitle().contains(target.getName()),
+                "the title names the player: " + player.getOpenInventory().getTitle());
+
+        this.setBalance(account, "975");
+        this.menus.handleClick(player, first, first.getEntries().indexOf("balance"), ClickType.LEFT);
+        final String after = this.loreOf(this.holder(player), "balance");
+        assertTrue(after.contains(this.money("975")), "the card re-reads the balance: " + after);
+        assertFalse(after.contains(this.money("250")), "the card does not keep the number it showed before: " + after);
+    }
+
     @Test
     public void backButtonReturnsToTheParentMenu() {
         final PlayerMock player = this.player("Op");
@@ -827,6 +961,53 @@ public class MenuManagerTest {
      * Asserts the page holds one item per entry of that page starting at slot 0, and filler over
      * every entry slot the page does not use.
      */
+    private void setBalance(final User user, final String amount) {
+        try {
+            user.setMoney(new BigDecimal(amount));
+        } catch (final MaxMoneyException ex) {
+            throw new AssertionError("the test balance is inside the configured range", ex);
+        }
+    }
+
+    /** A balance as the menus print it, through the same formatter the command uses. */
+    private String money(final String amount) {
+        return NumberUtil.displayCurrency(new BigDecimal(amount), this.ess);
+    }
+
+    /** The lore of one page entry, joined into one string. */
+    private String loreOf(final MenuHolder holder, final String entry) {
+        final int slot = holder.getEntries().indexOf(entry);
+        assertTrue(slot >= 0, "the page lists " + entry);
+        final ItemStack stack = holder.getInventory().getItem(slot);
+        assertNotNull(stack, "the entry has an item");
+        final List<String> lore = stack.getItemMeta() == null ? null : stack.getItemMeta().getLore();
+        assertNotNull(lore, "the entry has lore");
+        final StringBuilder text = new StringBuilder();
+        for (final String line : lore) {
+            if (text.length() > 0) {
+                text.append('\n');
+            }
+            text.append(line);
+        }
+        return text.toString();
+    }
+
+    private List<String> drainMessages(final PlayerMock player) {
+        final List<String> messages = new ArrayList<>();
+        String message = player.nextMessage();
+        while (message != null) {
+            messages.add(message);
+            message = player.nextMessage();
+        }
+        return messages;
+    }
+
+    private String lastMessage(final PlayerMock player) {
+        final List<String> messages = this.drainMessages(player);
+        assertFalse(messages.isEmpty(), "the player was sent a message");
+        return messages.get(messages.size() - 1);
+    }
+
     private void assertPageLayout(final MenuHolder holder) {
         final Inventory top = holder.getInventory();
         final int start = holder.getPage() * MenuHolder.PAGE_SIZE;
