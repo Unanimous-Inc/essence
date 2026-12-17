@@ -93,6 +93,10 @@ public final class MenuManager {
 
     public void open(final Player player, final MenuHolder.Type type, final int page, final String target,
                      final String category, final MenuHolder.Type parent) {
+        final User user = ess.getUser(player);
+        if (!canOpen(user, type)) {
+            return;
+        }
         final List<String> entries = getEntries(player, type, target, category);
         final int safePage = Math.max(0, Math.min(page, Math.max(0, (entries.size() - 1) / MenuHolder.PAGE_SIZE)));
         final MenuHolder holder = new MenuHolder(type, safePage, entries, title(player, type, safePage, target, category),
@@ -219,8 +223,10 @@ public final class MenuManager {
                 break;
             }
             case WARPS:
-                player.performCommand("warp " + entry);
-                player.closeInventory();
+                if (warpAllowed(player, entry)) {
+                    player.performCommand("warp " + entry);
+                    player.closeInventory();
+                }
                 break;
             case KITS:
                 player.performCommand("kit " + entry);
@@ -288,7 +294,12 @@ public final class MenuManager {
     private void startCommand(final Player player, final GuiCommand command, final String target, final ClickType click) {
         final User user = ess.getUser(player);
         if (!canUse(user, command, target)) {
-            player.sendMessage(colorizeFor(player, message(player, "no-permission")));
+            final String node = command.getPermissionNode();
+            if (node != null && user != null) {
+                user.sendTl("noPerm", node);
+            } else {
+                player.sendMessage(colorizeFor(player, message(player, "no-permission")));
+            }
             return;
         }
         final UUID uuid = player.getUniqueId();
@@ -486,6 +497,71 @@ public final class MenuManager {
         }
     }
 
+    /**
+     * /warp refuses a warp the per-warp permission does not cover, so the screen
+     * neither lists one nor teleports from a menu built while the node was held.
+     */
+    private boolean warpPermitted(final User user, final String warp) {
+        return !ess.getSettings().getPerWarpPermission()
+                || (user != null && user.isAuthorized("essence.warps." + warp));
+    }
+
+    private boolean warpAllowed(final Player player, final String warp) {
+        final User user = ess.getUser(player);
+        if (warpPermitted(user, warp)) {
+            return true;
+        }
+        if (user != null) {
+            ess.showError(user.getSource(), new TranslatableException("warpUsePermission"), "warp");
+        }
+        return false;
+    }
+
+    /**
+     * A screen opens only for a player the commands behind it would accept. The
+     * refusal is the command dispatch's own {@code noPerm} line, naming the node
+     * the command checks, so a player who cannot run {@code /home} is told the
+     * same thing whether they typed it or clicked the menu entry.
+     */
+    private boolean canOpen(final User user, final MenuHolder.Type type) {
+        final String node = screenNode(type);
+        if (node == null) {
+            return true;
+        }
+        if (user != null && user.isAuthorized(node)) {
+            return true;
+        }
+        if (user != null) {
+            user.sendTl("noPerm", node);
+        }
+        return false;
+    }
+
+    /** The node a screen is gated on, or null when the screen lists no gated data. */
+    private static String screenNode(final MenuHolder.Type type) {
+        switch (type) {
+            case HOMES:
+            case HOME_DETAIL:
+                return "essence.home";
+            case WARPS:
+            case WARP_DETAIL:
+                return "essence.warp";
+            default:
+                return null;
+        }
+    }
+
+    /** The node a main-menu entry opens, or null while that screen is ungated. */
+    private static String mainEntryNode(final String entry) {
+        if ("homes".equals(entry)) {
+            return "essence.home";
+        }
+        if ("warps".equals(entry)) {
+            return "essence.warp";
+        }
+        return null;
+    }
+
     private boolean canUse(final User user, final GuiCommand command, final String target) {
         if (user == null) {
             return false;
@@ -493,6 +569,9 @@ public final class MenuManager {
         final String required = GuiCommandRegistry.requiredPlugin(command);
         if (required != null && !ess.getServer().getPluginManager().isPluginEnabled(required)) {
             return false;
+        }
+        if (command.getPermissionNode() != null) {
+            return user.isAuthorized(command.getPermissionNode());
         }
         final String base = command.getCommand().split(" ")[0].toLowerCase(Locale.ENGLISH);
         if (!user.isAuthorized("essence." + base)) {
@@ -531,8 +610,16 @@ public final class MenuManager {
     private List<String> getEntries(final Player player, final MenuHolder.Type type, final String target, final String category) {
         final User user = ess.getUser(player);
         switch (type) {
-            case MAIN:
-                return new ArrayList<>(MAIN_ENTRIES);
+            case MAIN: {
+                final List<String> entries = new ArrayList<>();
+                for (final String entry : MAIN_ENTRIES) {
+                    final String node = mainEntryNode(entry);
+                    if (node == null || (user != null && user.isAuthorized(node))) {
+                        entries.add(entry);
+                    }
+                }
+                return entries;
+            }
             case CATEGORIES: {
                 final List<String> categories = new ArrayList<>();
                 for (final String id : GuiCommandRegistry.CATEGORIES) {
@@ -581,8 +668,15 @@ public final class MenuManager {
                 }
                 return homes;
             }
-            case WARPS:
-                return new ArrayList<>(ess.getWarps().getList());
+            case WARPS: {
+                final List<String> warps = new ArrayList<>();
+                for (final String warp : ess.getWarps().getList()) {
+                    if (warpPermitted(user, warp)) {
+                        warps.add(warp);
+                    }
+                }
+                return warps;
+            }
             case KITS:
                 return new ArrayList<>(ess.getKits().getKitKeys());
             case TELEPORT:
