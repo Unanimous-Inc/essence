@@ -11,6 +11,7 @@ import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 // This method contains an undocumented sub command #EasterEgg
 public class Commandjump extends EssenceCommand {
@@ -21,13 +22,11 @@ public class Commandjump extends EssenceCommand {
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
         if (args.length > 0 && args[0].contains("lock") && user.isAuthorized("essence.jump.lock")) {
-            if (user.isFlyClickJump()) {
-                user.setRightClickJump(false);
-                user.sendTl("jumpEasterDisable");
-            } else {
-                user.setRightClickJump(true);
-                user.sendTl("jumpEasterEnable");
-            }
+            // Tab completion offers lock and unlock as the two states, so each word sets its own state:
+            // both of them toggling left "unlock" turning right-click jump on for a player who had it off.
+            final boolean enable = !args[0].toLowerCase(Locale.ENGLISH).startsWith("un");
+            user.setRightClickJump(enable);
+            user.sendTl(enable ? "jumpEasterEnable" : "jumpEasterDisable");
             return;
         }
 
