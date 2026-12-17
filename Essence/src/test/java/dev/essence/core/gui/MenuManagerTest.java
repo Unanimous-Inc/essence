@@ -18,6 +18,7 @@
 package dev.essence.core.gui;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
@@ -88,6 +89,7 @@ public class MenuManagerTest {
     public void unloadServerAndPlugin() {
         // onDisable asks a provider whether the server is stopping unless TESTING short-circuits it.
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
