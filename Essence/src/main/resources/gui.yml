@@ -35,6 +35,7 @@ titles:
   commands: '&6&lEssence &8- &7{category} Commands {page}'
   player-detail: '&6&lEssence &8- &7{player} {page}'
   search: '&6&lEssence &8- &7Search &8(&e{search}&8) {page}'
+  worlds: '&6&lEssence &8- &7Worlds {page}'
 
 items:
   main-homes: CHEST
@@ -46,6 +47,7 @@ items:
   main-info: BOOK
   main-commands: COMMAND_BLOCK
   main-warnings: PAPER
+  main-worlds: GRASS_BLOCK
   config: WRITABLE_BOOK
   config-all: BOOK
   config-add: LIME_DYE
@@ -123,6 +125,7 @@ items:
   action-settings-socialspy: SPYGLASS
   action-settings-toggleshout: NOTE_BLOCK
   action-settings-ignore: GRAY_DYE
+  world: GRASS_BLOCK
   action-moderation-warnings: WRITABLE_BOOK
   action-moderation-mutes: BELL
   action-warnings-detail-add: WRITABLE_BOOK
@@ -158,6 +161,7 @@ messages:
   menu-commands: '&7Browse every Essence command by category.'
   menu-warnings: '&7Review players with active warnings.'
   menu-configs: '&7Reload a configuration file.'
+  menu-worlds: '&7List every world and set how it behaves.'
   config-hint: '&aLeft-click &7to reload this file  |  &eRight-click &7to edit it'
   config-all-hint: '&aLeft-click &7to reload every file'
   config-edit-hint: '&aLeft-click &7to edit this file'
@@ -275,5 +279,11 @@ messages:
   input-cancelled: '&cInput cancelled.'
   input-timeout: '&cInput timed out.'
   invalid-entry: '&cThat menu entry is not valid.'
+  world-list-type: '&7Type: &e{type}'
+  world-list-loaded: '&aLoaded'
+  world-list-unloaded: '&7Not loaded'
+  world-list-players: '&7Players: &e{count}'
+  world-list-default: '&6The default world'
+  world-list-hint: '&aLeft-click &7to open this world''s settings'
   no-permission: '&cYou do not have permission to use that menu action.'
   reloaded: '&aEssence menu configuration reloaded.'
