@@ -25,6 +25,7 @@ import dev.essence.core.I18n;
 import dev.essence.core.OfflinePlayerStub;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.userstorage.ModernUserMap;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
@@ -272,6 +273,28 @@ public class ModerationCommandsTest {
                 "the player was freed from the mute without being told: if checkMuteTimeout stopped sending canTalkAgain, they keep quiet because the last thing they heard was that they were silenced");
         assertFalse(this.deliverChatLine(target),
                 "the player is still silenced after the sweep that lifted the mute: if the chat gate read something other than User#isMuted(), or checkMuteTimeout cleared the deadline but not the flag, the sentence never ends");
+    }
+
+    /**
+     * Temporary reproduction, not for merge: pins the shape that reds when the user map serves the sweep a
+     * different {@link User} instance than the one the case armed, which is what the ExpiredMute case above does.
+     */
+    @Test
+    public void temporaryTheSweepLiftsAnExpiredMuteThatTheUserMapRebuilt() throws Exception {
+        final PlayerMock target = this.player("muteRebuilt");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.mute, "muteRebuilt", "5m");
+        assertTrue(user.getMuted(),
+                "a 5m mute did not take effect, so the rebuild below has nothing to carry");
+        this.collectMessages(target);
+
+        user.setMuteTimeout(System.currentTimeMillis() - 1000L);
+        EssenceConfiguration.flushPendingWrites();
+        ((ModernUserMap) this.ess.getUsers()).invalidate(target.getUniqueId());
+        this.sweepModerationState();
+
+        assertFalse(user.getMuted(),
+                "the swept instance is not the one this case armed: the user map rebuilt the player's User between the mute and the sweep, so the sweep lifted the expired mute on the rebuilt User while this held instance is still muted");
     }
 
     @Test
