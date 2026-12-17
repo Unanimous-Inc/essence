@@ -227,11 +227,20 @@ public final class MenuManager {
                 break;
             }
             case WARPS:
-                if (warpAllowed(player, entry)) {
+                if (click == ClickType.RIGHT) {
+                    open(player, MenuHolder.Type.WARP_DETAIL, 0, entry, null, MenuHolder.Type.WARPS);
+                } else if (warpAllowed(player, entry)) {
                     player.performCommand("warp " + entry);
                     player.closeInventory();
                 }
                 break;
+            case WARP_DETAIL: {
+                final GuiCommand action = GuiCommandRegistry.get("warp-detail:" + entry);
+                if (action != null && (!"teleport".equals(action.getId()) || warpAllowed(player, holder.getTarget()))) {
+                    startCommand(player, action, holder.getTarget(), click);
+                }
+                break;
+            }
             case KITS:
                 player.performCommand("kit " + entry);
                 player.closeInventory();
@@ -455,7 +464,7 @@ public final class MenuManager {
         final List<String> arguments = new ArrayList<>();
         int answerIndex = 0;
         for (final String token : command.getArguments()) {
-            if ("{player}".equals(token)) {
+            if ("{player}".equals(token) || "{target}".equals(token)) {
                 arguments.add(target);
             } else if (GuiCommand.isPrompt(token)) {
                 final String answer = answerIndex < answers.size() ? answers.get(answerIndex++) : "";
@@ -675,6 +684,15 @@ public final class MenuManager {
                 }
                 return warps;
             }
+            case WARP_DETAIL: {
+                final List<String> actions = new ArrayList<>();
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("warp-detail")) {
+                    if (canUse(user, action, target) && (!"teleport".equals(action.getId()) || warpPermitted(user, target))) {
+                        actions.add(action.getId());
+                    }
+                }
+                return actions;
+            }
             case KITS:
                 return new ArrayList<>(ess.getKits().getKitKeys());
             case TELEPORT:
@@ -779,14 +797,16 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "teleport-hint"));
                 itemKey = "home";
                 break;
-            case HOME_DETAIL: {
-                final GuiCommand action = GuiCommandRegistry.get("home-detail:" + entry);
+            case HOME_DETAIL:
+            case WARP_DETAIL: {
+                final String screen = type == MenuHolder.Type.HOME_DETAIL ? "home-detail" : "warp-detail";
+                final GuiCommand action = GuiCommandRegistry.get(screen + ":" + entry);
                 if (action == null) {
                     return item("fallback", colorize("&e" + entry), null);
                 }
-                display = colorize("&e&l" + colorizeFor(player, message(player, "action-home-detail-" + entry)));
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-" + screen + "-" + entry)));
                 lore = commandLore(player, action, holder.getTarget());
-                itemKey = "action-home-detail-" + entry;
+                itemKey = "action-" + screen + "-" + entry;
                 break;
             }
             case WARPS:
@@ -904,8 +924,9 @@ public final class MenuManager {
         raw = raw.replace("{page}", page > 0 ? "&8(&7" + (page + 1) + "&8)" : "");
         raw = raw.replace("{category}", category == null ? "" : titleCase(category));
         raw = raw.replace("{player}", target == null ? "" : target);
-        raw = raw.replace("{home}", target == null ? "" : target);
         raw = raw.replace("{target}", target == null ? "" : target);
+        raw = raw.replace("{home}", target == null ? "" : target);
+        raw = raw.replace("{warp}", target == null ? "" : target);
         return colorizeFor(player, raw);
     }
 
