@@ -33,6 +33,11 @@ public class Commandeco extends EssenceLoopCommand {
         final BigDecimal amount;
         try {
             cmd = EcoCommands.valueOf(args[0].toUpperCase(Locale.ENGLISH));
+            if (cmd != EcoCommands.RESET && args.length < 3) {
+                // The amount is args[2] for give, take and set; reading it before saying so reached the usage
+                // line through an index-out-of-bounds instead of through the check the shape deserves.
+                throw new NotEnoughArgumentsException();
+            }
             if (cmd != EcoCommands.RESET && args[2].endsWith("%")) {
                 throw new TranslatableException("ecoPercentNotSupported");
             }
