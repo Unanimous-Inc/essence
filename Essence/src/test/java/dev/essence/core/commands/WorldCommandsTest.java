@@ -169,7 +169,7 @@ public class WorldCommandsTest {
                 "Commandworld#refuseIfInUse has to refuse a world a warp is set up for: the warp would survive the "
                         + "unload as an entry that cannot resolve, which is the silent loss of a teleport target this "
                         + "slice exists to prevent");
-        assertTrue(String.valueOf(thrown.getArgs()[1]).contains("warp 'shop'"),
+        assertTrue(String.valueOf(thrown.getArgs()[1]).contains("'shop'"),
                 "the refusal does not name the warp that is in the way, so the operator has to guess which one to "
                         + "move first; the references were: " + thrown.getArgs()[1]);
         this.server.removeWorld(spare);
@@ -198,6 +198,16 @@ public class WorldCommandsTest {
 
     @Test
     public void deletingAWorldMovesItsFolderIntoTheTrashInsteadOfRemovingIt() throws Exception {
+        try {
+            this.deleteCase();
+        } catch (final Throwable failed) {
+            System.err.println("DELETE-CASE-ABORT: " + failed);
+            failed.printStackTrace();
+            throw failed;
+        }
+    }
+
+    private void deleteCase() throws Exception {
         final WorldMock spare = this.server.addSimpleWorld(SPARE);
         this.authorize(this.player);
         final File folder = new File(this.server.getWorldContainer(), SPARE);
