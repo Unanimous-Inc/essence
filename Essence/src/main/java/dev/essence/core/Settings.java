@@ -79,16 +79,6 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             "chat.world-aliases", "command-cooldowns", "command-costs", "kits", "list", "sell-multipliers",
             "sethome-multiple");
     private final transient EssenceConfiguration config;
-
-    /**
-     * The configuration this store is serving right now, which is what a config browser shows rather than the bytes on
-     * disk: a file edited without a reload is a file the plugin is not serving yet.
-     *
-     * @return the live configuration
-     */
-    public EssenceConfiguration getConfig() {
-        return this.config;
-    }
     private final transient IEssence ess;
     private final transient AtomicInteger reloadCount = new AtomicInteger(0);
     private final ChatFormats chatFormats = new ChatFormats();
@@ -845,6 +835,16 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             defaultMap.put("Players", "*");
         }
         return defaultMap;
+    }
+
+    /**
+     * The configuration this store is serving right now, which is what a config browser shows rather than the bytes on
+     * disk: a file edited without a reload is a file the plugin is not serving yet.
+     *
+     * @return the live configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
     }
 
     @Override
