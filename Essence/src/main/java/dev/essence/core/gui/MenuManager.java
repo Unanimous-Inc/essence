@@ -558,7 +558,11 @@ public final class MenuManager {
         }
     }
 
-    private void runCommand(final Player player, final GuiCommand command, final String target, final List<String> answers) {
+    /**
+     * Builds and dispatches the command a finished prompt describes, exactly once and as the player.
+     * Package-private so a test can run a completed answer without ticking the server.
+     */
+    void runCommand(final Player player, final GuiCommand command, final String target, final List<String> answers) {
         final List<String> arguments = new ArrayList<>();
         int answerIndex = 0;
         for (final String token : command.getArguments()) {
