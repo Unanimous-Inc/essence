@@ -16,19 +16,21 @@ titles:
   moderation: '&6&lEssence &8- &7Moderation {page}'
   jails: '&6&lEssence &8- &7Jails {page}'
   jail-detail: '&6&lEssence &8- &7Jail {target} {page}'
-  jailed_players: '&6&lEssence &8- &7Jailed Players {page}'
+  jailed-players: '&6&lEssence &8- &7Jailed Players {page}'
   settings: '&6&lEssence &8- &7Your Settings'
   info: '&6&lEssence &8- &7Players {page}'
   exp: '&6&lEssence &8- &7Experience of {player} {page}'
   players: '&6&lEssence &8- &7Players {page}'
   warnings: '&6&lEssence &8- &7Warnings {page}'
-  warnings_detail: '&6&lEssence &8- &7Warnings for {target} {page}'
+  warnings-detail: '&6&lEssence &8- &7Warnings for {target} {page}'
   mutes: '&6&lEssence &8- &7Muted players {page}'
+  mail: '&6&lEssence &8- &7Mail {page}'
+  mail-detail: '&6&lEssence &8- &7Message {page}'
   bans: '&6&lEssence &8- &7Banned players {page}'
   config: '&6&lEssence &8- &7Configs {page}'
-  config_files: '&6&lEssence &8- &7Files {page}'
-  config_keys: '&6&lEssence &8- &7{file} {page}'
-  config_list: '&6&lEssence &8- &7{file} {page}'
+  config-files: '&6&lEssence &8- &7Files {page}'
+  config-keys: '&6&lEssence &8- &7{file} {page}'
+  config-list: '&6&lEssence &8- &7{file} {page}'
   categories: '&6&lEssence &8- &7Command Categories {page}'
   commands: '&6&lEssence &8- &7{category} Commands {page}'
   player-detail: '&6&lEssence &8- &7{player} {page}'
@@ -128,6 +130,12 @@ items:
   action-warnings-detail-clear: BARRIER
   warn: PAPER
   action-moderation-bans: BARRIER
+  main-mail: PAPER
+  mail: PAPER
+  mail-unread: WRITABLE_BOOK
+  action-mail-read: BOOK
+  action-mail-delete: BARRIER
+  action-mail-clear: CAULDRON
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -182,6 +190,15 @@ messages:
   action-warnings-detail-list: 'Read them out'
   action-warnings-detail-clear: 'Clear the list'
   action-moderation-bans: 'Banned players'
+  menu-mail: '&7Your inbox, one row per message.'
+  mail-read-hint: '&7From &f{sender} &7on &f{date} &8(&7read&8)'
+  mail-unread-hint: '&cUnread &8| &7From &f{sender} &7on &f{date}'
+  mail-expired: '&8Expired, and cleared on the next read'
+  mail-card: 'Message'
+  mail-card-hint: '&7From &f{sender} &7on &f{date}'
+  action-mail-read: 'Read them out'
+  action-mail-delete: 'Delete this message'
+  action-mail-clear: 'Clear the inbox'
   moderation-bans-hint: '&7Names banned on this server'
   ban-hint: '&aLeft-click &7to unban  |  &eRight-click &7to inspect'
   ban-detail-hint: '&7By &f{issuer}&7: &f{reason}&7  |  &7until &f{expires}'
