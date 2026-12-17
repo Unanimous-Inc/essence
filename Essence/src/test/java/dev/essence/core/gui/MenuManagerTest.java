@@ -122,6 +122,7 @@ public class MenuManagerTest {
     @Test
     public void mainMenuIsOnePageOfEntriesOverAFiller() {
         final PlayerMock player = this.player("Steve");
+        player.setOp(true);
         this.menus.openMain(player);
 
         final MenuHolder holder = this.holder(player);
@@ -178,6 +179,7 @@ public class MenuManagerTest {
     @Test
     public void homesPastOnePageShowPageButtonsOnlyWhereTheyWork() {
         final PlayerMock player = this.player("Homey");
+        player.addAttachment(this.ess, "essence.home", true);
         final User user = this.ess.getUser(player);
         for (int i = 0; i < 50; i++) {
             user.setHome(this.homeName(i), new Location(this.world, i, 64, i));
@@ -213,6 +215,8 @@ public class MenuManagerTest {
     @Test
     public void pageRequestsOutsideTheRangeAreClamped() {
         final PlayerMock player = this.player("Homey");
+        player.addAttachment(this.ess, "essence.home", true);
+        player.addAttachment(this.ess, "essence.warp", true);
         final User user = this.ess.getUser(player);
         for (int i = 0; i < 50; i++) {
             user.setHome(this.homeName(i), new Location(this.world, i, 64, i));
@@ -322,6 +326,7 @@ public class MenuManagerTest {
     @Test
     public void clickingAHomesEntryRunsTheHomeCommandAndClosesTheMenu() {
         final PlayerMock player = this.player("Homey");
+        player.addAttachment(this.ess, "essence.home", true);
         final User user = this.ess.getUser(player);
         user.setHome("h07", new Location(this.world, 7, 64, 7));
         this.menus.open(player, MenuHolder.Type.HOMES, 0);
@@ -449,6 +454,7 @@ public class MenuManagerTest {
     @Test
     public void fillerAndEmptySlotsDoNothing() {
         final PlayerMock player = this.player("Homey");
+        player.addAttachment(this.ess, "essence.home", true);
         final User user = this.ess.getUser(player);
         user.setHome("only", new Location(this.world, 1, 64, 1));
         this.menus.open(player, MenuHolder.Type.HOMES, 0);
@@ -465,6 +471,7 @@ public class MenuManagerTest {
     @Test
     public void slotIndicesOutsideTheMenuAreIgnored() {
         final PlayerMock player = this.player("Homey");
+        player.addAttachment(this.ess, "essence.home", true);
         final User user = this.ess.getUser(player);
         user.setHome("only", new Location(this.world, 1, 64, 1));
         this.menus.open(player, MenuHolder.Type.HOMES, 0);
@@ -502,6 +509,216 @@ public class MenuManagerTest {
         this.menus.handleClick(player, holder, MenuHolder.SLOT_CLOSE, ClickType.LEFT);
 
         assertFalse(this.isMenuOpen(player), "Close closes the menu");
+    }
+
+    @Test
+    public void aPlayerWithoutTheHomeNodeCannotOpenTheHomesScreen() {
+        final PlayerMock player = this.player("NoHome");
+
+        this.server.dispatchCommand(player, "home");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/home refuses the player who lacks essence.home");
+
+        this.menus.open(player, MenuHolder.Type.HOMES, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertNull(player.nextMessage(), "the screen sends the refusal once");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void theMainMenuOnlyOffersAScreenItsCommandOpens() {
+        final PlayerMock player = this.player("HomesOnly");
+        player.addAttachment(this.ess, "essence.home", true);
+
+        this.menus.openMain(player);
+        final List<String> entries = this.holder(player).getEntries();
+        assertTrue(entries.contains("homes"), "the homes entry is offered with essence.home");
+        assertFalse(entries.contains("warps"), "the warps entry waits for essence.warp");
+
+        player.addAttachment(this.ess, "essence.warp", true);
+        this.menus.openMain(player);
+        assertTrue(this.holder(player).getEntries().contains("warps"),
+                "the warps entry appears once the command would run");
+    }
+
+    @Test
+    public void aHomeOpensItsDetailScreenOnRightClick() {
+        final PlayerMock player = this.player("Homey");
+        player.setOp(true);
+        this.ess.getUser(player).setHome("h07", new Location(this.world, 7, 64, 7));
+        this.menus.open(player, MenuHolder.Type.HOMES, 0);
+        final MenuHolder homes = this.holder(player);
+        final int slot = homes.getEntries().indexOf("h07");
+
+        this.menus.handleClick(player, homes, slot, ClickType.RIGHT);
+
+        final MenuHolder detail = this.holder(player);
+        assertEquals(MenuHolder.Type.HOME_DETAIL, detail.getType());
+        assertEquals("h07", detail.getTarget(), "the detail screen is about the clicked home");
+        assertEquals(Arrays.asList("teleport", "set", "rename", "delete"), detail.getEntries(),
+                "an operator sees every action the home commands offer");
+    }
+
+    @Test
+    public void aHomeDetailActionRunsTheCommandTheScreenNames() {
+        final PlayerMock player = this.player("Homey");
+        player.setOp(true);
+        final User user = this.ess.getUser(player);
+        user.setHome("h07", new Location(this.world, 7, 64, 7));
+        player.teleport(new Location(this.world, 20, 64, 20));
+
+        this.menus.open(player, MenuHolder.Type.HOME_DETAIL, 0, "h07", null, MenuHolder.Type.HOMES);
+        final MenuHolder detail = this.holder(player);
+        this.menus.handleClick(player, detail, detail.getEntries().indexOf("set"), ClickType.LEFT);
+
+        assertEquals(player.getLocation().getBlockX(), user.getHome("h07").getBlockX(),
+                "the set action ran /sethome h07 at the player");
+        assertEquals(player.getLocation().getBlockZ(), user.getHome("h07").getBlockZ(),
+                "the set action ran /sethome h07 at the player");
+        assertFalse(this.isMenuOpen(player), "the menu closes after the command runs");
+    }
+
+    @Test
+    public void aHomeDetailActionRefusesWithTheCommandOwnMessage() {
+        final PlayerMock player = this.player("Homey");
+        player.setOp(true);
+        final User user = this.ess.getUser(player);
+        user.setHome("h07", new Location(this.world, 7, 64, 7));
+        this.menus.open(player, MenuHolder.Type.HOME_DETAIL, 0, "h07", null, MenuHolder.Type.HOMES);
+        final MenuHolder detail = this.holder(player);
+        final int slot = detail.getEntries().indexOf("delete");
+        assertTrue(slot >= 0, "an operator sees the delete action");
+
+        // The detail screen was built while the node was held, so the click reaches its own guard.
+        player.setOp(false);
+        this.server.dispatchCommand(player, "delhome h07");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/delhome refuses the player who lacks essence.delhome");
+
+        this.menus.handleClick(player, detail, slot, ClickType.LEFT);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen answers with the command's own noPerm line");
+        assertNull(player.nextMessage(), "the refusal is sent once");
+        assertTrue(user.getHomes().contains("h07"), "the refused action deleted nothing");
+        assertSame(detail, this.holder(player), "the refused click leaves the menu open");
+    }
+
+    @Test
+    public void aHomeDetailOnlyShowsActionsTheCommandWouldAccept() {
+        final PlayerMock player = this.player("Homey");
+        player.addAttachment(this.ess, "essence.home", true);
+
+        this.menus.open(player, MenuHolder.Type.HOME_DETAIL, 0, "h07", null, MenuHolder.Type.HOMES);
+        assertEquals(Arrays.asList("teleport"), this.holder(player).getEntries(),
+                "only the action whose node is held is offered");
+
+        player.addAttachment(this.ess, "essence.renamehome", true);
+        this.menus.open(player, MenuHolder.Type.HOME_DETAIL, 0, "h07", null, MenuHolder.Type.HOMES);
+        assertEquals(Arrays.asList("teleport", "rename"), this.holder(player).getEntries(),
+                "the rename action appears with essence.renamehome");
+    }
+
+    @Test
+    public void aPlayerWithoutTheWarpNodeCannotOpenTheWarpsScreen() {
+        final PlayerMock player = this.player("NoWarp");
+        this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
+
+        this.server.dispatchCommand(player, "warp market");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/warp refuses the player who lacks essence.warp");
+
+        this.menus.open(player, MenuHolder.Type.WARPS, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aWarpOpensItsDetailScreenOnRightClick() {
+        final PlayerMock player = this.player("Warpy");
+        player.setOp(true);
+        this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
+        this.menus.open(player, MenuHolder.Type.WARPS, 0);
+        final MenuHolder warps = this.holder(player);
+        final int slot = warps.getEntries().indexOf("market");
+
+        this.menus.handleClick(player, warps, slot, ClickType.RIGHT);
+
+        final MenuHolder detail = this.holder(player);
+        assertEquals(MenuHolder.Type.WARP_DETAIL, detail.getType());
+        assertEquals("market", detail.getTarget(), "the detail screen is about the clicked warp");
+        assertEquals(Arrays.asList("teleport", "info", "set", "delete"), detail.getEntries(),
+                "an operator sees every action the warp commands offer");
+    }
+
+    @Test
+    public void aWarpThePerWarpNodeDoesNotCoverIsNotListed() {
+        final PlayerMock player = this.player("Warpy");
+        player.addAttachment(this.ess, "essence.warp", true);
+        this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
+
+        this.setPerWarpPermission(true);
+        try {
+            this.menus.open(player, MenuHolder.Type.WARPS, 0);
+            assertFalse(this.holder(player).getEntries().contains("market"),
+                    "a warp /warp would refuse is not listed");
+
+            player.addAttachment(this.ess, "essence.warps.market", true);
+            this.menus.open(player, MenuHolder.Type.WARPS, 0);
+            assertTrue(this.holder(player).getEntries().contains("market"),
+                    "the warp is listed once its own node is held");
+        } finally {
+            this.setPerWarpPermission(false);
+        }
+    }
+
+    @Test
+    public void clickingAWarpThePerWarpNodeRefusesIsRefusedWithTheCommandMessage() {
+        final PlayerMock player = this.player("Warpy");
+        player.setOp(true);
+        this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
+        this.menus.open(player, MenuHolder.Type.WARP_DETAIL, 0, "market", null, MenuHolder.Type.WARPS);
+        final MenuHolder detail = this.holder(player);
+        final int slot = detail.getEntries().indexOf("teleport");
+        assertTrue(slot >= 0, "an operator sees the teleport action");
+
+        // The teleport node survives; the per-warp node is what closes the gate.
+        player.setOp(false);
+        player.addAttachment(this.ess, "essence.warp", true);
+        this.setPerWarpPermission(true);
+        try {
+            this.server.dispatchCommand(player, "warp market");
+            final String commandSays = player.nextMessage();
+            assertNotNull(commandSays, "/warp refuses the warp the per-warp node does not cover");
+
+            this.menus.handleClick(player, detail, slot, ClickType.LEFT);
+
+            assertEquals(commandSays, player.nextMessage(),
+                    "the screen answers with the command's own warpUsePermission line");
+            assertNull(player.nextMessage(), "the refusal is sent once");
+            assertSame(detail, this.holder(player), "the refused click leaves the menu open");
+        } finally {
+            this.setPerWarpPermission(false);
+        }
+    }
+
+    @Test
+    public void aWarpDetailOnlyShowsActionsTheCommandWouldAccept() {
+        final PlayerMock player = this.player("Warpy");
+        player.addAttachment(this.ess, "essence.warp", true);
+
+        this.menus.open(player, MenuHolder.Type.WARP_DETAIL, 0, "market", null, MenuHolder.Type.WARPS);
+        assertEquals(Arrays.asList("teleport"), this.holder(player).getEntries(),
+                "only the action whose node is held is offered");
+
+        player.addAttachment(this.ess, "essence.warpinfo", true);
+        this.menus.open(player, MenuHolder.Type.WARP_DETAIL, 0, "market", null, MenuHolder.Type.WARPS);
+        assertEquals(Arrays.asList("teleport", "info"), this.holder(player).getEntries(),
+                "the info action appears with essence.warpinfo");
     }
 
     /**
@@ -571,6 +788,17 @@ public class MenuManagerTest {
             field.setAccessible(true);
             final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
             config.setProperty("world-home-permissions", value);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field", ex);
+        }
+    }
+
+    private void setPerWarpPermission(final boolean value) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
+            config.setProperty("per-warp-permission", value);
         } catch (final ReflectiveOperationException ex) {
             throw new AssertionError("Settings no longer holds its configuration in a config field", ex);
         }
