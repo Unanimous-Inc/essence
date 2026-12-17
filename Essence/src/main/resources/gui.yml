@@ -23,6 +23,9 @@ titles:
   players: '&6&lEssence &8- &7Players {page}'
   warnings: '&6&lEssence &8- &7Warnings {page}'
   config: '&6&lEssence &8- &7Configs {page}'
+  config_files: '&6&lEssence &8- &7Files {page}'
+  config_keys: '&6&lEssence &8- &7{file} {page}'
+  config_list: '&6&lEssence &8- &7{file} {page}'
   categories: '&6&lEssence &8- &7Command Categories {page}'
   commands: '&6&lEssence &8- &7{category} Commands {page}'
   player-detail: '&6&lEssence &8- &7{player} {page}'
@@ -40,6 +43,7 @@ items:
   main-warnings: PAPER
   config: WRITABLE_BOOK
   config-all: BOOK
+  config-add: LIME_DYE
   category-economy: GOLD_INGOT
   category-moderation: DIAMOND_SWORD
   category-teleport: ENDER_PEARL
@@ -136,8 +140,14 @@ messages:
   menu-commands: '&7Browse every Essence command by category.'
   menu-warnings: '&7Review players with active warnings.'
   menu-configs: '&7Reload a configuration file.'
-  config-hint: '&aLeft-click &7to reload this file'
+  config-hint: '&aLeft-click &7to reload this file  |  &eRight-click &7to edit it'
   config-all-hint: '&aLeft-click &7to reload every file'
+  config-edit-hint: '&aLeft-click &7to edit this file'
+  config-key-hint: '&7Value: &f{value}  &8|  &aLeft-click &7to change it'
+  config-list-hint: '&aLeft-click &7to open this list'
+  config-entry-hint: '&aLeft-click &7to change  |  &cRight-click &7to remove'
+  config-saved: '&a{file} saved and reloaded.'
+  config-refused: '&cNot saved, the file was put back\: {reason}'
   no-config-permission: '&cYou do not have permission to reload the Essence configuration.'
   category-economy: '&7Money, payments and worth.'
   category-moderation: '&7Bans, mutes, jails and player actions.'

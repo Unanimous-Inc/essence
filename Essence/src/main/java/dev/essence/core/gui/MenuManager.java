@@ -23,6 +23,9 @@ import dev.essence.core.Kit;
 import dev.essence.core.User;
 import dev.essence.core.commands.PlayerNotFoundException;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigProblem;
+import dev.essence.core.config.edit.ConfigDocument;
 import dev.essence.core.config.reload.ConfigReloadService;
 import dev.essence.core.config.reload.ReloadReport;
 import dev.essence.core.placeholders.PlaceholderSupport;
@@ -78,6 +81,10 @@ public final class MenuManager {
     /** Entries of a search result, so a name that is not online reads as one at a glance. */
     private static final String OFFLINE_PREFIX = "offline:";
     private static final String SEARCH_TOKEN = "<name>";
+    /** Footer slot the list page puts its add-entry button in. */
+    private static final int SLOT_ADD_ENTRY = 52;
+    /** The pending-edit index that means "append a new entry". */
+    private static final int ADD_ENTRY = -2;
     private static final long CONFIRM_WINDOW_MS = 5000L;
     private static final long INPUT_TIMEOUT_MS = 30000L;
 
@@ -85,6 +92,8 @@ public final class MenuManager {
     private final Map<UUID, MenuHolder> openMenus = new HashMap<>();
     private final Map<UUID, PendingAction> pendingConfirms = new HashMap<>();
     private final ConcurrentHashMap<UUID, PendingInput> pendingInputs = new ConcurrentHashMap<>();
+    private final Map<UUID, ConfigDocument> documents = new HashMap<>();
+    private final Map<UUID, PendingEdit> pendingEdits = new HashMap<>();
     private final Set<String> definedPermissions = new HashSet<>();
 
     public MenuManager(final Essence ess) {
@@ -149,6 +158,8 @@ public final class MenuManager {
         openMenus.clear();
         pendingConfirms.clear();
         pendingInputs.clear();
+        pendingEdits.clear();
+        documents.clear();
     }
 
     public void reload() {
@@ -161,6 +172,8 @@ public final class MenuManager {
         openMenus.remove(uuid);
         pendingConfirms.remove(uuid);
         pendingInputs.remove(uuid);
+        pendingEdits.remove(uuid);
+        documents.remove(uuid);
     }
 
     public void handleClick(final Player player, final MenuHolder holder, final int slot, final ClickType click) {
@@ -216,6 +229,10 @@ public final class MenuManager {
             openSearch(player, holder.getCategory(), holder.getParent());
             return;
         }
+        if (holder.getType() == MenuHolder.Type.CONFIG_LIST && slot == SLOT_ADD_ENTRY) {
+            this.promptValue(player, holder.getTarget(), holder.getCategory(), ADD_ENTRY);
+            return;
+        }
         if (slot < 0 || slot >= MenuHolder.PAGE_SIZE) {
             return;
         }
@@ -224,6 +241,11 @@ public final class MenuManager {
             return;
         }
         final String entry = holder.getEntries().get(index);
+        if (holder.getType() == MenuHolder.Type.CONFIG_FILES) {
+            // A warp file is named by its folder, so its id carries a slash the command guard would refuse.
+            this.openConfigDocument(player, entry);
+            return;
+        }
         if (!SAFE_ENTRY.matcher(entry).matches()) {
             player.sendMessage(colorizeFor(player, message(player, "invalid-entry")));
             return;
@@ -357,7 +379,27 @@ public final class MenuManager {
                 openCategory(player, GuiCommandRegistry.MODERATION);
                 break;
             case CONFIG:
-                this.reloadFromMenu(player, entry);
+                if (click == ClickType.RIGHT) {
+                    this.openConfigFiles(player);
+                } else {
+                    this.reloadFromMenu(player, entry);
+                }
+                break;
+            case CONFIG_KEYS: {
+                final ConfigDocument document = this.documents.get(player.getUniqueId());
+                if (document != null && document.isList(entry)) {
+                    this.open(player, MenuHolder.Type.CONFIG_LIST, 0, document.id(), entry, MenuHolder.Type.CONFIG_KEYS);
+                } else {
+                    this.promptValue(player, holder.getTarget(), entry, -1);
+                }
+                break;
+            }
+            case CONFIG_LIST:
+                if (click == ClickType.RIGHT) {
+                    this.removeEntry(player, holder, index);
+                } else {
+                    this.promptValue(player, holder.getTarget(), holder.getCategory(), index);
+                }
                 break;
             case SETTINGS: {
                 final GuiCommand action = GuiCommandRegistry.get("settings:" + entry);
@@ -414,10 +456,110 @@ public final class MenuManager {
         });
     }
 
+    /** Opens the list of files the menus can edit, from a right-click on the configs page. */
+    private void openConfigFiles(final Player player) {
+        this.open(player, MenuHolder.Type.CONFIG_FILES, 0, null, null, MenuHolder.Type.CONFIG);
+    }
+
+    /**
+     * Opens one file as a draft and shows its keys. The draft lives for as long as the page does, so a value typed into
+     * the prompt lands in the same draft the page was drawn from.
+     */
+    private void openConfigDocument(final Player player, final String documentId) {
+        if (!this.mayEdit(player, documentId)) {
+            return;
+        }
+        final ConfigDocument document;
+        try {
+            document = ess.getConfigEditor().open(documentId);
+        } catch (final ConfigCandidateException refused) {
+            final CommandSource source = new CommandSource(ess, player);
+            for (final ConfigProblem problem : refused.problems()) {
+                source.sendTl("reloadFileRefused", documentId, problem.describe());
+            }
+            return;
+        }
+        this.documents.put(player.getUniqueId(), document);
+        this.open(player, MenuHolder.Type.CONFIG_KEYS, 0, document.id(), null, MenuHolder.Type.CONFIG_FILES);
+    }
+
+    /** Asks for a value for one path, or for a new entry of the list at that path. */
+    private void promptValue(final Player player, final String documentId, final String path, final int index) {
+        final ConfigDocument document = this.documents.get(player.getUniqueId());
+        if (document == null || !document.id().equals(documentId)) {
+            this.refuse(player, this.message(player, "invalid-entry"));
+            return;
+        }
+        if (!this.mayEdit(player, documentId)) {
+            return;
+        }
+        this.pendingEdits.put(player.getUniqueId(), new PendingEdit(documentId, path, index));
+        final String label = index == ADD_ENTRY ? path + " (new entry)" : path;
+        this.notify(player, this.colorizeFor(player, this.message(player, "input-prompt").replace("{value}", label)));
+    }
+
+    private void removeEntry(final Player player, final MenuHolder holder, final int index) {
+        final ConfigDocument document = this.documents.get(player.getUniqueId());
+        if (document == null || !this.mayEdit(player, document.id())) {
+            return;
+        }
+        document.removeEntry(holder.getCategory(), index);
+        this.saveDocument(player, document);
+        this.open(player, MenuHolder.Type.CONFIG_LIST, 0, document.id(), holder.getCategory(), MenuHolder.Type.CONFIG_KEYS);
+    }
+
+    /** Writes one answered prompt into the draft, saves it, and opens the keys again with the outcome. */
+    private void applyEdit(final Player player, final PendingEdit edit, final String text) {
+        final ConfigDocument document = this.documents.get(player.getUniqueId());
+        if (document == null || !document.id().equals(edit.documentId)) {
+            this.refuse(player, this.message(player, "invalid-entry"));
+            return;
+        }
+        if (!this.mayEdit(player, document.id())) {
+            return;
+        }
+        if (edit.index == ADD_ENTRY) {
+            document.addEntry(edit.path, text);
+        } else if (edit.index >= 0) {
+            document.setEntry(edit.path, edit.index, text);
+        } else {
+            document.setValue(edit.path, text);
+        }
+        this.saveDocument(player, document);
+        this.open(player, MenuHolder.Type.CONFIG_KEYS, 0, document.id(), null, MenuHolder.Type.CONFIG_FILES);
+    }
+
+    /**
+     * Saves a draft and reports what happened. A refusal is the store's own verdict on the written file, so the message
+     * is the store's reason and the file has already been put back.
+     */
+    private void saveDocument(final Player player, final ConfigDocument document) {
+        final ConfigReloadService reload = ess.getConfigReload();
+        final List<ConfigProblem> refused = document.save(reload, new CommandSource(ess, player), reload.ids());
+        if (refused.isEmpty()) {
+            this.notify(player, this.colorizeFor(player, this.message(player, "config-saved").replace("{file}", document.id())));
+            return;
+        }
+        for (final ConfigProblem problem : refused) {
+            this.refuse(player, this.message(player, "config-refused").replace("{reason}", problem.describe()));
+        }
+    }
+
+    private boolean mayEdit(final Player player, final String documentId) {
+        if (ess.getUser(player).isAuthorized(ess.getConfigEditor().node(documentId))) {
+            return true;
+        }
+        this.refuse(player, this.message(player, "no-config-permission"));
+        return false;
+    }
+
     private void goBack(final Player player, final MenuHolder holder) {
         final MenuHolder.Type parent = holder.getParent();
         if (parent == MenuHolder.Type.CATEGORIES) {
             open(player, MenuHolder.Type.CATEGORIES, 0);
+        } else if (holder.getType() == MenuHolder.Type.CONFIG_LIST) {
+            // The keys page is drawn from the draft the list belongs to, so going back has to keep the file it names.
+            open(player, MenuHolder.Type.CONFIG_KEYS, 0, holder.getTarget(), null, MenuHolder.Type.CONFIG_FILES);
         } else {
             open(player, parent, 0, null, holder.getCategory(), MenuHolder.Type.MAIN);
         }
@@ -637,6 +779,21 @@ public final class MenuManager {
      */
     public boolean handleChat(final Player player, final String message) {
         final UUID uuid = player.getUniqueId();
+        final PendingEdit edit = pendingEdits.remove(uuid);
+        if (edit != null) {
+            final String answer = message == null ? "" : message.trim();
+            if ("cancel".equalsIgnoreCase(answer)) {
+                scheduleMessage(player, colorizeFor(player, configMessage("messages.input-cancelled", "&cInput cancelled.")));
+                return true;
+            }
+            Bukkit.getScheduler().runTask(ess, new Runnable() {
+                @Override
+                public void run() {
+                    applyEdit(player, edit, answer);
+                }
+            });
+            return true;
+        }
         final PendingInput input = pendingInputs.get(uuid);
         if (input == null) {
             return false;
@@ -1193,6 +1350,16 @@ public final class MenuManager {
                 entries.addAll(ess.getConfigReload().ids());
                 return entries;
             }
+            case CONFIG_FILES:
+                return ess.getConfigEditor().ids();
+            case CONFIG_KEYS: {
+                final ConfigDocument document = this.documents.get(player.getUniqueId());
+                return document == null ? Collections.<String>emptyList() : document.paths();
+            }
+            case CONFIG_LIST: {
+                final ConfigDocument document = this.documents.get(player.getUniqueId());
+                return document == null ? Collections.<String>emptyList() : document.entries(category);
+            }
             case ECONOMY_PLAYER: {
                 // The card leads the list only when an action follows it: a page that may do
                 // nothing must not still show what the account holds.
@@ -1314,6 +1481,9 @@ public final class MenuManager {
         }
         inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
         inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
+        if (holder.getType() == MenuHolder.Type.CONFIG_LIST) {
+            inventory.setItem(SLOT_ADD_ENTRY, item("config-add", colorize("&a&l+ Add entry"), null));
+        }
     }
 
     private ItemStack entryItem(final MenuHolder holder, final Player player, final String entry) {
@@ -1485,6 +1655,25 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "all".equalsIgnoreCase(entry) ? "config-all-hint" : "config-hint"));
                 itemKey = "all".equalsIgnoreCase(entry) ? "config-all" : "config";
                 break;
+            case CONFIG_FILES:
+                display = colorize("&b&l" + entry);
+                lore = colorizeFor(player, message(player, "config-edit-hint"));
+                itemKey = "config";
+                break;
+            case CONFIG_KEYS: {
+                final ConfigDocument document = this.documents.get(player.getUniqueId());
+                final boolean list = document != null && document.isList(entry);
+                display = colorize("&e" + entry);
+                lore = colorizeFor(player, message(player, list ? "config-list-hint" : "config-key-hint")
+                        .replace("{value}", document == null ? "" : document.value(entry)));
+                itemKey = list ? "config-all" : "config";
+                break;
+            }
+            case CONFIG_LIST:
+                display = colorize("&e" + entry);
+                lore = colorizeFor(player, message(player, "config-entry-hint"));
+                itemKey = "config";
+                break;
             default:
                 display = colorize("&e" + entry);
                 lore = null;
@@ -1644,6 +1833,7 @@ public final class MenuManager {
             final User account = economyTarget(target);
             raw = raw.replace("{balance}", account == null ? "" : NumberUtil.displayCurrency(account.getMoney(), ess));
         }
+        raw = raw.replace("{file}", target == null ? "" : target);
         return colorizeFor(player, raw);
     }
 
@@ -1661,6 +1851,19 @@ public final class MenuManager {
 
     private static String colorize(final String input) {
         return input == null ? "" : ChatColor.translateAlternateColorCodes('&', input);
+    }
+
+    /** One answered prompt waiting to be written into a draft. */
+    private static final class PendingEdit {
+        private final String documentId;
+        private final String path;
+        private final int index;
+
+        private PendingEdit(final String documentId, final String path, final int index) {
+            this.documentId = documentId;
+            this.path = path;
+            this.index = index;
+        }
     }
 
     private static final class PendingAction {
