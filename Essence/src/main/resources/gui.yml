@@ -17,6 +17,7 @@ titles:
   jails: '&6&lEssence &8- &7Jails {page}'
   jail-detail: '&6&lEssence &8- &7Jail {target} {page}'
   jailed_players: '&6&lEssence &8- &7Jailed Players {page}'
+  settings: '&6&lEssence &8- &7Your Settings'
   info: '&6&lEssence &8- &7Players {page}'
   exp: '&6&lEssence &8- &7Experience of {player} {page}'
   players: '&6&lEssence &8- &7Players {page}'
@@ -105,6 +106,14 @@ items:
   action-moderation-jailed: IRON_DOOR
   action-jail-detail-set: IRON_BARS
   action-jail-detail-delete: BARRIER
+  action-settings-paytoggle: GOLD_INGOT
+  action-settings-payconfirmtoggle: EMERALD
+  action-settings-msgtoggle: PAPER
+  action-settings-tptoggle: ENDER_PEARL
+  action-settings-rtoggle: ARROW
+  action-settings-socialspy: SPYGLASS
+  action-settings-toggleshout: NOTE_BLOCK
+  action-settings-ignore: GRAY_DYE
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -179,6 +188,14 @@ messages:
   action-moderation-jailed: 'Jailed players'
   action-jail-detail-set: 'Set jail here'
   action-jail-detail-delete: 'Delete'
+  action-settings-paytoggle: 'Accept payments'
+  action-settings-payconfirmtoggle: 'Confirm payments'
+  action-settings-msgtoggle: 'Private messages'
+  action-settings-tptoggle: 'Teleport requests'
+  action-settings-rtoggle: 'Reply to last sender'
+  action-settings-socialspy: 'Social spy'
+  action-settings-toggleshout: 'Shout'
+  action-settings-ignore: 'Ignore list'
   jail-hint: '&aClick &7to manage this jail'
   jailed-hint: '&aLeft-click &7to release  |  &eRight-click &7to inspect'
   moderation-jails-hint: '&7The jails this server defines'
