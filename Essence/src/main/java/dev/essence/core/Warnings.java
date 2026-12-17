@@ -17,9 +17,14 @@
  */
 package dev.essence.core;
 
+import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.legacy.api.IEssence;
+import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -36,7 +41,10 @@ public final class Warnings implements dev.essence.core.IConf {
     private static final char ESCAPE = '\\';
 
     private final EssenceConfiguration config;
-    private final Map<String, List<Warning>> warnings = new LinkedHashMap<>();
+    /** The warnings being served. A reload builds a whole new set and publishes it with one assignment. */
+    private volatile Snapshot snapshot = Snapshot.empty();
+    /** Serialises the copy-on-write updates, so two warnings added at once cannot lose one another. */
+    private final Object writeLock = new Object();
 
     public Warnings(final IEssence ess) {
         this.config = new EssenceConfiguration(new File(ess.getDataFolder(), "warn.yml"));
@@ -45,25 +53,65 @@ public final class Warnings implements dev.essence.core.IConf {
 
     @Override
     public void reloadConfig() {
-        synchronized (warnings) {
-            config.load();
-            warnings.clear();
-            for (final String playerKey : ConfigurateUtil.getKeys(config.getSection("warnings"))) {
-                final String player = playerKey.toLowerCase(Locale.ENGLISH);
-                if (player.isEmpty()) {
-                    continue;
-                }
-                final List<Warning> entries = new ArrayList<>();
-                for (final String raw : config.getList("warnings." + playerKey, String.class)) {
-                    final Warning warning = Warning.parse(raw);
-                    if (warning != null) {
-                        entries.add(warning);
-                    }
-                }
-                if (!entries.isEmpty()) {
-                    warnings.put(player, entries);
+        this.config.load();
+        this.snapshot = build(this.config.getRootNode());
+    }
+
+    /**
+     * Parses {@code warn.yml} into a candidate without touching the warnings the plugin is serving.
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when the file does not parse, naming file, line and expectation
+     */
+    public Candidate readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode root = this.config.readCandidateOrEmpty();
+        return new Candidate(root, build(root));
+    }
+
+    /**
+     * Makes a candidate this store already parsed the warnings the plugin serves, with one assignment so a reader that
+     * took the previous set never sees a half-built one.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final Candidate candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
+        this.config.swap(candidate.root);
+        this.snapshot = candidate.snapshot;
+        return counts;
+    }
+
+    private static Snapshot build(final CommentedConfigurationNode root) {
+        final Map<String, List<Warning>> parsed = new LinkedHashMap<>();
+        final CommentedConfigurationNode section = root.node("warnings");
+        for (final String playerKey : ConfigurateUtil.getKeys(section)) {
+            final String player = playerKey.toLowerCase(Locale.ENGLISH);
+            if (player.isEmpty()) {
+                continue;
+            }
+            final List<Warning> entries = new ArrayList<>();
+            for (final String raw : strings(section.node(playerKey))) {
+                final Warning warning = Warning.parse(raw);
+                if (warning != null) {
+                    entries.add(warning);
                 }
             }
+            if (!entries.isEmpty()) {
+                parsed.put(player, Collections.unmodifiableList(entries));
+            }
+        }
+        return new Snapshot(Collections.unmodifiableMap(parsed));
+    }
+
+    /** The records at one node, read the way {@link EssenceConfiguration#getList} reads them. */
+    private static List<String> strings(final CommentedConfigurationNode node) {
+        try {
+            final List<String> list = node.getList(String.class);
+            return list == null ? Collections.<String>emptyList() : list;
+        } catch (final SerializationException notText) {
+            Essence.getWrappedLogger().warning(notText.getMessage());
+            return Collections.emptyList();
         }
     }
 
@@ -72,11 +120,12 @@ public final class Warnings implements dev.essence.core.IConf {
             return;
         }
         final String key = player.toLowerCase(Locale.ENGLISH);
-        synchronized (warnings) {
-            final List<Warning> entries = warnings.get(key);
+        synchronized (this.writeLock) {
+            final Snapshot current = this.snapshot;
+            final List<Warning> entries = current.warnings.get(key);
             final List<Warning> updated = entries == null ? new ArrayList<Warning>() : new ArrayList<>(entries);
             updated.add(new Warning(System.currentTimeMillis(), issuer, reason));
-            warnings.put(key, updated);
+            this.snapshot = current.with(key, updated);
             save(key, updated);
         }
     }
@@ -85,10 +134,8 @@ public final class Warnings implements dev.essence.core.IConf {
         if (player == null) {
             return Collections.emptyList();
         }
-        synchronized (warnings) {
-            final List<Warning> entries = warnings.get(player.toLowerCase(Locale.ENGLISH));
-            return entries == null ? Collections.<Warning>emptyList() : Collections.unmodifiableList(new ArrayList<>(entries));
-        }
+        final List<Warning> entries = this.snapshot.warnings.get(player.toLowerCase(Locale.ENGLISH));
+        return entries == null ? Collections.<Warning>emptyList() : entries;
     }
 
     /**
@@ -105,21 +152,20 @@ public final class Warnings implements dev.essence.core.IConf {
             return 0;
         }
         final String key = player.toLowerCase(Locale.ENGLISH);
-        synchronized (warnings) {
-            final List<Warning> removed = warnings.get(key);
-            if (removed == null || !ConfigurateUtil.removeChild(config.getSection("warnings"), key)) {
+        synchronized (this.writeLock) {
+            final Snapshot current = this.snapshot;
+            final List<Warning> removed = current.warnings.get(key);
+            if (removed == null || !ConfigurateUtil.removeChild(this.config.getSection("warnings"), key)) {
                 return 0;
             }
-            warnings.remove(key);
-            config.blockingSave();
+            this.snapshot = current.without(key);
+            this.config.blockingSave();
             return removed.size();
         }
     }
 
     public List<String> getPlayers() {
-        synchronized (warnings) {
-            return new ArrayList<>(warnings.keySet());
-        }
+        return new ArrayList<>(this.snapshot.warnings.keySet());
     }
 
     private void save(final String key, final List<Warning> entries) {
@@ -127,8 +173,45 @@ public final class Warnings implements dev.essence.core.IConf {
         for (final Warning warning : entries) {
             serialized.add(warning.serialize());
         }
-        config.setProperty("warnings." + key, serialized);
-        config.save();
+        this.config.setProperty("warnings." + key, serialized);
+        this.config.save();
+    }
+
+    /** One immutable set of warnings, built whole and published with a single assignment. */
+    private static final class Snapshot {
+        private static final Snapshot EMPTY = new Snapshot(Collections.<String, List<Warning>>emptyMap());
+        private final Map<String, List<Warning>> warnings;
+
+        private Snapshot(final Map<String, List<Warning>> warnings) {
+            this.warnings = warnings;
+        }
+
+        private static Snapshot empty() {
+            return EMPTY;
+        }
+
+        private Snapshot with(final String key, final List<Warning> entries) {
+            final Map<String, List<Warning>> next = new LinkedHashMap<>(this.warnings);
+            next.put(key, Collections.unmodifiableList(new ArrayList<>(entries)));
+            return new Snapshot(Collections.unmodifiableMap(next));
+        }
+
+        private Snapshot without(final String key) {
+            final Map<String, List<Warning>> next = new LinkedHashMap<>(this.warnings);
+            next.remove(key);
+            return new Snapshot(Collections.unmodifiableMap(next));
+        }
+    }
+
+    /** A parsed {@code warn.yml} and the warnings it holds, waiting for the tick that swaps it in. */
+    public static final class Candidate {
+        private final CommentedConfigurationNode root;
+        private final Snapshot snapshot;
+
+        private Candidate(final CommentedConfigurationNode root, final Snapshot snapshot) {
+            this.root = root;
+            this.snapshot = snapshot;
+        }
     }
 
     /** A single warning record. */
