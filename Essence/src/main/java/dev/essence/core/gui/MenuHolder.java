@@ -33,7 +33,7 @@ public final class MenuHolder implements InventoryHolder {
         MAIN, HOMES, WARPS, KITS, TELEPORT, ECONOMY_PLAYER, MODERATION,
         PLAYERS, PLAYER_DETAIL, CATEGORIES, COMMANDS, WARNINGS, SEARCH,
         HOME_DETAIL, WARP_DETAIL, REQUESTS, CONFIG, KIT_DETAIL, EXP, JAILS,
-        JAIL_DETAIL, JAILED_PLAYERS
+        JAIL_DETAIL, JAILED_PLAYERS, SETTINGS
     }
 
     /** Slots reserved for the entries (6-row inventory). */

@@ -59,7 +59,7 @@ public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation",
-            "info", "exp", "commands", "warnings");
+            "info", "exp", "commands", "warnings", "settings");
     private static final List<String> PLAYER_ACTION_IDS = Arrays.asList(
             "whois", "seen", "playtime", "getpos", "balance", "pay", "eco give", "eco take",
             "invsee", "enderchest", "clearinventory", "tphere", "tp", "gamemode", "heal", "feed",
@@ -359,6 +359,13 @@ public final class MenuManager {
             case CONFIG:
                 this.reloadFromMenu(player, entry);
                 break;
+            case SETTINGS: {
+                final GuiCommand action = GuiCommandRegistry.get("settings:" + entry);
+                if (action != null) {
+                    startCommand(player, action, holder.getTarget(), click);
+                }
+                break;
+            }
             case JAILS:
                 open(player, MenuHolder.Type.JAIL_DETAIL, 0, entry, holder.getCategory(), MenuHolder.Type.JAILS);
                 break;
@@ -423,6 +430,10 @@ public final class MenuManager {
         }
         if ("economy".equalsIgnoreCase(entry)) {
             openEconomy(player, MenuHolder.Type.MAIN);
+            return;
+        }
+        if ("settings".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.SETTINGS, 0, player.getName(), null, MenuHolder.Type.MAIN);
             return;
         }
         if ("exp".equalsIgnoreCase(entry)) {
@@ -946,7 +957,8 @@ public final class MenuManager {
         if (!user.isAuthorized(commandNode(user, command))) {
             return false;
         }
-        if (target != null && definedPermissions.contains(PERMISSION_PREFIX + base + ".others")
+        final boolean aboutTheViewer = target != null && target.equalsIgnoreCase(user.getName());
+        if (!aboutTheViewer && definedPermissions.contains(PERMISSION_PREFIX + base + ".others")
                 && !user.isAuthorized(PERMISSION_PREFIX + base + ".others")) {
             return false;
         }
@@ -1088,6 +1100,16 @@ public final class MenuManager {
                 final List<String> actions = new ArrayList<>();
                 for (final GuiCommand action : GuiCommandRegistry.forScreen("jail-detail")) {
                     if (canUse(user, action, target)) {
+                        actions.add(action.getId());
+                    }
+                }
+                return actions;
+            }
+            case SETTINGS: {
+                final List<String> actions = new ArrayList<>();
+                final String scope = player.getName().equalsIgnoreCase(target) ? null : target;
+                for (final GuiCommand action : GuiCommandRegistry.forScreen("settings")) {
+                    if (canUse(user, action, scope)) {
                         actions.add(action.getId());
                     }
                 }
@@ -1396,6 +1418,16 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "jailed-hint"));
                 itemKey = "player";
                 break;
+            case SETTINGS: {
+                final GuiCommand action = GuiCommandRegistry.get("settings:" + entry);
+                if (action == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                display = colorize("&e&l" + colorizeFor(player, message(player, "action-settings-" + entry)));
+                lore = commandLore(player, action, holder.getTarget());
+                itemKey = "action-settings-" + entry;
+                break;
+            }
             case TELEPORT:
                 display = colorize("&b" + entry);
                 lore = colorizeFor(player, message(player, "tpa-hint"));
