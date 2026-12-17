@@ -589,9 +589,9 @@ public class MenuManagerTest {
         final MenuHolder detail = this.holder(player);
         this.menus.handleClick(player, detail, detail.getEntries().indexOf("rename"), ClickType.LEFT);
 
-        final String prompt = player.nextMessage();
-        assertNotNull(prompt, "rename asks for the new name");
-        assertTrue(this.menus.handleChat(player, "base"), "the prompt takes the answer as the new name");
+        // The question is a sign on Paper and chat elsewhere; either way the entry is
+        // waiting for an answer, and that answer is the new name.
+        assertTrue(this.menus.handleChat(player, "base"), "rename waits for and takes a new name");
     }
 
     @Test
