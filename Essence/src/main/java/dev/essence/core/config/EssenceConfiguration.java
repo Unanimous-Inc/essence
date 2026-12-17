@@ -90,6 +90,7 @@ public class EssenceConfiguration {
     private final YamlConfigurationLoader loader;
     private final String fileKey;
     private final String templateName;
+    private final String header;
     private CommentedConfigurationNode configurationNode;
     private volatile File unparseableBackup;
     private Runnable saveHook;
@@ -112,17 +113,29 @@ public class EssenceConfiguration {
 
     public EssenceConfiguration(final File configFile, final String templateName, final String header) {
         this.configFile = configFile;
-        this.loader = YamlConfigurationLoader.builder()
+        this.header = header;
+        this.loader = loaderOver(configFile);
+        this.templateName = templateName;
+        this.fileKey = canonicalPathOf(configFile);
+    }
+
+    /**
+     * Builds a loader over one file with the options and shape every configuration of this plugin is read with, so a
+     * candidate parse sees the same bytes the running loader would.
+     *
+     * @param file the file to read and write
+     * @return the loader for that file
+     */
+    private YamlConfigurationLoader loaderOver(final File file) {
+        return YamlConfigurationLoader.builder()
                 .defaultOptions(opts -> opts
-                        .header(header)
+                        .header(this.header)
                         .serializers(SERIALIZERS))
                 .headerMode(HeaderMode.PRESET)
                 .nodeStyle(NodeStyle.BLOCK)
                 .indent(2)
-                .file(configFile)
+                .file(file)
                 .build();
-        this.templateName = templateName;
-        this.fileKey = canonicalPathOf(configFile);
     }
 
     /**
@@ -415,6 +428,67 @@ public class EssenceConfiguration {
         // between a write's decrement and its write, parse the file the write is about to replace, and take the
         // deleted entry back out of it. A server reload right after a store delete restored the deleted entry that
         // way; the fixture in ModerationCommandsTest saw it as a jail cell surviving its own teardown.
+        this.underQueuedWrites(() -> {
+            this.loadUnderFileMonitor();
+            return Boolean.TRUE;
+        });
+    }
+
+    /**
+     * Parses this configuration's file into a node the caller may validate, without touching the node the plugin is
+     * running on.
+     *
+     * <p>This is what a reload reads: a file that does not parse is refused here and the running configuration keeps
+     * the node of its last good load, so a reload of a broken edit cannot leave the server half on values nobody
+     * wrote. {@link #load()} stays the startup path, which sets an unparseable file aside instead.</p>
+     *
+     * @return the parsed candidate, never null
+     * @throws ConfigCandidateException when the file is missing or does not parse, naming the file, line and
+     *                                  expectation
+     */
+    public synchronized CommentedConfigurationNode readCandidate() throws ConfigCandidateException {
+        final CandidateParse attempt = this.underQueuedWrites(this::parseCandidate);
+        if (attempt.problem != null) {
+            throw new ConfigCandidateException(attempt.problem);
+        }
+        return attempt.node;
+    }
+
+    /**
+     * Makes a candidate this configuration already parsed and validated the node the plugin runs on. Callers do this
+     * on the server thread so no reader sees a node that has not been through validation.
+     *
+     * @param candidate the node {@link #readCandidate()} returned
+     */
+    public void swap(final CommentedConfigurationNode candidate) {
+        synchronized (this.loader) {
+            this.configurationNode = candidate;
+            this.unparseableBackup = null;
+        }
+    }
+
+    private CandidateParse parseCandidate() {
+        if (!this.configFile.isFile()) {
+            return CandidateParse.failed(ConfigProblem.missing(this.configFile));
+        }
+        try {
+            return CandidateParse.parsed(this.loaderOver(this.configFile).load());
+        } catch (final ParsingException e) {
+            return CandidateParse.failed(ConfigProblem.parseFailure(this.configFile, e));
+        } catch (final ConfigurateException e) {
+            return CandidateParse.failed(ConfigProblem.of(this.configFile, null, "a readable YAML document", e.getMessage()));
+        }
+    }
+
+    /**
+     * Runs one read against the same file under the monitor protocol {@link #load()} documents, so a candidate parse
+     * waits for a queued write exactly as a load does and no write can register between the wait and the read.
+     *
+     * @param body the read to run while no write to this file is queued or in flight
+     * @param <T> what the read returns
+     * @return what the read returned
+     */
+    private <T> T underQueuedWrites(final MonitoredRead<T> body) {
         while (true) {
             final FileWrites writes = this.writesFor();
             synchronized (writes) {
@@ -439,8 +513,9 @@ public class EssenceConfiguration {
                         continue;
                     }
                 }
+                final T result;
                 synchronized (this.loader) {
-                    this.loadUnderFileMonitor();
+                    result = body.read();
                 }
                 // The parse is over and no write can register on this entry until the monitor is released, so an
                 // entry that still counts nothing is done with: a load for a file with no queued write creates one
@@ -448,8 +523,32 @@ public class EssenceConfiguration {
                 if (writes.countsNothing()) {
                     FILE_WRITES.remove(this.fileKey, writes);
                 }
-                return;
+                return result;
             }
+        }
+    }
+
+    /** One read that has to run while no write to the file is queued or in flight. */
+    private interface MonitoredRead<T> {
+        T read();
+    }
+
+    /** What a candidate parse found: a node, or the reason the file was refused. */
+    private static final class CandidateParse {
+        private final CommentedConfigurationNode node;
+        private final ConfigProblem problem;
+
+        private CandidateParse(final CommentedConfigurationNode node, final ConfigProblem problem) {
+            this.node = node;
+            this.problem = problem;
+        }
+
+        private static CandidateParse parsed(final CommentedConfigurationNode node) {
+            return new CandidateParse(node, null);
+        }
+
+        private static CandidateParse failed(final ConfigProblem problem) {
+            return new CandidateParse(null, problem);
         }
     }
 
