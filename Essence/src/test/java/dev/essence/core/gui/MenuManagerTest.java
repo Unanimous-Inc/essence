@@ -17,6 +17,7 @@
  */
 package dev.essence.core.gui;
 
+import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
@@ -1507,6 +1508,131 @@ public class MenuManagerTest {
     }
 
     @Test
+    public void aPlayerWithoutTheMailNodeCannotOpenTheMailScreen() {
+        final PlayerMock player = this.player("NoMail");
+
+        this.server.dispatchCommand(player, "mail read");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/mail refuses the player who lacks essence.mail");
+
+        this.menus.open(player, MenuHolder.Type.MAIL, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void anInboxListsEveryMessageAndOpensOne() {
+        final PlayerMock player = this.mailPlayer("Mailed");
+        this.mail(this.ess.getUser(player), "first message", "second message");
+
+        this.menus.open(player, MenuHolder.Type.MAIL, 0);
+        final MenuHolder inbox = this.holder(player);
+        assertEquals(Arrays.asList("m1", "m2"), inbox.getEntries(), "one row per stored message");
+        assertTrue(this.loreOf(inbox, "m1").contains("Unread"), "an unread message says so");
+
+        final int slot = inbox.getEntries().indexOf("m1");
+        this.menus.handleClick(player, inbox, slot, ClickType.LEFT);
+
+        final MenuHolder detail = this.holder(player);
+        assertEquals("m1", detail.getTarget(), "the page is the message that was clicked");
+        assertEquals(Arrays.asList("message", "read", "delete", "clear"), detail.getEntries(),
+                "the message itself, then every action /mail offers");
+        final String body = this.loreOf(detail, "message");
+        assertTrue(body.contains("first message"), "the message's own text is on the page: " + body);
+        assertFalse(body.contains("second message"), "and only that message's text: " + body);
+    }
+
+    @Test
+    public void aMessageIsDeletedThroughTheMailCommand() {
+        final PlayerMock warden = this.mailPlayer("Mailer");
+        final PlayerMock control = this.mailPlayer("Control");
+        this.mail(this.ess.getUser(warden), "first message", "second message");
+        this.mail(this.ess.getUser(control), "first message", "second message");
+
+        this.server.dispatchCommand(control, "mail clear 1");
+        final List<String> leftByCommand = this.mailTexts(this.ess.getUser(control));
+
+        this.menus.open(warden, MenuHolder.Type.MAIL, 0);
+        final MenuHolder inbox = this.holder(warden);
+        this.menus.handleClick(warden, inbox, inbox.getEntries().indexOf("m1"), ClickType.LEFT);
+        final MenuHolder detail = this.holder(warden);
+        final int deleteSlot = detail.getEntries().indexOf("delete");
+        this.menus.handleClick(warden, detail, deleteSlot, ClickType.LEFT);
+        assertEquals(2, this.mailTexts(this.ess.getUser(warden)).size(), "the first click only confirms");
+        this.menus.handleClick(warden, detail, deleteSlot, ClickType.LEFT);
+
+        assertEquals(leftByCommand, this.mailTexts(this.ess.getUser(warden)),
+                "the click left the inbox exactly as /mail clear 1 would");
+    }
+
+    @Test
+    public void anEmptyInboxOpensWithNoRows() {
+        final PlayerMock player = this.mailPlayer("Empty");
+
+        this.menus.open(player, MenuHolder.Type.MAIL, 0);
+
+        assertTrue(this.holder(player).getEntries().isEmpty(), "an inbox holding nothing lists no rows");
+    }
+
+    @Test
+    public void aMessageClearedWhileItsPageWasOpenMeetsTheCommandsOwnRefusal() {
+        final PlayerMock player = this.mailPlayer("Stale");
+        final User user = this.ess.getUser(player);
+        this.mail(user, "only message");
+        this.menus.open(player, MenuHolder.Type.MAIL, 0);
+        final MenuHolder inbox = this.holder(player);
+        this.menus.handleClick(player, inbox, inbox.getEntries().indexOf("m1"), ClickType.LEFT);
+        final MenuHolder detail = this.holder(player);
+        user.setMailList(null);
+
+        this.server.dispatchCommand(player, "mail clear 1");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/mail clear on an empty inbox answers");
+
+        this.menus.handleClick(player, detail, detail.getEntries().indexOf("delete"), ClickType.LEFT);
+        this.menus.handleClick(player, detail, detail.getEntries().indexOf("delete"), ClickType.LEFT);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "a row whose message went away says what the command says");
+    }
+
+    @Test
+    public void aLongMessageIsCutShortInTheInboxAndWholeInTheDetail() {
+        final PlayerMock player = this.mailPlayer("Longmail");
+        final StringBuilder text = new StringBuilder();
+        for (int word = 0; word < 60; word++) {
+            text.append(word == 0 ? "start" : " word").append(word);
+        }
+        text.append(" tail");
+        this.mail(this.ess.getUser(player), text.toString());
+
+        this.menus.open(player, MenuHolder.Type.MAIL, 0);
+        final MenuHolder inbox = this.holder(player);
+        final String row = ChatColor.stripColor(this.name(inbox.getInventory().getItem(0)));
+        assertTrue(row.endsWith("..."), "a message too long for a row is cut short: " + row);
+        assertTrue(row.length() <= 36, "and stays the width of a row: " + row);
+
+        this.menus.handleClick(player, inbox, 0, ClickType.LEFT);
+        final MenuHolder detail = this.holder(player);
+        final List<String> lore = detail.getInventory().getItem(0).getItemMeta().getLore();
+        assertNotNull(lore, "the message page carries the text");
+        assertTrue(lore.size() > 3, "a long message takes more than one line: " + lore.size());
+        assertTrue(String.join(" ", lore).contains("tail"),
+                "and the end of the message is on the page, not cut off with the row");
+    }
+
+    @Test
+    public void everyScreenHasATitleKey() {
+        for (final MenuHolder.Type type : MenuHolder.Type.values()) {
+            final String key = "titles." + type.name().toLowerCase(Locale.ROOT).replace('_', '-');
+            assertNotNull(this.ess.getGuiConfig().getConfig().getString(key),
+                    "gui.yml names a title for " + type + " instead of falling back to the bare header");
+        }
+    }
+
+    @Test
     public void aPlayerWithoutTheBanNodeCannotOpenTheBansScreen() {
         final PlayerMock player = this.player("NoBan");
         this.server.getBanList(org.bukkit.BanList.Type.NAME).addBan("Griefer", "spam", (Date) null, "Console");
@@ -1554,6 +1680,34 @@ public class MenuManagerTest {
     /** A balance as the menus print it, through the same formatter the command uses. */
     private String money(final String amount) {
         return NumberUtil.displayCurrency(new BigDecimal(amount), this.ess);
+    }
+
+    /** A player who may use the mail command. */
+    private PlayerMock mailPlayer(final String name) {
+        final PlayerMock player = this.player(name);
+        player.addAttachment(this.ess, "essence.mail", true);
+        return player;
+    }
+
+    /** Puts messages in a player's inbox the way the service does, oldest first. */
+    private void mail(final User user, final String... texts) {
+        final ArrayList<MailMessage> messages = new ArrayList<>();
+        for (final String text : texts) {
+            messages.add(new MailMessage(false, false, "Console", null, System.currentTimeMillis(), 0L, text));
+        }
+        user.setMailList(messages);
+    }
+
+    /** What is left in an inbox, as text. */
+    private List<String> mailTexts(final User user) {
+        final List<String> texts = new ArrayList<>();
+        final ArrayList<MailMessage> messages = user.getMailMessages();
+        if (messages != null) {
+            for (final MailMessage message : messages) {
+                texts.add(message.getMessage());
+            }
+        }
+        return texts;
     }
 
     /** The lore of one page entry, joined into one string. */
