@@ -148,7 +148,7 @@ public class CommandAuditBatch05Test {
                 "/firework power -5 handed a negative power to Bukkit, which refuses it with an "
                         + "IllegalArgumentException the sender reads as an internal error");
 
-        assertEquals(this.expected("invalidFireworkFormat", "-5", "power"), thrown.getMessage());
+        assertEquals(this.expected("invalidFireworkFormat", "-5", "power"), plain(thrown.getMessage()));
     }
 
     @Test
