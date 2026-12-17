@@ -133,12 +133,13 @@ per combination of targets, and a line above the cap is refused.
   World, Fun, Admin), 30 `PLAYER_ACTIONS` for the per-player detail menu, and
   `HOME_DETAIL_ACTIONS` / `WARP_DETAIL_ACTIONS` / `KIT_DETAIL_ACTIONS` for the per-item
   screens, `KIT_SCREEN_ACTIONS` for the kits screen's own build-from-inventory button, and
-  `EXP_ACTIONS` / `JAIL_DETAIL_ACTIONS` / `SETTINGS_ACTIONS` / `WARNINGS_DETAIL_ACTIONS` for the
-  screens added on top of them.
+  `EXP_ACTIONS` / `JAIL_DETAIL_ACTIONS` / `SETTINGS_ACTIONS` / `WARNINGS_DETAIL_ACTIONS` /
+  `MAIL_DETAIL_ACTIONS` for the screens added on top of them.
   Entry format is `id|arguments|command|material|confirm|description`; lines beginning
   with `@` start a category, and a screen action adds a seventh `permission` field naming
   the node its command checks. `{target}` in an action is the home or warp the screen was
-  opened for.
+  opened for, and `{entry}` is the row the screen was opened on, which an inbox's per-message
+  delete hands to `/mail clear <n>`.
 - `MenuManager` owns four maps (`openMenus`, `pendingDeletes`, `pendingConfirms`,
   `pendingInputs`) and renders 54-slot inventories via `MenuHolder`
   (`PAGE_SIZE = 45`; back/prev/next/close at slots 49/45/53/50).
@@ -149,7 +150,7 @@ per combination of targets, and a line above the cap is refused.
   `essence.kit`, `TELEPORT` on `essence.tpa`, `REQUESTS` on `essence.tpaccept`, `EXP` on
   `essence.exp`, `JAILS`/`JAIL_DETAIL` on `essence.jails`, `JAILED_PLAYERS` on
   `essence.jailedplayers`, `WARNINGS_DETAIL` on `essence.warn`, `MUTES` on `essence.mute`, `BANS` on
-  `essence.ban`) is refused at open time with
+  `essence.ban`, `MAIL`/`MAIL_DETAIL` on `essence.mail`) is refused at open time with
   the command dispatch's own `noPerm` line, and the main menu omits it while the node is
   missing. With `per-warp-permission` on, the warps list hides a warp the player's
   `essence.warps.<name>` does not cover and a click repeats the check; the kits list
@@ -171,8 +172,12 @@ per combination of targets, and a line above the cap is refused.
   reason, issuer and expiry, where left-click unbans through `/unban <name>` behind
   `essence.unban` and right-click opens the player. The main menu's settings
   entry opens the viewer's own toggles, each shown only while its node is held and each click
-  dispatched as that command.
-  second confirming click; commands needing arguments create a `PendingInput` and call
+  dispatched as that command. The main menu's mail entry opens the viewer's inbox, one row per
+  stored message with its sender, date and read state; a row opens that message's page, which
+  carries the text and offers `/mail read`, a confirming `/mail clear <n>` for that one message
+  and a confirming `/mail clear` for the whole inbox, each dispatched as the command itself.
+- A confirming entry records the click and runs the command on the second click within
+  `CONFIRM_WINDOW_MS`; commands needing arguments create a `PendingInput` and call
   `prompt()`.
 - `prompt()` uses a real temporary sign on Paper, else a chat prompt with a 30 s timeout
   (`INPUT_TIMEOUT_MS`), enforced by a 1 s repeating task in `expireInputs()`. Input ends in
