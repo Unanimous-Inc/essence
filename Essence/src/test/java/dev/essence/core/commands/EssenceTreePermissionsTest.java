@@ -245,16 +245,14 @@ public class EssenceTreePermissionsTest {
     }
 
     @Test
-    public void versionStillRunsForAHolderOfTheParentNode() throws Exception {
-        final PlayerMock staff = this.staff("versionAllowed");
+    public void commandListStillRunsForAHolderOfTheParentNode() throws Exception {
+        final PlayerMock staff = this.staff("commandListAllowed");
 
-        this.asPermitted(staff, () -> this.dispatchFrom(staff, "version"), "essence.version");
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "cmd"));
 
-        final String said = this.drain(staff);
-        assertTrue(said.contains(this.ess.getDescription().getVersion()),
-            "/essence version was refused for a sender holding essence.essence and essence.version: the tree's base "
-                + "node must keep reaching the harmless sub-commands, or every helper's /essence version breaks. "
-                + "The sender read: " + said);
+        assertTrue(this.drain(staff).contains(this.expected("blockListEmpty")),
+            "/essence cmd was refused for a sender holding only essence.essence: the tree's base node must keep "
+                + "reaching the harmless sub-commands, or every helper's /essence grant breaks");
     }
 
     /**
