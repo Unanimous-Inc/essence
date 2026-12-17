@@ -941,7 +941,8 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     private void drop(final CommentedConfigurationNode candidate, final String key, final String expected,
                       final CommentedConfigurationNode node) {
         Essence.getWrappedLogger().warning(this.config.getFile().getName() + ": '" + key + "' should be " + expected
-                + " but is " + ConfigNodes.describe(node) + "; that value is ignored and its default applies");
+                + " but is " + ConfigNodes.describe(node) + " ('" + node.raw()
+                + "'); that value is ignored and its default applies");
         try {
             candidate.node(key.split("\\.")).set(null);
         } catch (final SerializationException impossible) {
