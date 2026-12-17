@@ -4,7 +4,9 @@
 titles:
   main: '&6&lEssence &8- &7Menu {page}'
   homes: '&6&lEssence &8- &7Homes {page}'
+  home-detail: '&6&lEssence &8- &7Home {home} {page}'
   warps: '&6&lEssence &8- &7Warps {page}'
+  warp-detail: '&6&lEssence &8- &7Warp {warp} {page}'
   kits: '&6&lEssence &8- &7Kits {page}'
   teleport: '&6&lEssence &8- &7Teleport {page}'
   economy: '&6&lEssence &8- &7Economy {page}'
@@ -63,6 +65,14 @@ items:
   moderation: DIAMOND_SWORD
   home: BED
   warp: EMERALD
+  action-home-detail-teleport: BED
+  action-home-detail-set: COMPASS
+  action-home-detail-rename: NAME_TAG
+  action-home-detail-delete: BARRIER
+  action-warp-detail-teleport: EMERALD
+  action-warp-detail-info: PAPER
+  action-warp-detail-set: EMERALD_BLOCK
+  action-warp-detail-delete: BARRIER
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -96,8 +106,16 @@ messages:
   confirm-hint: '&n&cRequires confirmation.'
   action-hint: '&7Target: &e{player}&7  |  &aClick &7to run &e{command}'
   warnings-hint: '&e{count} &7active warning(s)  |  &aClick &7to manage this player'
-  teleport-hint: '&aLeft-click &7to teleport  |  &cRight-click &7to delete'
-  warp-hint: '&aLeft-click &7to teleport'
+  teleport-hint: '&aLeft-click &7to teleport  |  &eRight-click &7to manage'
+  warp-hint: '&aLeft-click &7to teleport  |  &eRight-click &7to manage'
+  action-home-detail-teleport: 'Teleport'
+  action-home-detail-set: 'Set here'
+  action-home-detail-rename: 'Rename'
+  action-home-detail-delete: 'Delete'
+  action-warp-detail-teleport: 'Teleport'
+  action-warp-detail-info: 'Info'
+  action-warp-detail-set: 'Set here'
+  action-warp-detail-delete: 'Delete'
   kit-hint: '&aLeft-click &7to claim this kit'
   tpa-hint: '&aLeft-click &7to request teleport  |  &cRight-click &7to teleport directly'
   economy-hint: '&aLeft-click &7to see balance  |  &cRight-click &7to open the worth list'
