@@ -486,6 +486,65 @@ public class EssenceConfiguration {
     }
 
     /**
+     * Merges a candidate this configuration already parsed into the node the plugin is running on, without replacing
+     * that node or this configuration.
+     *
+     * <p>This is the opposite of {@link #swap(CommentedConfigurationNode)}: the file whose reload is a merge rather than
+     * a snapshot keeps the same node object, so anything holding it — and the getters that read it on every call —
+     * observes the merged values. A key the candidate no longer has is removed from the running node, so a value the
+     * operator deleted does not survive the merge.</p>
+     *
+     * @param candidate the node {@link #readCandidate()} returned
+     */
+    public void merge(final CommentedConfigurationNode candidate) {
+        synchronized (this.loader) {
+            if (this.configurationNode == null) {
+                this.configurationNode = candidate.copy();
+            } else {
+                final Map<Object, ? extends CommentedConfigurationNode> incoming = candidate.childrenMap();
+                for (final Object key : new ArrayList<>(this.configurationNode.childrenMap().keySet())) {
+                    if (!incoming.containsKey(key)) {
+                        try {
+                            this.configurationNode.node(key).set(null);
+                        } catch (final SerializationException impossible) {
+                            throw new IllegalStateException("could not remove " + key + " from " + this.configFile, impossible);
+                        }
+                    }
+                }
+                for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : incoming.entrySet()) {
+                    copyInto(entry.getValue(), this.configurationNode.node(entry.getKey()));
+                }
+            }
+            this.unparseableBackup = null;
+            this.parseProblem = null;
+        }
+    }
+
+    /** Copies one node's value into another, recursively for a section, so the candidate's nodes stay its own. */
+    private static void copyInto(final CommentedConfigurationNode from, final CommentedConfigurationNode to) {
+        final Map<Object, ? extends CommentedConfigurationNode> children = from.childrenMap();
+        try {
+            if (from.comment() != null) {
+                to.comment(from.comment());
+            }
+            if (children.isEmpty()) {
+                to.set(from.raw());
+                return;
+            }
+            for (final Object key : new ArrayList<>(to.childrenMap().keySet())) {
+                if (!children.containsKey(key)) {
+                    to.node(key).set(null);
+                }
+            }
+            for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : children.entrySet()) {
+                copyInto(entry.getValue(), to.node(entry.getKey()));
+            }
+        } catch (final SerializationException impossible) {
+            throw new IllegalStateException("could not merge a configuration value into the running node", impossible);
+        }
+    }
+
+    /**
      * Makes a candidate this configuration already parsed and validated the node the plugin runs on. Callers do this
      * on the server thread so no reader sees a node that has not been through validation.
      *
