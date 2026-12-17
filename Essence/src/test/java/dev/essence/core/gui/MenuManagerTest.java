@@ -134,7 +134,7 @@ public class MenuManagerTest {
         final Inventory top = player.getOpenInventory().getTopInventory();
         assertEquals(MenuHolder.Type.MAIN, holder.getType());
         assertEquals(0, holder.getPage());
-        assertEquals(9, holder.getEntries().size());
+        assertEquals(10, holder.getEntries().size());
         assertEquals(54, top.getSize());
 
         final String title = player.getOpenInventory().getTitle();
@@ -156,7 +156,7 @@ public class MenuManagerTest {
             }
         }
         // 54 slots - 9 entries - Back - Close; a menu of one page shows no page buttons.
-        assertEquals(43, filled, "the filler covers everything the entries and the footer do not");
+        assertEquals(42, filled, "the filler covers everything the entries and the footer do not");
         assertEquals(this.colored("&c&lBack"), this.name(top.getItem(MenuHolder.SLOT_BACK)));
         assertEquals(this.colored("&7&lClose"), this.name(top.getItem(MenuHolder.SLOT_CLOSE)));
         assertTrue(this.isFiller(top.getItem(MenuHolder.SLOT_PREVIOUS)), "no previous button on the first page");
@@ -1101,6 +1101,93 @@ public class MenuManagerTest {
         this.menus.handleClick(player, kits, MenuHolder.SLOT_ACTION, ClickType.LEFT);
         assertTrue(this.menus.handleChat(player, "pvp"), "the button asks for the kit name first");
         assertTrue(this.menus.handleChat(player, "60"), "then for its delay");
+    }
+
+    @Test
+    public void aPlayerWithoutTheExpNodeCannotOpenTheExperienceScreen() {
+        final PlayerMock player = this.player("NoExp");
+
+        this.server.dispatchCommand(player, "exp");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/exp refuses the player who lacks essence.exp");
+
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void anExperienceScreenOffersOnlyTheSubCommandsItsNodesCover() {
+        final PlayerMock player = this.player("Expy");
+        player.addAttachment(this.ess, "essence.exp", true);
+
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        assertEquals(Arrays.asList("show"), this.holder(player).getEntries(),
+                "only the show action is offered without a sub-command node");
+
+        player.addAttachment(this.ess, "essence.exp.give", true);
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        assertEquals(Arrays.asList("show", "give"), this.holder(player).getEntries(),
+                "the give action appears with essence.exp.give");
+    }
+
+    @Test
+    public void aPlayerWithoutTheExpNodeCannotOpenTheExperienceScreen() {
+        final PlayerMock player = this.player("NoExp");
+
+        this.server.dispatchCommand(player, "exp");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/exp refuses the player who lacks essence.exp");
+
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void anExperienceScreenOffersOnlyTheSubCommandsItsNodesCover() {
+        final PlayerMock player = this.player("Expy");
+        player.addAttachment(this.ess, "essence.exp", true);
+
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        assertEquals(Arrays.asList("show"), this.holder(player).getEntries(),
+                "only the show action is offered without a sub-command node");
+
+        player.addAttachment(this.ess, "essence.exp.give", true);
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        assertEquals(Arrays.asList("show", "give"), this.holder(player).getEntries(),
+                "the give action appears with essence.exp.give");
+    }
+
+    /**
+     * /exp refuses a sub-command with noAccessSubCommand, which names the command it
+     * would have run; the screen has to answer in the same words, not with a bare noPerm.
+     */
+    @Test
+    public void anExperienceActionRefusesInTheSubCommandWordsTheCommandUses() {
+        final PlayerMock player = this.player("Expy");
+        player.setOp(true);
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        final MenuHolder exp = this.holder(player);
+        final int slot = exp.getEntries().indexOf("give");
+        assertTrue(slot >= 0, "an operator sees the give action");
+
+        player.setOp(false);
+        player.addAttachment(this.ess, "essence.exp", true);
+        this.server.dispatchCommand(player, "exp give 10");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/exp give refuses without essence.exp.give");
+
+        this.menus.handleClick(player, exp, slot, ClickType.LEFT);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen answers with the command's own noAccessSubCommand line");
+        assertNull(player.nextMessage(), "the refusal is sent once");
+        assertSame(exp, this.holder(player), "the refused click leaves the menu open");
     }
 
     /**

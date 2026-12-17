@@ -344,6 +344,16 @@ public final class GuiCommandRegistry {
     /** The action the kits screen itself offers: build a kit from this inventory. */
     public static final String[] KIT_SCREEN_ACTIONS = {"create|<name> <delay>|createkit||false||essence.createkit"};
 
+
+    /** Actions shown on the experience screen. */
+    public static final String[] EXP_ACTIONS = {
+        "show||exp|exp||false||essence.exp",
+        "give|<amount>|exp||false||essence.exp.give",
+        "take|<amount>|exp||false||essence.exp.take",
+        "set|<amount>|exp||false||essence.exp.set",
+        "reset||exp reset||true||essence.exp.reset"
+    };
+
     private static final Map<String, GuiCommand> BY_ID = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_CATEGORY = new LinkedHashMap<>();
     private static final Map<String, List<GuiCommand>> BY_SCREEN = new LinkedHashMap<>();
@@ -398,6 +408,7 @@ public final class GuiCommandRegistry {
         screen("economy-detail", ECONOMY_DETAIL_ACTIONS);
         screen("kit-detail", KIT_DETAIL_ACTIONS);
         screen("kit-screen", KIT_SCREEN_ACTIONS);
+        screen("exp", EXP_ACTIONS);
     }
 
     private static void screen(final String screen, final String[] actions) {
