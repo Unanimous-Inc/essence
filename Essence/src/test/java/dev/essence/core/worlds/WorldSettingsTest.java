@@ -109,7 +109,7 @@ public class WorldSettingsTest {
     }
 
     @BeforeEach
-    public void startFromAPlainWorld() throws IOException {
+    public void startFromAPlainWorld() {
         Essence.TESTING = true;
         this.records.clear();
         this.world.setDifficulty(Difficulty.NORMAL);
@@ -312,7 +312,7 @@ public class WorldSettingsTest {
         this.server.getPluginManager().callEvent(new WorldLoadEvent(this.world));
     }
 
-    private void write(final String content) throws IOException {
+    private void write(final String content) {
         final File file = new File(this.ess.getDataFolder(), Worlds.FILE_NAME);
         if (content.isEmpty()) {
             if (file.exists() && !file.delete()) {
@@ -320,7 +320,11 @@ public class WorldSettingsTest {
             }
             return;
         }
-        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        try {
+            Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        } catch (final IOException failed) {
+            throw new AssertionError("worlds.yml could not be written for the case: " + file, failed);
+        }
     }
 
     private List<String> linesContaining(final String text) {
