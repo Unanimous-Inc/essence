@@ -92,8 +92,13 @@ public class MailTest {
         String last = null;
         long stableSince = 0L;
         while (System.currentTimeMillis() < deadline) {
+            // The join flow finishes its save on the primary thread, so the record only appears once the
+            // scheduler has run that task: tick here exactly as a running server would.
+            server.getScheduler().performTicks(1L);
             final String current = readFile(file);
-            if (current != null && current.equals(last)) {
+            final boolean idle = server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
+                    && server.getScheduler().getActiveWorkers().isEmpty();
+            if (idle && current != null && current.equals(last)) {
                 if (stableSince == 0L) {
                     stableSince = System.currentTimeMillis();
                 }

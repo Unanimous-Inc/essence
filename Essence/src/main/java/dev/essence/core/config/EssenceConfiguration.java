@@ -14,8 +14,11 @@ import dev.essence.core.config.serializers.LocationTypeSerializer;
 import dev.essence.core.config.serializers.MailMessageSerializer;
 import dev.essence.core.config.serializers.MaterialTypeSerializer;
 import dev.essence.api.v2.services.mail.MailMessage;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.plugin.Plugin;
+import org.bukkit.scheduler.BukkitTask;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.loader.HeaderMode;
@@ -40,6 +43,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
@@ -54,6 +58,11 @@ import static dev.essence.core.I18n.tlLiteral;
 
 public class EssenceConfiguration {
     private static volatile ExecutorService EXECUTOR_SERVICE = Executors.newSingleThreadExecutor();
+    /** How long {@link #blockingSave()} waits for the primary thread to take a snapshot before taking it itself. */
+    private static final long PRIMARY_THREAD_WAIT_MS = 5000L;
+    private static final long PRIMARY_THREAD_POLL_MS = 1L;
+    /** The plugin whose scheduler carries a snapshot that has to be taken off the calling thread; set on enable. */
+    private static volatile Plugin primaryThreadOwner;
     /** Writes queued on {@link #getExecutor()} for one file, keyed by canonical path. The counter and the monitor a
      * write takes are per instance, but the file is not: a configuration built for a file another instance already
      * owns cannot see its queued writes, which is how a user record rebuilt after a cache eviction parsed bytes the
@@ -572,13 +581,86 @@ public class EssenceConfiguration {
 
     public synchronized void save() {
         if (!transaction.get()) {
-            delaySave();
+            takeSnapshotOnPrimaryThread(false);
         }
     }
 
     public synchronized void blockingSave() {
-        delaySave();
+        takeSnapshotOnPrimaryThread(true);
         flushPendingWrites();
+    }
+
+    /**
+     * Serialises the holder into a snapshot on the server's primary thread, then leaves the write to
+     * {@link #delaySave()} on the write queue.
+     * <p>
+     * The snapshot has to be taken where the data is mutated. A holder's {@code Map} fields are Configurate
+     * {@code LinkedHashMap}s, and the serialisation walks them, so taking it on the calling thread made a save that
+     * came from the async pool (a player join's {@code delayedJoin}, a quit's {@code dispose}) iterate a holder the
+     * primary thread was mutating at the same time: a {@code ConcurrentModificationException} inside the write path,
+     * which loses the save. The bytes still leave the primary thread - {@link ConfigurationSaveTask} writes an
+     * already-taken snapshot - so a save never stalls the server on disk I/O.
+     *
+     * @param wait whether the caller needs the snapshot taken before this returns
+     */
+    private void takeSnapshotOnPrimaryThread(final boolean wait) {
+        if (isPrimaryThread()) {
+            delaySave();
+            return;
+        }
+        final Plugin owner = primaryThreadOwner;
+        if (owner == null || !owner.isEnabled()) {
+            // Nothing to hop to - a configuration used outside a running server, or one being disabled. Take the
+            // snapshot here rather than dropping the save.
+            delaySave();
+            return;
+        }
+        try {
+            if (!wait) {
+                Bukkit.getScheduler().runTask(owner, this::delaySave);
+                return;
+            }
+            final CompletableFuture<Object> taken = new CompletableFuture<>();
+            final BukkitTask task = Bukkit.getScheduler().runTask(owner, () -> {
+                try {
+                    delaySave();
+                } finally {
+                    taken.complete(new Object());
+                }
+            });
+            final long deadline = System.currentTimeMillis() + PRIMARY_THREAD_WAIT_MS;
+            while (!taken.isDone() && !task.isCancelled() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(PRIMARY_THREAD_POLL_MS);
+            }
+            if (taken.isDone()) {
+                return;
+            }
+            Essence.getWrappedLogger().log(Level.WARNING, "taking the snapshot of " + this.configFile.getName()
+                    + " on the calling thread: the primary thread did not run it in time");
+        } catch (final InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (final RuntimeException noScheduler) {
+            // The scheduler refused the task (a disabled plugin, or a test server that does not tick): fall through
+            // and take the snapshot here.
+        }
+        delaySave();
+    }
+
+    private static boolean isPrimaryThread() {
+        try {
+            return Bukkit.isPrimaryThread();
+        } catch (final RuntimeException noServer) {
+            return true;
+        }
+    }
+
+    /**
+     * Installs the plugin whose scheduler runs a snapshot that {@link #save()} was asked to take from another thread.
+     *
+     * @param plugin the running plugin, or {@code null} to take every snapshot on the calling thread
+     */
+    public static void setPrimaryThreadOwner(final Plugin plugin) {
+        primaryThreadOwner = plugin;
     }
 
     /**
@@ -621,7 +703,10 @@ public class EssenceConfiguration {
         final FileWrites writes = this.registerWrite();
         this.pendingWrites.incrementAndGet();
         try {
-            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> this.configurationNode.copy(), this::isWritable, this.pendingWrites, writes::end));
+            // The copy is taken here, on the primary thread, so the write queue only ever serialises a node this
+            // thread had already stopped writing to.
+            final CommentedConfigurationNode snapshot = this.configurationNode.copy();
+            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> snapshot, this::isWritable, this.pendingWrites, writes::end));
         } catch (RejectedExecutionException rex) {
             try {
                 synchronized (this.loader) {
