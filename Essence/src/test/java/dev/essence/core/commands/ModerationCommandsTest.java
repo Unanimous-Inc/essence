@@ -118,6 +118,7 @@ public class ModerationCommandsTest {
     private EssencePlayerListener chat;
     private KickRecorder kicks;
     private TeleportRecorder teleports;
+    private TeleportBlocker teleportBlocker;
     private final List<PlayerMock> created = new ArrayList<>();
     private final List<User> createdUsers = new ArrayList<>();
 
@@ -163,6 +164,8 @@ public class ModerationCommandsTest {
         this.server.getPluginManager().registerEvents(this.kicks, this.ess);
         this.teleports = new TeleportRecorder();
         this.server.getPluginManager().registerEvents(this.teleports, this.ess);
+        this.teleportBlocker = new TeleportBlocker();
+        this.server.getPluginManager().registerEvents(this.teleportBlocker, this.ess);
 
         this.forceUnsafeTeleports();
     }
@@ -181,6 +184,7 @@ public class ModerationCommandsTest {
         this.removeAllJails();
         this.kicks.clear();
         this.teleports.clear();
+        this.teleportBlocker.clear();
         this.collectConsoleMessages();
     }
 
@@ -505,6 +509,53 @@ public class ModerationCommandsTest {
         final PreTeleportEvent teleport = this.teleports.only();
         this.assertSameBlock(this.at(10, 64, 10), teleport.getTarget().getLocation(),
                 "/jail did not send the player to the cell that was named: if Commandtogglejail passed something other than the resolved jail name to Jails#sendToJail, or Jails#sendToJail stopped resolving the stored location, the player is jailed somewhere other than the cell");
+    }
+
+    /**
+     * A jail teleport that never happens must not leave a sentence behind. {@code Jails#sendToJail} writes the
+     * cell into the player's data from the teleport's continuation, so a continuation that runs for a refused
+     * teleport records a cell the player was never taken to, and the admin is left believing the jail was served.
+     */
+    @Test
+    public void aRefusedJailTeleportLeavesThePlayerUnjailedAndTellsTheAdmin() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailBlockedTarget");
+        final User user = this.ess.getUser(target);
+        this.collectConsoleMessages();
+        this.teleports.clear();
+        this.teleportBlocker.block(target.getName());
+
+        this.runAsConsole(this.togglejail, "jailBlockedTarget", "cell");
+
+        assertEquals(1, this.teleports.count(),
+                "the jail teleport never reached PreTeleportEvent, so it was never attempted and the refusal below proves nothing");
+        assertFalse(user.isJailed(),
+                "/jail marked a player who never left their spot as jailed: if Commandtogglejail set User#setJailed without waiting for the teleport's result, a refused teleport starts a sentence the player cannot serve");
+        assertNull(user.getJail(),
+                "/jail recorded a cell for a teleport that was refused: if Jails#sendToJail kept writing User#setJail from the continuation whatever the result, the player's data names a cell they were never taken to and the admin has no reason to look again");
+        assertTrue(this.collectConsoleMessages().contains(this.expected("jailTeleportFailed", user.getName(), "cell")),
+                "the admin was told nothing about the refused teleport: if Commandtogglejail kept answering only the success branch, /jail looks like it worked and nobody knows the player is still free");
+    }
+
+    /**
+     * The other half of the same continuation: a teleport that did happen has to leave a sentence the next load
+     * of the player's data still reads, which is what the respawn and join checks consult.
+     */
+    @Test
+    public void aSuccessfulJailSurvivesAReloadOfTheUsersData() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailReloadTarget");
+        final User user = this.ess.getUser(target);
+
+        this.runAsConsole(this.togglejail, "jailReloadTarget", "cell", "10m");
+
+        assertTrue(user.isJailed(),
+                "the fixture did not jail the player, so the reload below proves nothing: if the harness stopped reaching the online jail path, this test no longer covers the success case");
+        final User reloaded = this.reloadFromDisk(user);
+        assertTrue(reloaded.isJailed(),
+                "the jail flag did not survive a reload of the user's data: if Commandtogglejail stopped setting User#setJailed alongside the teleport, or the flag stopped being saved, the next join reads a free player and the sentence is over at once");
+        assertEquals("cell", reloaded.getJail(),
+                "the cell name did not survive a reload of the user's data: if the continuation that writes User#setJail began skipping the successful teleport too, nothing returns the player to the cell after a restart");
     }
 
     @Test
@@ -900,6 +951,26 @@ public class ModerationCommandsTest {
         return this.server.getBanList(BanList.Type.NAME).getBanEntry(name);
     }
 
+    /**
+     * Rebuilds a user from its userdata file the way a restart does, so an assertion reads what the disk
+     * holds rather than what the cached instance remembers. The write queue is drained first, for the reason
+     * {@link #writeJailYml} drains it, and the rebuilt instance replaces the tracked one so the teardown
+     * clears the state the disk actually has.
+     *
+     * @param user the cached user to rebuild
+     * @return the user built from the file
+     */
+    private User reloadFromDisk(final User user) {
+        EssenceConfiguration.flushPendingWrites();
+        final PlayerMock base = (PlayerMock) user.getBase();
+        user.cleanup();
+        this.ess.getUsers().invalidate(base.getUniqueId());
+        final User reloaded = this.ess.getUser(base);
+        this.createdUsers.remove(user);
+        this.createdUsers.add(reloaded);
+        return reloaded;
+    }
+
     /** The wording an admin or player reads for a translation key, rendered the way the sender renders it. */
     private String expected(final String key, final Object... args) {
         return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args));
@@ -1084,10 +1155,37 @@ public class ModerationCommandsTest {
             this.preTeleports.clear();
         }
 
+        public int count() {
+            return this.preTeleports.size();
+        }
+
         public PreTeleportEvent only() {
             assertEquals(1, this.preTeleports.size(),
                     "expected exactly one teleport so its target can be read: if the command skipped the teleport entirely, there is no destination to check");
             return this.preTeleports.get(0);
+        }
+    }
+
+    /**
+     * Refuses the teleports of the players named here the way a plugin that cancels {@link PreTeleportEvent}
+     * refuses one, which is the refusal {@code AsyncTeleport} reports as an unsuccessful result.
+     */
+    public static class TeleportBlocker implements Listener {
+        private final Set<String> blocked = Collections.synchronizedSet(new HashSet<String>());
+
+        @EventHandler
+        public void onPreTeleport(final PreTeleportEvent event) {
+            if (this.blocked.contains(event.getTeleportee().getBase().getName())) {
+                event.setCancelled(true);
+            }
+        }
+
+        public void block(final String playerName) {
+            this.blocked.add(playerName);
+        }
+
+        public void clear() {
+            this.blocked.clear();
         }
     }
 }

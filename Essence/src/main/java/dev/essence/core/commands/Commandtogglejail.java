@@ -74,33 +74,35 @@ public class Commandtogglejail extends EssenceCommand {
                 final long finalDisplayTime = displayTime;
                 final CompletableFuture<Boolean> future = getNewExceptionFuture(sender, commandLabel);
                 future.thenAccept(success -> {
-                    if (success) {
-                        player.setJailed(true);
-                        dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "jail");
-                        player.sendTl("userJailed");
-                        player.setJail(null);
-                        player.setJail(jailName);
-                        if (args.length > 2) {
-                            player.setJailTimeout(timeDiff);
-                            // 50 MSPT (milliseconds per tick)
-                            player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? ((player.getOffline().getStatistic(PLAY_ONE_TICK)) + (timeDiff / 50)) : 0);
-                        }
-
-                        final String tlKey;
-                        final Object[] objects;
-                        if (timeDiff > 0) {
-                            tlKey = "jailNotifyJailedFor";
-                            objects = new Object[]{player.getName(), DateUtil.formatDateDiff(finalDisplayTime), sender.getSender().getName()};
-                            sender.sendTl("playerJailedFor", player.getName(), DateUtil.formatDateDiff(finalDisplayTime));
-                        } else {
-                            tlKey = "jailNotifyJailed";
-                            objects = new Object[]{player.getName(), sender.getSender().getName(), sender.getSender().getName()};
-                            sender.sendTl("playerJailed", player.getName());
-                        }
-
-                        ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral(tlKey, objects)));
-                        ess.broadcastTl(null, "essence.jail.notify", tlKey, objects);
+                    if (!success) {
+                        sender.sendTl("jailTeleportFailed", player.getName(), jailName);
+                        return;
                     }
+                    player.setJailed(true);
+                    dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "jail");
+                    player.sendTl("userJailed");
+                    player.setJail(null);
+                    player.setJail(jailName);
+                    if (args.length > 2) {
+                        player.setJailTimeout(timeDiff);
+                        // 50 MSPT (milliseconds per tick)
+                        player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? ((player.getOffline().getStatistic(PLAY_ONE_TICK)) + (timeDiff / 50)) : 0);
+                    }
+
+                    final String tlKey;
+                    final Object[] objects;
+                    if (timeDiff > 0) {
+                        tlKey = "jailNotifyJailedFor";
+                        objects = new Object[]{player.getName(), DateUtil.formatDateDiff(finalDisplayTime), sender.getSender().getName()};
+                        sender.sendTl("playerJailedFor", player.getName(), DateUtil.formatDateDiff(finalDisplayTime));
+                    } else {
+                        tlKey = "jailNotifyJailed";
+                        objects = new Object[]{player.getName(), sender.getSender().getName(), sender.getSender().getName()};
+                        sender.sendTl("playerJailed", player.getName());
+                    }
+
+                    ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral(tlKey, objects)));
+                    ess.broadcastTl(null, "essence.jail.notify", tlKey, objects);
                 });
                 if (player.getBase().isOnline()) {
                     ess.getJails().sendToJail(player, jailName, future);
