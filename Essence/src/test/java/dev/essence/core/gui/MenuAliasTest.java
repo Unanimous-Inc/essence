@@ -53,7 +53,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class MenuAliasTest {
 
+    /** What the menu node itself asks for. */
     private static final String NODE = "essence.gui.use";
+    /** What the essence command asks for before any node is read, which /menu inherits as its alias. */
+    private static final String COMMAND_NODE = "essence.essence";
 
     private ServerMock server;
     private Essence ess;
@@ -107,7 +110,8 @@ public class MenuAliasTest {
 
     @Test
     public void anArgumentAfterTheAliasAnswersWithTheCommandsUsage() {
-        final PlayerMock player = this.allowedPlayer("AliasWithArgs");
+        final PlayerMock player = this.player("AliasWithArgs");
+        player.addAttachment(this.ess, COMMAND_NODE, true);
         // The command alone throws its way to the usage block, and that block is the wording the alias must give.
         this.server.dispatchCommand(player, "essence");
         final List<String> commandSays = this.drain(player);
@@ -127,6 +131,7 @@ public class MenuAliasTest {
     @Test
     public void aPlayerWithoutTheNodeIsRefusedInTheCommandsWords() {
         final PlayerMock player = this.player("AliasRefused");
+        player.addAttachment(this.ess, COMMAND_NODE, true);
         player.addAttachment(this.ess, NODE, false);
 
         this.server.dispatchCommand(player, "essence menu");
@@ -139,9 +144,13 @@ public class MenuAliasTest {
         assertFalse(this.isMenuOpen(player), "a refused alias opens nothing");
     }
 
-    /** A player who holds the node the {@code menu} node itself asks for. */
+    /**
+     * A player who may run the command and reach the {@code menu} node: {@code essence.essence} is what
+     * {@code /essence} asks for before any node is read, and an alias inherits it.
+     */
     private PlayerMock allowedPlayer(final String name) {
         final PlayerMock player = this.player(name);
+        player.addAttachment(this.ess, COMMAND_NODE, true);
         player.addAttachment(this.ess, NODE, true);
         return player;
     }
