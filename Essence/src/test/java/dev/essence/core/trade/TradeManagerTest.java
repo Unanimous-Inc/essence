@@ -2,6 +2,7 @@ package dev.essence.core.trade;
 
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
 import org.bukkit.event.inventory.ClickType;
@@ -89,6 +90,40 @@ public class TradeManagerTest {
             this.trades.forget(player.getUniqueId());
         }
         this.created.clear();
+        this.settlePendingWork();
+    }
+
+    /**
+     * Waits for the work this test handed to a background thread, so no test ends with a save still running.
+     * <p>
+     * A disconnect fires {@code PlayerQuitEvent}, whose handler calls {@code User.dispose()}: that saves the player's
+     * data on the scheduler's async pool, and the save serialises a live configuration node. MockBukkit disables the
+     * plugin - shutting {@code EssenceConfiguration}'s write queue down under that save - before it waits for async
+     * tasks, so a save still in flight runs against a disabled plugin and the class fails from
+     * {@code MockBukkit.unmock()} instead of from an assertion.
+     * <p>
+     * Polls the pool's own counters instead of calling {@code waitAsyncTasksFinished()}: that method also ticks the
+     * live plugin's pending synchronous tasks, and the spawn teleport this class's extra players queue re-queues
+     * itself every tick, so it never returns.
+     */
+    private void settlePendingWork() {
+        final long deadline = System.currentTimeMillis() + 10000L;
+        int idleChecks = 0;
+        while (System.currentTimeMillis() < deadline && idleChecks < 2) {
+            if (this.server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
+                    && this.server.getScheduler().getActiveWorkers().isEmpty()) {
+                idleChecks++;
+            } else {
+                idleChecks = 0;
+            }
+            try {
+                Thread.sleep(10L);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        EssenceConfiguration.flushPendingWrites();
     }
 
     /** A player with a name of their own, tracked so every test starts from an empty trade manager. */
