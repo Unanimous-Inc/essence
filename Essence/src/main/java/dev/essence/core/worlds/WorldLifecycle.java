@@ -40,9 +40,16 @@ public final class WorldLifecycle {
     public static final String TRASH_FOLDER = "worlds-trash";
 
     private final transient IEssence ess;
+    /** How a world is made; the production one is a {@link WorldCreator}, and a test substitutes a recorder. */
+    private final transient WorldFactory factory;
 
     public WorldLifecycle(final IEssence ess) {
+        this(ess, WorldFactory::withWorldCreator);
+    }
+
+    public WorldLifecycle(final IEssence ess, final WorldFactory factory) {
         this.ess = ess;
+        this.factory = factory;
     }
 
     /**
@@ -62,11 +69,14 @@ public final class WorldLifecycle {
         if (this.folderOf(name).isDirectory()) {
             throw new TranslatableException("worldFolderExists", name);
         }
-        final WorldCreator creator = new WorldCreator(name).environment(type).generateStructures(true);
-        if (seed != null) {
-            creator.seed(seed);
+        final World created;
+        try {
+            created = this.factory.create(name, type, seed);
+        } catch (final RuntimeException failed) {
+            // A factory that throws is still "the server would not make this world", and the operator is owed the name
+            // of the world rather than a stack trace with no context.
+            throw new TranslatableException(failed, "worldCreateFailed", name);
         }
-        final World created = creator.createWorld();
         if (created == null) {
             throw new TranslatableException("worldCreateFailed", name);
         }
