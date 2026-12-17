@@ -356,6 +356,15 @@ public final class GuiCommandRegistry {
         "clear|clear {target}|warn||true||essence.warn.clear"
     };
 
+    /**
+     * Actions shown on one message. The delete names the row it was opened on with {@code {entry}}, which is the
+     * position {@code /mail clear <n>} takes, so the argument the screen sends is the argument the command reads.
+     */
+    public static final String[] MAIL_DETAIL_ACTIONS = {"read|read|mail|BOOK|false||essence.mail",
+        "delete|clear {entry}|mail|BARRIER|true||essence.mail",
+        "clear|clear|mail|CAULDRON|true||essence.mail"
+    };
+
     /** Actions shown on a jail's detail screen. */
     public static final String[] JAIL_DETAIL_ACTIONS = {"set|{target}|setjail||false||essence.setjail",
         "delete|{target}|deljail||true||essence.deljail"
@@ -430,6 +439,7 @@ public final class GuiCommandRegistry {
         screen("jail-detail", JAIL_DETAIL_ACTIONS);
         screen("settings", SETTINGS_ACTIONS);
         screen("warnings-detail", WARNINGS_DETAIL_ACTIONS);
+        screen("mail-detail", MAIL_DETAIL_ACTIONS);
     }
 
     private static void screen(final String screen, final String[] actions) {
