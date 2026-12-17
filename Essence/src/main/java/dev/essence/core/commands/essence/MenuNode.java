@@ -34,7 +34,7 @@ public final class MenuNode extends EssenceTreeNode {
 
     private static final List<String> TYPES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation", "info",
-            "commands", "warnings");
+            "players", "commands", "warnings");
 
     public MenuNode() {
         super("menu", "gui");
@@ -80,6 +80,8 @@ public final class MenuNode extends EssenceTreeNode {
                     plugin.getMenus().open(user.getBase(), MenuHolder.Type.CATEGORIES, 0);
                 } else if ("economy".equals(name)) {
                     plugin.getMenus().openEconomy(user.getBase(), MenuHolder.Type.MAIN);
+                } else if ("info".equals(name) || "players".equals(name)) {
+                    plugin.getMenus().openPlayers(user.getBase(), "info", MenuHolder.Type.MAIN);
                 } else {
                     plugin.getMenus().open(user.getBase(), MenuHolder.Type.valueOf(type.toUpperCase(Locale.ROOT)), 0);
                 }

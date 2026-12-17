@@ -72,6 +72,9 @@ public final class MenuManager {
     /** The economy page's read-only card, which re-reads the balance when it is clicked. */
     private static final String BALANCE_ENTRY = "balance";
     private static final String ECONOMY_SCREEN = "economy-detail";
+    /** What a player picker hands its choice to: a player's detail page, or their balance page. */
+    private static final String PURPOSE_INFO = "info";
+    private static final String PURPOSE_ECONOMY = "economy";
     private static final long CONFIRM_WINDOW_MS = 5000L;
     private static final long INPUT_TIMEOUT_MS = 30000L;
 
@@ -218,8 +221,8 @@ public final class MenuManager {
                 }
                 break;
             }
-            case INFO:
-                openPlayerDetail(player, entry, MenuHolder.Type.INFO);
+            case PLAYERS:
+                openChosenPlayer(player, entry, holder.getCategory(), holder.getParent());
                 break;
             case PLAYER_DETAIL: {
                 final GuiCommand action = GuiCommandRegistry.get("player:" + entry);
@@ -382,6 +385,10 @@ public final class MenuManager {
             open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
             return;
         }
+        if ("info".equalsIgnoreCase(entry)) {
+            openPlayers(player, PURPOSE_INFO, MenuHolder.Type.MAIN);
+            return;
+        }
         for (final MenuHolder.Type type : MenuHolder.Type.values()) {
             if (type.name().equalsIgnoreCase(entry) && isPlayerListOrDynamic(type)) {
                 open(player, type, 0);
@@ -394,7 +401,7 @@ public final class MenuManager {
     private static boolean isPlayerListOrDynamic(final MenuHolder.Type type) {
         return type == MenuHolder.Type.HOMES || type == MenuHolder.Type.WARPS
                 || type == MenuHolder.Type.KITS || type == MenuHolder.Type.TELEPORT
-                || type == MenuHolder.Type.INFO || type == MenuHolder.Type.WARNINGS
+                || type == MenuHolder.Type.PLAYERS || type == MenuHolder.Type.WARNINGS
                 || type == MenuHolder.Type.EXP;
     }
 
@@ -407,6 +414,24 @@ public final class MenuManager {
             open(player, MenuHolder.Type.ECONOMY, 0, null, null, parent);
         } else {
             open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ECONOMY, parent);
+        }
+    }
+
+    /**
+     * The player picker. Every screen that needs "a player" opens this one and reads the choice back
+     * from {@link #openChosenPlayer}, so the list is written once rather than per feature.
+     */
+    public void openPlayers(final Player player, final String purpose, final MenuHolder.Type parent) {
+        open(player, MenuHolder.Type.PLAYERS, 0, null, purpose, parent);
+    }
+
+    /** Hands a chosen player to the screen its picker was opened for. */
+    private void openChosenPlayer(final Player player, final String name, final String purpose,
+                                  final MenuHolder.Type parent) {
+        if (PURPOSE_ECONOMY.equals(purpose)) {
+            open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, name, null, parent);
+        } else {
+            openPlayerDetail(player, name, parent);
         }
     }
 
@@ -959,8 +984,9 @@ public final class MenuManager {
                 }
                 return actions;
             }
-            case TELEPORT:
-            case INFO: {
+            case PLAYERS:
+                return playerEntries(player);
+            case TELEPORT: {
                 final List<String> names = new ArrayList<>();
                 for (final Player online : Bukkit.getOnlinePlayers()) {
                     if (isVisible(player, online)) {
@@ -977,7 +1003,7 @@ public final class MenuManager {
                 return entries;
             }
             case ECONOMY:
-                return economyEntries(player);
+                return playerEntries(player);
             case ECONOMY_PLAYER: {
                 // The card leads the list only when an action follows it: a page that may do
                 // nothing must not still show what the account holds.
@@ -1010,8 +1036,8 @@ public final class MenuManager {
         return commands;
     }
 
-    /** The economy page's entries: one per player this viewer may see. */
-    private List<String> economyEntries(final Player player) {
+    /** The players this viewer may see, which is what the picker offers. */
+    private List<String> playerEntries(final Player player) {
         final List<String> names = new ArrayList<>();
         for (final Player online : Bukkit.getOnlinePlayers()) {
             if (isVisible(player, online)) {
@@ -1189,9 +1215,10 @@ public final class MenuManager {
                 itemKey = "economy-" + entry;
                 break;
             }
-            case INFO:
+            case PLAYERS:
                 display = colorize("&b" + entry);
-                lore = colorizeFor(player, message(player, "info-hint"));
+                lore = colorizeFor(player, message(player, PURPOSE_ECONOMY.equals(holder.getCategory())
+                        ? "economy-picker-hint" : "info-hint"));
                 itemKey = "player";
                 break;
             case EXP: {
