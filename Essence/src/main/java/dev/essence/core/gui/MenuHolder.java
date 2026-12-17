@@ -30,7 +30,7 @@ public final class MenuHolder implements InventoryHolder {
 
     /** The available menu types. */
     public enum Type {
-        MAIN, HOMES, WARPS, KITS, TELEPORT, ECONOMY, MODERATION, INFO,
+        MAIN, HOMES, WARPS, KITS, TELEPORT, ECONOMY, ECONOMY_PLAYER, MODERATION, INFO,
         PLAYERS, PLAYER_DETAIL, CATEGORIES, COMMANDS, WARNINGS, SEARCH,
         HOME_DETAIL, WARP_DETAIL, REQUESTS, CONFIG
     }

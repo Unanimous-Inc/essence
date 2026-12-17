@@ -11,6 +11,7 @@ titles:
   teleport: '&6&lEssence &8- &7Teleport {page}'
   requests: '&6&lEssence &8- &7Teleport Requests {page}'
   economy: '&6&lEssence &8- &7Economy {page}'
+  economy-player: '&6&lEssence &8- &7{player} &8- &e{balance}'
   moderation: '&6&lEssence &8- &7Moderation {page}'
   info: '&6&lEssence &8- &7Players {page}'
   players: '&6&lEssence &8- &7Players {page}'
@@ -77,6 +78,8 @@ items:
   action-warp-detail-info: PAPER
   action-warp-detail-set: EMERALD_BLOCK
   action-warp-detail-delete: BARRIER
+  economy-balance: GOLD_INGOT
+  economy-commands: COMMAND_BLOCK
   action-teleport-requests: PAPER
   kit: CHEST
   player: STONE
@@ -93,7 +96,7 @@ messages:
   menu-warps: '&7Travel to server warps.'
   menu-kits: '&7Preview and claim kits.'
   menu-teleport: '&7Send or accept teleport requests.'
-  menu-economy: '&7Check balances, payments and item worth.'
+  menu-economy: '&7Pick a player and manage their balance.'
   menu-moderation: '&7Ban, mute, jail and inspect players.'
   menu-info: '&7Inspect online players and moderate them directly.'
   menu-commands: '&7Browse every Essence command by category.'
@@ -125,6 +128,13 @@ messages:
   action-warp-detail-info: 'Info'
   action-warp-detail-set: 'Set here'
   action-warp-detail-delete: 'Delete'
+  economy-picker-hint: '&aLeft-click &7to manage this player''s balance'
+  economy-commands-hint: '&7Browse every economy command'
+  economy-card-player: '&7Account: &e{player}'
+  economy-card-balance: '&7Balance: &a{balance}'
+  economy-card-limits: '&7Limits: &c{min} &7to &e{max}'
+  economy-card-unknown: '&7Balance: &cunknown'
+  economy-card-refresh: '&8Click to refresh'
   action-teleport-requests: 'Requests'
   teleport-requests-hint: '&aClick &7to accept or deny the requests waiting for you'
   request-in-hint: '&aLeft-click &7to accept  |  &cRight-click &7to deny'
