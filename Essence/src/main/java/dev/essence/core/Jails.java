@@ -121,6 +121,27 @@ public class Jails implements dev.essence.legacy.api.IJails {
         }
     }
 
+    /**
+     * Gets the world a cell is recorded in without resolving it, so a world that is not loaded is still named.
+     *
+     * @param jailName the jail name
+     * @return the recorded world name, or null when the cell does not exist
+     */
+    @Override
+    public String getJailWorld(final String jailName) {
+        if (jailName == null) {
+            return null;
+        }
+        synchronized (jails) {
+            final LazyLocation recorded = jails.get(jailName.toLowerCase(Locale.ENGLISH));
+            if (recorded == null) {
+                return null;
+            }
+            final String name = recorded.worldName();
+            return name == null || name.isEmpty() ? recorded.world() : name;
+        }
+    }
+
     @Override
     public Collection<String> getList() throws Exception {
         synchronized (jails) {

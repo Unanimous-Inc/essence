@@ -39,6 +39,23 @@ public interface IJails extends IConf {
     int getCount();
 
     /**
+     * Gets the name of the world a jail cell is recorded in, whether or not that world is loaded.
+     *
+     * <p>{@link #getJail(String)} cannot answer this: it resolves the recorded location, so a cell in a world that is
+     * not loaded reads as a jail that does not exist. A caller that has to tell which worlds are still referenced
+     * needs the name without resolving it.</p>
+     *
+     * <p>The default answers {@code null}, which a store that cannot say uses so a caller treats the cell as recorded
+     * elsewhere rather than in a world it guessed.</p>
+     *
+     * @param jailName the jail name
+     * @return the recorded world name, or null when the jail does not exist
+     */
+    default String getJailWorld(String jailName) {
+        return null;
+    }
+
+    /**
      * Remove the jail with the given name, ignoring a name that matches no jail.
      *
      * @param jail the jail to remove
