@@ -25,6 +25,14 @@
 # +------------------------------------------------------+ #
 ############################################################
 
+# The configuration files the plugin reloads by itself when they change on disk, named as '/essence reload' takes
+# them (for example 'kits.yml', 'warps' or 'messages'). An empty list, which is the default, watches nothing: files are
+# then only reloaded when an admin asks. A change is reloaded once the file has been quiet for two seconds, so an
+# editor's write-then-rename is one reload, and it goes through the same parse-and-validate path '/essence reload
+# <file>' uses: an edit that does not parse is refused and the running values stay in force. The userdata behind
+# 'homes' cannot be watched, because the plugin writes it itself.
+watched-config-files: []
+
 # A color code between 0-9 or a-f. Set to 'none' to disable.
 # In 1.16+, you can use hex color codes here as well (for example, #613e1d is brown).
 ops-name-color: '4'
