@@ -1505,7 +1505,6 @@ public class MenuManagerTest {
                 "the click left the player exactly as /mute " + clicked.getName() + " would");
     }
 
-    /**
     @Test
     public void aPlayerWithoutTheBanNodeCannotOpenTheBansScreen() {
         final PlayerMock player = this.player("NoBan");
@@ -1539,6 +1538,7 @@ public class MenuManagerTest {
                 "the click ran /unban Griefer");
     }
 
+    /**
      * Asserts the page holds one item per entry of that page starting at slot 0, and filler over
      * every entry slot the page does not use.
      */
