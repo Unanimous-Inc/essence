@@ -9,46 +9,54 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
+import java.lang.reflect.Field;
+import java.util.Map;
+
 /**
- * TEMPORARY probe, not for commit: creates players (which fires the join flow and hands that player's user-data save
- * to the async pool) and mutates the same player's homes from the test thread, which is the interleaving
- * {@code HomeCommandsTest} performs. Paired with the ASYNC-PROBE in {@code Essence.runTaskAsynchronously}.
+ * TEMPORARY probe, not for commit: reports the concrete class of the map a loaded user's homes live in, which is the
+ * map a save iterates off-thread.
  */
 public class HomeFlakeProbe {
 
-    private static final int PLAYERS = 40;
-    private static final int HOMES = 400;
-
     @Test
-    public void mutateHomesWhileTheJoinSaveRuns() {
+    public void reportTheConcreteHomesMap() throws Exception {
         final ServerMock server = MockBukkit.mock();
         final WorldMock world = server.addSimpleWorld("probeWorld");
         Essence.TESTING = true;
         final Essence ess = MockBukkit.load(Essence.class);
-        for (int i = 0; i < PLAYERS; i++) {
-            final PlayerMock player = server.addPlayer("Racer" + i);
-            final User user = ess.getUser(player);
-            for (int h = 0; h < HOMES; h++) {
-                user.setHome("h" + h, new Location(world, h + 0.5, 64.0, 4.5));
-            }
-            if (i % 10 == 9) {
-                user.reloadConfig();
-                System.out.println("PROBE player " + i + " done, relicensed homes: " + user.getHomes().size());
-            }
-        }
-        final long deadline = System.currentTimeMillis() + 10000L;
-        while (System.currentTimeMillis() < deadline
-                && (server.getScheduler().getNumberOfQueuedAsyncTasks() > 0
-                        || !server.getScheduler().getActiveWorkers().isEmpty())) {
-            try {
-                Thread.sleep(10L);
-            } catch (final InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-        }
+        final PlayerMock player = server.addPlayer("Probe");
+        final User user = ess.getUser(player);
+        user.setHome("first", new Location(world, 0.5, 64.0, 4.5));
+        System.out.println("PROBE fresh holder homes map = " + homesMap(user).getClass().getName());
+        user.reloadConfig();
+        final Map<?, ?> reloaded = homesMap(user);
+        System.out.println("PROBE reloaded holder homes map = " + reloaded.getClass().getName()
+                + " (entries " + reloaded.size() + ")");
+        System.out.println("PROBE powertools map = " + mapClass(user, "powertools"));
         MockBukkit.unmock();
         Essence.TESTING = false;
-        System.out.println("PROBE finished");
+    }
+
+    private static Map<?, ?> homesMap(final User user) throws Exception {
+        final Field holder = holderOf(user);
+        final Object value = holder.get(user);
+        final Field homes = value.getClass().getDeclaredField("homes");
+        homes.setAccessible(true);
+        final Object map = homes.get(value);
+        return (Map<?, ?>) map;
+    }
+
+    private static String mapClass(final User user, final String name) throws Exception {
+        final Object holder = holderOf(user).get(user);
+        final Field field = holder.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        final Object value = field.get(holder);
+        return value == null ? "null" : value.getClass().getName();
+    }
+
+    private static Field holderOf(final User user) throws Exception {
+        final Field holder = dev.essence.core.UserData.class.getDeclaredField("holder");
+        holder.setAccessible(true);
+        return holder;
     }
 }
