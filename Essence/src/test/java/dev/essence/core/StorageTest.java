@@ -6,6 +6,7 @@ import dev.essence.legacy.api.MaxMoneyException;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -140,6 +141,27 @@ public class StorageTest {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    @Test
+    public void lastSeenWorldIsRecordedOnAWorldChangeAndSurvivesTheDiskRoundTrip() {
+        final World other = server.addSimpleWorld("lastSeenWorld");
+        User user = newUser("worldWalker");
+        final PlayerMock base = (PlayerMock) user.getBase();
+
+        base.teleport(new Location(other, 0.5, 64.0, 0.5));
+        server.getPluginManager().callEvent(new PlayerChangedWorldEvent(base, world));
+
+        assertEquals("lastSeenWorld", user.getLastWorldSeen(),
+                "the world change did not record the world the player moved into: if "
+                        + "EssencePlayerListener#onPlayerChangedWorldLastSeen stopped writing the field, every screen "
+                        + "that asks where a player was last answers with a stale world or none");
+
+        user = reloadFromDisk(user);
+
+        assertEquals("lastSeenWorld", user.getLastWorldSeen(),
+                "the last-seen world did not survive the write and the fresh read from disk, so the field is only ever "
+                        + "right until the user cache drops the instance it was written on");
     }
 
     @Test

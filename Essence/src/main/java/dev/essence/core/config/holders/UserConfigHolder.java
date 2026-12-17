@@ -103,6 +103,21 @@ public class UserConfigHolder {
         this.logoutlocation = LazyLocation.fromLocation(value);
     }
 
+    /**
+     * The world the player was last seen in, as one observation. It is a cache, not the authority for where the player
+     * is: the server's own world object is that, and a record that outlives a move - a crash between the change and
+     * the save, a world that was unloaded since - must never be read as "the player is there now".
+     */
+    private @Nullable String lastworld;
+
+    public String lastWorldSeen() {
+        return this.lastworld;
+    }
+
+    public void lastWorldSeen(final String value) {
+        this.lastworld = value;
+    }
+
     private @Nullable String jail;
 
     public String jail() {

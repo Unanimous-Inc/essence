@@ -880,6 +880,20 @@ public class EssencePlayerListener implements Listener {
         }
     }
 
+    /**
+     * Records the world a player moved into, which is the only thing keeping the last-seen world current.
+     *
+     * <p>It is a cache for the screens and commands that ask where a player was last, and deliberately nothing more: a
+     * record of a move is not a claim about where the player is now, and every caller that needs that asks the
+     * player's own world.</p>
+     *
+     * @param event the world change
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerChangedWorldLastSeen(final PlayerChangedWorldEvent event) {
+        ess.getUser(event.getPlayer()).setLastWorldSeen(event.getPlayer().getWorld().getName());
+    }
+
     @EventHandler(priority = EventPriority.NORMAL)
     public void onPlayerChangedWorldFlyReset(final PlayerChangedWorldEvent event) {
         final User user = ess.getUser(event.getPlayer());

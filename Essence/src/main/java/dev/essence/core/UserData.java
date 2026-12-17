@@ -353,6 +353,32 @@ public abstract class UserData extends PlayerExtension implements IConf {
         config.save();
     }
 
+    /**
+     * Gets the world this player was last seen in, as last recorded.
+     *
+     * <p>This is a cache of one observation, not the authority for where the player is: ask
+     * {@link org.bukkit.entity.Player#getWorld()} for that. It answers where the player was the last time they changed
+     * worlds, and null for a player whose world has not changed since the field was added.</p>
+     *
+     * @return the world name, or null when it has never been recorded
+     */
+    public String getLastWorldSeen() {
+        return holder.lastWorldSeen();
+    }
+
+    /**
+     * Records the world this player was seen in.
+     *
+     * @param worldName the world name, ignored when null or empty
+     */
+    public void setLastWorldSeen(final String worldName) {
+        if (worldName == null || worldName.isEmpty()) {
+            return;
+        }
+        holder.lastWorldSeen(worldName);
+        config.save();
+    }
+
     public long getLastTeleportTimestamp() {
         return holder.timestamps().lastTeleport();
     }
