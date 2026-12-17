@@ -108,6 +108,8 @@ public final class MenuManager {
     private static final String WORLD_GAMEMODE = "gamemode";
     /** The enforce switch, which is not a setting of its own: it writes "off", or the mode it turns back on. */
     private static final String WORLD_GAMEMODE_ENFORCE = "gamemode-enforce";
+    /** What a world created from the menu is, and everything else it takes: the command's defaults. */
+    private static final String WORLD_CREATE_TYPE = "NORMAL";
     /** The value {@code /world settings} takes to stop managing a setting. */
     private static final String UNCHANGED_VALUE = "UNCHANGED";
     /** What a difficulty click cycles through, in the order the server lists them. */
@@ -280,6 +282,10 @@ public final class MenuManager {
         }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.SEARCH) {
             openSearch(player, holder.getCategory(), holder.getParent());
+            return;
+        }
+        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.WORLDS) {
+            this.openWorldCreate(player);
             return;
         }
         if (holder.getType() == MenuHolder.Type.CONFIG_LIST && slot == SLOT_ADD_ENTRY) {
@@ -1131,6 +1137,49 @@ public final class MenuManager {
             return message(player, "world-value-unchanged");
         }
         return message(player, value.booleanValue() ? "world-value-on" : "world-value-off");
+    }
+
+    /**
+     * Asks for a world's name and hands it to {@code /world create} with that command's defaults, so the world that
+     * is made, and every refusal on the way there, is the command's own.
+     */
+    void openWorldCreate(final Player player) {
+        final User user = ess.getUser(player);
+        if (user == null || !user.isAuthorized("essence.world.create")) {
+            this.refuseLikeWorld(player, user, "essence.world.create");
+            return;
+        }
+        final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
+        final boolean useSign = SignInputSupport.isAvailable();
+        final PendingInput input = new PendingInput(null, null, null, prompts, new ArrayList<String>(),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
+                colorizeFor(player, message(player, "world-create-command")),
+                new PromptAnswer() {
+                    @Override
+                    public void accept(final Player creator, final List<String> answers) {
+                        runWorldCreate(creator, answers.get(0));
+                    }
+                });
+        pendingInputs.put(player.getUniqueId(), input);
+        prompt(player, input, prompts.get(0));
+    }
+
+    /**
+     * Creates the world whose name was typed. Package-private so a test can run an answer without ticking the
+     * server.
+     *
+     * @param player who answered the prompt
+     * @param name the world name as typed
+     */
+    void runWorldCreate(final Player player, final String name) {
+        final String trimmed = name == null ? "" : name.trim();
+        if (trimmed.isEmpty()) {
+            refuse(player, colorizeFor(player, message(player, "world-create-empty")));
+            open(player, MenuHolder.Type.WORLDS, 0);
+            return;
+        }
+        player.performCommand("world create " + trimmed + " " + WORLD_CREATE_TYPE);
+        open(player, MenuHolder.Type.WORLDS, 0);
     }
 
     private void startCommand(final Player player, final GuiCommand command, final String target, final ClickType click) {
@@ -2066,6 +2115,14 @@ public final class MenuManager {
         if (holder.getType() == MenuHolder.Type.SEARCH) {
             inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch Again"),
                     colorizeFor(player, message(player, "search-again-hint"))));
+        }
+        if (holder.getType() == MenuHolder.Type.WORLDS) {
+            final User worldUser = ess.getUser(player);
+            if (worldUser != null && worldUser.isAuthorized("essence.world.create")) {
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("action-world-create",
+                        colorize("&a&l" + colorizeFor(player, message(player, "action-world-create"))),
+                        colorizeFor(player, message(player, "world-create-hint"))));
+            }
         }
         inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
         inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
