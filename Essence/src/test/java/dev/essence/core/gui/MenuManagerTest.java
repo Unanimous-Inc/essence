@@ -597,7 +597,7 @@ public class MenuManagerTest {
     }
 
     @Test
-    public void aWarpDetailInfoRunsTheCommandTheScreenNames() {
+    public void aWarpDetailInfoRunsTheCommandTheScreenNames() throws Exception {
         final PlayerMock player = this.player("Warpy");
         player.setOp(true);
         this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
@@ -653,7 +653,7 @@ public class MenuManagerTest {
     }
 
     @Test
-    public void aPlayerWithoutTheWarpNodeCannotOpenTheWarpsScreen() {
+    public void aPlayerWithoutTheWarpNodeCannotOpenTheWarpsScreen() throws Exception {
         final PlayerMock player = this.player("NoWarp");
         this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
 
@@ -669,7 +669,7 @@ public class MenuManagerTest {
     }
 
     @Test
-    public void aWarpOpensItsDetailScreenOnRightClick() {
+    public void aWarpOpensItsDetailScreenOnRightClick() throws Exception {
         final PlayerMock player = this.player("Warpy");
         player.setOp(true);
         this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
@@ -687,7 +687,7 @@ public class MenuManagerTest {
     }
 
     @Test
-    public void aWarpThePerWarpNodeDoesNotCoverIsNotListed() {
+    public void aWarpThePerWarpNodeDoesNotCoverIsNotListed() throws Exception {
         final PlayerMock player = this.player("Warpy");
         player.addAttachment(this.ess, "essence.warp", true);
         this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
@@ -708,7 +708,7 @@ public class MenuManagerTest {
     }
 
     @Test
-    public void clickingAWarpThePerWarpNodeRefusesIsRefusedWithTheCommandMessage() {
+    public void clickingAWarpThePerWarpNodeRefusesIsRefusedWithTheCommandMessage() throws Exception {
         final PlayerMock player = this.player("Warpy");
         player.setOp(true);
         this.ess.getWarps().setWarp("market", new Location(this.world, 5, 64, 5));
