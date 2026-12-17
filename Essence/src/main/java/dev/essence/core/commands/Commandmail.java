@@ -38,8 +38,6 @@ public class Commandmail extends EssenceCommand {
      */
     private static final Object CONSOLE_SENDER = new Object();
 
-    private static final Object SHARED_SENDER = new Object();
-
     /**
      * Mail sent per sender in the window they count over, keyed by the sender's UUID or {@link #CONSOLE_SENDER}.
      * An entry is dropped once the minute it was opened in has run out, so this holds only the senders who mailed
@@ -349,10 +347,10 @@ public class Commandmail extends EssenceCommand {
                 }
             }
 
-            MailWindow window = mailWindows.get(SHARED_SENDER);
+            MailWindow window = mailWindows.get(sender);
             if (window == null) {
                 window = new MailWindow(now);
-                mailWindows.put(SHARED_SENDER, window);
+                mailWindows.put(sender, window);
             }
             window.sent++;
             return window.sent <= limit;
