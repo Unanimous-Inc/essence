@@ -1,6 +1,7 @@
 package dev.essence.core;
 
 import dev.essence.core.commands.IEssenceCommand;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.signs.EssenceSign;
 import dev.essence.core.textreader.IText;
 import dev.essence.api.v2.ChatType;
@@ -22,12 +23,22 @@ public interface ISettings extends IConf {
     File getConfigFile();
 
     /**
-     * Returns where the last load of the settings file put it when it could not be parsed, or {@code null} when that
-     * load parsed the file cleanly.
+     * Returns a {@code config.yml.broken.<epoch>} copy an older version left beside the settings file when it could not
+     * be parsed, or {@code null} when there is none. This version never moves an unparseable file aside, so a copy can
+     * only be one an older version made.
      *
-     * @return the copy the unparseable config was renamed to, or the config file itself when it could not be moved
+     * @return the legacy copy beside the settings file, or null
      */
     File getUnparseableConfigBackup();
+
+    /**
+     * Returns why the last load of the settings file could not read it, or {@code null} when it read it.
+     *
+     * @return the failure the last load hit, naming the line and what the parser expected, or null
+     */
+    default ConfigProblem getParseProblem() {
+        return null;
+    }
 
     boolean areSignsDisabled();
 

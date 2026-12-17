@@ -192,6 +192,11 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     }
 
     @Override
+    public ConfigProblem getParseProblem() {
+        return config.getParseProblem();
+    }
+
+    @Override
     public boolean getRespawnAtHome() {
         return config.getBoolean("respawn-at-home", false);
     }
