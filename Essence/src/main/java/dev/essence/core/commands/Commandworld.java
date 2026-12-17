@@ -31,6 +31,7 @@ import dev.essence.core.worlds.WorldFactory;
 import dev.essence.core.worlds.WorldLifecycle;
 import dev.essence.core.worlds.WorldReferences;
 import dev.essence.legacy.api.TranslatableException;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.World;
@@ -65,7 +66,7 @@ public class Commandworld extends EssenceCommand {
     private static final String FORCE = "-f";
     /** The settings {@code /world settings} takes. */
     private static final List<String> SETTINGS = Collections.unmodifiableList(Arrays.asList(
-            "difficulty", "pvp", "view-distance", "keep-spawn-loaded", "spawn"));
+            "gamemode", "difficulty", "pvp", "view-distance", "keep-spawn-loaded", "spawn"));
 
     /** How a world is created; replaced in tests so the success path runs without the server making one. */
     private WorldFactory factory = WorldFactory::withWorldCreator;
@@ -240,6 +241,10 @@ public class Commandworld extends EssenceCommand {
             sender.sendTl("worldInfoLine", "generator", entry.generator() == null ? "-" : entry.generator());
             sender.sendTl("worldInfoLine", "seed", entry.seed() == null ? "-" : entry.seed().toString());
         }
+        sender.sendTl("worldInfoLine", "gamemode", entry != null && entry.settings().gamemode() != null
+                ? entry.settings().gamemode().name() : unchanged());
+        sender.sendTl("worldInfoLine", "enforce-gamemode",
+                Boolean.toString(entry != null && entry.settings().gamemodeEnforced()));
         sender.sendTl("worldInfoLine", "difficulty", world != null ? world.getDifficulty().name()
                 : entry != null && entry.settings().difficulty() != null ? entry.settings().difficulty().name() : unchanged());
         sender.sendTl("worldInfoLine", "pvp", world != null ? Boolean.toString(world.getPVP())
@@ -247,7 +252,8 @@ public class Commandworld extends EssenceCommand {
         sender.sendTl("worldInfoLine", "view-distance", world != null ? Integer.toString(world.getViewDistance())
                 : entry != null && entry.settings().viewDistance() >= 0 ? Integer.toString(entry.settings().viewDistance())
                 : unchanged());
-        sender.sendTl("worldInfoLine", "keep-spawn-loaded", entry != null ? Boolean.toString(entry.keepSpawnLoaded()) : "false");
+        sender.sendTl("worldInfoLine", "keep-spawn-loaded", entry != null && entry.keepSpawnLoadedSetting() != null
+                ? entry.keepSpawnLoadedSetting().toString() : unchanged());
         sender.sendTl("worldInfoLine", "spawn", world != null ? describe(world.getSpawnLocation())
                 : entry != null && entry.settings().spawn() != null ? describe(entry.settings().spawn()) : unchanged());
         sender.sendTl("worldInfoLine", "loaded", Boolean.toString(world != null));
@@ -361,7 +367,27 @@ public class Commandworld extends EssenceCommand {
         if (world != null) {
             this.worlds().apply(world);
         }
+        if ("gamemode".equals(key)) {
+            this.replyGamemode(sender, worldName, value);
+            return;
+        }
         sender.sendTl("worldSettingChanged", key, worldName, "spawn".equals(key) ? describe(from) : value);
+    }
+
+    /**
+     * Tells the sender what a {@code gamemode} edit did, including whether the world now enforces it.
+     *
+     * @param sender who ran the command
+     * @param worldName the world that was edited
+     * @param value the value typed, which is a gamemode name or {@code off}
+     */
+    private void replyGamemode(final CommandSource sender, final String worldName, final String value) {
+        final String trimmed = value == null ? "" : value.trim();
+        if (trimmed.isEmpty() || "off".equalsIgnoreCase(trimmed) || "UNCHANGED".equalsIgnoreCase(trimmed)) {
+            sender.sendTl("worldGamemodeOff", worldName);
+            return;
+        }
+        sender.sendTl("worldGamemodeSet", worldName, trimmed.toUpperCase(Locale.ENGLISH));
     }
 
     /**
@@ -511,6 +537,20 @@ public class Commandworld extends EssenceCommand {
                     types.add(environment.name());
                 }
                 return types;
+            }
+        }
+        if (args.length == 4 && "settings".equals(args[0].toLowerCase(Locale.ENGLISH))) {
+            final String setting = args[2].toLowerCase(Locale.ENGLISH);
+            if ("gamemode".equals(setting)) {
+                final List<String> modes = new ArrayList<>();
+                for (final GameMode mode : GameMode.values()) {
+                    modes.add(mode.name());
+                }
+                modes.add("off");
+                return modes;
+            }
+            if ("pvp".equals(setting) || "keep-spawn-loaded".equals(setting)) {
+                return Arrays.asList("true", "false", "UNCHANGED");
             }
         }
         if (args.length == 4 && "create".equals(args[0].toLowerCase(Locale.ENGLISH))) {

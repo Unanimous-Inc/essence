@@ -583,6 +583,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         final EssenceWorldListener worldListener = new EssenceWorldListener(this);
         pm.registerEvents(worldListener, this);
 
+        pm.registerEvents(new dev.essence.core.worlds.WorldSettingsListener(this), this);
+
         final EssenceServerListener serverListener = new EssenceServerListener(this);
         pm.registerEvents(serverListener, this);
 
@@ -751,6 +753,13 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         final PluginManager pm = getServer().getPluginManager();
         registerListeners(pm);
+
+        // The worlds the server already had loaded never fired a WorldLoadEvent this plugin could hear, and an edited
+        // worlds.yml is only useful once it is in force: apply the record to every loaded world, which is the same call
+        // a later load makes. Applying is idempotent and never writes to the file.
+        for (final World loaded : getServer().getWorlds()) {
+            worlds.apply(loaded);
+        }
 
         initAdventureFacet();
     }
