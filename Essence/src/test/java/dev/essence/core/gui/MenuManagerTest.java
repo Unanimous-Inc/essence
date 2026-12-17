@@ -1160,6 +1160,86 @@ public class MenuManagerTest {
         assertSame(exp, this.holder(player), "the refused click leaves the menu open");
     }
 
+    @Test
+    public void aPlayerWithoutTheJailsNodeCannotOpenTheJailsScreen() {
+        final PlayerMock player = this.player("NoJail");
+
+        this.server.dispatchCommand(player, "jails");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/jails refuses the player who lacks essence.jails");
+
+        this.menus.open(player, MenuHolder.Type.JAILS, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aJailOpensItsDetailScreenAndTheConfirmedDeleteRunsDeljail() throws Exception {
+        final PlayerMock player = this.player("Warder");
+        player.setOp(true);
+        this.ess.getJails().setJail("pits", new Location(this.world, 3, 64, 3));
+        this.menus.open(player, MenuHolder.Type.JAILS, 0);
+        final MenuHolder jails = this.holder(player);
+        final int slot = jails.getEntries().indexOf("pits");
+        assertTrue(slot >= 0, "a defined jail is listed");
+
+        this.menus.handleClick(player, jails, slot, ClickType.LEFT);
+        final MenuHolder detail = this.holder(player);
+        assertEquals(MenuHolder.Type.JAIL_DETAIL, detail.getType());
+        assertEquals(Arrays.asList("set", "delete"), detail.getEntries(),
+                "an operator sees both jail actions");
+
+        final int deleteSlot = detail.getEntries().indexOf("delete");
+        this.menus.handleClick(player, detail, deleteSlot, ClickType.LEFT);
+        assertTrue(this.ess.getJails().getList().contains("pits"), "the first click only confirms");
+        this.menus.handleClick(player, detail, deleteSlot, ClickType.LEFT);
+
+        assertFalse(this.ess.getJails().getList().contains("pits"), "the confirmed delete ran /deljail pits");
+    }
+
+    @Test
+    public void aPlayerWithoutTheJailedPlayersNodeCannotOpenTheJailedScreen() {
+        final PlayerMock player = this.player("NoJail");
+
+        this.server.dispatchCommand(player, "jailedplayers");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/jailedplayers refuses the player who lacks essence.jailedplayers");
+
+        this.menus.open(player, MenuHolder.Type.JAILED_PLAYERS, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the screen refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+    }
+
+    @Test
+    public void aJailedPlayerIsReleasedThroughTheTogglejailCommand() {
+        final PlayerMock warden = this.player("Warden");
+        warden.addAttachment(this.ess, "essence.jailedplayers", true);
+        warden.addAttachment(this.ess, "essence.togglejail", true);
+        final PlayerMock control = this.player("Control");
+        final PlayerMock clicked = this.player("Clicked");
+        final User controlUser = this.ess.getUser(control);
+        final User clickedUser = this.ess.getUser(clicked);
+        controlUser.setJailed(true);
+        clickedUser.setJailed(true);
+
+        this.server.dispatchCommand(warden, "togglejail " + control.getName());
+        final boolean commandReleased = !controlUser.isJailed();
+
+        this.menus.open(warden, MenuHolder.Type.JAILED_PLAYERS, 0);
+        final MenuHolder holder = this.holder(warden);
+        final int slot = holder.getEntries().indexOf(clicked.getName());
+        assertTrue(slot >= 0, "the jailed player is listed");
+
+        this.menus.handleClick(warden, holder, slot, ClickType.LEFT);
+
+        assertEquals(commandReleased, !clickedUser.isJailed(),
+                "the click left the player exactly as /togglejail " + clicked.getName() + " would");
+    }
+
     /**
      * Asserts the page holds one item per entry of that page starting at slot 0, and filler over
      * every entry slot the page does not use.
