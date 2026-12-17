@@ -22,6 +22,8 @@ titles:
   exp: '&6&lEssence &8- &7Experience of {player} {page}'
   players: '&6&lEssence &8- &7Players {page}'
   warnings: '&6&lEssence &8- &7Warnings {page}'
+  warnings_detail: '&6&lEssence &8- &7Warnings for {target} {page}'
+  mutes: '&6&lEssence &8- &7Muted players {page}'
   config: '&6&lEssence &8- &7Configs {page}'
   config_files: '&6&lEssence &8- &7Files {page}'
   config_keys: '&6&lEssence &8- &7{file} {page}'
@@ -118,6 +120,12 @@ items:
   action-settings-socialspy: SPYGLASS
   action-settings-toggleshout: NOTE_BLOCK
   action-settings-ignore: GRAY_DYE
+  action-moderation-warnings: WRITABLE_BOOK
+  action-moderation-mutes: BELL
+  action-warnings-detail-add: WRITABLE_BOOK
+  action-warnings-detail-list: BOOK
+  action-warnings-detail-clear: BARRIER
+  warn: PAPER
   kit: CHEST
   player: STONE
   balance: GOLD_INGOT
@@ -162,6 +170,15 @@ messages:
   confirm-hint: '&n&cRequires confirmation.'
   action-hint: '&7Target: &e{player}&7  |  &aClick &7to run &e{command}'
   warnings-hint: '&e{count} &7active warning(s)  |  &aClick &7to manage this player'
+  warning-hint: '&7Issued by &f{issuer} &7on &f{date}'
+  mute-hint: '&aLeft-click &7to unmute  |  &eRight-click &7to inspect'
+  action-moderation-warnings: 'Warnings'
+  action-moderation-mutes: 'Muted players'
+  moderation-warnings-hint: '&7Players carrying a warning'
+  moderation-mutes-hint: '&7Players silenced right now'
+  action-warnings-detail-add: 'Add a warning'
+  action-warnings-detail-list: 'Read them out'
+  action-warnings-detail-clear: 'Clear the list'
   teleport-hint: '&aLeft-click &7to teleport  |  &eRight-click &7to manage'
   warp-hint: '&aLeft-click &7to teleport  |  &eRight-click &7to manage'
   action-home-detail-teleport: 'Teleport'
