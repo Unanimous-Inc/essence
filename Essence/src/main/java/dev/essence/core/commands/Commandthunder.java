@@ -29,9 +29,16 @@ public class Commandthunder extends EssenceCommand {
             return;
         }
 
+        final int duration;
+        try {
+            duration = Integer.parseInt(args[1]);
+        } catch (final NumberFormatException ex) {
+            throw new NotEnoughArgumentsException(ex);
+        }
+
         world.setThundering(setThunder);
-        world.setThunderDuration(Integer.parseInt(args[1]) * 20);
-        user.sendTl("thunderDuration", CommonPlaceholders.enableDisable(user.getSource(), setThunder), Integer.parseInt(args[1]));
+        world.setThunderDuration(duration * 20);
+        user.sendTl("thunderDuration", CommonPlaceholders.enableDisable(user.getSource(), setThunder), duration);
     }
 
     @Override
