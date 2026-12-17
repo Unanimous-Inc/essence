@@ -492,18 +492,28 @@ public final class MenuManager {
                 matches.add(name);
             }
         }
-        for (final String stored : ess.getUsers().getNameCache().keySet()) {
+        for (final Map.Entry<String, UUID> stored : ess.getUsers().getNameCache().entrySet()) {
             if (matches.size() >= MenuHolder.PAGE_SIZE) {
                 break;
             }
-            final String lower = stored.toLowerCase(Locale.ENGLISH);
+            final String lower = stored.getKey().toLowerCase(Locale.ENGLISH);
             if (online.contains(lower) || !lower.startsWith(needle)) {
                 continue;
             }
-            matches.add(OFFLINE_PREFIX + stored);
+            matches.add(OFFLINE_PREFIX + storedName(stored.getKey(), stored.getValue()));
         }
         Collections.sort(matches, String.CASE_INSENSITIVE_ORDER);
         return matches;
+    }
+
+    /**
+     * The name a stored account is known by. The name cache is keyed by the name a lookup uses, which is
+     * sanitized — lowercased, and with some characters replaced — so the name the server knows the
+     * account by wins, and the key is only the fallback for an account the server has never named.
+     */
+    private static String storedName(final String cached, final UUID uuid) {
+        final String known = Bukkit.getOfflinePlayer(uuid).getName();
+        return known == null || known.isEmpty() ? cached : known;
     }
 
     /** The player name an entry names, which for a stored user is behind the offline marker. */
