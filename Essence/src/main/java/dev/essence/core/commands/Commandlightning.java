@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 import org.bukkit.Server;
 import org.bukkit.entity.LightningStrike;
@@ -17,6 +18,11 @@ public class Commandlightning extends EssenceLoopCommand {
     @Override
     public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (args.length == 0 || !sender.isAuthorized("essence.lightning.others")) {
+            if (args.length > 0) {
+                // A named target is not the sender's to smite: dropping the bolt at their own crosshair
+                // looks to the sender as though the player they named had been struck.
+                throw new TranslatableException("noPerm", "essence.lightning.others");
+            }
             if (sender.isPlayer()) {
                 sender.getPlayer().getWorld().strikeLightning(sender.getUser().getTargetBlock(600).getLocation());
                 return;
