@@ -769,6 +769,12 @@ public final class MenuManager {
                 Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
                 return names;
             }
+            case CONFIG: {
+                final List<String> entries = new ArrayList<>();
+                entries.add("all");
+                entries.addAll(ess.getConfigReload().ids());
+                return entries;
+            }
             case ECONOMY:
             case MODERATION: {
                 final String id = type == MenuHolder.Type.ECONOMY
@@ -908,6 +914,11 @@ public final class MenuManager {
                 itemKey = "player";
                 break;
             }
+            case CONFIG:
+                display = colorize("&b&l" + entry);
+                lore = colorizeFor(player, message(player, "all".equalsIgnoreCase(entry) ? "config-all-hint" : "config-hint"));
+                itemKey = "all".equalsIgnoreCase(entry) ? "config-all" : "config";
+                break;
             default:
                 display = colorize("&e" + entry);
                 lore = null;
