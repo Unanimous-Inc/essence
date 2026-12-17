@@ -88,6 +88,21 @@ public class GuiCommandRegistryTest {
         assertTrue(GuiCommandRegistry.get("player:sudo silent").getArguments().contains("-s"));
     }
 
+    @Test
+    public void funEntriesRunTheirEssenceTreeNodes() {
+        assertTreeEntry("nyan");
+        assertTreeEntry("moo");
+    }
+
+    /** The entry dispatches {@code /essence <node>}: the node is part of the command, not an argument. */
+    private static void assertTreeEntry(final String node) {
+        final GuiCommand entry = GuiCommandRegistry.get(node);
+        assertNotNull(entry, "the fun category lists " + node);
+        assertEquals("essence " + node, entry.getCommand(),
+                "/" + node + " is an /essence tree node, not a Bukkit command");
+        assertTrue(entry.getArguments().isEmpty(), "the node travels in the command field, not as an argument");
+    }
+
     private static List<String> pluginCommands() throws IOException {
         final List<String> names = new ArrayList<>();
         final InputStream stream = GuiCommandRegistryTest.class.getClassLoader().getResourceAsStream("plugin.yml");
