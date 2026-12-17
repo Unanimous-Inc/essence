@@ -21,6 +21,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.perm.IPermissionsHandler;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
@@ -75,6 +76,7 @@ public class WarpCommandsTest {
     private Commanddelwarp delwarp;
     private Commandwarp warp;
     private TeleportRecorder recorder;
+    private IPermissionsHandler pluginPermissions;
 
     @BeforeAll
     public void loadServerAndPlugin() {
@@ -99,6 +101,7 @@ public class WarpCommandsTest {
         this.delwarp.setEssence(this.ess);
         this.warp = new Commandwarp();
         this.warp.setEssence(this.ess);
+        this.pluginPermissions = PermissionBackends.backend(this.ess);
 
         this.player = this.server.addPlayer("warper");
         this.user = this.ess.getUser(this.player);
@@ -125,6 +128,7 @@ public class WarpCommandsTest {
     @AfterEach
     public void restorePerWarpPermission() {
         this.setPerWarpPermission(false);
+        PermissionBackends.use(this.ess, this.pluginPermissions);
         Essence.TESTING = true;
     }
 
@@ -166,10 +170,11 @@ public class WarpCommandsTest {
     public void warpWithAnUnknownNameIsRefusedAsAMissingWarp() throws Exception {
         this.ess.getWarps().setWarp("spawn", this.at(10.5, 64.0, -30.5));
 
-        this.runAsPlayer(this.warp, "atlantis");
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(this.warp, "atlantis"));
 
-        final String messages = this.collectMessages();
-        assertTrue(messages.toLowerCase().contains("does not exist"), "/warp did not tell the player the warp is missing: if AsyncTeleport#warp stopped completing the future with WarpNotFoundException, the refusal no longer reaches the sender; messages were: " + messages);
+        assertEquals("warpNotExist", thrown.getTlKey(),
+                "/warp did not refuse an unknown name with the store's own warpNotExist: if Commandwarp#warpUser stopped asking the store for the warp, the missing warp is either reported as something else or reaches the teleport future");
         assertTrue(this.recorder.preTeleports().isEmpty(),
                 "/warp teleported for a warp that does not exist: if Commandwarp stopped handing the unknown name to AsyncTeleport#warp, or a fallback to the spawn warp was added, the player is moved despite the refusal");
         assertFalse(this.player.hasTeleported(), "/warp moved the player for a warp that does not exist");
@@ -259,6 +264,48 @@ public class WarpCommandsTest {
         final PreTeleportEvent teleport = this.recorder.onlyPreTeleport();
         this.assertSameBlock(this.at(10.5, 64.0, -30.5), teleport.getTarget().getLocation(),
                 "/warp refused or misdirected a warp the sender holds essence.warps.market for: if the gate looked up a different node than 'essence.warps.' + name, a permitted warp never resolves");
+    }
+
+    @Test
+    public void perWarpPermissionAllowsAWarpTypedInAnotherCase() throws Exception {
+        this.setPerWarpPermission(true);
+        this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+        Essence.TESTING = false;
+        PermissionBackends.use(this.ess, PermissionBackends.exactWarpNodes("essence.warps.market"));
+
+        this.runAsPlayer(this.warp, "MARKET");
+
+        final PreTeleportEvent teleport = this.recorder.onlyPreTeleport();
+        this.assertSameBlock(this.at(10.5, 64.0, -30.5), teleport.getTarget().getLocation(),
+                "'/warp MARKET' was refused or misdirected for the warp stored as 'market' while the sender holds essence.warps.market: if Commandwarp#warpUser built the node from its argument, it asked for essence.warps.MARKET, a node the warp list never shows and this sender cannot hold");
+    }
+
+    @Test
+    public void perWarpPermissionRefusesAGrantOnAnotherCaseOfTheStoredName() throws Exception {
+        this.setPerWarpPermission(true);
+        this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+        Essence.TESTING = false;
+        PermissionBackends.use(this.ess, PermissionBackends.exactWarpNodes("essence.warps.MARKET"));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(this.warp, "market"));
+
+        assertEquals("warpUsePermission", thrown.getTlKey(),
+                "/warp accepted a grant of essence.warps.MARKET for a warp stored as 'market': the node is the stored spelling that /warp lists and tab-completes, so a grant on another case is a node this warp is not set up under and the refusal is the honest answer");
+        assertTrue(this.recorder.preTeleports().isEmpty(), "/warp teleported for a grant on a node the warp is not stored under");
+    }
+
+    @Test
+    public void perWarpPermissionRefusesAWarpThatDoesNotExistAsMissing() throws Exception {
+        this.setPerWarpPermission(true);
+        this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(this.warp, "atlantis"));
+
+        assertEquals("warpNotExist", thrown.getTlKey(),
+                "/warp answered a name no warp has with a permission denial: with per-warp permissions on, the gate ran before the store was asked, so the sender is sent looking for a grant that would not make the warp exist");
+        assertTrue(this.recorder.preTeleports().isEmpty(), "/warp teleported for a warp that does not exist");
     }
 
     /**
