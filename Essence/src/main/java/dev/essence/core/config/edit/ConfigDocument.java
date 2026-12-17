@@ -22,6 +22,7 @@ import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.reload.ConfigReloadService;
 import dev.essence.core.config.reload.ReloadReport;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.File;
 import java.io.IOException;
@@ -35,10 +36,12 @@ import java.util.Locale;
 /**
  * One configuration file held as a draft the menus can edit, with the save path every file shares.
  *
- * <p>A save is a backup, a write, then the store's own validation of what was written. Validation is the store's
- * {@code readCandidate}, so a value the menus accept is a value the plugin would load: an edit the reader cannot use is
- * refused with the reader's reason and the file is put back, which leaves both the file and the running configuration
- * exactly as they were. A save that passes reloads the file through the same service the command uses.</p>
+ * <p>A save is four steps and the first one is the one that matters: the draft is handed to the store's own rules
+ * <em>before</em> anything is written, so a value the store would refuse never reaches the disk - not written and
+ * rolled back, not written at all. Only a draft the store accepts is backed up (a timestamped copy of the file as it
+ * was) and written, and then the written file is validated once more as a guard against a write that produced
+ * something other than the draft. A save that passes reloads the file through the same service the command uses, so
+ * the new value is live without a restart and an invalid file still cannot become live.</p>
  */
 public abstract class ConfigDocument {
     private static final String BACKUP_TIME = "yyyyMMdd'T'HHmmss";
@@ -131,6 +134,17 @@ public abstract class ConfigDocument {
     /** Writes the draft to the file; called only after the backup exists. */
     protected abstract void write() throws IOException;
 
+    /**
+     * The draft as a tree the store can judge before anything is written, or null when this document holds no tree
+     * (a properties file, say) and so cannot be checked ahead of a write. A null here means the editor refuses the
+     * edit rather than writing a value nobody has checked.
+     *
+     * @return the candidate tree, or null
+     */
+    public CommentedConfigurationNode candidate() {
+        return null;
+    }
+
     public String id() {
         return this.id;
     }
@@ -165,12 +179,25 @@ public abstract class ConfigDocument {
         if (!this.dirty) {
             return Collections.emptyList();
         }
+        // Step one, before the file or a backup exists: the store judges the value it is about to be given.
+        final CommentedConfigurationNode candidate = this.candidate();
+        if (candidate == null || !reload.canInspect(this.targetId)) {
+            return Collections.singletonList(ConfigProblem.of(this.file, null,
+                    "a file whose value can be checked before it is written",
+                    "this menu cannot check this file ahead of a write"));
+        }
+        final List<ConfigProblem> refusedBeforeWriting = reload.inspect(this.targetId, candidate);
+        if (!refusedBeforeWriting.isEmpty()) {
+            return refusedBeforeWriting;
+        }
+        // Step two: a copy of the file as it was, then the write. A backup that cannot be made stops the edit.
         try {
             this.backup();
             this.write();
         } catch (final IOException failed) {
             return Collections.singletonList(ConfigProblem.of(this.file, null, "a writable file", failed.getMessage()));
         }
+        // Step three: the guard on what was actually written, for a write that produced something other than the draft.
         try {
             reload.verify(this.targetId);
         } catch (final ConfigCandidateException refused) {

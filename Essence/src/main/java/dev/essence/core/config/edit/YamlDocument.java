@@ -157,6 +157,11 @@ public final class YamlDocument extends ConfigDocument {
     }
 
     @Override
+    public CommentedConfigurationNode candidate() {
+        return this.draft;
+    }
+
+    @Override
     protected void write() throws IOException {
         try {
             this.loader.save(this.draft);
