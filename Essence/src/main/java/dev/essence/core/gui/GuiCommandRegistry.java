@@ -353,8 +353,7 @@ public final class GuiCommandRegistry {
     };
 
     /** Actions shown on a jail's detail screen. */
-    public static final String[] JAIL_DETAIL_ACTIONS = {
-        "set|{target}|setjail||false||essence.setjail",
+    public static final String[] JAIL_DETAIL_ACTIONS = {"set|{target}|setjail||false||essence.setjail",
         "delete|{target}|deljail||true||essence.deljail"
     };
 
