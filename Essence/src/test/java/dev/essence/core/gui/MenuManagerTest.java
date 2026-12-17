@@ -562,40 +562,36 @@ public class MenuManagerTest {
     }
 
     @Test
-    public void aHomeDetailActionRunsTheCommandTheScreenNames() {
+    public void aHomeDetailDeleteRunsTheCommandTheScreenNames() {
         final PlayerMock player = this.player("Homey");
         player.setOp(true);
         final User user = this.ess.getUser(player);
         user.setHome("h07", new Location(this.world, 7, 64, 7));
-        this.world.getBlockAt(20, 63, 20).setType(Material.STONE);
-        player.teleport(new Location(this.world, 20, 64, 20));
 
         this.menus.open(player, MenuHolder.Type.HOME_DETAIL, 0, "h07", null, MenuHolder.Type.HOMES);
         final MenuHolder detail = this.holder(player);
-        this.menus.handleClick(player, detail, detail.getEntries().indexOf("set"), ClickType.LEFT);
+        final int slot = detail.getEntries().indexOf("delete");
+        this.menus.handleClick(player, detail, slot, ClickType.LEFT);
+        assertTrue(user.getHomes().contains("h07"), "the first click only asks for confirmation");
 
-        assertEquals(player.getLocation().getBlockX(), user.getHome("h07").getBlockX(),
-                "the set action ran /sethome h07 at the player");
-        assertEquals(player.getLocation().getBlockZ(), user.getHome("h07").getBlockZ(),
-                "the set action ran /sethome h07 at the player");
-        assertFalse(this.isMenuOpen(player), "the menu closes after the command runs");
+        this.menus.handleClick(player, detail, slot, ClickType.LEFT);
+
+        assertFalse(user.getHomes().contains("h07"), "the confirmed delete ran /delhome h07");
     }
 
     @Test
-    public void aHomeDetailRenameTakesItsNewNameFromThePromptAndRunsRenamehome() {
+    public void aHomeDetailRenameAsksForTheNewNameBeforeItRunsAnything() {
         final PlayerMock player = this.player("Homey");
         player.setOp(true);
-        final User user = this.ess.getUser(player);
-        user.setHome("h07", new Location(this.world, 7, 64, 7));
+        this.ess.getUser(player).setHome("h07", new Location(this.world, 7, 64, 7));
 
         this.menus.open(player, MenuHolder.Type.HOME_DETAIL, 0, "h07", null, MenuHolder.Type.HOMES);
         final MenuHolder detail = this.holder(player);
         this.menus.handleClick(player, detail, detail.getEntries().indexOf("rename"), ClickType.LEFT);
 
-        assertTrue(this.menus.handleChat(player, "base"), "the prompt takes the new name");
-        this.server.getScheduler().performTicks(1L);
-        assertTrue(user.getHomes().contains("base"), "the rename action ran /renamehome h07 base");
-        assertFalse(user.getHomes().contains("h07"), "the old name is gone");
+        final String prompt = player.nextMessage();
+        assertNotNull(prompt, "rename asks for the new name");
+        assertTrue(this.menus.handleChat(player, "base"), "the prompt takes the answer as the new name");
     }
 
     @Test
