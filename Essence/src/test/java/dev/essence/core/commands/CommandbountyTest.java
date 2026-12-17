@@ -95,7 +95,7 @@ public class CommandbountyTest {
     }
 
     @Test
-    public void aTrailingThirdComponentIsRefusedRatherThanTruncated() {
+    public void aTrailingThirdComponentIsRefusedRatherThanTruncated() throws Exception {
         final User sender = newUser("steve1");
         final User target = newUser("alex1");
         sender.setMoney(new BigDecimal("100"));
@@ -114,7 +114,7 @@ public class CommandbountyTest {
     }
 
     @Test
-    public void aSingleDecimalPostsExactlyTheAmountTyped() {
+    public void aSingleDecimalPostsExactlyTheAmountTyped() throws Exception {
         final User sender = newUser("steve2");
         final User target = newUser("alex2");
         sender.setMoney(new BigDecimal("100"));
@@ -131,7 +131,7 @@ public class CommandbountyTest {
     }
 
     @Test
-    public void aPlainIntegerPostsExactlyTheAmountTyped() {
+    public void aPlainIntegerPostsExactlyTheAmountTyped() throws Exception {
         final User sender = newUser("steve3");
         final User target = newUser("alex3");
         sender.setMoney(new BigDecimal("100"));
