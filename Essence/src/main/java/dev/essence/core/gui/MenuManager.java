@@ -911,8 +911,9 @@ public final class MenuManager {
             }
             case EXP: {
                 final List<String> actions = new ArrayList<>();
+                final String scope = player.getName().equalsIgnoreCase(target) ? null : target;
                 for (final GuiCommand action : GuiCommandRegistry.forScreen("exp")) {
-                    if (canUse(user, action, target)) {
+                    if (canUse(user, action, scope)) {
                         actions.add(action.getId());
                     }
                 }
