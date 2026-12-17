@@ -19,7 +19,9 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.I18n;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -28,13 +30,16 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins what {@code /eco give|take|set} makes of the amount argument: a typo is a usage error, a decimal still
- * applies, and the {@code max-money} clamp stays where it is.
+ * applies, the {@code max-money} clamp stays where it is, and a {@code %} suffix is refused as an unsupported
+ * form rather than as a usage error.
  *
  * <p>{@link dev.essence.core.AmountArgumentTest} pins the same reading for {@code /sell} and
  * {@link dev.essence.core.PayCommandTest} for {@code /pay}. This class is the economy command's own copy: the
@@ -143,5 +148,84 @@ public class CommandecoTest {
         assertEquals(0, target.getMoney().compareTo(max),
                 "Commandeco clamps the set to max-money before writing it, so an amount above the limit lands on it "
                         + "instead of raising MaxMoneyException out of the command");
+    }
+
+    @Test
+    public void aGiveOfAPercentAmountIsRefusedAsUnsupported() throws Exception {
+        final User receiver = newUser("steve6");
+        final User bystander = newUser("alex6");
+        receiver.setMoney(new BigDecimal("25"));
+        bystander.setMoney(new BigDecimal("40"));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> eco("give", receiver.getName(), "10%"),
+                "the percent form was never implemented, so Commandeco#run has to refuse it by name: dropping the "
+                        + "endsWith(\"%\") guard on args[2] sends 10% back through parseStringToBDecimalStrict, whose "
+                        + "rejection of the unknown % modifier comes out as NotEnoughArgumentsException, and this "
+                        + "assertion goes red because the refusal reads as a usage error again");
+        assertEquals("ecoPercentNotSupported", thrown.getTlKey(),
+                "the refusal carries its own message key: if Commandeco#run threw a bare NotEnoughArgumentsException, "
+                        + "or a key no bundle defines, the admin reads the general usage line and never learns that "
+                        + "percentages are unsupported");
+        assertEquals(0, receiver.getMoney().compareTo(new BigDecimal("25")),
+                "no percentage arithmetic runs: the receiver keeps the 25 it started with, so a rewrite that applied "
+                        + "percent of the balance instead of refusing would turn this red");
+        assertEquals(0, bystander.getMoney().compareTo(new BigDecimal("40")), "no other balance moves either");
+    }
+
+    @Test
+    public void aTakeOfAPercentAmountIsRefused() throws Exception {
+        final User target = newUser("steve7");
+        target.setMoney(new BigDecimal("25"));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> eco("take", target.getName(), "10%"),
+                "the percent refusal sits above the branch that picks the amount, so take reaches it exactly as give "
+                        + "does; a guard placed inside the give case only would let this through as a usage error");
+        assertEquals("ecoPercentNotSupported", thrown.getTlKey(),
+                "take reports the same unsupported-form message as give");
+        assertEquals(0, target.getMoney().compareTo(new BigDecimal("25")),
+                "the target keeps all 25 rather than losing a tenth of it");
+    }
+
+    @Test
+    public void aSetOfAPercentAmountIsRefused() throws Exception {
+        final User target = newUser("steve8");
+        target.setMoney(new BigDecimal("25"));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> eco("set", target.getName(), "10%"),
+                "set shares the refused path, and letting it through would let a rewrite write the balance down to a "
+                        + "percentage, a far bigger change than the typo suggests");
+        assertEquals("ecoPercentNotSupported", thrown.getTlKey(),
+                "set reports the same unsupported-form message as give");
+        assertEquals(0, target.getMoney().compareTo(new BigDecimal("25")),
+                "the balance stays at 25 instead of being set to a tenth of itself");
+    }
+
+    @Test
+    public void aResetWithAPercentAmountStillResetsToTheStartingBalance() throws Exception {
+        final User target = newUser("steve9");
+        target.setMoney(new BigDecimal("25"));
+
+        eco("reset", target.getName(), "10%");
+
+        assertEquals(0, target.getMoney().compareTo(ess.getSettings().getStartingBalance()),
+                "reset ignores its amount argument and writes the starting balance, so the percent guard has to stay "
+                        + "scoped to give, take and set: refusing reset's ignored argument would be a new refusal in a "
+                        + "command that never read it");
+    }
+
+    @Test
+    public void thePercentRefusalSaysPercentagesAreUnsupportedAndNamesThePlainForm() {
+        final String message = I18n.tlLiteral("ecoPercentNotSupported");
+
+        assertTrue(message.toLowerCase(Locale.ENGLISH).contains("percent"),
+                "the refusal has to name percentages as the unsupported thing: a message that only repeated the usage "
+                        + "line leaves the admin unable to tell a typo from a form the plugin never implemented");
+        assertTrue(message.contains("/eco give"),
+                "the refusal has to name the form that works, /eco give <player> <amount> with a plain number; the "
+                        + "same message answers take and set, which is why it names the give syntax rather than a bare "
+                        + "'amount'");
     }
 }
