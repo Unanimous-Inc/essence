@@ -54,6 +54,11 @@ public class HomesCommand extends EssenceTreeNode {
                 });
                 break;
             case "delete":
+                if (!sender.isAuthorized("essence.essence.homes.delete")) {
+                    sender.sendTl("noPerm", "essence.essence.homes.delete");
+                    return;
+                }
+
                 final boolean filterByWorld = args.length >= 2;
                 if (filterByWorld && Bukkit.getWorld(args[1]) == null) {
                     throw new TranslatableException("invalidWorld");

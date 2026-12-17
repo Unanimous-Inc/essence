@@ -21,6 +21,11 @@ public class CleanupCommand extends EssenceTreeNode {
 
     @Override
     protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+        if (!sender.isAuthorized("essence.essence.cleanup")) {
+            sender.sendTl("noPerm", "essence.essence.cleanup");
+            return;
+        }
+
         if (args.length < 1 || !NumberUtil.isInt(args[0])) {
             sender.sendMessage("This sub-command will delete users who haven't logged in in the last <days> days.");
             sender.sendMessage("Optional parameters define the minimum amount required to prevent deletion.");
