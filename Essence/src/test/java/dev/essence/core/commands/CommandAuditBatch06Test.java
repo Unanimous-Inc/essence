@@ -135,7 +135,7 @@ public class CommandAuditBatch06Test {
                         new String[]{"wildcardOwner", "*"}),
                 "/delhome <player> * deleted every home of another player without asking");
 
-        assertEquals(this.expected("delHomeWildcardConfirm", 2, "wildcardOwner"), thrown.getMessage());
+        assertEquals(this.expected("delHomeWildcardConfirm", 2, "wildcardOwner"), plain(thrown.getMessage()));
         assertEquals(2, ownerUser.getHomes().size(),
                 "a refused wildcard must not have deleted a single home");
     }
@@ -189,12 +189,15 @@ public class CommandAuditBatch06Test {
         this.ess.getUser(target);
         final User user = this.ess.getUser(sender);
 
+        // The console is exempt from permission gates on purpose, so the case has to be a player's source:
+        // it is a player who used to be frozen instead of told why the target was not theirs.
+        final dev.essence.core.CommandSource source = new dev.essence.core.CommandSource(this.ess, sender);
         final TranslatableException thrown = assertThrows(TranslatableException.class,
-                () -> this.command("ice").run(this.server, this.console(), "ice", new String[]{"iceTarget"}),
+                () -> this.command("ice").run(this.server, source, "ice", new String[]{"iceTarget"}),
                 "/ice <player> from a sender without essence.ice.others froze the sender instead of saying "
                         + "the target is not theirs to freeze");
 
-        assertEquals(this.expected("noPerm", "essence.ice.others"), thrown.getMessage());
+        assertEquals(this.expected("noPerm", "essence.ice.others"), plain(thrown.getMessage()));
         assertEquals(0, target.getFreezeTicks(), "a refused /ice must not have frozen the target");
         assertEquals(0, sender.getFreezeTicks(), "a refused /ice must not have frozen the sender either");
     }

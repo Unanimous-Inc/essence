@@ -32,7 +32,12 @@ public class Commanditem extends EssenceCommand {
         }
 
         try {
-            if (args.length > 1 && Integer.parseInt(args[1]) > 0) {
+            if (args.length > 1 && Integer.parseInt(args[1]) <= 0) {
+                // A count of zero or less is not a count: the old path fell through to the default stack and
+                // spawned a number nobody asked for.
+                throw new NotEnoughArgumentsException();
+            }
+            if (args.length > 1) {
                 stack.setAmount(Integer.parseInt(args[1]));
             } else if (ess.getSettings().getDefaultStackSize() > 0) {
                 stack.setAmount(ess.getSettings().getDefaultStackSize());
