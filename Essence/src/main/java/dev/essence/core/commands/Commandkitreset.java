@@ -28,7 +28,10 @@ public class Commandkitreset extends EssenceCommand {
         }
 
         User target = user;
-        if (args.length > 1 && user.isAuthorized("essence.kitreset.others")) {
+        if (args.length > 1) {
+            if (!user.isAuthorized("essence.kitreset.others")) {
+                throw new TranslatableException("noPerm", "essence.kitreset.others");
+            }
             target = getPlayer(server, user, args, 1);
         }
 
