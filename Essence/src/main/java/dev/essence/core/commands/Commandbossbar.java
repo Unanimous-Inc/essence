@@ -103,6 +103,9 @@ public class Commandbossbar extends EssenceCommand {
         if (words.isEmpty()) {
             throw new NotEnoughArgumentsException();
         }
+        if (!BossBars.isStorableId(id)) {
+            throw new TranslatableException("bossbarBadId", id);
+        }
 
         final String text = String.join(" ", words);
         if (BossBarText.sanitize(text).trim().isEmpty()) {
