@@ -198,6 +198,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient Kits kits;
     private transient RandomTeleport randomTeleport;
     private transient dev.essence.core.config.reload.ConfigReloadService configReload;
+    private transient dev.essence.core.config.reload.HomesReload homesReload;
     private transient dev.essence.core.config.edit.ConfigEditor configEditor;
     private transient UpdateChecker updateChecker;
     private transient AdventureFacet adventureFacet;
@@ -374,6 +375,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
+            homesReload = new dev.essence.core.config.reload.HomesReload(this);
             registerReloadTargets();
             configEditor = new dev.essence.core.config.edit.ConfigEditor(this, configReload);
             execTimer.mark("Init(ConfigReload)");
@@ -767,6 +769,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worlds.yml", worlds::readCandidate, worlds::applyCandidate);
         configReload.register("messages", i18n::readCandidate, i18n::applyCandidate);
+        configReload.register("homes", homesReload::readCandidate, homesReload::applyCandidate);
     }
 
     private void initAdventureFacet() {
