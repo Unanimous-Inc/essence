@@ -274,9 +274,17 @@ public class Commandworld extends EssenceCommand {
         }
         this.requireWorldAccess(sender, world);
 
-        final Location location = args.length >= 5
-                ? new Location(world, Double.parseDouble(args[2]), Double.parseDouble(args[3]), Double.parseDouble(args[4]))
-                : world.getSpawnLocation();
+        final Location location;
+        if (args.length >= 5) {
+            try {
+                location = new Location(world, Double.parseDouble(args[2]), Double.parseDouble(args[3]),
+                        Double.parseDouble(args[4]));
+            } catch (final NumberFormatException ex) {
+                throw new NotEnoughArgumentsException(ex);
+            }
+        } else {
+            location = world.getSpawnLocation();
+        }
         target.getAsyncTeleport().teleport(location, new Trade(this.getName(), ess), TeleportCause.COMMAND,
                 getNewExceptionFuture(sender, "world"));
         sender.sendTl("worldTpDone", target.getName(), world.getName());
