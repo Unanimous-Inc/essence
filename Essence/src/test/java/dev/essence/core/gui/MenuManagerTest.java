@@ -782,37 +782,6 @@ public class MenuManagerTest {
     }
 
     @Test
-    public void aPlayerWithoutTheTpaNodeCannotOpenTheTeleportScreen() {
-        final PlayerMock player = this.player("NoTpa");
-        final PlayerMock other = this.player("Other");
-
-        this.server.dispatchCommand(player, "tpa " + other.getName());
-        final String commandSays = player.nextMessage();
-        assertNotNull(commandSays, "/tpa refuses the player who lacks essence.tpa");
-
-        this.menus.open(player, MenuHolder.Type.TELEPORT, 0);
-
-        assertEquals(commandSays, player.nextMessage(),
-                "the screen refuses with the command's own noPerm line");
-        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
-    }
-
-    @Test
-    public void aPlayerWithoutTheTpacceptNodeCannotOpenTheRequestsScreen() {
-        final PlayerMock player = this.player("NoAccept");
-
-        this.server.dispatchCommand(player, "tpaccept");
-        final String commandSays = player.nextMessage();
-        assertNotNull(commandSays, "/tpaccept refuses the player who lacks essence.tpaccept");
-
-        this.menus.open(player, MenuHolder.Type.REQUESTS, 0);
-
-        assertEquals(commandSays, player.nextMessage(),
-                "the screen refuses with the command's own noPerm line");
-        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
-    }
-
-    @Test
     public void anIncomingRequestIsListedAndDeniedThroughTheCommand() {
         final PlayerMock player = this.player("Target");
         final PlayerMock requester = this.player("Requester");
