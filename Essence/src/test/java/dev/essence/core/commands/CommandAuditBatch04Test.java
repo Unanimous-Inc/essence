@@ -177,7 +177,7 @@ public class CommandAuditBatch04Test {
     }
 
     @Test
-    public void enchantOffersOnlyTheEnchantmentsTheSenderHoldsANodeFor() {
+    public void enchantOffersOnlyTheEnchantmentsTheSenderHoldsANodeFor() throws Exception {
         final PlayerMock player = this.server.addPlayer("enchantCompletions");
         final User user = this.ess.getUser(player);
         player.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND_SWORD));
@@ -252,7 +252,16 @@ public class CommandAuditBatch04Test {
 
     /** The wording an admin reads for a translation key, rendered the way a sender renders it. */
     private String expected(final String key, final Object... args) {
-        return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args));
+        return plain(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
+    }
+
+    /**
+     * The text without its colour codes. A refusal arrives wrapped by whichever key carried it
+     * ({@code errorWithMessage} prefixes "Error:"), so the codes land in different places for the same
+     * sentence and a comparison of the raw strings compares formatting, not wording.
+     */
+    private static String plain(final String text) {
+        return text == null ? "" : text.replaceAll("\u00a7.", "");
     }
 
     private String drain(final PlayerMock player) {
@@ -262,7 +271,7 @@ public class CommandAuditBatch04Test {
             builder.append(message).append('\n');
             message = player.nextMessage();
         }
-        return builder.toString();
+        return plain(builder.toString());
     }
 
     private String drainConsole() {
@@ -273,6 +282,6 @@ public class CommandAuditBatch04Test {
             builder.append(message).append('\n');
             message = console.nextMessage();
         }
-        return builder.toString();
+        return plain(builder.toString());
     }
 }
