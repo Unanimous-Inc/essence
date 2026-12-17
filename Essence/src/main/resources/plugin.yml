@@ -1355,6 +1355,12 @@ permissions:
   essence.config.warps:
     description: Allows editing a warp file from the menus
     default: op
+  essence.config.worlds.yml:
+    description: Allows reading worlds.yml from the menus
+    default: op
+  essence.config.homes:
+    description: Allows reading the homes reload target from the menus
+    default: op
   essence.remove:
     description: Allows access to the /remove command
   essence.repair:
