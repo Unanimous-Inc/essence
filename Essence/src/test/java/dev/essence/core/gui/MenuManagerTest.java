@@ -1094,7 +1094,7 @@ public class MenuManagerTest {
         player.addAttachment(this.ess, "essence.createkit", true);
         this.menus.open(player, MenuHolder.Type.KITS, 0);
         final MenuHolder kits = this.holder(player);
-        assertEquals(this.colored(this.guiMessage("action-kit-screen-create")),
+        assertEquals(this.colored("&a&l" + this.guiMessage("action-kit-screen-create")),
                 this.name(kits.getInventory().getItem(MenuHolder.SLOT_ACTION)),
                 "the create button appears with essence.createkit");
 
