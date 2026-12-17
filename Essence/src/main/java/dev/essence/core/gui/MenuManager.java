@@ -186,10 +186,6 @@ public final class MenuManager {
             open(player, MenuHolder.Type.REQUESTS, 0, null, null, MenuHolder.Type.TELEPORT);
             return;
         }
-        if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.ECONOMY) {
-            openCategory(player, GuiCommandRegistry.ECONOMY);
-            return;
-        }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.KITS) {
             final GuiCommand create = GuiCommandRegistry.get("kit-screen:create");
             if (create != null) {
@@ -198,7 +194,11 @@ public final class MenuManager {
             return;
         }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.PLAYERS) {
-            openSearch(player, holder.getCategory(), holder.getParent());
+            if (PURPOSE_ECONOMY.equals(holder.getCategory())) {
+                openCategory(player, GuiCommandRegistry.ECONOMY);
+            } else {
+                openSearch(player, holder.getCategory(), holder.getParent());
+            }
             return;
         }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.SEARCH) {
@@ -331,9 +331,6 @@ public final class MenuManager {
                 }
                 break;
             }
-            case ECONOMY:
-                open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, entry, null, MenuHolder.Type.ECONOMY);
-                break;
             case ECONOMY_PLAYER: {
                 if (BALANCE_ENTRY.equals(entry)) {
                     open(player, MenuHolder.Type.ECONOMY_PLAYER, 0, holder.getTarget(), null, holder.getParent());
@@ -424,7 +421,7 @@ public final class MenuManager {
      */
     public void openEconomy(final Player player, final MenuHolder.Type parent) {
         if (mayManageEconomy(ess.getUser(player))) {
-            open(player, MenuHolder.Type.ECONOMY, 0, null, null, parent);
+            openPlayers(player, PURPOSE_ECONOMY, parent);
         } else {
             open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ECONOMY, parent);
         }
@@ -1095,8 +1092,6 @@ public final class MenuManager {
                 entries.addAll(ess.getConfigReload().ids());
                 return entries;
             }
-            case ECONOMY:
-                return playerEntries(player);
             case ECONOMY_PLAYER: {
                 // The card leads the list only when an action follows it: a page that may do
                 // nothing must not still show what the account holds.
@@ -1182,10 +1177,6 @@ public final class MenuManager {
                         colorizeFor(player, message(player, "teleport-requests-hint"))));
             }
         }
-        if (holder.getType() == MenuHolder.Type.ECONOMY) {
-            inventory.setItem(MenuHolder.SLOT_ACTION, item("economy-commands", colorize("&6&lEconomy Commands"),
-                    colorizeFor(player, message(player, "economy-commands-hint"))));
-        }
         if (holder.getType() == MenuHolder.Type.KITS) {
             final GuiCommand create = GuiCommandRegistry.get("kit-screen:create");
             if (create != null && canUse(ess.getUser(player), create, null)) {
@@ -1195,8 +1186,13 @@ public final class MenuManager {
             }
         }
         if (holder.getType() == MenuHolder.Type.PLAYERS) {
-            inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch"),
-                    colorizeFor(player, message(player, "search-open-hint"))));
+            if (PURPOSE_ECONOMY.equals(holder.getCategory())) {
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("economy-commands", colorize("&6&lEconomy Commands"),
+                        colorizeFor(player, message(player, "economy-commands-hint"))));
+            } else {
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch"),
+                        colorizeFor(player, message(player, "search-open-hint"))));
+            }
         }
         if (holder.getType() == MenuHolder.Type.SEARCH) {
             inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch Again"),
@@ -1292,11 +1288,6 @@ public final class MenuManager {
             case TELEPORT:
                 display = colorize("&b" + entry);
                 lore = colorizeFor(player, message(player, "tpa-hint"));
-                itemKey = "player";
-                break;
-            case ECONOMY:
-                display = colorize("&b" + entry);
-                lore = colorizeFor(player, message(player, "economy-picker-hint"));
                 itemKey = "player";
                 break;
             case ECONOMY_PLAYER: {
