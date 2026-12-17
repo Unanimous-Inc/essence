@@ -60,7 +60,9 @@ import static org.junit.jupiter.api.Assertions.fail;
  * <p>Only key presence is enforced one way (base key present in its bundle): a bundle may carry
  * keys the base has dropped, and removing a translation is the owner's call rather than this
  * test's. For the English bundle the values are compared too, after the escaping that the
- * Crowdin export applies is normalised away - see {@link #testMirroredBundlesMirrorBaseValues}.</p>
+ * Crowdin export applies is normalised away - see {@link #testMirroredBundlesMirrorBaseValues}.
+ * {@code messages_en_GB} carries every base key but its own British spellings, so it is held to the
+ * key check alone and not listed as lagging any more.</p>
  */
 public class MessageBundleParityTest {
 
@@ -77,6 +79,14 @@ public class MessageBundleParityTest {
     private static final List<String> MIRRORED_BUNDLES = Collections.singletonList("messages_en.properties");
 
     /**
+     * Bundles that must carry every base key but whose own text is their own. {@code messages_en_GB} is an English
+     * bundle whose values differ from the base's for a few British spellings, so it cannot join
+     * {@link #MIRRORED_BUNDLES} - it is held to key completeness here, which is what stops a new base key from
+     * silently going missing in it again.
+     */
+    private static final List<String> KEY_COMPLETE_BUNDLES = Collections.singletonList("messages_en_GB.properties");
+
+    /**
      * Bundles allowed to lag the base bundle. A bundle that is not listed here and does not mirror
      * the base fails {@link #testEveryBundleIsMirroredOrKnownToLag}, so a new locale file cannot
      * arrive without someone deciding whether it has to track the base.
@@ -88,7 +98,6 @@ public class MessageBundleParityTest {
             "messages_da.properties",
             "messages_de.properties",
             "messages_el.properties",
-            "messages_en_GB.properties",
             "messages_es.properties",
             "messages_et.properties",
             "messages_eu.properties",
@@ -133,7 +142,9 @@ public class MessageBundleParityTest {
     public void testMirroredBundlesCarryEveryBaseKey() throws IOException {
         final Map<String, String> base = readBundle(BASE_BUNDLE);
 
-        for (final String bundle : MIRRORED_BUNDLES) {
+        final List<String> complete = new ArrayList<>(MIRRORED_BUNDLES);
+        complete.addAll(KEY_COMPLETE_BUNDLES);
+        for (final String bundle : complete) {
             final Map<String, String> mirrored = readBundle(bundle);
             final List<String> missing = new ArrayList<>();
             for (final String key : base.keySet()) {
@@ -187,7 +198,8 @@ public class MessageBundleParityTest {
         final List<String> unaccounted = new ArrayList<>();
         for (final Map.Entry<String, URL> entry : bundles.entrySet()) {
             final String bundle = entry.getKey();
-            if (BASE_BUNDLE.equals(bundle) || MIRRORED_BUNDLES.contains(bundle) || LAGGING_BUNDLES.contains(bundle)) {
+            if (BASE_BUNDLE.equals(bundle) || MIRRORED_BUNDLES.contains(bundle) || KEY_COMPLETE_BUNDLES.contains(bundle)
+                    || LAGGING_BUNDLES.contains(bundle)) {
                 continue;
             }
             final Map<String, String> values = readBundle(bundle);
