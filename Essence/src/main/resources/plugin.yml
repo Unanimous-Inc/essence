@@ -888,7 +888,10 @@ permissions:
     description: Allows access to '/essence homes delete', which deletes every home of every user
     default: op
   essence.essence.reload:
-    description: Allows access to '/essence reload'
+    description: Allows access to '/essence reload'. Kept as an alias of essence.reload so existing grants keep working.
+    default: op
+  essence.reload:
+    description: Allows access to '/essence reload [all|<file>]'
     default: op
   essence.itemtest:
     description: Allows access to the /essence itemtest command

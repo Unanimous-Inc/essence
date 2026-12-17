@@ -163,6 +163,16 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         reloadConfig();
     }
 
+    /**
+     * Returns the configuration this store reads, so a reload can install a node it has already validated rather than
+     * letting the store read the file again.
+     *
+     * @return this store's configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
     @Override
     public File getConfigFile() {
         return config.getFile();

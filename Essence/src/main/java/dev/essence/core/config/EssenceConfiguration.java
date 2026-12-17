@@ -53,6 +53,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static dev.essence.core.I18n.tlLiteral;
 
@@ -92,6 +94,10 @@ public class EssenceConfiguration {
     private final String templateName;
     private CommentedConfigurationNode configurationNode;
     private volatile File unparseableBackup;
+    private volatile ParseFailure parseFailure;
+    /** A node already parsed and validated by {@link #parse(File)}, which the next {@link #load()} adopts instead of
+     * reading the file again. Guarded by {@link #loader}, the same monitor {@link #load()} parses under. */
+    private CommentedConfigurationNode preparedNode;
     private Runnable saveHook;
     /** Guarded by {@link #loader}: a write that already holds that monitor and one that has to wait for it disagree about
      * whether this configuration's file still belongs to it. */
@@ -158,14 +164,227 @@ public class EssenceConfiguration {
     }
 
     /**
-     * Returns where the last {@link #load()} put the file that could not be parsed, or {@code null} when that load
-     * parsed cleanly. The file is moved out of the way so the load that follows reads defaults, and this is the path
-     * the admin has to fix.
+     * Returns a {@code <file>.broken.<epoch>} copy an older Essence version left beside this file when it could not be
+     * parsed, or {@code null} when there is none.
+     * <p>
+     * This version never moves an unparseable file: a file that does not parse stays exactly where the operator put
+     * it, and {@link #getParseFailure()} says why it was not read. The method survives its old purpose only so the
+     * copy an older version already made can still be reported, and it is the one file that is gone from the path the
+     * operator is editing.
      *
-     * @return the copy the unparseable file was renamed to, the file itself when it could not be moved, or null
+     * @return the legacy copy beside this file, or null when this version is the only one that has ever run here
      */
     public File getUnparseableConfigBackup() {
         return this.unparseableBackup;
+    }
+
+    /**
+     * Returns why the last {@link #load()} could not read this file, or {@code null} when it read it.
+     *
+     * @return the failure the last load hit, naming the file, the line when the parser reported one and what it
+     *         expected
+     */
+    public ParseFailure getParseFailure() {
+        return this.parseFailure;
+    }
+
+    /**
+     * Parses a file without touching any live state: nothing is renamed, installed, created or written, and the file
+     * is read exactly as it is on disk.
+     * <p>
+     * This is the parse a reload validates with. {@link #load()} keeps the startup policy of running an unreadable
+     * file on defaults; a reload must never do that, so it asks this first and applies only what it returns.
+     *
+     * @param file the file to parse
+     * @return the parsed node, or the failure that kept it from parsing
+     */
+    public static ParseResult parse(final File file) {
+        final YamlConfigurationLoader parseLoader = YamlConfigurationLoader.builder()
+                .defaultOptions(opts -> opts.serializers(SERIALIZERS))
+                .file(file)
+                .build();
+        try {
+            return new ParseResult(file, parseLoader.load(), null);
+        } catch (final ConfigurateException e) {
+            return new ParseResult(file, null, ParseFailure.of(file, e));
+        }
+    }
+
+    /**
+     * Installs an already parsed node, so the next {@link #load()} adopts it instead of reading the file again.
+     * <p>
+     * The reload layer parses and validates every requested file through {@link #parse(File)} and only then installs
+     * the nodes, so the store's own {@code reloadConfig()} - which calls {@link #load()} - cannot find a file that
+     * failed to parse and cannot fall back to defaults behind the validation it already passed.
+     *
+     * @param node the node to install, as {@link #parse(File)} returned it
+     */
+    public synchronized void replaceNode(final CommentedConfigurationNode node) {
+        if (node == null) {
+            throw new IllegalArgumentException("a configuration cannot be replaced with a null node");
+        }
+        this.configurationNode = node;
+        this.preparedNode = node;
+        this.parseFailure = null;
+    }
+
+    /** A parsed file, or the reason it could not be parsed. */
+    public static final class ParseResult {
+        private final File file;
+        private final CommentedConfigurationNode node;
+        private final ParseFailure failure;
+
+        private ParseResult(final File file, final CommentedConfigurationNode node, final ParseFailure failure) {
+            this.file = file;
+            this.node = node;
+            this.failure = failure;
+        }
+
+        public File getFile() {
+            return this.file;
+        }
+
+        /**
+         * @return the parsed node, or null when the file did not parse
+         */
+        public CommentedConfigurationNode getNode() {
+            return this.node;
+        }
+
+        /**
+         * @return the failure that kept the file from parsing, or null when it parsed
+         */
+        public ParseFailure getFailure() {
+            return this.failure;
+        }
+
+        public boolean isSuccess() {
+            return this.failure == null;
+        }
+    }
+
+    /** Why a file could not be parsed: which file, which line the parser reported, and what it expected. */
+    public static final class ParseFailure {
+        /** Stands in for a position the parser did not report. */
+        public static final int UNKNOWN_LINE = 0;
+        private static final int MAX_EXPECTATION_LENGTH = 240;
+        private static final Pattern LINE_AND_COLUMN = Pattern.compile("line (\\d+), column \\d+");
+        private final File file;
+        private final int line;
+        private final String expectation;
+
+        private ParseFailure(final File file, final int line, final String expectation) {
+            this.file = file;
+            this.line = line;
+            this.expectation = expectation;
+        }
+
+        static ParseFailure of(final File file, final Throwable error) {
+            final String message = deepestMessage(error);
+            return new ParseFailure(file, lineOf(error, message), expectationOf(message));
+        }
+
+        /**
+         * Names a file that parsed but still cannot be applied, such as a kit whose delay is not a number.
+         *
+         * @param file the file that carries the mistake
+         * @param line the 1-based line the mistake is on, or {@link #UNKNOWN_LINE}
+         * @param expectation what the file should have said instead
+         * @return the failure to report
+         */
+        public static ParseFailure blame(final File file, final int line, final String expectation) {
+            return new ParseFailure(file, line, expectation);
+        }
+
+        public File getFile() {
+            return this.file;
+        }
+
+        /**
+         * @return the 1-based line the parser named, or {@link #UNKNOWN_LINE} when it named none
+         */
+        public int getLine() {
+            return this.line;
+        }
+
+        /**
+         * @return what the parser expected to find, in its own words, on one line
+         */
+        public String getExpectation() {
+            return this.expectation;
+        }
+
+        public boolean hasLine() {
+            return this.line != UNKNOWN_LINE;
+        }
+
+        /**
+         * Builds the parser's own message from the innermost error, which is where SnakeYAML puts the mark and the
+         * expectation; the outer Configurate exception only says that loading failed.
+         */
+        private static String deepestMessage(final Throwable error) {
+            Throwable cause = error;
+            String message = error.getMessage() == null ? error.toString() : error.getMessage();
+            while (cause.getCause() != null && cause.getCause() != cause) {
+                cause = cause.getCause();
+                if (cause.getMessage() != null && cause.getMessage().length() >= message.length()) {
+                    message = cause.getMessage();
+                }
+            }
+            return message;
+        }
+
+        /**
+         * Reads the line out of the parser mark, which SnakeYAML writes as {@code in <file>, line N, column M}. The
+         * mark is 1-based, as the operator's editor counts, and the last one in the message is the position of the
+         * problem rather than the start of the block the parser had been reading.
+         */
+        private static int lineOf(final Throwable error, final String message) {
+            final Matcher matcher = LINE_AND_COLUMN.matcher(message);
+            int line = UNKNOWN_LINE;
+            while (matcher.find()) {
+                line = Integer.parseInt(matcher.group(1));
+            }
+            if (line != UNKNOWN_LINE) {
+                return line;
+            }
+            Throwable cause = error;
+            while (cause != null) {
+                if (cause instanceof ParsingException && ((ParsingException) cause).line() > 0) {
+                    return ((ParsingException) cause).line();
+                }
+                cause = cause.getCause();
+            }
+            return UNKNOWN_LINE;
+        }
+
+        /**
+         * Keeps the prose of a parser message and drops the file mark and the source excerpt under it, so the reply
+         * reads {@code expected <block end>, but found '['} instead of a screenful of YAML.
+         */
+        private static String expectationOf(final String message) {
+            final StringBuilder expectation = new StringBuilder();
+            for (final String line : message.split("\n")) {
+                if (line.isEmpty() || Character.isWhitespace(line.charAt(0)) || line.indexOf('^') >= 0) {
+                    continue;
+                }
+                if (expectation.length() > 0) {
+                    expectation.append("; ");
+                }
+                expectation.append(line.trim());
+                if (expectation.length() > MAX_EXPECTATION_LENGTH) {
+                    break;
+                }
+            }
+            if (expectation.length() == 0) {
+                expectation.append(message.trim());
+            }
+            if (expectation.length() > MAX_EXPECTATION_LENGTH) {
+                expectation.setLength(MAX_EXPECTATION_LENGTH);
+                expectation.append("...");
+            }
+            return expectation.toString();
+        }
     }
 
     public void setProperty(String path, final Location location) {
@@ -484,6 +703,16 @@ public class EssenceConfiguration {
     private void loadUnderFileMonitor() {
         if (pendingWrites.get() != 0) {
             Essence.getWrappedLogger().log(Level.INFO, "Parsing config file {0} has been aborted due to {1} current pending write(s).", new Object[]{configFile, pendingWrites.get()});
+            // A node the reload layer prepared before this instance queued its write is older than that write, so it
+            // must not be adopted by a later load: the write would be undone by a reload that never saw it.
+            this.preparedNode = null;
+            return;
+        }
+
+        if (this.preparedNode != null) {
+            this.configurationNode = this.preparedNode;
+            this.preparedNode = null;
+            this.parseFailure = null;
             return;
         }
 
@@ -510,16 +739,28 @@ public class EssenceConfiguration {
         }
 
         try {
+            this.parseFailure = null;
             this.unparseableBackup = null;
             configurationNode = loader.load();
         } catch (final ParsingException e) {
-            final File broken = new File(configFile.getAbsolutePath() + ".broken." + System.currentTimeMillis());
-            this.unparseableBackup = configFile.renameTo(broken) ? broken : configFile;
-            // The node still holds the settings of the last successful load; replace it so the server really runs on
-            // the defaults the admin is about to be told about instead of silently keeping the old values.
+            // The file stays exactly where the operator put it: moving it away is what makes the next save of a file
+            // that looks correct replace it with an empty one. The node is still replaced with an empty one so the
+            // server runs on the defaults it is about to be told about instead of silently keeping stale values.
+            this.parseFailure = ParseFailure.of(configFile, e);
             configurationNode = loader.createNode();
             Essence.getWrappedLogger().log(Level.SEVERE, AdventureUtil.getAdventureFacet().miniToLegacy(
-                    tlLiteral("failedToParseConfig", configFile.toString(), this.unparseableBackup.toString())), e.getCause());
+                    this.parseFailure.hasLine()
+                            ? tlLiteral("failedToParseConfigInPlace", configFile.toString(),
+                                    String.valueOf(this.parseFailure.getLine()), this.parseFailure.getExpectation())
+                            : tlLiteral("failedToParseConfigWithoutLine", configFile.toString(),
+                                    this.parseFailure.getExpectation())), e.getCause());
+            // Only a file that failed is worth looking beside: this version makes no copies, and scanning every
+            // folder on every load would cost a listing per player record.
+            this.unparseableBackup = legacyBackupBeside(configFile);
+            if (this.unparseableBackup != null) {
+                Essence.getWrappedLogger().log(Level.WARNING, AdventureUtil.getAdventureFacet().miniToLegacy(
+                        tlLiteral("legacyConfigBackupFound", configFile.toString(), this.unparseableBackup.getName())));
+            }
             return;
         } catch (final ConfigurateException e) {
             Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
@@ -529,6 +770,33 @@ public class EssenceConfiguration {
                 configurationNode = loader.createNode();
             }
         }
+    }
+
+    /**
+     * Finds a {@code <file>.broken.<epoch>} copy an older version left beside this file, to report it without
+     * deleting it. This version makes no new copies.
+     *
+     * @param file the file that was just loaded
+     * @return the copy an older version made, or null when there is none
+     */
+    private static File legacyBackupBeside(final File file) {
+        final File folder = file.getParentFile();
+        if (folder == null) {
+            return null;
+        }
+        final File[] siblings = folder.listFiles();
+        if (siblings == null) {
+            return null;
+        }
+        final String prefix = file.getName() + ".broken.";
+        File newest = null;
+        for (final File sibling : siblings) {
+            if (sibling.isFile() && sibling.getName().startsWith(prefix)
+                    && (newest == null || sibling.getName().compareTo(newest.getName()) > 0)) {
+                newest = sibling;
+            }
+        }
+        return newest;
     }
 
     public boolean legacyFileExists() {

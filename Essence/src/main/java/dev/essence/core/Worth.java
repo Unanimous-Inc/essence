@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 public class Worth implements IConf {
     /**
@@ -335,8 +336,34 @@ public class Worth implements IConf {
         }
     }
 
+    /**
+     * Returns the configuration this store reads, so a reload can install a node it has already validated rather than
+     * letting the store read the file again.
+     *
+     * @return this store's configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
     public File getFile() {
         return config.getFile();
+    }
+
+    /**
+     * Returns what each item currently sells for, keyed by the name worth.yml spells it with.
+     * <p>
+     * A reload compares this before and after, so the reply can say how many prices changed rather than only that the
+     * file was read.
+     *
+     * @return the priced items, sorted by name
+     */
+    public Map<String, String> getPriceTable() {
+        final Map<String, String> table = new TreeMap<>();
+        for (final Map.Entry<String, CommentedConfigurationNode> entry : this.prices.entrySet()) {
+            table.put(this.spellings.getOrDefault(entry.getKey(), entry.getKey()), entry.getValue().getString());
+        }
+        return table;
     }
 
     @Override

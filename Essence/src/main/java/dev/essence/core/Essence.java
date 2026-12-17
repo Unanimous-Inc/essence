@@ -53,6 +53,10 @@ import dev.essence.core.utils.VersionUtil;
 import io.papermc.lib.PaperLib;
 import dev.essence.legacy.api.Economy;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ConfigFile;
+import dev.essence.core.config.reload.ConfigReloadReport;
+import dev.essence.core.config.reload.ConfigReloader;
+import dev.essence.core.config.reload.EssenceConfigFiles;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.IItemDb;
 import dev.essence.legacy.api.IJails;
@@ -142,6 +146,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -179,6 +184,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient Warps warps;
     private transient Worth worth;
     private transient List<IConf> confList;
+    private transient ConfigReloader reloader;
     private transient Backup backup;
     private transient AbstractItemDb itemDb;
     private transient CustomItemResolver customItemResolver;
@@ -466,6 +472,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             // reload listener so the reload() below also loads its config and database.
             geoIP = new dev.essence.core.geoip.GeoIPListener(this, getDataFolder());
             addReloadListener(geoIP);
+            // Built before the first reload so that reload, and every later one, goes through the same validate-first
+            // path the command uses.
+            reloader = new ConfigReloader(EssenceConfigFiles.build(this));
             reload();
 
             // The item spawn blacklist is loaded with all other settings, before the item
@@ -713,16 +722,54 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     @Override
     public void reload() {
+        // The boot-time reload reads every file it can and leaves out only the ones that are broken, so one bad file
+        // cannot stop a store that loads in this pass - the geoip database among them - from loading at all.
+        this.reloadFiles(null, false);
+    }
+
+    /**
+     * Reloads the named configuration files, or every file when {@code requested} is null or empty.
+     * <p>
+     * Every requested file is parsed and checked before any store is touched, so a file that does not parse refuses
+     * the whole batch and leaves the running configuration exactly as it was. A reload never renames a file and never
+     * runs a store on defaults.
+     *
+     * @param requested the file ids to reload, or null for all of them
+     * @return what was applied, or why nothing was
+     */
+    public ConfigReloadReport reloadConfigs(final Collection<String> requested) {
+        return this.reloadFiles(requested, true);
+    }
+
+    private ConfigReloadReport reloadFiles(final Collection<String> requested, final boolean stopAtFirstFailure) {
         Trade.closeLog();
 
         if (menus != null) {
             menus.closeAll();
         }
+        final ConfigReloadReport report = this.reloader.reload(requested, stopAtFirstFailure);
+        execTimer.mark("Reload(files)");
+        if (requested != null && !requested.isEmpty()) {
+            // One file's values cannot change how commands are registered or how text is laid out, and re-creating
+            // every listener for a single store would drop the ones holding state a reload does not restore.
+            return report;
+        }
+        // Anything registered through addReloadListener that no descriptor owns - an addon module's store, the plugin
+        // listener - still reloads, in the order it was registered.
+        final Set<IConf> described = new HashSet<>();
+        for (final ConfigFile file : this.reloader.getFiles()) {
+            described.add(file.getOwner());
+        }
         for (final IConf iConf : confList) {
+            if (described.contains(iConf)) {
+                continue;
+            }
             iConf.reloadConfig();
             execTimer.mark("Reload(" + iConf.getClass().getSimpleName() + ")");
         }
 
+        // A full reload finishes its non-configuration steps even when a file refused it: this is the call onEnable
+        // makes, and skipping them would leave the plugin with no listeners because one config file has a typo.
         i18n.updateLocale(settings.getLocale());
         for (final String commandName : this.getDescription().getCommands().keySet()) {
             final Command command = this.getCommand(commandName);
@@ -736,6 +783,16 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         registerListeners(pm);
 
         initAdventureFacet();
+        return report;
+    }
+
+    /**
+     * The files a reload can be asked for, in the order a full reload applies them.
+     *
+     * @return the reload coordinator
+     */
+    public ConfigReloader getReloader() {
+        return this.reloader;
     }
 
     private void initAdventureFacet() {

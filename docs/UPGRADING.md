@@ -4,6 +4,27 @@ Operator notes for changes that an existing server can notice after an update. E
 section says what changed and what to do about it; a server that is happy with the new
 behaviour has nothing to change.
 
+## A reload never moves a config file, and can reload one file
+
+`/essence reload` used to rename a file it could not parse to `<file>.broken.<epoch>` and
+rebuild that file's store from an empty node. A typo in `kits.yml` plus one reload therefore
+wiped every kit in memory **and** moved the file out of the path the operator was editing, so
+their next save wrote a fresh file that looked correct and was empty. Nothing is renamed now,
+at startup or on reload:
+
+- **Startup:** a file that does not parse is left exactly where it is and byte-identical, the
+  console names the file, the line and what the parser expected, and the plugin runs on
+  built-in defaults for that file until it is fixed. If an older version already left a
+  `<file>.broken.<epoch>` beside it, that copy is reported and never replaced.
+- **Reload:** every requested file is parsed and checked before any store is touched. One file
+  that fails refuses the whole batch - the running configuration stays exactly as it was - and
+  the reply names the file, the line and the expectation. A reload that succeeds reports
+  per-file counts of what was added, removed and changed.
+
+`/essence reload [all|<file>]` now takes a file name (`config`, `kits`, `warps`, `worth`,
+`jail`, ...) and tab-completes it. The permission is `essence.reload`; the older
+`essence.essence.reload` is still accepted, so existing grants keep working.
+
 ## Destructive `/essence` sub-commands need their own node
 
 `/essence cleanup`, `/essence homes delete`, `/essence reload`, `/essence debug` and

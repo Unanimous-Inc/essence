@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.bukkit.ChatColor;
@@ -44,15 +45,21 @@ import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pins what happens when {@code config.yml} will not parse: the unreadable file is set aside, the settings fall back
- * to their defaults instead of the values of the last good load, and both the console line and {@code /ess reload}
- * name the file, name the copy and say the server runs on defaults, rather than reporting a successful reload.
+ * Pins what happens when a file will not parse: the file is left exactly where the operator put it and byte-identical,
+ * the store runs on the defaults it is told about, and the console line names the file, the line and what the parser
+ * expected.
+ * <p>
+ * The file used to be renamed {@code <file>.broken.<epoch>} instead. That was worse than it looked: the operator's file
+ * vanished from the path they were editing, so their next save wrote a fresh file that looked correct and was empty.
+ * A server that cannot start on a broken file must still not touch it.
  * <p>
  * The plugin is loaded once for the whole class, as in {@code MailTest}, because a per-test MockBukkit load costs
  * more memory than the CI worker has.
@@ -70,6 +77,10 @@ public class UnparseableConfigTest {
 
     private static ServerMock server;
 
+    private static File dataConfig;
+
+    private static String originalConfig;
+
     private final List<LogRecord> records = new ArrayList<>();
 
     private Handler handler;
@@ -77,10 +88,14 @@ public class UnparseableConfigTest {
     private Logger logger;
 
     @BeforeAll
-    public static void setUpServer() {
+    public static void setUpServer() throws IOException {
         server = MockBukkit.mock();
         Essence.TESTING = true;
         ess = MockBukkit.load(Essence.class);
+        dataConfig = ess.getSettings().getConfigFile();
+        originalConfig = new String(Files.readAllBytes(dataConfig.toPath()), StandardCharsets.UTF_8);
+        assertTrue(originalConfig.contains("respawn-at-home: false"),
+                "the shipped config.yml has to hold the setting this test flips, found " + originalConfig);
     }
 
     @AfterAll
@@ -89,7 +104,12 @@ public class UnparseableConfigTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    public void setUp() throws IOException {
+        Files.write(dataConfig.toPath(), originalConfig.getBytes(StandardCharsets.UTF_8));
+        this.drainMessages(server.getConsoleSender());
+        assertTrue(server.dispatchCommand(server.getConsoleSender(), "ess reload"),
+                "the config should be reloadable from the shipped file");
+
         this.logger = Logger.getLogger(ess.getName());
         this.records.clear();
         this.handler = new Handler() {
@@ -110,69 +130,123 @@ public class UnparseableConfigTest {
     }
 
     @AfterEach
-    public void tearDown() {
+    public void tearDown() throws IOException {
         this.logger.removeHandler(this.handler);
+        Files.write(dataConfig.toPath(), originalConfig.getBytes(StandardCharsets.UTF_8));
+        EssenceConfiguration.flushPendingWrites();
     }
 
     @Test
-    public void unparseableConfigIsSetAsideAndTheSettingsFallBackToDefaults() throws IOException {
+    @DisplayName("a file that does not parse stays where it is and the settings fall back to defaults")
+    public void unparseableConfigIsLeftInPlaceAndTheSettingsFallBackToDefaults() throws IOException {
         final File file = new File(tempDir.toFile(), "config.yml");
         write(file, VALID_CONFIG);
         final EssenceConfiguration config = new EssenceConfiguration(file);
         config.load();
         assertTrue(config.getBoolean("respawn-at-home", false), "the file that parses should be read");
         assertNull(config.getUnparseableConfigBackup(), "a config that parsed has no copy to report");
+        assertNull(config.getParseFailure(), "a config that parsed has no failure to report");
 
         write(file, BROKEN_CONFIG);
+        final byte[] brokenBytes = Files.readAllBytes(file.toPath());
         config.load();
 
-        final File backup = config.getUnparseableConfigBackup();
-        assertNotNull(backup, "the load has to say where the unreadable file went");
-        assertTrue(backup.isFile(), backup + " should hold the unreadable file");
-        assertFalse(file.exists(), "the unreadable file should have been moved out of the way");
+        assertArrayEquals(brokenBytes, Files.readAllBytes(file.toPath()),
+                file + " has to be byte-identical after a failed load");
+        assertFalse(hasBackupOf(file), "a failed load must not leave a .broken copy beside " + file);
+        assertNull(config.getUnparseableConfigBackup(), "nothing was moved aside, so there is no copy to report");
+
+        final EssenceConfiguration.ParseFailure failure = config.getParseFailure();
+        assertNotNull(failure, "the load has to say why it could not read the file");
+        assertTrue(failure.getLine() > 0, "the parser reports a line for this fixture, got " + failure.getLine());
         assertFalse(config.getBoolean("respawn-at-home", false),
                 "the setting should be back at its default, not the value of the last good load");
 
-        final String reported = plain(AdventureUtil.getAdventureFacet().miniToLegacy(
-                I18n.tlLiteral("failedToParseConfig", file.toString(), backup.toString())));
-        assertTrue(this.wasLogged(reported), "the console should carry the failedToParseConfig line, got " + this.loggedMessages());
+        final String reported = plain(AdventureUtil.getAdventureFacet().miniToLegacy(I18n.tlLiteral(
+                "failedToParseConfigInPlace", file.toString(), String.valueOf(failure.getLine()),
+                failure.getExpectation())));
+        assertTrue(this.wasLogged(reported), "the console should carry the failedToParseConfigInPlace line, got "
+                + this.loggedMessages());
+        assertTrue(this.wasLogged("config.yml"), "the console line has to name the file, got " + this.loggedMessages());
     }
 
     @Test
-    public void reloadReportsTheParseFailureInsteadOfSuccess() throws IOException {
-        final File configFile = ess.getSettings().getConfigFile();
-        write(configFile, BROKEN_CONFIG);
+    @DisplayName("a backup an older version left beside the file is reported and not replaced")
+    public void aBackupAnOlderVersionLeftIsReportedWithoutMakingAnother() throws IOException {
+        final File file = new File(tempDir.toFile(), "config.yml");
+        final File legacy = new File(tempDir.toFile(), "config.yml.broken.1700000000000");
+        write(legacy, VALID_CONFIG);
+        write(file, BROKEN_CONFIG);
+        final EssenceConfiguration config = new EssenceConfiguration(file);
+        config.load();
 
-        // A player's permission checks answer false while Essence.TESTING is set, so the reload is run by the console.
+        assertNotNull(config.getUnparseableConfigBackup(), "the copy an older version made should be reported");
+        assertEquals(legacy.getName(), config.getUnparseableConfigBackup().getName(),
+                "the reported copy is the one that was already there");
+        assertEquals(1, countBackupsOf(file), "no second copy should be made beside " + file);
+        assertTrue(this.wasLogged("config.yml.broken."), "the console has to name the copy, got "
+                + this.loggedMessages());
+    }
+
+    @Test
+    @DisplayName("/essence reload refuses a broken config.yml instead of running on defaults")
+    public void reloadRefusesABrokenConfigAndKeepsTheRunningValues() throws IOException {
+        Files.write(dataConfig.toPath(),
+                originalConfig.replace("respawn-at-home: false", "respawn-at-home: true")
+                        .getBytes(StandardCharsets.UTF_8));
         final ConsoleCommandSenderMock console = server.getConsoleSender();
-        drainMessages(console);
+        this.drainMessages(console);
+        assertTrue(server.dispatchCommand(console, "ess reload"), "the reload command should run");
+        assertTrue(ess.getSettings().getRespawnAtHome(), "the baseline reload should have applied the edited value");
+
+        Files.write(dataConfig.toPath(), BROKEN_CONFIG.getBytes(StandardCharsets.UTF_8));
+        final byte[] brokenBytes = Files.readAllBytes(dataConfig.toPath());
+        this.drainMessages(console);
 
         assertTrue(server.dispatchCommand(console, "ess reload"), "the reload command should run");
 
-        final String said = messages(console);
+        final String said = this.messages(console);
         final String plainSaid = plain(said);
         final String success = plain(I18n.tlLiteral("essenceReload", ess.getDescription().getVersion()));
-        assertFalse(plainSaid.contains(success), "a failed reload must not claim success: " + said);
+        assertFalse(plainSaid.contains(success), "a refused reload must not claim success: " + said);
+        assertTrue(plainSaid.contains("config.yml"), "the reply has to name the file that refused the reload: " + said);
+        assertTrue(plainSaid.contains("line "), "the reply has to name the line: " + said);
+        assertTrue(ess.getSettings().getRespawnAtHome(),
+                "a refused reload has to keep the running value instead of falling back to defaults");
+        assertArrayEquals(brokenBytes, Files.readAllBytes(dataConfig.toPath()),
+                dataConfig + " has to be byte-identical after a refused reload");
+        assertFalse(hasBackupOf(dataConfig), "a refused reload must not leave a .broken copy beside " + dataConfig);
+    }
 
-        final File backup = ess.getSettings().getUnparseableConfigBackup();
-        assertNotNull(backup, "the reload should still know where the unreadable file went");
-        final String reported = plain(I18n.tlLiteral("failedToParseConfig", configFile.toString(), backup.toString()));
-        assertTrue(plainSaid.contains(reported), "expected \"" + reported + "\" in \"" + said + "\"");
-        assertFalse(ess.getSettings().getRespawnAtHome(), "the server should run on defaults after the failed reload");
+    private static boolean hasBackupOf(final File file) {
+        return countBackupsOf(file) > 0;
+    }
+
+    private static int countBackupsOf(final File file) {
+        final File[] siblings = file.getParentFile().listFiles();
+        int copies = 0;
+        if (siblings != null) {
+            for (final File sibling : siblings) {
+                if (sibling.getName().startsWith(file.getName() + ".broken.")) {
+                    copies++;
+                }
+            }
+        }
+        return copies;
     }
 
     private static void write(final File file, final String content) throws IOException {
         Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static void drainMessages(final MessageTarget target) {
+    private void drainMessages(final MessageTarget target) {
         String next = target.nextMessage();
         while (next != null) {
             next = target.nextMessage();
         }
     }
 
-    private static String messages(final MessageTarget target) {
+    private String messages(final MessageTarget target) {
         final StringBuilder said = new StringBuilder();
         String next = target.nextMessage();
         while (next != null) {
@@ -188,7 +262,7 @@ public class UnparseableConfigTest {
 
     private boolean wasLogged(final String expected) {
         for (final LogRecord record : this.records) {
-            if (record.getLevel().intValue() >= Level.SEVERE.intValue() && record.getMessage() != null
+            if (record.getLevel().intValue() >= Level.WARNING.intValue() && record.getMessage() != null
                     && plain(record.getMessage()).contains(expected)) {
                 return true;
             }
