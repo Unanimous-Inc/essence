@@ -68,7 +68,9 @@ public class Commandweather extends EssenceCommand {
 
     /**
      * The duration the sender typed, as ticks. A duration that is not a number is the sender's mistake and
-     * belongs on the usage line, not as {@code Integer.parseInt}'s exception under an internal error.
+     * belongs in the command's own argument refusal, not as {@code Integer.parseInt}'s exception escaping to the
+     * dispatcher, which can only recognise it as an argument failure by inspecting the cause and logs it as a
+     * command error with a stack trace.
      *
      * @param arg the duration as it was typed
      * @return the number of ticks to apply
