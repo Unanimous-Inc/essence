@@ -177,6 +177,32 @@ public final class NumberUtil {
         }
     }
 
+    /**
+     * Read an amount, keeping the prefix {@link NumberFormat#parse(String)} can read and dropping the rest.
+     * <p>
+     * Nothing in Essence calls this any more. The commands read an amount with
+     * {@link #parseStringToBDecimalStrict(String, Locale)}, which runs the same parse and requires it to
+     * reach the end of the argument, because a typo must be refused rather than re-read as a smaller
+     * amount: {@code /bounty alex 1.2.3} used to post a bounty on {@code 1.2}. That prefix read is the
+     * whole of what this overload does that the strict one does not, and it is the one thing a plugin
+     * loses by moving over. Both are equally strict about everything before the number — an empty
+     * argument and an unknown unit suffix are refused here too, because that check runs before the parse.
+     * <pre>
+     * input            this method                 parseStringToBDecimalStrict
+     * "1.2.3"          1.2                         ParseException
+     * "10,000,000.5"   10000000.5                  10000000.5
+     * "5abc"           InvalidModifierException   InvalidModifierException
+     * ""               IllegalArgumentException   IllegalArgumentException
+     * </pre>
+     *
+     * @param sArg   The raw amount argument.
+     * @param locale The locale whose separators the argument is written in.
+     * @return The amount, with any {@code k}/{@code m}/{@code b}/{@code t} suffix applied.
+     * @deprecated unused inside Essence: it reads the prefix of a malformed amount instead of refusing it.
+     *         Prefer {@link #parseStringToBDecimalStrict(String, Locale)}. Kept, with its behaviour
+     *         unchanged, so a plugin already linked against it keeps working.
+     */
+    @Deprecated
     public static BigDecimal parseStringToBDecimal(final String sArg, final Locale locale) throws ParseException, InvalidModifierException {
         return parseStringToBDecimal(sArg, locale, false);
     }
@@ -249,6 +275,18 @@ public final class NumberUtil {
         return amount;
     }
 
+    /**
+     * Read an amount in the utility's default locale, the way
+     * {@link #parseStringToBDecimal(String, Locale)} does.
+     *
+     * @param sArg The raw amount argument.
+     * @return The amount, with any {@code k}/{@code m}/{@code b}/{@code t} suffix applied.
+     * @deprecated unused inside Essence and lenient about trailing characters; prefer
+     *         {@link #parseStringToBDecimalStrict(String)}, which refuses {@code 1.2.3} instead of reading
+     *         it as {@code 1.2}. Kept, with its behaviour unchanged, so a plugin already linked against it
+     *         keeps working.
+     */
+    @Deprecated
     public static BigDecimal parseStringToBDecimal(final String sArg) throws ParseException, InvalidModifierException {
         return parseStringToBDecimal(sArg, PRETTY_LOCALE);
     }
