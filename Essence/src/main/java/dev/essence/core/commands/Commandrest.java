@@ -4,6 +4,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.IUser;
 import dev.essence.core.User;
 import dev.essence.core.utils.VersionUtil;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.Statistic;
 
@@ -24,7 +25,11 @@ public class Commandrest extends EssenceLoopCommand {
         if (args.length == 0 && !sender.isPlayer()) {
             throw new NotEnoughArgumentsException();
         }
-        if (args.length > 0 && sender.isAuthorized("essence.rest.others")) {
+        if (args.length > 0) {
+            if (!sender.isAuthorized("essence.rest.others")) {
+                // Naming a player used to be swallowed and answered by resetting the sender's own rest.
+                throw new TranslatableException("noPerm", "essence.rest.others");
+            }
             loopOnlinePlayers(server, sender, false, true, args[0], null);
             return;
         }
