@@ -20,6 +20,7 @@ package dev.essence.core.commands;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
+import org.bukkit.BanList;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
 import org.junit.jupiter.api.AfterAll;
@@ -32,6 +33,7 @@ import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -151,6 +153,29 @@ public class CommandAuditBatch15Test {
                         + "saying the player is not banned: " + said);
         assertFalse(said.contains("unbanned"),
                 "/unban of a player who is not banned still announced an unban: " + said);
+    }
+
+    /**
+     * A name can stand in the ban list with no account behind it - a name banned from the console after its data was
+     * cleared, or one that never joined - and the pardon lifts the entry all the same. What the sender was never told
+     * is that the server has no account by that name, so an admin who mistyped a name saw the same "unbanned" line as
+     * one who did not: the sentence that names the unknown account is what tells the two apart.
+     */
+    @Test
+    public void unbanOfABannedNameWithNoAccountSaysTheAccountIsUnknown() throws Exception {
+        final BanList bans = this.server.getBanList(BanList.Type.NAME);
+        bans.addBan("ghostBanned", "griefing", (Date) null, "console");
+        this.drainConsole();
+
+        this.dispatch(this.server.getConsoleSender(), "unban", "ghostBanned");
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.expected("userUnknown", "ghostBanned")),
+                "/unban of a banned name no account holds said nothing about the account: an admin cannot tell a "
+                        + "mistyped name from a real one. The console read: " + said);
+        assertFalse(bans.isBanned("ghostBanned"),
+                "/unban of a banned name no account holds did not lift the ban, so the refusal above would be the only "
+                        + "thing that happened");
     }
 
     /** Dispatches a bare command from a sender, the way the server would. */
