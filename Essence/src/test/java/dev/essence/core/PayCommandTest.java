@@ -206,11 +206,14 @@ public class PayCommandTest {
         }
         EssenceConfiguration.flushPendingWrites();
 
+        System.err.println("DIAG message=[" + refused.getMessage() + "]");
+        System.err.println("DIAG senderObject=" + sender.getMoney() + " receiverObject=" + receiver.getMoney());
         assertTrue(refused.getMessage().contains("still yours"),
                 "the sender was not told the payment did not complete: an operator whose disk refused the credit has to "
                         + "know the money is theirs. The sender read: " + refused.getMessage());
         final User senderAfterRestart = reloaded(sender);
         final User receiverAfterRestart = reloaded(receiver);
+        System.err.println("DIAG senderDisk=" + senderAfterRestart.getMoney() + " receiverDisk=" + receiverAfterRestart.getMoney());
         assertEquals(0, senderAfterRestart.getMoney().compareTo(new BigDecimal("100")),
                 "the payer's file holds a debit for a payment the receiver never received, so the money is gone after a "
                         + "restart: a refused credit has to be followed by a credit back to the payer");
