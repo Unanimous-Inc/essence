@@ -18,6 +18,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
@@ -38,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Audits the one shared door of the toggle family, {@code EssenceToggleCommand.handleToggleWithArgs}.
@@ -144,6 +146,77 @@ public class ToggleOthersTargetTest {
                     "/" + name + " <player> off told a sender holding essence." + name
                             + ".others nothing about the player named");
         }
+    }
+
+    /**
+     * {@code Server#matchPlayer} matches by prefix, so one word can name a crowd: {@code /god bob} toggles {@code bob}
+     * and {@code bobby}, and the reply used to be one line per player and nothing that said how many. The per-player
+     * lines stay — they are what says which way each one went — but the sender now reads one line naming the count and,
+     * when there is more than one, the names, so a typo cannot silently flip a crowd.
+     */
+    @Test
+    public void aPrefixThatMatchesSeveralPlayersIsAnsweredWithTheCountAndTheirNames() throws Exception {
+        final PlayerMock sender = this.server.addPlayer("godPrefixAdmin");
+        final PlayerMock first = this.server.addPlayer("bob");
+        final PlayerMock second = this.server.addPlayer("bobby");
+        final User user = this.ess.getUser(sender);
+        this.ess.getUser(first);
+        this.ess.getUser(second);
+        this.drain(sender);
+
+        this.toggleAsPermitted(sender, user, "bob");
+
+        final String said = this.drain(sender);
+        assertTrue(this.ess.getUser(first).isGodModeEnabled() && this.ess.getUser(second).isGodModeEnabled(),
+                "the fixture did not toggle both matches, so the summary below proves nothing: " + said);
+        assertTrue(said.contains(this.expected("toggledPlayers", "2", "bob, bobby")),
+                "/god with a word that matched two players did not answer with the count and their names: a sender who "
+                        + "meant one player has no way to see that five others went with them. The sender read: " + said);
+    }
+
+    /**
+     * The same line for one match, so a sender can tell "one player, as I meant" from the crowd case without counting
+     * the mode lines.
+     */
+    @Test
+    public void aPrefixThatMatchesOnePlayerIsAnsweredWithThatPlayersName() throws Exception {
+        final PlayerMock sender = this.server.addPlayer("godSingleAdmin");
+        final PlayerMock only = this.server.addPlayer("carol");
+        final User user = this.ess.getUser(sender);
+        this.ess.getUser(only);
+        this.drain(sender);
+
+        this.toggleAsPermitted(sender, user, "carol");
+
+        final String said = this.drain(sender);
+        assertTrue(this.ess.getUser(only).isGodModeEnabled(), "the fixture did not toggle the player, so the reply below proves nothing: " + said);
+        assertTrue(said.contains(this.expected("toggledPlayer", "carol")),
+                "/god with a word that matched one player did not name it: a single line either way is what lets a "
+                        + "sender read the count without counting. The sender read: " + said);
+    }
+
+    /**
+     * Runs {@code /god <word>} from a sender holding {@code essence.god.others}, which is the node the word path needs.
+     *
+     * @param sender the player typing the command
+     * @param user the sender's user
+     * @param word the name or prefix to toggle
+     */
+    private void toggleAsPermitted(final PlayerMock sender, final User user, final String word) throws Exception {
+        final PermissionAttachment attachment = sender.addAttachment(this.ess, "essence.god.others", true);
+        final boolean testing = Essence.TESTING;
+        try {
+            Essence.TESTING = false;
+            this.command("god").run(this.server, user, "god", new String[]{word});
+        } finally {
+            Essence.TESTING = testing;
+            attachment.remove();
+        }
+    }
+
+    /** The wording a sender reads for a translation key, rendered the way the sender renders it. */
+    private String expected(final String key, final Object... args) {
+        return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args));
     }
 
     /** A command instance wired to the loaded plugin, without going through the dispatcher. */

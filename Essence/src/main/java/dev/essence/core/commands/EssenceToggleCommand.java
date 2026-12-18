@@ -7,6 +7,7 @@ import com.google.common.collect.Lists;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -52,14 +53,14 @@ public abstract class EssenceToggleCommand extends EssenceCommand {
         }
 
         final boolean skipHidden = sender.isPlayer() && !ess.getUser(sender.getPlayer()).canInteractVanished();
-        boolean foundUser = false;
+        final List<String> toggled = new ArrayList<>();
         final List<Player> matchedPlayers = server.matchPlayer(args[0]);
         for (final Player matchPlayer : matchedPlayers) {
             final User player = ess.getUser(matchPlayer);
             if (skipHidden && player.isHidden(sender.getPlayer()) && player.isHiddenFrom(sender.getPlayer())) {
                 continue;
             }
-            foundUser = true;
+            toggled.add(matchPlayer.getName());
             if (args.length > 1) {
                 final Boolean toggle = matchToggleArgument(args[1]);
                 togglePlayer(sender, player, toggle);
@@ -67,8 +68,27 @@ public abstract class EssenceToggleCommand extends EssenceCommand {
                 togglePlayer(sender, player, null);
             }
         }
-        if (!foundUser) {
+        if (toggled.isEmpty()) {
             throw new PlayerNotFoundException();
+        }
+        this.reportToggled(sender, toggled);
+    }
+
+    /**
+     * Says how many players the word matched, and which, in one line.
+     *
+     * <p>{@code Server#matchPlayer} matches by prefix, so {@code /god a} flips every player whose name starts with
+     * {@code a} and the per-player lines leave the sender to count them. The count is what makes a typo visible: a
+     * sender who meant one player reads five names before they read anything else.</p>
+     *
+     * @param sender the sender to answer
+     * @param toggled the players whose flag this call was handed, in the order the server matched them
+     */
+    private void reportToggled(final CommandSource sender, final List<String> toggled) {
+        if (toggled.size() == 1) {
+            sender.sendTl("toggledPlayer", toggled.get(0));
+        } else {
+            sender.sendTl("toggledPlayers", String.valueOf(toggled.size()), String.join(", ", toggled));
         }
     }
 
