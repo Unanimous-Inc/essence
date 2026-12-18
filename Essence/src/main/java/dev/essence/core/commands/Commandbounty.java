@@ -32,6 +32,7 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.logging.Level;
 
 /** Places money on a player's head, or lists the pools that are already there. */
 public class Commandbounty extends EssenceCommand {
@@ -71,9 +72,18 @@ public class Commandbounty extends EssenceCommand {
             throw new TranslatableException("bountyInsufficient");
         }
 
-        // The pool is held by the plugin from here on, so the money leaves the sender now.
+        // The pool is written before the money leaves: a bounties.yml the disk refuses used to leave the sender
+        // short the amount, a pool the store served until the next reload and nothing on file to pay a killer from.
+        final BigDecimal total;
+        try {
+            total = ((Essence) ess).getBounties().add(target.getName(), amount);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, "Could not write the bounty on " + target.getName()
+                    + " to bounties.yml, so it was not placed: " + refused.getMessage(), refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
+
         user.setMoney(user.getMoney().subtract(amount), UserBalanceUpdateEvent.Cause.SPECIAL);
-        final BigDecimal total = ((Essence) ess).getBounties().add(target.getName(), amount);
         dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.KEY_BOUNTIES_POSTED);
 
         sender.sendTl("bountyPlaced", AdventureUtil.parsed(NumberUtil.displayCurrency(amount, ess)),
