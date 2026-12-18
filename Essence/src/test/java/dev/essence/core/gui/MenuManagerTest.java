@@ -1824,6 +1824,29 @@ public class MenuManagerTest {
                         + this.drainMessages(player));
     }
 
+    /**
+     * The utilities Exp row hard-codes the {@code give} sub-command, and {@code /exp give <amount>} is allowed
+     * only to {@code essence.exp.give}. A player holding {@code essence.exp} alone was offered the row and the
+     * click answered "no access to this sub-command".
+     */
+    @Test
+    public void theExpRowIsOfferedOnlyWithTheNodeItsSubCommandNeeds() {
+        final PlayerMock player = this.player("Exputility");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.exp", true);
+
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.UTILITIES,
+                MenuHolder.Type.CATEGORIES);
+        assertFalse(this.holder(player).getEntries().contains("exp"),
+                "/exp give reads essence.exp.give, so the row offers a click it refuses");
+
+        player.addAttachment(this.ess, "essence.exp.give", true);
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.UTILITIES,
+                MenuHolder.Type.CATEGORIES);
+        assertTrue(this.holder(player).getEntries().contains("exp"),
+                "the row appears once the sub-command it sends is permitted");
+    }
+
     /** The same action on a player's page must name the sub-command and the player. */
     @Test
     public void thePlayerScreensExpRowGivesThemExperience() {
