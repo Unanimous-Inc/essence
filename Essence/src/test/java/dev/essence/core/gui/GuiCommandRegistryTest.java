@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -53,6 +54,28 @@ public class GuiCommandRegistryTest {
         assertTrue(unconfirmed.isEmpty(),
                 "these rows run from one click because their \"true\" sits in the material field, not the confirm"
                         + " field: " + unconfirmed);
+    }
+
+    /**
+     * A row whose command the plugin does not declare cannot run at all: the click dispatches a
+     * label no command map holds, so the row answers nothing. Addon rows are exempt because their
+     * command is declared in the addon's own plugin.yml, which this test classpath does not carry,
+     * and {@link GuiCommandRegistry#requiredPlugin} already gates them on the addon being enabled.
+     */
+    @Test
+    public void everyRowCommandsSomethingThePluginDeclares() throws IOException {
+        final Set<String> declared = new LinkedHashSet<>(pluginCommands());
+        final List<String> unknown = new ArrayList<>();
+        for (final GuiCommand row : GuiCommandRegistry.all()) {
+            if (GuiCommandRegistry.requiredPlugin(row) != null) {
+                continue;
+            }
+            final String word = row.getCommand().split(" ")[0].toLowerCase(Locale.ENGLISH);
+            if (!declared.contains(word)) {
+                unknown.add(row.getId() + " -> /" + row.getCommand());
+            }
+        }
+        assertTrue(unknown.isEmpty(), "Rows whose command the plugin does not declare: " + unknown);
     }
 
     /**
