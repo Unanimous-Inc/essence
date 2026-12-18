@@ -959,6 +959,33 @@ public class ModerationCommandsTest {
     }
 
     /**
+     * The stored spelling is the identity: {@code Jails#setJail} lowercases the name, so {@code /jails} and
+     * {@code /togglejail} know the cell as {@code market} whatever was typed. A reply that echoed the typed spelling
+     * put two names for one cell in two consecutive messages — "Jail Market has been set", then "market" — and left an
+     * admin typing {@code /togglejail Steve Castle} against a cell the store has never heard of.
+     */
+    @Test
+    public void setjailAnswersWithTheSpellingTheStoreHolds() throws Exception {
+        final PlayerMock builder = this.player("jailSpelling");
+        builder.teleport(this.at(4.5, 65.0, -7.5));
+        this.collectMessages(builder);
+
+        this.setjail.run(this.server, this.ess.getUser(builder), "setjail", new String[]{"Market"});
+
+        final String said = this.collectMessages(builder);
+        assertTrue(said.contains(this.expected("jailSet", "market")),
+                "/setjail answered with a spelling the store does not hold: the reply has to name the cell the way "
+                        + "/jails and /togglejail know it. The sender read: " + said);
+        assertFalse(said.contains("Market"),
+                "/setjail echoed the name as it was typed while the store holds the lowercased one: " + said);
+        this.runAsConsole(this.jails);
+        final String listed = this.collectConsoleMessages();
+        assertTrue(listed.contains("market"),
+                "/jails did not list the cell this case created, so the reply was never compared with the store: "
+                        + listed);
+    }
+
+    /**
      * A cell only exists once {@code jail.yml} holds it. The store used to publish the cell first and write second, so
      * a write the disk refused left {@code /jails} listing a cell and {@code /togglejail} accepting it while the next
      * load had nothing — and the sender was told the jail had been set.
