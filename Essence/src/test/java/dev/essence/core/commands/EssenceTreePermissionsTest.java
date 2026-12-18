@@ -24,6 +24,7 @@ import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.userstorage.ModernUserMap;
 import dev.essence.legacy.api.MaxMoneyException;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -196,6 +197,83 @@ public class EssenceTreePermissionsTest {
      * sender's money figure protects has to survive untouched — and untouched is the assertion, because the old scan
      * rewrote the file of every account with no login, which is a write into data the command was only asked to read.
      */
+    /**
+     * A record that is in use right now is not a cleanup candidate, whatever it says about the last session.
+     *
+     * <p>This is the shape unit 4 opened: a player in their first session has no login and no logout recorded, which the
+     * scan now reads as the oldest last-seen there is, so under the default thresholds an account with no money and no
+     * homes was deletable while its owner stood in the world. {@code UserData#reset} takes the cache entry with the
+     * file, so the instance the player keeps playing on writes a ghost record back when they leave.</p>
+     *
+     * <p>The second half is the other side of the same rule: once that player is gone, the account is the command's
+     * business again.</p>
+     */
+    @Test
+    public void cleanupLeavesTheUndatedRecordOfAnOnlinePlayerAlone() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final PlayerMock online = this.server.addPlayer("cleanupFirstSession");
+        this.forgetTheLogin(online, BigDecimal.ZERO);
+        final File data = this.dataFile(online);
+        assertTrue(data.isFile(), "the fixture left no userdata file for the account under test: " + data);
+        this.drainConsole();
+
+        this.dispatchFrom(console, "cleanup", "30", "10000");
+        this.awaitConsole(this.expected("cleaned"), "the end of the /essence cleanup scan");
+
+        assertTrue(data.isFile(),
+            "/essence cleanup deleted the userdata of a player in their first session, whose record carries no login "
+                + "at all: the scan reads that as the oldest last-seen there is and never asked whether the player was "
+                + "standing in the world: " + data);
+        assertNotNull(this.server.getPlayer(online.getUniqueId()),
+            "the fixture disconnected the player under test, so the case proves nothing about an online account");
+        assertTrue(((ModernUserMap) this.ess.getUsers()).isCached(online.getUniqueId()),
+            "the scan dropped the cache entry of a player who is online: UserData#reset invalidates it with the file, "
+                + "so the instance the player keeps using is no longer the one the user map serves");
+
+        online.disconnect();
+        TestTeardown.awaitSettled(this.server, "the quit's save of " + online.getName());
+        assertNull(this.server.getPlayer(online.getUniqueId()),
+            "the player under test is still online after the disconnect, so the second half cannot show the deletion");
+        this.forgetTheLogin(online, BigDecimal.ZERO);
+        this.drainConsole();
+
+        this.dispatchFrom(console, "cleanup", "30", "10000");
+        TestTeardown.awaitState(this.server,
+            "the userdata record of " + online.getName() + " at " + data + " to be removed once its owner left",
+            () -> !data.isFile());
+
+        assertFalse(data.isFile(),
+            "the same account survived the scan after its owner disconnected, so the guard is refusing every account "
+                + "rather than the ones the server answers for: " + data);
+    }
+
+    /**
+     * The dated shape of the same guard: an online player's file still carries the logout time of the previous session,
+     * so an old one says nothing about whether they are here now. This was reachable before unit 4 and is the case
+     * {@code /cleanup 1} hit during a long session.
+     */
+    @Test
+    public void cleanupLeavesTheDatedRecordOfAnOnlinePlayerAlone() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final PlayerMock online = this.server.addPlayer("cleanupLongSession");
+        TestTeardown.awaitSettled(this.server, "the join's save of " + online.getName());
+        final long stale = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(40L);
+        this.ageTheRecord(online, stale);
+        final File data = this.awaitDataFile(online);
+        TestTeardown.awaitSettled(this.server, "the record of " + online.getName());
+        this.drainConsole();
+
+        this.dispatchFrom(console, "cleanup", "30", "10000");
+        this.awaitConsole(this.expected("cleaned"), "the end of the /essence cleanup scan");
+
+        assertTrue(data.isFile(),
+            "/essence cleanup deleted the userdata of an online player whose record still carried the logout time of "
+                + "their previous session: a player serving a long session was deletable while standing in the world: "
+                + data);
+        assertTrue(((ModernUserMap) this.ess.getUsers()).isCached(online.getUniqueId()),
+            "the scan dropped the cache entry of a player who is online");
+    }
+
     @Test
     public void cleanupKeepsAnUndatedAccountTheThresholdProtectsAndDoesNotRewriteIt() throws Exception {
         final CommandSender console = this.server.getConsoleSender();
@@ -883,6 +961,25 @@ public class EssenceTreePermissionsTest {
         final File data = this.dataFile(player);
         TestTeardown.awaitState(this.server, "the userdata record at " + data + " to carry no login timestamp",
             () -> !RECORDED_LOGIN.matcher(this.readTextQuietly(data)).find());
+    }
+
+    /**
+     * Gives an account the shape a dormant one has: no money, no homes, and a last-seen 40 days old. The join flow
+     * stamps its own timestamps and saves them from the async pool, so the caller settles before this runs.
+     *
+     * @param player the account under test
+     * @param lastSeen the timestamp the record has to carry
+     */
+    private void ageTheRecord(final PlayerMock player, final long lastSeen) {
+        final User user = this.ess.getUsers().loadUncachedUser(player.getUniqueId());
+        assertNotNull(user, "the fixture has no user record for " + player.getName() + ", so the scan has nothing to visit");
+        try {
+            user.setMoney(BigDecimal.ZERO, false);
+        } catch (final MaxMoneyException tooMuch) {
+            fail("the fixture could not zero the balance of " + player.getName() + ": " + tooMuch.getMessage());
+        }
+        user.setLastLogin(lastSeen);
+        user.setLastLogout(lastSeen);
     }
 
     /** The bytes of a file, or an empty string while a write holds it, for a wait that re-reads on every pass. */
