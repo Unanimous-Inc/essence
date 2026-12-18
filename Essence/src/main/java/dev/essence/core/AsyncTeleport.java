@@ -12,6 +12,7 @@ import dev.essence.legacy.api.events.UserWarpEvent;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import dev.essence.legacy.api.events.teleport.TeleportWarmupEvent;
 import org.bukkit.Bukkit;
+import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -22,7 +23,32 @@ import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.logging.Level;
 
+/**
+ * Runs one player's teleports: the cooldown, the safety checks, and the move itself.
+ *
+ * <h2>The future a teleport answers with</h2>
+ *
+ * <p>A future handed to any teleport here completes when the outcome is known, never when the attempt
+ * starts, and answers in one of three ways:</p>
+ * <ul>
+ *     <li>{@code true} once the teleport happened;</li>
+ *     <li>{@code false} when it was refused, which is a normal answer rather than an error: a cooldown,
+ *     a {@code PreTeleportEvent} another plugin cancelled, or a {@code PlayerTeleportEvent} it cancelled
+ *     before the player moved. Nothing is charged for a refusal and a cooldown is announced to the
+ *     teleportee, so a caller that reads {@code false} has nothing left to explain;</li>
+ *     <li>completed exceptionally, with the cause, when the teleport failed and left the player where
+ *     they started: a target world that could not be loaded, a destination that is unsafe with teleport
+ *     safety disabled, a passenger that could not be dismounted, or a target player who can no longer be
+ *     resolved. A caller logs the cause.</li>
+ * </ul>
+ *
+ * <p>{@link #now(Location, boolean, TeleportCause, CompletableFuture)} and
+ * {@link #now(Player, boolean, TeleportCause, CompletableFuture)} answer the same way for the same
+ * refusal: neither completes the future where the other throws, and neither reports an outcome the
+ * other would not.</p>
+ */
 public class AsyncTeleport implements IAsyncTeleport {
     private final IUser teleportOwner;
     private final IEssence ess;
@@ -110,24 +136,24 @@ public class AsyncTeleport implements IAsyncTeleport {
 
     @Override
     public void now(final Location loc, final boolean cooldown, final TeleportCause cause, final CompletableFuture<Boolean> future) {
-        if (cooldown && cooldown(false, future)) {
+        if (cooldown && this.cooldownRefused(false, future)) {
             return;
         }
         final ITarget target = new LocationTarget(loc);
-        nowAsync(teleportOwner, target, cause, future);
+        this.nowAsync(this.teleportOwner, target, cause, future);
     }
 
     @Override
     public void now(final Player entity, final boolean cooldown, final TeleportCause cause, final CompletableFuture<Boolean> future) {
-        if (cooldown && cooldown(false, future)) {
-            future.complete(false);
+        if (cooldown && this.cooldownRefused(false, future)) {
             return;
         }
         final ITarget target = new PlayerTarget(entity);
-        nowAsync(teleportOwner, target, cause, future);
+        final Location destination = entity.getLocation();
+        this.nowAsync(this.teleportOwner, target, cause, future);
         future.thenAccept(success -> {
             if (success) {
-                teleportOwner.sendTl("teleporting", target.getLocation().getWorld().getName(), target.getLocation().getBlockX(), target.getLocation().getBlockY(), target.getLocation().getBlockZ());
+                this.teleportOwner.sendTl("teleporting", destination.getWorld().getName(), destination.getBlockX(), destination.getBlockY(), destination.getBlockZ());
             }
         });
     }
@@ -180,44 +206,22 @@ public class AsyncTeleport implements IAsyncTeleport {
             teleportee.setLastLocation();
         }
 
-        final Location targetLoc = target.getLocation();
+        final Location targetLoc;
+        try {
+            targetLoc = target.getLocation();
+        } catch (final NullPointerException ex) {
+            // A player target who left before the teleport started cannot be resolved any more. The location
+            // overload reports the same failure through the future, so this one answers that way instead of
+            // throwing out of the method and leaving the future unanswered.
+            failTeleport(teleportee, future, ex);
+            return;
+        }
         if (ess.getSettings().isTeleportSafetyEnabled() && !ess.getSettings().isForceDisableTeleportSafety() && LocationUtil.isBlockOutsideWorldBorder(targetLoc.getWorld(), targetLoc.getBlockX(), targetLoc.getBlockZ())) {
             targetLoc.setX(LocationUtil.getXInsideWorldBorder(targetLoc.getWorld(), targetLoc.getBlockX()));
             targetLoc.setZ(LocationUtil.getZInsideWorldBorder(targetLoc.getWorld(), targetLoc.getBlockZ()));
         }
         PaperLib.getChunkAtAsync(targetLoc.getWorld(), targetLoc.getBlockX() >> 4, targetLoc.getBlockZ() >> 4, true, true).thenAccept(chunk -> {
-            Location loc = targetLoc;
-            if (LocationUtil.isBlockUnsafeForUser(ess, teleportee, chunk.getWorld(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ())) {
-                if (ess.getSettings().isTeleportSafetyEnabled()) {
-                    if (ess.getSettings().isForceDisableTeleportSafety()) {
-                        //The chunk we're teleporting to is 100% going to be loaded here, no need to teleport async.
-                        teleportee.getBase().teleport(loc, cause);
-                    } else {
-                        try {
-                            //There's a chance the safer location is outside the loaded chunk so still teleport async here.
-                            PaperLib.teleportAsync(teleportee.getBase(), LocationUtil.getSafeDestination(ess, teleportee, loc), cause);
-                        } catch (final Exception e) {
-                            failTeleport(teleportee, future, e);
-                            return;
-                        }
-                    }
-                } else {
-                    failTeleport(teleportee, future, new TranslatableException("unsafeTeleportDestination", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
-                    return;
-                }
-            } else {
-                if (ess.getSettings().isForceDisableTeleportSafety()) {
-                    //The chunk we're teleporting to is 100% going to be loaded here, no need to teleport async.
-                    teleportee.getBase().teleport(loc, cause);
-                } else {
-                    if (ess.getSettings().isTeleportToCenterLocation()) {
-                        loc = LocationUtil.getRoundedDestination(loc);
-                    }
-                    //There's a *small* chance the rounded destination produces a location outside the loaded chunk so still teleport async here.
-                    PaperLib.teleportAsync(teleportee.getBase(), loc, cause);
-                }
-            }
-            future.complete(true);
+            this.move(teleportee, targetLoc, chunk, cause, future);
         }).exceptionally(th -> {
             failTeleport(teleportee, future, th);
             return null;
@@ -225,12 +229,65 @@ public class AsyncTeleport implements IAsyncTeleport {
     }
 
     /**
-     * Hands a failure that stopped a teleport to the future the teleport was started with.
+     * Moves the teleportee to the destination whose chunk was loaded, and hands the future what the
+     * teleport did rather than the fact that it was started.
      *
-     * <p>That future is completed optimistically as soon as the teleport is under way, so a failure
-     * arriving afterwards is refused by it and would leave no trace at all: no message, no
-     * {@code showError}, no log. A failure the future refuses is reported here instead. One it
-     * accepts is left to whoever observes the future, so the same failure is never reported twice.</p>
+     * <p>A move the server refuses - a {@code PlayerTeleportEvent} another plugin cancelled - completes
+     * the future {@code false}, because it is a refusal; a move whose own future fails completes it
+     * exceptionally with that cause, so a caller can log it.</p>
+     *
+     * @param teleportee the user being moved
+     * @param destination where the player ends up
+     * @param chunk the loaded chunk under the destination
+     * @param cause the reported teleport cause
+     * @param future the future the teleport was started with
+     */
+    private void move(final IUser teleportee, final Location destination, final Chunk chunk, final TeleportCause cause, final CompletableFuture<Boolean> future) {
+        final CompletableFuture<Boolean> teleport;
+        if (LocationUtil.isBlockUnsafeForUser(ess, teleportee, chunk.getWorld(), destination.getBlockX(), destination.getBlockY(), destination.getBlockZ())) {
+            if (!ess.getSettings().isTeleportSafetyEnabled()) {
+                failTeleport(teleportee, future, new TranslatableException("unsafeTeleportDestination", destination.getWorld().getName(), destination.getBlockX(), destination.getBlockY(), destination.getBlockZ()));
+                return;
+            }
+            if (ess.getSettings().isForceDisableTeleportSafety()) {
+                //The chunk we're teleporting to is 100% going to be loaded here, no need to teleport async.
+                teleport = CompletableFuture.completedFuture(teleportee.getBase().teleport(destination, cause));
+            } else {
+                final Location safe;
+                try {
+                    safe = LocationUtil.getSafeDestination(ess, teleportee, destination);
+                } catch (final Exception ex) {
+                    failTeleport(teleportee, future, ex);
+                    return;
+                }
+                //There's a chance the safer location is outside the loaded chunk so still teleport async here.
+                teleport = PaperLib.teleportAsync(teleportee.getBase(), safe, cause);
+            }
+        } else if (ess.getSettings().isForceDisableTeleportSafety()) {
+            //The chunk we're teleporting to is 100% going to be loaded here, no need to teleport async.
+            teleport = CompletableFuture.completedFuture(teleportee.getBase().teleport(destination, cause));
+        } else {
+            final Location target = ess.getSettings().isTeleportToCenterLocation() ? LocationUtil.getRoundedDestination(destination) : destination;
+            //There's a *small* chance the rounded destination produces a location outside the loaded chunk so still teleport async here.
+            teleport = PaperLib.teleportAsync(teleportee.getBase(), target, cause);
+        }
+        teleport.whenComplete((moved, failure) -> {
+            if (failure != null) {
+                failTeleport(teleportee, future, failure);
+                return;
+            }
+            future.complete(Boolean.TRUE.equals(moved));
+        });
+    }
+
+    /**
+     * Hands a failure that stopped a teleport to the future the teleport was started with, with the cause
+     * a caller logs.
+     *
+     * <p>A failure arriving once the future already holds an outcome - a caller that handed in a
+     * completed future - would otherwise leave no trace at all: no message, no {@code showError}, no
+     * log. Such a failure is reported to the player here instead. One the future accepts is left to
+     * whoever observes the future, so the same failure is never reported twice.</p>
      *
      * @param teleportee the user whose teleport failed; their source is where the failure is reported
      * @param future the future the teleport was started with
@@ -243,14 +300,62 @@ public class AsyncTeleport implements IAsyncTeleport {
     }
 
     /**
-     * Whether the future already holds a teleport that did not happen, which is one another plugin
-     * cancelled as well as one that failed. Nothing is charged for either.
+     * Applies the cooldown and answers a block the way the teleport contract answers a refusal: the
+     * future completes {@code false}, and the teleportee is told how long is left because this is the
+     * only place that knows.
      *
+     * <p>{@link #cooldown(boolean, CompletableFuture)} keeps carrying the reason as a failure, because
+     * the warmup timer re-checks the cooldown through {@link #cooldown(boolean)} and reports that
+     * reason itself. A teleport a caller asked for is a normal refusal rather than an error, so it is
+     * not handed on as one.</p>
+     *
+     * @param check whether this only checks, as a warmup does, instead of recording the teleport
      * @param future the future the teleport was started with
-     * @return true when the teleport is already known not to have happened
+     * @return true when the cooldown blocked the teleport, in which case the future is already answered
      */
-    private static boolean teleportRefused(final CompletableFuture<Boolean> future) {
-        return future.isDone() && (future.isCompletedExceptionally() || !Boolean.TRUE.equals(future.getNow(Boolean.FALSE)));
+    private boolean cooldownRefused(final boolean check, final CompletableFuture<Boolean> future) {
+        final CompletableFuture<Boolean> refusal = new CompletableFuture<>();
+        if (!this.cooldown(check, refusal)) {
+            return false;
+        }
+        refusal.handle((allowed, failure) -> {
+            if (failure instanceof TranslatableException) {
+                final TranslatableException reason = (TranslatableException) failure;
+                this.teleportOwner.sendTl(reason.getTlKey(), reason.getArgs());
+            } else if (failure != null) {
+                this.ess.getLogger().log(Level.WARNING, "A teleport cooldown refused a teleport without a reason to give the player", failure);
+            }
+            return null;
+        });
+        future.complete(false);
+        return true;
+    }
+
+    /**
+     * Charges for a teleport that happened, once its future says it did.
+     *
+     * <p>A refused or failed teleport costs nothing, so the money is taken only from a completion that
+     * reports the player moved. A charge that fails on a teleport that did happen is reported to the
+     * payer, because the future it used to travel through has already answered {@code true}.</p>
+     *
+     * @param charge what to take, or null when the teleport is free
+     * @param payer the user to charge
+     * @param future the future the teleport was started with
+     */
+    private void chargeOnSuccess(final Trade charge, final IUser payer, final CompletableFuture<Boolean> future) {
+        if (charge == null) {
+            return;
+        }
+        future.whenComplete((success, failure) -> {
+            if (failure != null || !Boolean.TRUE.equals(success)) {
+                return;
+            }
+            try {
+                charge.charge(payer);
+            } catch (final ChargeException ex) {
+                this.ess.showError(payer.getSource(), ex, "\\ teleport");
+            }
+        });
     }
 
     @Override
@@ -307,26 +412,15 @@ public class AsyncTeleport implements IAsyncTeleport {
             }
         }
 
-        if (cooldown(true, future)) {
-            future.complete(false);
+        if (this.cooldownRefused(true, future)) {
             return;
         }
-        if (delay <= 0 || teleportOwner.isAuthorized("essence.teleport.timer.bypass") || teleportee.isAuthorized("essence.teleport.timer.bypass")) {
-            if (cooldown(false, future)) {
-                future.complete(false);
+        if (delay <= 0 || this.teleportOwner.isAuthorized("essence.teleport.timer.bypass") || teleportee.isAuthorized("essence.teleport.timer.bypass")) {
+            if (this.cooldownRefused(false, future)) {
                 return;
             }
-            nowAsync(teleportee, target, cause, future);
-            if (teleportRefused(future)) {
-                return;
-            }
-            if (cashCharge != null) {
-                cashCharge.charge(teleportOwner, future);
-                if (future.isCompletedExceptionally()) {
-                    return;
-                }
-            }
-            future.complete(true);
+            this.nowAsync(teleportee, target, cause, future);
+            this.chargeOnSuccess(cashCharge, this.teleportOwner, future);
             return;
         }
 
@@ -341,6 +435,7 @@ public class AsyncTeleport implements IAsyncTeleport {
         final TeleportWarmupEvent event = new TeleportWarmupEvent(teleporter, teleportee, cause, target, delay);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            future.complete(false);
             return;
         }
         delay = event.getDelay();
@@ -360,28 +455,21 @@ public class AsyncTeleport implements IAsyncTeleport {
             }
         }
 
-        if (cooldown(true, future)) {
+        if (this.cooldownRefused(true, future)) {
             return;
         }
         if (delay <= 0 || teleporter == null
             || teleporter.isAuthorized("essence.teleport.timer.bypass")
-            || teleportOwner.isAuthorized("essence.teleport.timer.bypass")
+            || this.teleportOwner.isAuthorized("essence.teleport.timer.bypass")
             || teleportee.isAuthorized("essence.teleport.timer.bypass")) {
-            if (cooldown(false, future)) {
+            if (this.cooldownRefused(false, future)) {
                 return;
             }
 
-            nowAsync(teleportee, target, cause, future);
-            if (teleportRefused(future)) {
-                return;
+            this.nowAsync(teleportee, target, cause, future);
+            if (teleporter != null) {
+                this.chargeOnSuccess(cashCharge, teleporter, future);
             }
-            if (teleporter != null && cashCharge != null) {
-                cashCharge.charge(teleporter, future);
-                if (future.isCompletedExceptionally()) {
-                    return;
-                }
-            }
-            future.complete(true);
             return;
         }
 
@@ -397,6 +485,7 @@ public class AsyncTeleport implements IAsyncTeleport {
         final TeleportWarmupEvent event = new TeleportWarmupEvent(teleportOwner, cause, null, delay);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            future.complete(false);
             return;
         }
         delay = event.getDelay();
@@ -407,21 +496,15 @@ public class AsyncTeleport implements IAsyncTeleport {
                 return;
             }
         }
-        if (cooldown(true, future)) {
+        if (this.cooldownRefused(true, future)) {
             return;
         }
-        if (delay <= 0 || teleportOwner.isAuthorized("essence.teleport.timer.bypass")) {
-            if (cooldown(false, future)) {
+        if (delay <= 0 || this.teleportOwner.isAuthorized("essence.teleport.timer.bypass")) {
+            if (this.cooldownRefused(false, future)) {
                 return;
             }
-            respawnNow(teleportOwner, cause, future);
-            if (teleportRefused(future)) {
-                return;
-            }
-            if (chargeFor != null) {
-                chargeFor.charge(teleportOwner, future);
-            }
-            future.complete(true);
+            this.respawnNow(this.teleportOwner, cause, future);
+            this.chargeOnSuccess(chargeFor, this.teleportOwner, future);
             return;
         }
 
@@ -454,6 +537,7 @@ public class AsyncTeleport implements IAsyncTeleport {
         final UserWarpEvent event = new UserWarpEvent(otherUser, warp, chargeFor);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            future.complete(false);
             return;
         }
 
