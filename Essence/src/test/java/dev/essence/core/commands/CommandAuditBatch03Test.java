@@ -222,6 +222,28 @@ public class CommandAuditBatch03Test {
         return total;
     }
 
+    @Test
+    public void createkitRefusesToReplaceAKitThatAlreadyExists() {
+        final PlayerMock sender = this.server.addPlayer("createkitTakenSender");
+        final User user = this.ess.getUser(sender);
+        this.ess.getKits().addKit("taken", java.util.Collections.singletonList("stone 1"), 10L);
+        try {
+            final Object before = this.ess.getKits().getKit("taken").get("items");
+
+            final TranslatableException refused = assertThrows(TranslatableException.class,
+                    () -> this.command("createkit").run(this.server, user, "createkit",
+                            new String[]{"taken", "60"}),
+                    "/createkit over an existing kit wrote its own items over the old ones and answered "
+                            + "createdKit, so a typo in a name destroyed a kit nobody asked to touch");
+
+            assertEquals(this.expected("kitAlreadyExists", "taken"), plain(refused.getMessage()));
+            assertEquals(before, this.ess.getKits().getKit("taken").get("items"),
+                    "the refused /createkit rewrote the kit's items anyway");
+        } finally {
+            this.ess.getKits().removeKitIfPresent("taken");
+        }
+    }
+
     /** Dispatches a bare command from a sender, the way the server would. */
     private void dispatch(final org.bukkit.command.CommandSender sender, final String name) throws Exception {
         final PluginCommand command = this.server.getPluginCommand(name);
