@@ -51,6 +51,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * retargeted the entry: the world the admin configured was gone from {@code tpr.yml} and the next load believed the
  * wrong world was intended. The lookup now answers {@code null} and the file keeps what it had, which is what the
  * two assertions below pin: no location out of the lookup, and the configured world name still on disk.</p>
+ *
+ * <p>The offset a teleport lands on is pinned here too, because it is the same store and the same
+ * {@code tpr.yml}: a location's {@code min-range} has to hold on both axes, and the Z draw used to span
+ * {@code [-minRange, maxRange]} so about half of every Z offset landed inside the ring it was configured to avoid.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class RandomTeleportTest {
@@ -121,6 +125,35 @@ public class RandomTeleportTest {
 
         assertNotNull(center, "a group whose world is loaded must still resolve");
         assertEquals(LOADED_WORLD, center.getWorld().getName());
+    }
+
+    /**
+     * A min-range has to hold on both axes. The offset is drawn as a point in the square ring between the two ranges
+     * and then turned a quarter at a time, so both components must land between them in magnitude; the Z draw spanned
+     * {@code [-minRange, maxRange]} instead, which let a 500/2000 setup drop a player twelve blocks from the centre,
+     * inside the ring the setting exists to keep them out of.
+     *
+     * <p>The arithmetic is read from {@link RandomTeleport#randomOffset} rather than through a lookup: a real draw
+     * needs a world-info provider and a chunk load per sample, so a case that could not afford thousands of draws
+     * could not see a bug that shows up in about half of them.</p>
+     */
+    @Test
+    public void everyRandomOffsetStaysAtLeastTheMinimumRangeFromTheCentre() {
+        final double minRange = 500.0D;
+        final double maxRange = 2000.0D;
+
+        for (int draw = 0; draw < 5000; draw++) {
+            final double[] offset = RandomTeleport.randomOffset(minRange, maxRange);
+
+            assertTrue(Math.abs(offset[0]) >= minRange,
+                    "draw " + draw + " put the teleport " + offset[0] + " blocks out on X: min-range " + minRange
+                            + " has to hold on both axes");
+            assertTrue(Math.abs(offset[1]) >= minRange,
+                    "draw " + draw + " put the teleport " + offset[1] + " blocks out on Z: min-range " + minRange
+                            + " has to hold on both axes");
+            assertTrue(Math.abs(offset[0]) <= maxRange && Math.abs(offset[1]) <= maxRange,
+                    "draw " + draw + " landed beyond max-range " + maxRange + ": " + offset[0] + ", " + offset[1]);
+        }
     }
 
     private File tprFile() {

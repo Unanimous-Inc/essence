@@ -430,33 +430,42 @@ public class RandomTeleport implements IConf {
         return future;
     }
 
+    /**
+     * One offset from a random teleport centre, as {@code {x, z}}.
+     *
+     * <p>The offset is a point drawn from the square ring between {@code minRange} and {@code maxRange}, rotated by a
+     * quarter turn so the four draws spread evenly around the centre. Both components therefore land between
+     * {@code minRange} and {@code maxRange} in magnitude, which is the distance the setting promises: the Z draw used
+     * to span {@code [-minRange, maxRange]} rather than {@code [minRange, maxRange]}, so half of every Z offset landed
+     * inside the ring a server owner configured the minimum to keep players out of.</p>
+     *
+     * @param minRange the closest a teleport may land on either axis
+     * @param maxRange the furthest a teleport may land on either axis
+     * @return the offset from the centre, as X and Z
+     */
+    static double[] randomOffset(final double minRange, final double maxRange) {
+        final double rectX = RANDOM.nextDouble() * (maxRange - minRange) + minRange;
+        final double rectZ = RANDOM.nextDouble() * (maxRange - minRange) + minRange;
+        final int transform = RANDOM.nextInt(4);
+        if (transform == 0) {
+            return new double[]{rectX, rectZ};
+        } else if (transform == 1) {
+            return new double[]{-rectZ, rectX};
+        } else if (transform == 2) {
+            return new double[]{-rectX, -rectZ};
+        }
+        return new double[]{rectZ, -rectX};
+    }
+
     // Calculates a random location asynchronously.
     private CompletableFuture<Location> calculateRandomLocation(final Location center, final double minRange, final double maxRange) {
         final CompletableFuture<Location> future = new CompletableFuture<>();
-        // Find an equally distributed offset by randomly rotating a point inside a rectangle about the origin
-        final double rectX = RANDOM.nextDouble() * (maxRange - minRange) + minRange;
-        final double rectZ = RANDOM.nextDouble() * (maxRange + minRange) - minRange;
-        final double offsetX;
-        final double offsetZ;
-        final int transform = RANDOM.nextInt(4);
-        if (transform == 0) {
-            offsetX = rectX;
-            offsetZ = rectZ;
-        } else if (transform == 1) {
-            offsetX = -rectZ;
-            offsetZ = rectX;
-        } else if (transform == 2) {
-            offsetX = -rectX;
-            offsetZ = -rectZ;
-        } else {
-            offsetX = rectZ;
-            offsetZ = -rectX;
-        }
+        final double[] offset = randomOffset(minRange, maxRange);
         final Location location = new Location(
             center.getWorld(),
-            center.getX() + offsetX,
+            center.getX() + offset[0],
             worldInfoProvider.getMaxHeight(center.getWorld()),
-            center.getZ() + offsetZ,
+            center.getZ() + offset[1],
             360 * RANDOM.nextFloat() - 180,
             0
         );
