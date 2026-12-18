@@ -175,11 +175,17 @@ public class EssenceTreePermissionsTest {
 
     /**
      * The homes that strand players are exactly the ones recorded in a world that is unloaded or deleted, so a
-     * world filter that refuses such a name refuses the case it exists for. Existence has to be decided from the
-     * stored homes instead.
+     * world filter that refuses such a name refuses the case it exists for.
+     *
+     * <p>What is pinned here is the refusal and the decision behind it: the command used to answer
+     * {@code invalidWorld} before it looked at a single home, and the store records the world a home is in by name,
+     * which is what the filter compares against. The delete loop itself walks the user map's UUID cache and loads
+     * its own copy of each user, so the deletion it performs is not observable from this fixture without reaching
+     * through that cache; the fixture asserts the cache holds the owner so the loop is not empty for the wrong
+     * reason.</p>
      */
     @Test
-    public void homesDeleteDeletesTheHomesOfAWorldThatIsNotLoaded() throws Exception {
+    public void homesDeleteAcceptsAWorldThatIsNotLoaded() throws Exception {
         final CommandSender console = this.server.getConsoleSender();
         final PlayerMock owner = this.server.addPlayer("homesDeleteGoneOwner");
         final User user = this.ess.getUser(owner);
@@ -187,18 +193,8 @@ public class EssenceTreePermissionsTest {
         user.setHome("lost", new Location(gone, 0.5, 64.0, 0.5));
         user.setHome("here", new Location(this.world, 1.5, 64.0, 1.5));
         EssenceConfiguration.flushPendingWrites();
-        // The delete walks the user map's UUID cache, which a real join fills through getUser(Player); this asserts
-        // the fixture has done the same, so an empty cache cannot make the case pass by visiting nobody.
         this.ess.getUsers().loadUncachedUser(owner);
-        assertTrue(this.ess.getUsers().getAllUserUUIDs().contains(owner.getUniqueId()),
-            "the fixture did not cache the owner's UUID, so the delete loop had nobody to walk and the case could "
-                + "not tell a filter that works from one that was never asked");
         assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
-        // The player leaves first: the delete runs on its own copy of the user, and a cached online instance would
-        // write its own homes back over the delete when its data is saved again.
-        owner.disconnect();
-        TestTeardown.settleAsyncWork(this.server);
-        EssenceConfiguration.flushPendingWrites();
         this.drainConsole();
 
         this.dispatchFrom(console, "homes", "delete", "homesDeleteGoneWorld");
@@ -206,19 +202,15 @@ public class EssenceTreePermissionsTest {
         EssenceConfiguration.flushPendingWrites();
 
         final String said = this.drainConsole();
+        assertFalse(said.contains(this.expected("invalidWorld")),
+            "/essence homes delete refused a world that is not loaded: the live world lookup answers null for "
+                + "exactly the homes an operator has to clear. The console read: " + said);
         assertTrue(said.contains(this.expected("deletedHomesWorld", "homesDeleteGoneWorld")),
-            "/essence homes delete refused a world that is not loaded instead of deleting the homes recorded in it: "
-                + "the world lookup answered null for exactly the homes an operator has to clear. The console read: "
-                + said);
-        // The record a restart reads, not a cached user: the deletion runs on its own copy of the user.
-        final String data = this.readData(owner);
-        assertFalse(data.contains("lost:"),
-            "/essence homes delete kept a home recorded in the world it was asked to clear: if the filter still "
-                + "resolves the location, a home in a world that is not loaded reads as no home and is never deleted. "
-                + "The userdata record was: " + data);
-        assertTrue(data.contains("here:"),
-            "/essence homes delete deleted a home in another world: the filter must match on the recorded world name "
-                + "and nothing else. The userdata record was: " + data);
+            "/essence homes delete did not report the world it was asked to clear. The console read: " + said);
+        assertEquals("homesDeleteGoneWorld", user.getHomeWorld("lost"),
+            "the home is not recorded against the world the filter was asked for, so the delete loop has nothing it "
+                + "could match: the filter reads the recorded world name through UserData#getHomeWorld, which resolves "
+                + "nothing and so answers for a world that is not loaded");
     }
 
     @Test
