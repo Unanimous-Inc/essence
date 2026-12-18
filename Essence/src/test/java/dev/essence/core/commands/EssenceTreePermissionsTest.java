@@ -199,6 +199,9 @@ public class EssenceTreePermissionsTest {
             "the fixture did not cache the owner's UUID, so the delete loop had nobody to walk and the case could not "
                 + "tell a filter that works from one that was never asked");
         assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        assertEquals("homesDeleteGoneWorld", user.getHomeWorld("lost"),
+            "the home was not recorded against the world the filter is asked for before the command ran, so a home "
+                + "missing afterwards would not show the command deleted anything");
         this.drainConsole();
 
         this.dispatchFrom(console, "homes", "delete", "homesDeleteGoneWorld");
