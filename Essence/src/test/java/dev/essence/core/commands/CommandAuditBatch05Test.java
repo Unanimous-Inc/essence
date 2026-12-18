@@ -40,6 +40,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -176,6 +177,62 @@ public class CommandAuditBatch05Test {
                         + "a speed nobody typed");
 
         assertEquals("", thrown.getMessage());
+    }
+
+    /**
+     * A typed zero is the amount the sender asked for, and zero is not an amount {@code /give} hands out: the
+     * amount branch only applied a number above zero and everything else fell through to the configured default
+     * stack, so {@code /give Steve stone 0} gave one stone out of a request for none.
+     */
+    @Test
+    public void giveRefusesAZeroAmountInsteadOfHandingOutADefaultStack() {
+        final PlayerMock target = this.server.addPlayer("giveZeroTarget");
+        this.ess.getUser(target);
+        this.drainConsole();
+
+        final NotEnoughArgumentsException thrown = assertThrows(NotEnoughArgumentsException.class,
+                () -> this.command("give").run(this.server, this.console(), "give",
+                        new String[]{"giveZeroTarget", "stone", "0"}),
+                "/give <player> stone 0 handed out a default stack instead of refusing the zero that was typed");
+
+        assertEquals("", thrown.getMessage(), "a refused amount answers with the usage line, not with a message of its own");
+        assertEquals(0, this.countOf(target, Material.STONE),
+                "a refused /give put an item in the inventory anyway: the zero that was typed became a default stack");
+    }
+
+    /**
+     * With {@code drop-items-if-full} off, a full inventory used to answer twice for one give: "Giving 64 of stone
+     * to Steve" before the items were offered, then "Not enough space" for the very items the first line had said
+     * were on their way.
+     */
+    @Test
+    public void giveToAFullInventoryAnswersOnceAndOnlyWithTheFailure() throws Exception {
+        final PlayerMock target = this.server.addPlayer("giveFullTarget");
+        this.ess.getUser(target);
+        for (int slot = 0; slot < 36; slot++) {
+            target.getInventory().setItem(slot, new ItemStack(Material.DIRT, 64));
+        }
+        this.drainConsole();
+
+        this.command("give").run(this.server, this.console(), "give",
+                new String[]{"giveFullTarget", "stone", "64"});
+
+        final String said = this.drainConsole();
+        assertFalse(said.contains(this.expected("giveSpawn", 64, "stone", target.getDisplayName())),
+                "/give to a full inventory still claims the items were given: " + said);
+        assertTrue(said.contains(this.expected("giveSpawnFailure", 64, "stone", target.getDisplayName())),
+                "/give to a full inventory did not say the items were not given: " + said);
+    }
+
+    /** The amount of one material a player holds, wherever in the inventory it sits. */
+    private int countOf(final PlayerMock player, final Material material) {
+        int found = 0;
+        for (final ItemStack item : player.getInventory().getContents()) {
+            if (item != null && item.getType() == material) {
+                found += item.getAmount();
+            }
+        }
+        return found;
     }
 
     /** Dispatches a bare command from a sender, the way the server would. */
