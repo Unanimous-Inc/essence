@@ -22,6 +22,8 @@ import dev.essence.core.I18n;
 import dev.essence.core.Kit;
 import dev.essence.core.Settings;
 import dev.essence.core.config.reload.ConfigWatcher;
+import dev.essence.core.monitoring.SentryReporter;
+import io.sentry.Sentry;
 import org.bukkit.ChatColor;
 import org.bukkit.World;
 import org.junit.jupiter.api.AfterAll;
@@ -46,6 +48,7 @@ import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -351,6 +354,80 @@ public class ConfigReloadTest {
         assertTrue(watcher.watching().isEmpty(), "a stopped watcher still lists files it is not watching");
     }
 
+    @Test
+    public void theShippedDefaultsSendNothing() throws Exception {
+        final File config = new File(ess.getDataFolder(), "config.yml");
+        assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can read the shipped defaults");
+        final String shipped = text(config);
+        assertTrue(shipped.contains("enabled: false"),
+                "the shipped config.yml no longer turns crash reporting off: " + sentrySection(shipped));
+        assertTrue(shipped.contains("dsn: \"\""),
+                "the shipped config.yml carries a DSN, so a server would send reports without being asked: "
+                        + sentrySection(shipped));
+        assertFalse(settings().isSentryEnabled(), "the shipped config.yml reads as crash reporting on");
+        assertTrue(settings().getSentryDsn().isEmpty(), "the shipped config.yml reads as carrying a DSN");
+        assertFalse(SentryReporter.isActive(), "a Sentry client is running with the shipped defaults");
+        assertFalse(Sentry.isEnabled(), "the Sentry SDK is initialised with the shipped defaults");
+        assertFalse(new File(ess.getDataFolder(), "install-id.txt").isFile(),
+                "the reporter wrote an install id with the shipped defaults");
+
+        reload("config.yml");
+
+        assertFalse(SentryReporter.isActive(), "a reload of the shipped defaults started a Sentry client");
+        assertFalse(Sentry.isEnabled(), "a reload of the shipped defaults initialised the Sentry SDK");
+    }
+
+    @Test
+    public void aGoodDsnWithReportingOffSendsNothing() throws Exception {
+        final File config = new File(ess.getDataFolder(), "config.yml");
+        assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can set sentry.dsn");
+        final String shipped = text(config);
+        try {
+            write(config, withSentry(withSentry(shipped, "enabled", "false"),
+                    "dsn", "\"https://0123456789abcdef@example.invalid/1\""));
+
+            reload("config.yml");
+
+            assertFalse(settings().isSentryEnabled(), "the reload did not leave sentry.enabled off");
+            assertFalse(settings().getSentryDsn().isEmpty(), "the fixture DSN was not read, so this case proves nothing");
+            assertFalse(SentryReporter.isActive(), "sentry.enabled: false started a client anyway");
+            assertFalse(Sentry.isEnabled(), "sentry.enabled: false initialised the Sentry SDK");
+            assertFalse(new File(ess.getDataFolder(), "install-id.txt").isFile(),
+                    "sentry.enabled: false ran the reporter far enough to write an install id");
+            assertTrue(ess.isEnabled(), "sentry.enabled: false left the plugin disabled");
+        } finally {
+            write(config, shipped);
+        }
+    }
+
+    @Test
+    public void anUnparseableDsnIsOneWarningAndThePluginCarriesOn() throws Exception {
+        final File config = new File(ess.getDataFolder(), "config.yml");
+        assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can set sentry.dsn");
+        final String shipped = text(config);
+        final String version = ess.getDescription().getVersion();
+        try {
+            // The reporter answers with the reason it logged, so exactly one warning is one non-null answer.
+            assertEquals("it is not a URL", SentryReporter.configure(ess, true, "not a dsn", version),
+                    "an unparseable sentry.dsn did not report the reason it was refused");
+            assertNull(SentryReporter.configure(ess, true, "not a dsn", version),
+                    "the same unparseable sentry.dsn warned a second time");
+
+            write(config, withSentry(withSentry(shipped, "enabled", "true"), "dsn", "\"not a dsn\""));
+            reload("config.yml");
+
+            assertFalse(SentryReporter.isActive(), "an unparseable sentry.dsn started a client");
+            assertFalse(Sentry.isEnabled(), "an unparseable sentry.dsn initialised the Sentry SDK");
+            assertFalse(new File(ess.getDataFolder(), "install-id.txt").isFile(),
+                    "an unparseable sentry.dsn ran the reporter far enough to write an install id");
+            assertTrue(ess.isEnabled(), "an unparseable sentry.dsn left the plugin disabled");
+        } finally {
+            write(config, shipped);
+            reload("config.yml");
+            assertFalse(SentryReporter.isActive(), "removing the DSN left a client running");
+        }
+    }
+
     private static Settings settings() {
         return (Settings) ess.getSettings();
     }
@@ -403,6 +480,56 @@ public class ConfigReloadTest {
 
     private static void write(final File file, final String content) throws IOException {
         Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String text(final File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The {@code sentry} section of a config.yml, for a refusal that has to show what the file actually holds.
+     */
+    private static String sentrySection(final String config) {
+        final StringBuilder section = new StringBuilder("<no sentry section>");
+        int start = -1;
+        final String[] lines = config.split("\n", -1);
+        for (int line = 0; line < lines.length; line++) {
+            if ("sentry:".equals(lines[line].trim())) {
+                start = line;
+                section.setLength(0);
+                section.append(lines[line]);
+            } else if (start >= 0 && !lines[line].isEmpty() && !lines[line].startsWith(" ")) {
+                break;
+            } else if (start >= 0) {
+                section.append('|').append(lines[line]);
+            }
+        }
+        return section.toString();
+    }
+
+    /**
+     * The shipped config.yml with one key of its {@code sentry} section set to one value, built line by line inside
+     * that section only, so the case cannot silently write a key that is not there or a key of the same name under
+     * another section - the metrics section has an {@code enabled} of its own.
+     */
+    private static String withSentry(final String config, final String key, final String value) {
+        final String[] lines = config.split("\n", -1);
+        int section = -1;
+        for (int line = 0; line < lines.length && section < 0; line++) {
+            if ("sentry:".equals(lines[line].trim())) {
+                section = line;
+            }
+        }
+        assertTrue(section >= 0, "config.yml no longer carries a sentry: section, so no case here can set " + key);
+        int replaced = 0;
+        for (int line = section + 1; line < lines.length && lines[line].startsWith(" "); line++) {
+            if (lines[line].trim().startsWith(key + ":")) {
+                lines[line] = "  " + key + ": " + value;
+                replaced++;
+            }
+        }
+        assertEquals(1, replaced, "config.yml no longer holds one sentry." + key + " line, so no case here can set it");
+        return String.join("\n", lines);
     }
 
     private static void drain(final MessageTarget target) {
