@@ -72,17 +72,24 @@ public class Commandmute extends EssenceCommand {
         ess.getServer().getPluginManager().callEvent(event);
 
         if (!event.isCancelled()) {
+            final boolean muted;
+            final String reason;
             if (muteReason != null) {
-                user.setMuteReason(muteReason.isEmpty() ? null : muteReason);
-                user.setMuted(true);
+                reason = muteReason.isEmpty() ? null : muteReason;
+                muted = true;
             } else {
-                user.setMuted(!user.getMuted());
-                if (!user.getMuted()) {
-                    user.setMuteReason(null);
-                }
+                muted = !user.getMuted();
+                reason = muted ? user.getMuteReason() : null;
             }
-            user.setMuteTimeout(muteTimestamp);
-            final boolean muted = user.getMuted();
+            try {
+                // One write for the flag, the reason and the deadline: three queued writes let a refused file keep a
+                // silence with no deadline that ever ends it, or drop one the moderator was told about.
+                user.setMuteState(muted, reason, muteTimestamp);
+            } catch (final IllegalStateException refused) {
+                ess.getLogger().log(Level.WARNING, "Could not write the mute of " + user.getName()
+                        + " to their data file, so they were not silenced: " + refused.getMessage(), refused);
+                throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+            }
             if (muted && !isUnmute) {
                 dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "mute");
             }

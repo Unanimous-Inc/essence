@@ -656,9 +656,56 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return getMuted();
     }
 
+    /**
+     * Silences or unsilences a player, and serves the silence only once their file holds it.
+     *
+     * <p>{@link #setMuteState(boolean, String, long)} is the whole mute in one write and is what {@code /mute} calls;
+     * this one exists for the callers that change the flag alone, and it writes through for the same reason.</p>
+     *
+     * @param set whether the player is silenced
+     * @throws IllegalStateException when the file would not keep the flag, leaving the store as it was
+     */
     public void setMuted(final boolean set) {
+        final boolean previous = holder.muted();
         holder.muted(set);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.muted(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the mute flag of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
+    }
+
+    /**
+     * Records a silence - the flag, the reason a client shows and the deadline the chat gate reads - as one write.
+     *
+     * <p>Three queued writes for one mute meant a refused file could keep the flag with no deadline that ever ends it,
+     * and {@code /mute} reporting a silence the next start lifted.</p>
+     *
+     * @param muted whether the player is silenced
+     * @param reason why, or {@code null} for a mute without one
+     * @param muteTimeout when the silence ends, or zero for none
+     * @throws IllegalStateException when the file would not keep the silence, leaving the store as it was
+     */
+    public void setMuteState(final boolean muted, final String reason, final long muteTimeout) {
+        final boolean previousMuted = holder.muted();
+        final String previousReason = holder.muteReason();
+        final long previousTimeout = holder.timestamps().mute();
+        holder.muted(muted);
+        holder.muteReason(reason);
+        holder.timestamps().mute(muteTimeout);
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.muted(previousMuted);
+            holder.muteReason(previousReason);
+            holder.timestamps().mute(previousTimeout);
+            resyncNode(refused);
+            throw new IllegalStateException("the mute of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public String getMuteReason() {
@@ -666,8 +713,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setMuteReason(final String reason) {
+        final String previous = holder.muteReason();
         holder.muteReason(reason);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.muteReason(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the mute reason of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public boolean hasMuteReason() {
@@ -679,8 +734,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setMuteTimeout(final long time) {
+        final long previous = holder.timestamps().mute();
         holder.timestamps().mute(time);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.timestamps().mute(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the mute deadline of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public boolean isJailed() {
