@@ -327,6 +327,42 @@ public class WarpCommandsTest {
                 "the update event named an old location for a warp whose recorded world is not loaded: WarpModifyEvent documents null for that case, and the only other value available is a location the store cannot resolve");
     }
 
+    /**
+     * {@code Warps#getWarp} refuses both "no such warp" and "that world is not loaded" with the same exception, so
+     * {@code /warpinfo} called a warp in an unloaded world a warp that does not exist — and sent the operator
+     * looking for a warp they had just set up.
+     */
+    @Test
+    public void warpInfoOnAWarpWhoseWorldIsNotLoadedNamesTheWorld() throws Exception {
+        final WorldMock gone = this.server.addSimpleWorld("warpInfoGoneWorld");
+        this.ess.getWarps().setWarp("market", new Location(gone, 10.5, 64.0, -30.5));
+        assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        assertTrue(this.ess.getWarps().isWarp("market"),
+                "the store stopped knowing a warp whose world went away, so this case could not tell a warp that "
+                        + "exists from one whose location will not resolve");
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runWarpInfo("market"));
+
+        assertEquals("worldNotLoaded", thrown.getTlKey(),
+                "/warpinfo reported a warp in an unloaded world as missing: existence has to be decided by "
+                        + "Warps#isWarp, and a warp that exists with no world to resolve is a different answer");
+        assertEquals("warpInfoGoneWorld", thrown.getArgs()[0],
+                "/warpinfo did not name the world that is not loaded, so the operator has nothing to load");
+    }
+
+    @Test
+    public void warpInfoOnAnUnknownWarpStillSaysTheWarpDoesNotExist() throws Exception {
+        this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runWarpInfo("atlantis"));
+
+        assertEquals("warpNotExist", thrown.getTlKey(),
+                "/warpinfo no longer refuses a name no warp has with the store's own warpNotExist: the new existence "
+                        + "check must keep answering a missing warp as missing");
+    }
+
     @Test
     public void warpListNamesTheStoredWarps() throws Exception {
         this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
@@ -435,6 +471,13 @@ public class WarpCommandsTest {
         } catch (final NoChargeException ignored) {
             // The command defers its charge to the teleport, which is what the assertions read.
         }
+    }
+
+    /** Runs {@code /warpinfo}, which answers about a warp rather than moving anyone. */
+    private void runWarpInfo(final String... args) throws Exception {
+        final Commandwarpinfo command = new Commandwarpinfo();
+        command.setEssence(this.ess);
+        command.run(this.server, new CommandSource(this.ess, this.player), "warpinfo", args);
     }
 
     private void runDelWarp(final String... args) throws Exception {

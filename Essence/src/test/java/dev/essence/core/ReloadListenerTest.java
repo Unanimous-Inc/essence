@@ -17,6 +17,7 @@
  */
 package dev.essence.core;
 
+import org.bukkit.command.PluginCommand;
 import org.bukkit.event.server.PluginEnableEvent;
 import org.bukkit.plugin.RegisteredListener;
 import org.junit.jupiter.api.AfterEach;
@@ -24,17 +25,25 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.MessageTarget;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins that a reload neither retains another {@link EssencePluginListener} in {@code confList}
  * nor leaves it unregistered: the plugin keeps one instance and re-registers that instance.
+ *
+ * <p>It also pins that {@code /essence reload} is reachable in any capitalisation, because every command label in
+ * Bukkit is case-insensitive. The case lives here rather than beside the other {@code /essence} cases so a class
+ * that reloads every store once does not do it inside a fixture the rest of its cases share.</p>
  */
 public class ReloadListenerTest {
 
@@ -107,5 +116,39 @@ public class ReloadListenerTest {
                 "reload replaced the plugin listener instead of reusing the retained instance");
         assertEquals(1, this.pluginListenerRegistrations().size(),
                 "the plugin listener should still be registered exactly once after a reload");
+    }
+
+    @Test
+    public void theReloadSubCommandIsReachedInAnotherCapitalisation() throws Exception {
+        final PluginCommand command = this.server.getPluginCommand("essence");
+        assertNotNull(command, "plugin.yml no longer declares /essence, so this case cannot dispatch it");
+        final String version = this.ess.getDescription().getVersion();
+
+        this.ess.onCommand(this.server.getConsoleSender(), command, "essence", new String[]{"RELOAD"});
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.rendered("essenceReload", version)),
+                "/essence RELOAD answered with something other than a reload: the sub-command names are matched "
+                        + "case-sensitively while every command label is not, so the branch that reloads was never "
+                        + "reached. The console read: " + said);
+        assertFalse(said.contains(this.rendered("internalError")),
+                "/essence RELOAD arrived as an internal error: " + said);
+    }
+
+    /** The wording the console reads for a translation key, rendered the way the sender renders it. */
+    private String rendered(final String key, final Object... args) {
+        return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args));
+    }
+
+    /** Everything the console has been told since the last drain. */
+    private String drainConsole() {
+        final MessageTarget console = (MessageTarget) this.server.getConsoleSender();
+        final StringBuilder said = new StringBuilder();
+        String next = console.nextMessage();
+        while (next != null) {
+            said.append(next).append('\n');
+            next = console.nextMessage();
+        }
+        return said.toString();
     }
 }
