@@ -185,8 +185,8 @@ public class PayCommandTest {
      */
     @Test
     public void aPaymentTheReceiversFileRefusesLeavesBothBalancesWhereTheyWere() throws Exception {
-        final User sender = newUser("steve10");
-        final User receiver = newUser("alex10");
+        final User sender = newUser("payerRefused");
+        final User receiver = newUser("payeeRefused");
         sender.setMoney(new BigDecimal("100"));
         receiver.setMoney(new BigDecimal("50"));
 
