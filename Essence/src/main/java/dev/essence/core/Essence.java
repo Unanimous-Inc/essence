@@ -180,6 +180,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient Worlds worlds;
     private transient Worth worth;
     private transient List<IConf> confList;
+    /** The stores the last {@link #reload()} could not apply, by the name each of them is logged under. */
+    private transient volatile List<String> reloadFailures = Collections.emptyList();
     private transient Backup backup;
     private transient AbstractItemDb itemDb;
     private transient CustomItemResolver customItemResolver;
@@ -743,10 +745,23 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (menus != null) {
             menus.closeAll();
         }
+        // One store that throws must not stop the ones behind it: the plugin would be left running a mix of the old
+        // and the new files with nothing saying which is which, and the locale refresh below would be skipped too.
+        // Each store is reloaded on its own, and the ones that failed are named on the console and to whoever ran the
+        // command, so an incomplete reload can never read as a successful one.
+        final List<String> failed = new ArrayList<>();
         for (final IConf iConf : confList) {
-            iConf.reloadConfig();
+            try {
+                iConf.reloadConfig();
+            } catch (final RuntimeException ex) {
+                final String store = iConf.getClass().getSimpleName();
+                failed.add(store);
+                LOGGER.log(Level.SEVERE, AdventureUtil.getAdventureFacet().miniToLegacy(
+                        tlLiteral("essenceReloadStoreFailed", store)), ex);
+            }
             execTimer.mark("Reload(" + iConf.getClass().getSimpleName() + ")");
         }
+        this.reloadFailures = Collections.unmodifiableList(failed);
 
         i18n.updateLocale(settings.getLocale());
         for (final String commandName : this.getDescription().getCommands().keySet()) {
@@ -773,6 +788,18 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
 
         initAdventureFacet();
+    }
+
+    /**
+     * The stores the last {@link #reload()} could not reload, in the order they were tried.
+     *
+     * <p>The reload keeps going after a store that throws, so this is how the caller says the reload was incomplete
+     * instead of reporting success over stores that still hold their old contents.</p>
+     *
+     * @return the store names, empty when the last reload applied every one of them
+     */
+    public List<String> getReloadFailures() {
+        return this.reloadFailures;
     }
 
     /**
