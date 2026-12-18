@@ -55,6 +55,23 @@ public class GuiCommandRegistryTest {
                         + " field: " + unconfirmed);
     }
 
+    /**
+     * {@code /nick} reads {@code [player] <nickname>}, so both nick rows must ask for the player first:
+     * the nickname first renames whichever player is called that nickname.
+     */
+    @Test
+    public void theNickRowsNameThePlayerBeforeTheNickname() {
+        final GuiCommand detail = GuiCommandRegistry.get("player:nick");
+        assertNotNull(detail, "the player screen offers a nick row");
+        assertEquals(Arrays.asList("{player}", "<nickname>"), detail.getArguments(),
+                "/nick reads [player] <nickname>, so the target comes before the nickname");
+
+        final GuiCommand list = GuiCommandRegistry.get("nick");
+        assertNotNull(list, "the chat list offers a nick row");
+        assertEquals(Arrays.asList("[player]", "<nickname>"), list.getArguments(),
+                "/nick reads [player] <nickname>, so the target comes before the nickname");
+    }
+
     @Test
     public void aScreenActionWithTheWrongFieldCountIsRefused() {
         final IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,

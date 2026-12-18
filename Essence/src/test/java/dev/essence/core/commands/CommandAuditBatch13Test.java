@@ -17,10 +17,12 @@
  */
 package dev.essence.core.commands;
 
+import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
@@ -29,12 +31,16 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.mockito.Mockito;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -143,6 +149,36 @@ public class CommandAuditBatch13Test {
         assertTrue(said.contains(this.world.getName()) && said.contains(second.getName()),
                 "/time with no arguments did not name every world whose time it read: " + said);
         assertFalse(said.contains(this.expected("internalError")), said);
+    }
+
+    /**
+     * A sender with no player must still be refused by name. {@code /time}'s per-world refusal built its
+     * message from the sender's own player, so a sender that has none died inside the refusal instead of
+     * being told which world it may not change.
+     */
+    @Test
+    public void timeRefusesAWorldTheSenderMayNotChangeAndNamesItWithoutAPlayer() throws Exception {
+        final boolean previous = this.ess.getSettings().isWorldTimePermissions();
+        this.setWorldTimePermissions(true);
+        final CommandSource sender = Mockito.mock(CommandSource.class);
+        Mockito.when(sender.isAuthorized(Mockito.anyString())).thenReturn(false);
+        Mockito.when(sender.isAuthorized("essence.time.set")).thenReturn(true);
+        try {
+            final TranslatableException refusal = assertThrows(TranslatableException.class,
+                    () -> this.command("time").run(this.server, sender, "time", new String[]{"set", "day"}),
+                    "/time set day died inside its per-world refusal instead of answering a sender with no player");
+
+            final List<String> worlds = new ArrayList<>();
+            for (final World world : this.server.getWorlds()) {
+                worlds.add(world.getName());
+            }
+            Collections.sort(worlds);
+            assertTrue(plain(refusal.getMessage()).contains(worlds.get(0)),
+                    "/time did not name the world it refused, so the sender cannot tell what is missing: "
+                            + plain(refusal.getMessage()));
+        } finally {
+            this.setWorldTimePermissions(previous);
+        }
     }
 
     @Test
@@ -278,6 +314,18 @@ public class CommandAuditBatch13Test {
             return command;
         } catch (final ReflectiveOperationException ex) {
             throw new IllegalStateException("no command class for /" + name, ex);
+        }
+    }
+
+    /** Flips {@code world-time-permissions}, which the settings read on every call. */
+    private void setWorldTimePermissions(final boolean value) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
+            config.setProperty("world-time-permissions", value);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field", ex);
         }
     }
 
