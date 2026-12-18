@@ -298,13 +298,20 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void renameHome(final String name, final String newName) throws Exception {
-        final LazyLocation location = holder.homes().remove(name);
-        if (location != null) {
-            holder.homes().put(StringUtil.safeString(newName), location);
-            config.save();
-        } else {
+        final LazyLocation location = holder.homes().get(name);
+        if (location == null) {
             throw new TranslatableException("invalidHome", name);
         }
+        final String target = StringUtil.safeString(newName);
+        // Putting the new name over an occupied one destroyed the home that was already there without asking, and the
+        // command that did it then said it had renamed one: the target has to be free, and when it is not both homes
+        // stay exactly where they were.
+        if (holder.homes().containsKey(target)) {
+            throw new TranslatableException("homeExists", newName);
+        }
+        holder.homes().remove(name);
+        holder.homes().put(target, location);
+        config.save();
     }
 
     public boolean hasHome() {
