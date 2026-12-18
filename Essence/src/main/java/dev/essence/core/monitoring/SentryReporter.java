@@ -27,8 +27,6 @@ import org.bukkit.plugin.EventExecutor;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredListener;
 
-import java.net.URI;
-import java.net.URISyntaxException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -53,6 +51,14 @@ public final class SentryReporter {
     /** Where a warning goes when there is no plugin to log through yet. */
     private static final Logger FALLBACK = Logger.getLogger("Essence");
     private static final CrashBudget BUDGET = new CrashBudget(System.currentTimeMillis());
+    /**
+     * Whether this JVM is a test run, which must never send anything. MockBukkit is on the classpath of the suite and
+     * on no server, and once a test has set {@link Essence#TESTING} the answer stays yes even for a case that clears
+     * the flag to exercise an allowed path.
+     */
+    private static final boolean MOCKBUKKIT_ON_CLASSPATH =
+            SentryReporter.class.getClassLoader().getResource("org/mockbukkit/mockbukkit/MockBukkit.class") != null;
+    private static volatile boolean testRun;
 
     private static volatile SentryBridge bridge;
     private static volatile Plugin owner;
@@ -87,14 +93,15 @@ public final class SentryReporter {
             if (!enabled || dsn.isEmpty()) {
                 return;
             }
-            final String problem = problemWith(dsn);
+            final String problem = DsnCheck.problemWith(dsn);
             if (problem != null) {
                 warn(plugin, "Sentry crash reporting is off: sentry.dsn is not a usable DSN (" + problem + ").");
                 return;
             }
-            if (Essence.TESTING) {
+            if (isTestRun()) {
                 // A test must never phone home, whatever the shipped defaults say. Stopping here means no client, no
-                // thread, no socket and no install id file, and it is the only place a client can be created.
+                // thread, no socket and no install id file, and it is the only place a client can be created. The
+                // answer is sticky: a case that clears the testing flag to exercise a permitted path cannot reach it.
                 return;
             }
             try {
@@ -223,6 +230,13 @@ public final class SentryReporter {
         }
     }
 
+    private static boolean isTestRun() {
+        if (Essence.TESTING) {
+            testRun = true;
+        }
+        return testRun || MOCKBUKKIT_ON_CLASSPATH;
+    }
+
     private static void stop() {
         final SentryBridge current = bridge;
         bridge = null;
@@ -230,40 +244,6 @@ public final class SentryReporter {
         if (current != null) {
             current.close();
         }
-    }
-
-    /**
-     * What is wrong with a DSN before it is handed to the SDK, or null when it has the shape a DSN has.
-     *
-     * <p>Sentry's own parser is package-private, and its refusal reaches a logger that prints to {@code System.out},
-     * so the shape is checked here instead and the refusal is one line of ours. The DSN itself is never printed: it
-     * carries the project key.</p>
-     *
-     * @param dsn the configured value
-     * @return the reason it cannot be used, in a few words
-     */
-    private static String problemWith(final String dsn) {
-        final URI uri;
-        try {
-            uri = new URI(dsn);
-        } catch (final URISyntaxException invalid) {
-            return "it is not a URL";
-        }
-        final String scheme = uri.getScheme();
-        if (scheme == null || !("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))) {
-            return "its scheme is not http or https";
-        }
-        if (uri.getRawUserInfo() == null || uri.getRawUserInfo().isEmpty()) {
-            return "it carries no key";
-        }
-        if (uri.getHost() == null || uri.getHost().isEmpty()) {
-            return "it names no host";
-        }
-        final String path = uri.getPath();
-        if (path == null || path.isEmpty() || "/".equals(path)) {
-            return "it ends without a project id";
-        }
-        return null;
     }
 
     private static void warn(final Plugin plugin, final String message) {
