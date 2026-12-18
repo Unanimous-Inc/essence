@@ -236,6 +236,26 @@ public class CommandAuditBatch13Test {
                 "/tpa left a request queued for a player who ignores the sender: " + targetUser.getPendingTpaKeys());
     }
 
+    @Test
+    public void thunderForADurationStartsTheStormInsteadOfClearingIt() throws Exception {
+        final PlayerMock sender = this.server.addPlayer("thunderForDuration");
+        final User user = this.ess.getUser(sender);
+        sender.teleport(this.world.getSpawnLocation());
+        final World current = user.getWorld();
+        current.setThundering(false);
+        this.drain(sender);
+
+        this.command("thunder").run(this.server, user, "thunder", new String[]{"300"});
+
+        assertTrue(current.isThundering(),
+                "/thunder 300 cleared the thunder instead of starting it: every first word but \"true\" was read as "
+                        + "false, so a sender asking for a storm got the opposite");
+        assertEquals(6000, current.getThunderDuration(),
+                "/thunder 300 did not set the storm to last 300 seconds");
+        assertTrue(this.drain(sender).contains("300"),
+                "the sender was not told how long the thunder lasts");
+    }
+
     /** Dispatches a bare command from a sender, the way the server would. */
     private void dispatch(final org.bukkit.command.CommandSender sender, final String name) throws Exception {
         this.dispatch(sender, name, new String[0]);
