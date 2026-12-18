@@ -106,6 +106,13 @@ public final class SpawnMob {
 
     // This method spawns a mob at loc, owned by target
     public static void spawnmob(final IEssence ess, final Server server, final CommandSource sender, final User target, final Location loc, final List<String> parts, final List<String> data, int mobCount) throws Exception {
+        // The setting is the whole budget for one use of the command, so a limit below one turns the
+        // command off instead of allowing a single spawn through.
+        final int serverLimit = ess.getSettings().getSpawnMobLimit();
+        if (serverLimit < 1) {
+            throw new TranslatableException("spawnMobLimitDisabled");
+        }
+
         final Location sloc = LocationUtil.getSafeDestination(ess, loc);
 
         for (final String part : parts) {
@@ -113,15 +120,10 @@ public final class SpawnMob {
             checkSpawnable(ess, sender, mob);
         }
 
-        final int serverLimit = ess.getSettings().getSpawnMobLimit();
-        int effectiveLimit = serverLimit / parts.size();
-
-        if (effectiveLimit < 1) {
-            effectiveLimit = 1;
-            while (parts.size() > serverLimit) {
-                parts.remove(serverLimit);
-            }
+        while (parts.size() > serverLimit) {
+            parts.remove(serverLimit);
         }
+        final int effectiveLimit = serverLimit / parts.size();
 
         if (mobCount > effectiveLimit) {
             mobCount = effectiveLimit;
