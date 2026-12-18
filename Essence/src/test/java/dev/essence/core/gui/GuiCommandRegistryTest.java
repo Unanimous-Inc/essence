@@ -55,6 +55,18 @@ public class GuiCommandRegistryTest {
                         + " field: " + unconfirmed);
     }
 
+    /**
+     * {@code /editsign} reads set|clear|copy|paste first, and the sign it edits is the one in front of the
+     * player: the row cannot be pinned by a click in a test, so its shape is pinned here.
+     */
+    @Test
+    public void theEditsignRowNamesTheActionItTakes() {
+        final GuiCommand editsign = GuiCommandRegistry.get("editsign");
+        assertNotNull(editsign, "the items list offers /editsign");
+        assertEquals(Arrays.asList("<action>", "[line]", "[text]"), editsign.getArguments(),
+                "/editsign reads set|clear|copy|paste, so a bare row answered with its usage line");
+    }
+
     @Test
     public void aScreenActionWithTheWrongFieldCountIsRefused() {
         final IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
