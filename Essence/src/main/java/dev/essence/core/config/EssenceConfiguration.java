@@ -830,9 +830,16 @@ public class EssenceConfiguration {
      * The write runs under the file's own monitor, which is the one a queued write and a load also take, so it cannot
      * interleave with either.</p>
      *
+     * <p>The save hook runs first, as it does for a queued write: for a user file the hook is what turns the holder into
+     * the node, so a write that skipped it would put the file back to its load-time contents and lose every field
+     * changed since - the opposite of what a store asks for when it refuses to serve a value before the write.</p>
+     *
      * @throws ConfigurateException when the file could not be written, so the caller can refuse the edit
      */
     public void writeNow() throws ConfigurateException {
+        if (this.saveHook != null) {
+            this.saveHook.run();
+        }
         synchronized (this.loader) {
             if (!this.isWritable()) {
                 throw new ConfigurateException("the configuration of " + this.configFile.getName() + " is closed");
