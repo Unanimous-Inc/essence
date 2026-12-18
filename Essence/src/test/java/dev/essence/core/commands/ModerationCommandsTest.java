@@ -1017,11 +1017,13 @@ public class ModerationCommandsTest {
                     "the directory standing in for jail.yml could not be removed, so the rest of the class would run on a store it cannot write: " + jailYml);
         }
 
-        final String said = this.collectMessages(builder);
-        assertTrue(said.contains(this.expected("jailSetFailed", "cell")),
+        // The refusal reaches the sender wrapped by errorWithMessage, so its own colour codes land between words that
+        // the message itself does not colour. Comparing the codes compares formatting rather than wording.
+        final String said = this.plain(this.collectMessages(builder));
+        assertTrue(said.contains(this.plain(this.expected("jailSetFailed", "cell"))),
                 "/setjail reported nothing when jail.yml could not be written: an admin sets a cell, /jails lists it, "
                         + "and the next restart forgets it. The sender read: " + said);
-        assertFalse(said.contains(this.expected("jailSet", "cell")),
+        assertFalse(said.contains(this.plain(this.expected("jailSet", "cell"))),
                 "/setjail answered that the jail was set although the write was refused: " + said);
         assertEquals(0, this.ess.getJails().getCount(),
                 "the store served a cell the file never got: /jails would list it and /togglejail would accept it until "
@@ -1480,6 +1482,18 @@ public class ModerationCommandsTest {
         EssenceConfiguration.flushPendingWrites();
         assertTrue(!file.exists() || file.delete(), "the file under test could not be removed: " + file);
         assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+    }
+
+    /**
+     * The text without its colour codes. A message that arrives wrapped by another key — a refusal comes through
+     * {@code errorWithMessage}, which prefixes "Error:" — carries its colours in different places than the sentence
+     * alone does, so a raw comparison of the two compares formatting rather than wording.
+     *
+     * @param text what the sender read
+     * @return the same text with its formatting removed
+     */
+    private String plain(final String text) {
+        return text == null ? "" : text.replaceAll("\u00a7.", "");
     }
 
     private void assertSameBlock(final Location expected, final Location actual, final String message) {
