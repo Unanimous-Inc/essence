@@ -21,7 +21,10 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -161,6 +164,35 @@ public class WorthTest {
         assertPrice("9.0", worth.getPrice(null, new ItemStack(Material.DIAMOND, 1)), "the price is per item");
         assertPrice("9.0", worth.getPrice(null, new ItemStack(Material.DIAMOND, 64)),
                 "a full stack is still priced as one item");
+    }
+
+    /**
+     * A price the disk refuses has not been set. {@code Worth#setPrice} rebuilt the price index from the config it
+     * had not written, so {@code /setworth} answered "Worth value set" over a price the index served and
+     * {@code worth.yml} never took: it survived until the next reload and then vanished, and a server whose players
+     * had paid the new price had no record of what they were charged.
+     *
+     * <p>The refusal is the disk's: the file and its folder are made read-only for the call and put back after.</p>
+     */
+    @Test
+    public void aPriceTheFileRefusesIsNotIndexed() throws IOException {
+        final Worth worth = this.load("worth:", "  diamond: 1.0");
+        final Path file = this.dataFolder.resolve("worth.yml");
+        final Set<PosixFilePermission> originalFolder = Files.getPosixFilePermissions(this.dataFolder);
+        final Set<PosixFilePermission> originalFile = Files.getPosixFilePermissions(file);
+        try {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--r--r--"));
+            Files.setPosixFilePermissions(this.dataFolder, PosixFilePermissions.fromString("r-xr-xr-x"));
+            assertThrows(IllegalStateException.class,
+                    () -> worth.setPrice(null, new ItemStack(Material.DIAMOND, 1), 99.0),
+                    "a price worth.yml could not take was indexed anyway, so /sell pays it until the next reload");
+        } finally {
+            Files.setPosixFilePermissions(this.dataFolder, originalFolder);
+            Files.setPosixFilePermissions(file, originalFile);
+        }
+
+        assertPrice("1.0", worth.getPrice(null, new ItemStack(Material.DIAMOND, 1)),
+                "the refused price replaced the price worth.yml holds");
     }
 
     @Test
