@@ -984,6 +984,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
         } catch (final Throwable ex) {
             LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandFailed", commandLabel)), ex);
+            SentryReporter.capture(ex, "tabcomplete:" + commandLabel);
             return Collections.emptyList();
         }
     }
@@ -1131,6 +1132,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
         } catch (final Throwable ex) {
             LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandFailed", commandLabel)), ex);
+            SentryReporter.capture(ex, "command:" + commandLabel);
             return true;
         }
     }
@@ -1169,6 +1171,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
 
         LOGGER.log(Level.WARNING, getAdventureFacet().miniToLegacy(tlLiteral("errorCallingCommand", commandLabel)), exception);
+        SentryReporter.capture(exception, "command:" + commandLabel);
         final String usage = isArgumentParseFailure(exception) ? getUsageLine(commandLabel) : null;
         if (usage == null) {
             sender.sendTl("internalError");

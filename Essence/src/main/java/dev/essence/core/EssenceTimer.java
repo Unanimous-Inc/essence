@@ -1,5 +1,6 @@
 package dev.essence.core;
 
+import dev.essence.core.monitoring.SentryReporter;
 import dev.essence.legacy.api.IEssence;
 import org.bukkit.entity.Player;
 
@@ -64,6 +65,7 @@ public class EssenceTimer implements Runnable {
                 user.resetInvulnerabilityAfterTeleport();
             } catch (final Exception e) {
                 ess.getLogger().log(Level.WARNING, "EssenceTimer Error:", e);
+                SentryReporter.capture(e, "timer");
             }
         }
         cursor = playerCount == 0 ? 0 : (cursor + visited) % playerCount;
