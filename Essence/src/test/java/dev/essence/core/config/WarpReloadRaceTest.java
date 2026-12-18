@@ -33,23 +33,17 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pins what a reload does to a warp whose write is still queued: {@code warps/<name>.yml} is one file per warp and
- * {@code Warps#reloadConfig} parses every file in the folder again, so a reload that runs before the queued write
- * replaces the file reads the previous contents back.
+ * Pins what a reload finds after {@code Warps#setWarp}: {@code warps/<name>.yml} is one file per warp and
+ * {@code Warps#reloadConfig} parses every file in the folder again, so a set whose write was still queued would be
+ * replaced by the previous contents - on a server that is {@code /setwarp} followed by {@code /essence reload}, the
+ * old location, or no warp at all.
  *
- * <p>{@link EssenceConfiguration#load()} settles a write queued on the same instance (essence#114), but the pending
- * write counter belongs to the instance that scheduled the write while the warp folder is owned by the file, so a
- * reload that builds a fresh instance per file starts from a counter that reads zero and parses a file the write has
- * not reached. On a server that is {@code /setwarp} followed by {@code /essence reload}, which serves the old
- * location, or the warp missing entirely when the file has not been created yet.</p>
- *
- * <p>The write is kept from running by holding the write queue with a task that waits on a latch, so the write is
- * provably still queued when the reload runs; waiting for the file to appear, or sleeping, would race the executor
- * thread and pass or fail by luck.</p>
+ * <p>The set writes its file on the calling thread before the store serves the warp, so the case holds the write queue
+ * with a task waiting on a latch and asserts the file is there anyway: a set that handed the write to the queue fails
+ * here rather than racing the executor thread, which is what waiting for the file to appear would do.</p>
  */
 public class WarpReloadRaceTest {
 
@@ -93,19 +87,19 @@ public class WarpReloadRaceTest {
     }
 
     @Test
-    public void aReloadKeepsANewWarpWhoseFileIsStillQueued(@TempDir final Path folder) throws Exception {
+    public void aReloadKeepsANewWarpWhoseFileTheSetAlreadyWrote(@TempDir final Path folder) throws Exception {
         final File warpsFolder = folder.toFile();
         final Warps warps = new Warps(warpsFolder);
         final HeldWriteQueue queue = holdTheWriteQueue();
         try {
             warps.setWarp("fresh", this.at(1.5, 70.0, 1.5));
-            assertFalse(this.warpFile(warpsFolder, "fresh").isFile(),
-                    "the warp file had already been written, so the reload below is not racing a queued write: the write queue was held by a task waiting on a latch");
+            assertTrue(this.warpFile(warpsFolder, "fresh").isFile(),
+                    "/setwarp queued the warp's file behind the write queue this test holds: /setwarp followed by /essence reload then serves whatever the previous file said, or no warp at all");
 
             warps.reloadConfig();
 
             assertTrue(warps.isWarp("fresh"),
-                    "a reload dropped a warp whose file was still queued for writing, so /warp fresh fails until the file appears and the server is reloaded again");
+                    "a reload dropped a warp the set had already written, so /warp fresh fails until the server is reloaded twice");
         } finally {
             queue.release();
             EssenceConfiguration.flushPendingWrites();

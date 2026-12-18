@@ -37,13 +37,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pins the two orderings between a warp write that {@code EssenceConfiguration#save} schedules on a background queue
- * and a delete that runs on the calling thread: a delete that follows a set must delete, and a delete must not be
- * undone by a write that was scheduled before it.
+ * Pins the ordering between {@code Warps#setWarp} and a delete that runs right after it: {@code /setwarp} writes the
+ * warp's file on the calling thread before the store serves the warp, so a delete that follows the set has a file to
+ * delete and the warp does not come back on the next reload.
  *
- * <p>Both tests hold the write queue itself with a task that waits on a latch, so the write is provably still queued
- * when the delete runs. Waiting for the file to appear, or sleeping, would race the executor thread and pass or fail
- * by luck.</p>
+ * <p>The tests hold the write queue itself with a task that waits on a latch. A set that handed its file to that queue
+ * would leave the file absent while the store already served the warp, which is what the first case asserts against:
+ * a fixture that waited for the file to appear, or slept, would race the executor thread and pass or fail by luck.</p>
  */
 public class WarpDeleteRaceTest {
 
@@ -62,23 +62,23 @@ public class WarpDeleteRaceTest {
     }
 
     @Test
-    public void deleteAfterSetWarpDeletesAWarpWhoseWriteHasNotLanded(@TempDir final Path folder) throws Exception {
+    public void deleteAfterSetWarpDeletesTheWarpTheSetAlreadyWrote(@TempDir final Path folder) throws Exception {
         final Warps warps = new Warps(folder.toFile());
         final HeldWriteQueue queue = holdTheWriteQueue();
         try {
             warps.setWarp("market", this.at(10.5, 64.0, -30.5));
-            assertFalse(this.warpFile(folder, "market").isFile(),
-                    "the write for 'market' had already landed, so this test is not exercising a delete that runs before the write: the write queue was held by a task waiting on a latch");
+            assertTrue(this.warpFile(folder, "market").isFile(),
+                    "/setwarp handed the warp's file to the write queue this test holds: Warps#setWarp has to write it on the calling thread, or the store serves a warp that a delete right after the set finds nothing to delete for and a reload drops");
 
             assertDoesNotThrow(() -> warps.removeWarp("market"),
-                    "/delwarp reported warpDeleteError for a warp whose file is still queued for writing: Warps#removeWarp deletes the file on the calling thread while EssenceConfiguration#save writes it on a background queue, so a delete right after a set finds nothing to delete");
+                    "/delwarp reported warpDeleteError for a warp the set had already written: removing a warp that exists on disk is not a refused delete");
         } finally {
             queue.release();
             EssenceConfiguration.flushPendingWrites();
         }
 
         assertFalse(this.warpFile(folder, "market").isFile(),
-                "the write that /setwarp scheduled before /delwarp recreated the warp file after the delete: the warp is gone from the store but comes back on the next reload");
+                "a write made before /delwarp recreated the warp file after the delete: the warp is gone from the store but comes back on the next reload");
         assertFalse(warps.isWarp("market"), "/delwarp left the warp in the store");
         warps.reloadConfig();
         assertFalse(warps.isWarp("market"), "a reload read the deleted warp back out of the file the queued write recreated");
