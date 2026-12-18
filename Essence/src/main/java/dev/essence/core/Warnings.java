@@ -24,6 +24,7 @@ import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.legacy.api.IEssence;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
@@ -115,6 +116,19 @@ public final class Warnings implements dev.essence.core.IConf {
         }
     }
 
+    /**
+     * Records one warning against a player.
+     *
+     * <p>The file is written before the warning is served, which is the order {@link #clear} keeps and this method
+     * did not: the snapshot was published and the write handed to a queue that only logs a refusal, so a disk that
+     * refused {@code warn.yml} left `/warn` reporting a warning the file did not hold and a restart dropped it. A
+     * refused write puts the section back and throws, so the caller can say the warning was not recorded.</p>
+     *
+     * @param player the warned player's name
+     * @param issuer who issued the warning, as it should read back
+     * @param reason what the warning is for
+     * @throws IllegalStateException if {@code warn.yml} refused the write
+     */
     public void add(final String player, final String issuer, final String reason) {
         if (player == null || player.isEmpty()) {
             return;
@@ -125,8 +139,21 @@ public final class Warnings implements dev.essence.core.IConf {
             final List<Warning> entries = current.warnings.get(key);
             final List<Warning> updated = entries == null ? new ArrayList<Warning>() : new ArrayList<>(entries);
             updated.add(new Warning(System.currentTimeMillis(), issuer, reason));
+
+            final CommentedConfigurationNode section = this.config.getSection("warnings");
+            final CommentedConfigurationNode stored = section == null ? null : section.copy();
+            this.config.setProperty("warnings." + key, serialize(updated));
+            try {
+                this.config.writeNow();
+            } catch (final ConfigurateException refused) {
+                if (section != null && stored != null) {
+                    section.from(stored);
+                }
+                throw new IllegalStateException("warn.yml refused the write of " + player + "'s warning: "
+                        + refused.getMessage(), refused);
+            }
+
             this.snapshot = current.with(key, updated);
-            save(key, updated);
         }
     }
 
@@ -168,13 +195,12 @@ public final class Warnings implements dev.essence.core.IConf {
         return new ArrayList<>(this.snapshot.warnings.keySet());
     }
 
-    private void save(final String key, final List<Warning> entries) {
+    private static List<String> serialize(final List<Warning> entries) {
         final List<String> serialized = new ArrayList<>();
         for (final Warning warning : entries) {
             serialized.add(warning.serialize());
         }
-        this.config.setProperty("warnings." + key, serialized);
-        this.config.save();
+        return serialized;
     }
 
     /** One immutable set of warnings, built whole and published with a single assignment. */
