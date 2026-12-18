@@ -531,6 +531,9 @@ public class Jails implements dev.essence.legacy.api.IJails {
      * the chunk load or of the teleport, and nothing in our code pins that continuation to the primary thread: a send
      * from there writes a player's connection from a worker. Inline when the caller is already on the primary thread
      * keeps every existing ordering, so nothing moves a tick later in practice.
+     * <p>
+     * {@code EssenceCommand#sendOnPrimaryThread} (on {@code main} since {@code 428ce840}) is the same seam for a
+     * command's replies; the two should collapse into one helper the next time either is touched.
      *
      * @param ess  the plugin to schedule on when the caller is not already on the primary thread
      * @param send the work to run on the primary thread
