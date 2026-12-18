@@ -11,6 +11,7 @@ import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
@@ -336,13 +337,32 @@ public class Kits implements IConf {
         return null;
     }
 
+    /**
+     * Writes a kit and then serves it.
+     *
+     * <p>The file is written on the calling thread before the store is rebuilt from it, which is the order
+     * {@link #removeKitIfPresent} keeps and this method did not: the store was rebuilt from the config that had not
+     * reached the disk and the write was queued behind a seam that only logs a refusal, so `/createkit` reported a
+     * kit that {@code kits.yml} never held and the next start lost it. A refused write puts the section back and
+     * throws, so the caller can say the kit was not created.</p>
+     *
+     * @throws IllegalStateException if {@code kits.yml} refused the write
+     */
     public void addKit(String name, final List<String> lines, final long delay) {
         name = name.replace('.', '_').replace('/', '_').toLowerCase(Locale.ENGLISH);
-        // Will overwrite but w/e
+        final CommentedConfigurationNode kits = this.rootConfig.getSection("kits");
+        final CommentedConfigurationNode stored = kits == null ? null : kits.copy();
         this.rootConfig.setProperty("kits." + name + ".delay", delay);
         this.rootConfig.setProperty("kits." + name + ".items", lines);
+        try {
+            this.rootConfig.writeNow();
+        } catch (final ConfigurateException refused) {
+            if (kits != null && stored != null) {
+                kits.from(stored);
+            }
+            throw new IllegalStateException("kits.yml refused the write of kit " + name + ": " + refused.getMessage(), refused);
+        }
         parseKits();
-        this.rootConfig.save();
     }
 
     /**
