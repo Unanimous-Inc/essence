@@ -369,6 +369,9 @@ public abstract class EssenceCommand implements IEssenceCommand {
      * thread that continuation is on: a send from a worker thread reaches a player's connection off the primary one.
      * Running inline when the caller is already there keeps every existing ordering, so no announcement moves a tick
      * later on a normal server.
+     * <p>
+     * {@code Jails#runOnPrimaryThread} is the same seam for the jail's continuations; the two should collapse into one
+     * helper the next time either is touched.
      *
      * @param send the message to deliver
      */
