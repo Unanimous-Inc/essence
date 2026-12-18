@@ -2089,8 +2089,18 @@ public final class MenuManager {
         if (required != null && !ess.getServer().getPluginManager().isPluginEnabled(required)) {
             return false;
         }
-        if (command.getPermissionNode() != null) {
-            return user.isAuthorized(command.getPermissionNode());
+        final String stated = command.getPermissionNode();
+        if (stated != null) {
+            if (!user.isAuthorized(stated)) {
+                return false;
+            }
+            // A player-page row states the sub-command's own node, and that command reads a second "others"
+            // node for the player the page names: a holder of essence.exp.others alone was offered the exp
+            // row and the click answered with the command's refusal. Only the player page names an account.
+            final boolean namesAnotherAccount = target != null && !target.equalsIgnoreCase(user.getName());
+            return !namesAnotherAccount || !"player".equals(command.getCategory())
+                    || !this.definedPermissions.contains(stated + ".others")
+                    || user.isAuthorized(stated + ".others");
         }
         final String base = baseName(command);
         if (!user.isAuthorized(commandNode(user, command))) {
@@ -2102,12 +2112,6 @@ public final class MenuManager {
         final boolean aboutTheViewer = target == null || target.equalsIgnoreCase(user.getName());
         if (!aboutTheViewer && definedPermissions.contains(PERMISSION_PREFIX + base + ".others")
                 && !user.isAuthorized(PERMISSION_PREFIX + base + ".others")) {
-            return false;
-        }
-        // The command's own gate is the authority for a sub-command: ask for the node
-        // the entry states rather than one guessed from the entry's display id.
-        final String node = command.getPermissionNode();
-        if (node != null && !user.isAuthorized(node)) {
             return false;
         }
         return true;

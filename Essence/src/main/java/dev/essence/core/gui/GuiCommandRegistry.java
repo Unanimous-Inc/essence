@@ -56,7 +56,8 @@ public final class GuiCommandRegistry {
         "warn list|essence.warn.list",
         "warn clear|essence.warn.clear",
         "player:mail send|essence.mail.send",
-        "player:jail|essence.togglejail"
+        "player:jail|essence.togglejail",
+        "player:exp|essence.exp.give"
     };
 
     /**
