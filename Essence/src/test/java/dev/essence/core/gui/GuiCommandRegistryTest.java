@@ -73,6 +73,19 @@ public class GuiCommandRegistryTest {
     }
 
     /**
+     * The detector behind the guard has to see the row that shifted a whole row's fields during this branch's
+     * first attempt: {@code sell|<item|hand|all> [amount]} parses with {@code hand} as its command, which is how
+     * a prompt holding the separator turns a working row into an undeclared one.
+     */
+    @Test
+    public void theSeparatorDetectorFindsTheRowThatShiftedItsFields() {
+        assertTrue(this.spansSeparator("sell|<item|hand|all> [amount]", '<', '>'),
+                "a prompt group holding the field separator is exactly what the guard exists for");
+        assertFalse(this.spansSeparator("sell|<item/hand/all> [amount]", '<', '>'),
+                "spelled with / the row is the shape the guard allows");
+    }
+
+    /**
      * A row whose command the plugin does not declare cannot run at all: the click dispatches a
      * label no command map holds, so the row answers nothing. Addon rows are exempt because their
      * command is declared in the addon's own plugin.yml, which this test classpath does not carry,
