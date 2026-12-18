@@ -86,6 +86,12 @@ public class ConfigReloadTest {
     private static Essence ess;
     private static World worldA;
     private static World worldB;
+    /**
+     * config.yml exactly as the plugin wrote it at load. The crash-reporting cases each put this back before they
+     * start, so none of them depends on what the one before it did to the file - a case that ran first and was
+     * refused part-way through would otherwise leave its own edit behind for the next.
+     */
+    private static String shippedConfig;
 
     @BeforeAll
     public static void setUp() {
@@ -94,6 +100,7 @@ public class ConfigReloadTest {
         worldB = server.addSimpleWorld("world_b");
         Essence.TESTING = true;
         ess = MockBukkit.load(Essence.class);
+        shippedConfig = text(new File(ess.getDataFolder(), "config.yml"));
     }
 
     @AfterAll
@@ -358,6 +365,7 @@ public class ConfigReloadTest {
     public void theShippedDefaultsSendNothing() throws Exception {
         final File config = new File(ess.getDataFolder(), "config.yml");
         assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can read the shipped defaults");
+        restoreShippedConfig();
         final String shipped = text(config);
         assertTrue(shipped.contains("enabled: false"),
                 "the shipped config.yml no longer turns crash reporting off: " + sentrySection(shipped));
@@ -381,6 +389,7 @@ public class ConfigReloadTest {
     public void aGoodDsnWithReportingOffSendsNothing() throws Exception {
         final File config = new File(ess.getDataFolder(), "config.yml");
         assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can set sentry.dsn");
+        restoreShippedConfig();
         final String shipped = text(config);
         try {
             write(config, withSentry(withSentry(shipped, "enabled", "false"),
@@ -404,6 +413,7 @@ public class ConfigReloadTest {
     public void anUnparseableDsnIsOneWarningAndThePluginCarriesOn() throws Exception {
         final File config = new File(ess.getDataFolder(), "config.yml");
         assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can set sentry.dsn");
+        restoreShippedConfig();
         final String shipped = text(config);
         final String version = ess.getDescription().getVersion();
         try {
@@ -480,6 +490,15 @@ public class ConfigReloadTest {
 
     private static void write(final File file, final String content) throws IOException {
         Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Puts config.yml back to what the plugin wrote at load and applies it, so a case starts from the same file
+     * whatever the cases before it did.
+     */
+    private static void restoreShippedConfig() throws IOException {
+        write(new File(ess.getDataFolder(), "config.yml"), shippedConfig);
+        reload("config.yml");
     }
 
     private static String text(final File file) throws IOException {
