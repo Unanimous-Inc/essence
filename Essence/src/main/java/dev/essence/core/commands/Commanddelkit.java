@@ -28,8 +28,16 @@ public class Commanddelkit extends EssenceCommand {
                 kit.checkPerms(ess.getUser(sender.getPlayer()));
             }
 
-            if (!ess.getKits().removeKitIfPresent(kitName)) {
-                throw new TranslatableException("kitNotFound");
+            try {
+                if (!ess.getKits().removeKitIfPresent(kitName)) {
+                    throw new TranslatableException("kitNotFound");
+                }
+            } catch (final IllegalStateException refused) {
+                // The kit is still in kits.yml, so it is still claimable: "Deleted kit" over a kit the next start
+                // restores leaves the builder believing in a change that did not happen.
+                ess.getLogger().log(java.util.logging.Level.WARNING, "Could not remove kit '" + kitName
+                        + "' from kits.yml, so it was not deleted: " + refused.getMessage(), refused);
+                throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
             }
             sender.sendTl("deleteKit", kitName);
         }

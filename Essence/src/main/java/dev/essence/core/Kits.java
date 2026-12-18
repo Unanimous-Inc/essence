@@ -413,8 +413,20 @@ public class Kits implements IConf {
             return false;
         }
 
+        final CommentedConfigurationNode kits = config.getSection("kits");
+        final CommentedConfigurationNode stored = kits == null ? null : kits.copy();
         removeConfiguredKit(config, kitName);
-        config.blockingSave();
+        try {
+            // The removal is served by rebuilding the store from the config, so the file has to hold the removal first:
+            // a queued write that the disk refused only logged, and `/delkit` dropped a kit the next start brought back.
+            config.writeNow();
+        } catch (final ConfigurateException refused) {
+            if (kits != null && stored != null) {
+                kits.from(stored);
+            }
+            throw new IllegalStateException("kits.yml refused the removal of kit " + kitName + ": "
+                    + refused.getMessage(), refused);
+        }
         parseKits();
         return true;
     }
