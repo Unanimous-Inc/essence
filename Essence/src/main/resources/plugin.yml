@@ -445,7 +445,7 @@ commands:
     aliases: [esetjail,createjail,ecreatejail]
   settpr:
     description: Set the random teleport location and parameters.
-    usage: /<command> [center|minrange|maxrange] [value]
+    usage: /<command> <world> [center|minrange|maxrange] [value]
     aliases: [esettpr, settprandom, esettprandom]
   setwarp:
     description: Creates a new warp.
