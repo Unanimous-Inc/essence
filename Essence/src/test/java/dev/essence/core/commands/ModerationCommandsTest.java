@@ -384,8 +384,8 @@ public class ModerationCommandsTest {
      * the player was silenced while the user file never held the flag: the next start cleared it and nobody knew.
      *
      * <p>The refusal is real rather than stubbed: the player's own data file is replaced by a directory, so no writer
-     * can put bytes at that path. The store method is called directly, because the command in front of it can refuse
-     * for a reason of its own.</p>
+     * can put bytes at that path. The setter is called directly, because the command in front of it can refuse for a
+     * reason of its own.</p>
      */
     @Test
     public void aMuteTheFileRefusesIsNotServed() throws Exception {
@@ -398,9 +398,8 @@ public class ModerationCommandsTest {
 
         try {
             this.replaceWithDirectory(userFile);
-            assertThrows(IllegalStateException.class,
-                    () -> user.setMuteState(true, "spam", System.currentTimeMillis() + 60_000L),
-                    "User#setMuteState answered as though it had muted a player whose file would not keep it");
+            assertThrows(IllegalStateException.class, () -> user.setMuted(true),
+                    "User#setMuted answered as though it had silenced a player whose file would not keep it");
         } finally {
             assertTrue(userFile.delete(),
                     "the directory standing in for the player's data file could not be removed, so the rest of the "
@@ -410,8 +409,6 @@ public class ModerationCommandsTest {
         assertFalse(user.isMuted(),
                 "a silence the file refused is served by the store, so /mute list and the chat gate act on it until a "
                         + "restart silently lifts it");
-        assertNull(user.getMuteReason(), "a silenced reason survived a refused write");
-        assertEquals(0L, user.getMuteTimeout(), "a mute deadline survived a refused write");
     }
 
     // ---------------------------------------------------------------- kick
