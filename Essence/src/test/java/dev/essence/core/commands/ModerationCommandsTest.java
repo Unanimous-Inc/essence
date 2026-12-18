@@ -763,6 +763,40 @@ public class ModerationCommandsTest {
                         + "were already given, while the reply says it was extended");
     }
 
+    /**
+     * The same extension under the other clock. With {@code jail-online-time: true} the parse that decides the
+     * sentence starts its calendar at the epoch, so it answers the sentence's length rather than a deadline — and a
+     * fix that reads it as a deadline lands the new expiry in the past and resets the online clock to a negative
+     * number, which releases the prisoner instead of extending them.
+     */
+    @Test
+    public void extendingASentenceAddsTheTimeUnderTheOnlineClockToo() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailOnlineExtendTarget");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.togglejail, "jailOnlineExtendTarget", "cell", "1h");
+        assertTrue(user.isJailed(), "the fixture did not jail the player, so the extension below proves nothing");
+        final long timeoutBefore = user.getJailTimeout();
+        final long onlineBefore = user.getOnlineJailedTime();
+
+        this.setJailOnlineTime(true);
+        try {
+            this.runAsConsole(this.togglejail, "jailOnlineExtendTarget", "cell", "5m");
+        } finally {
+            this.setJailOnlineTime(false);
+        }
+
+        assertTrue(user.isJailed(),
+                "extending a sentence with jail-online-time on released the prisoner: the sentence's length was read "
+                        + "as a deadline, so the new expiry landed in the past");
+        assertTrue(user.getJailTimeout() > timeoutBefore,
+                "extending a sentence with jail-online-time on moved the expiry backwards (" + user.getJailTimeout()
+                        + " after " + timeoutBefore + "): the parse under that clock is a length, not a deadline");
+        assertTrue(user.getOnlineJailedTime() > onlineBefore,
+                "extending a sentence with jail-online-time on reset the play-time clock instead of adding to it ("
+                        + user.getOnlineJailedTime() + " after " + onlineBefore + ")");
+    }
+
     @Test
     public void jailWithNoTimeForAPlayerAlreadyInTheCellNamesTheCellInsteadOfADateError() throws Exception {
         this.ess.getJails().setJail("cell", this.at(10, 64, 10));
@@ -1331,6 +1365,24 @@ public class ModerationCommandsTest {
         } catch (final ReflectiveOperationException ex) {
             throw new AssertionError("ProviderFactory no longer holds its selected providers in a providers field, "
                     + "so /kill cannot be exercised under MockBukkit", ex);
+        }
+    }
+
+    /**
+     * Sets {@code jail-online-time}, which {@code Settings} reads from its live configuration on every call, so the
+     * other jail clock can be exercised without reloading the plugin.
+     *
+     * @param value whether a sentence is measured in play time instead of wall time
+     */
+    private void setJailOnlineTime(final boolean value) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
+            config.setProperty("jail-online-time", value);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field, so jail-online-time "
+                    + "cannot be toggled", ex);
         }
     }
 
