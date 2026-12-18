@@ -71,6 +71,41 @@ public class GuiCommandRegistryTest {
                 "/nick reads [player] <nickname>, so the target comes before the nickname");
     }
 
+    /**
+     * A prompt names the value the person types. These five rows named the wrong value, so a person read
+     * the label, answered in the shape it asked for, and the command read the answer as something else.
+     * A click cannot pin them - the answer lands where the row puts it either way - so the rows themselves
+     * are pinned.
+     */
+    @Test
+    public void theEffectRowsAskForTheValueTheirCommandReads() {
+        final GuiCommand speed = GuiCommandRegistry.get("speed");
+        assertNotNull(speed, "the utilities list offers /speed");
+        assertEquals(Arrays.asList("<speed>"), speed.getArguments(),
+                "/speed reads a mode and a speed; its second argument is not a player");
+
+        final GuiCommand ice = GuiCommandRegistry.get("ice");
+        assertNotNull(ice, "the utilities list offers /ice");
+        assertEquals(Arrays.asList("[player]"), ice.getArguments(),
+                "/ice reads a player to freeze; a radius is not a player");
+
+        final GuiCommand ext = GuiCommandRegistry.get("ext");
+        assertNotNull(ext, "the utilities list offers /ext");
+        assertEquals(Arrays.asList("[player]"), ext.getArguments(),
+                "/ext reads a player to extinguish; a radius is not a player");
+
+        final GuiCommand remove = GuiCommandRegistry.get("remove");
+        assertNotNull(remove, "the utilities list offers /remove");
+        assertEquals(Arrays.asList("<mob|all>", "[radius]"), remove.getArguments(),
+                "/remove reads what to remove first; a radius alone removes nothing");
+
+        final GuiCommand potion = GuiCommandRegistry.get("potion");
+        assertNotNull(potion, "the items list offers /potion");
+        assertEquals(Arrays.asList("effect:<effect>", "power:<power>", "duration:<duration>"),
+                potion.getArguments(),
+                "/potion reads effect:/power:/duration: tokens, so a bare potion name answers with the usage line");
+    }
+
     @Test
     public void aScreenActionWithTheWrongFieldCountIsRefused() {
         final IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
