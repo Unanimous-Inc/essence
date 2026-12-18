@@ -7,6 +7,8 @@ import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.logging.Level;
+
 public class Commandsetworth extends EssenceCommand {
     public Commandsetworth() {
         super("setworth");
@@ -28,7 +30,7 @@ public class Commandsetworth extends EssenceCommand {
             price = args[1];
         }
 
-        ess.getWorth().setPrice(ess, stack, parsePrice(price));
+        setPrice(user.getSource(), stack, price);
         user.sendTl("worthSet");
     }
 
@@ -38,8 +40,30 @@ public class Commandsetworth extends EssenceCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        ess.getWorth().setPrice(ess, ess.getItemDb().get(args[0]), parsePrice(args[1]));
+        setPrice(sender, ess.getItemDb().get(args[0]), args[1]);
         sender.sendTl("worthSet");
+    }
+
+    /**
+     * Writes one item's price and reports a write the disk refused as the refusal it is.
+     *
+     * <p>{@code Worth#setPrice} rebuilds the price index from the config it just wrote, so a write the disk refused
+     * used to leave `/setworth` answering "Worth value set" over a price the index served and {@code worth.yml} did
+     * not hold: it survived until the next reload and then vanished.</p>
+     *
+     * @param sender who asked for the price
+     * @param stack the item priced
+     * @param price the price as it was typed
+     * @throws TranslatableException when the price is not a price, or the file refused the write
+     */
+    private void setPrice(final CommandSource sender, final ItemStack stack, final String price) throws TranslatableException {
+        try {
+            ess.getWorth().setPrice(ess, stack, parsePrice(price));
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, "Could not write the price to worth.yml, so it was not set: "
+                    + refused.getMessage(), refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
     }
 
     /**
