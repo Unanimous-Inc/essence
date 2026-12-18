@@ -1422,6 +1422,34 @@ metrics:
 
 ############################################################
 # +------------------------------------------------------+ #
+# |                    Crash reporting                   | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Essence sends its own crashes to Sentry BY DEFAULT. When one of its commands, listeners, tasks
+# or async jobs throws, the stack trace goes to the Essence project so the cause can be found and
+# fixed; an exception that has no frame in Essence's own code - one thrown inside another plugin,
+# the server or a library - is dropped before it leaves the server and never sent.
+#
+# A report carries: the stack trace of that crash, the plugin version, the server software and
+# Minecraft version, the name of the command or feature that failed, and a random install id that
+# Essence writes to plugins/Essence/install-id.txt on first use. It NEVER carries player names,
+# UUIDs, IPs, chat, mail or command contents, world names, file paths, your hostname or your server
+# address: player data collection is off, tracing and session tracking are off and no breadcrumbs
+# are kept. At most 20 reports are sent per hour; the rest are dropped and counted, and one warning
+# line names the count when the hour ends.
+#
+# To turn it off, either set 'enabled: false' below or empty the dsn. '/essence reload' applies
+# either change without a restart. Nothing in the SENTRY_* environment variables is read, so this
+# file is the only switch there is.
+sentry:
+  # Set to false to stop sending crash reports. The client is closed on the next reload.
+  enabled: true
+  # The Sentry project the reports go to. Emptying this switches reporting off as well.
+  dsn: "https://ef75b0fd7cb849ae3c168479c22bf75a@o4512596616609792.ingest.de.sentry.io/4512623998140496"
+
+############################################################
+# +------------------------------------------------------+ #
 # |                   Target selectors                   | #
 # +------------------------------------------------------+ #
 ############################################################
