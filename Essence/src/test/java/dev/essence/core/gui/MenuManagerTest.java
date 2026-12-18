@@ -30,7 +30,11 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.player.PlayerChatEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
@@ -82,6 +86,8 @@ public class MenuManagerTest {
     private World world;
     private World farWorld;
     private final List<PlayerMock> created = new ArrayList<>();
+    /** What players said, recorded from the synchronous chat event {@code Player#chat} fires. */
+    private final List<String> chats = new ArrayList<>();
     private int serial;
 
     @BeforeAll
@@ -94,6 +100,12 @@ public class MenuManagerTest {
         Essence.TESTING = false;
         this.menus = this.ess.getMenus();
         this.stubMetrics();
+        this.server.getPluginManager().registerEvents(new Listener() {
+            @EventHandler(priority = EventPriority.MONITOR)
+            public void onPlayerChat(final PlayerChatEvent event) {
+                chats.add(event.getMessage());
+            }
+        }, this.ess);
     }
 
     @AfterAll
@@ -1666,6 +1678,86 @@ public class MenuManagerTest {
 
         assertFalse(this.server.getBanList(org.bukkit.BanList.Type.NAME).isBanned("Griefer"),
                 "the click ran /unban Griefer");
+    }
+
+    /**
+     * The player screen's jail row must jail the player into a cell it asks for. {@code /setjail <name>}
+     * names the cell to create at the staff member's feet, so the row that jails is {@code /togglejail}:
+     * a "setjail" row on a player's page makes a cell called after that player and jails nobody.
+     */
+    @Test
+    public void thePlayerScreensJailRowJailsThemIntoTheCellItAsksFor() throws Exception {
+        final PlayerMock warden = this.player("Cellwarden");
+        final PlayerMock target = this.player("Cellmate");
+        warden.addAttachment(this.ess, "essence.gui.use", true);
+        warden.addAttachment(this.ess, "essence.togglejail", true);
+        this.ess.getJails().setJail("cell", new Location(this.world, 8, 64, 8));
+
+        final GuiCommand action = GuiCommandRegistry.get("player:jail");
+        assertNotNull(action, "the player screen offers a row that jails the player into a cell it asks for");
+        this.menus.runCommand(warden, action, target.getName(), Collections.singletonList("cell"));
+
+        assertEquals(Collections.singletonList("cell"), new ArrayList<>(this.ess.getJails().getList()),
+                "the click created a cell: the only jails after it are the one the row named");
+        final String said = this.drainMessages(warden).toString();
+        assertTrue(this.ess.getUser(target).isJailed() || said.contains("cell"),
+                "the warden was told neither that the player is held in the cell nor that the cell teleport "
+                        + "did not happen, so the row never asked /togglejail for that cell: " + said);
+    }
+
+    /**
+     * The player screen's nick row must rename the player the page is about. {@code /nick} reads
+     * {@code [player] <nickname>}, so a row that sends the nickname first renames whichever player
+     * happens to be called that.
+     */
+    @Test
+    public void thePlayerScreensNickRowRenamesThePlayerItIsAbout() {
+        final PlayerMock staff = this.player("Nickstaff");
+        final PlayerMock target = this.player("Nicktarget");
+        staff.addAttachment(this.ess, "essence.gui.use", true);
+        staff.addAttachment(this.ess, "essence.nick.others", true);
+
+        final GuiCommand action = GuiCommandRegistry.get("player:nick");
+        assertNotNull(action, "the player screen offers a nick row");
+        this.menus.runCommand(staff, action, target.getName(), Collections.singletonList("Bobby"));
+
+        assertEquals("Bobby", this.ess.getUser(target).getNickname(),
+                "the click renamed nobody: /nick reads [player] <nickname> and the row sent them the other way round");
+    }
+
+    /**
+     * A chat row must say exactly what was typed. {@code /x} takes the words themselves, so a row that
+     * dispatches {@code /x chat <text>} chats its own label in front of the message.
+     */
+    @Test
+    public void theChatRowSaysExactlyWhatWasTyped() {
+        final PlayerMock player = this.player("Xtalker");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.x", true);
+        this.chats.clear();
+
+        final GuiCommand action = GuiCommandRegistry.get("x chat");
+        assertNotNull(action, "the moderation list offers /x chat");
+        this.menus.runCommand(player, action, null, Collections.singletonList("hello there"));
+
+        assertEquals(Collections.singletonList("hello there"), this.chats,
+                "the row chatted its own label in front of the words: " + this.chats);
+    }
+
+    /** The forced chat row sends the mode word as a prefix, not as part of the sentence. */
+    @Test
+    public void theForcedChatRowSaysTheMessageWithoutTheModeWord() {
+        final PlayerMock player = this.player("Xforcers");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.x", true);
+        this.chats.clear();
+
+        final GuiCommand action = GuiCommandRegistry.get("x forced chat");
+        assertNotNull(action, "the moderation list offers the forced chat row");
+        this.menus.runCommand(player, action, null, Collections.singletonList("c:hello there"));
+
+        assertEquals(Collections.singletonList("hello there"), this.chats,
+                "the row chatted its own label in front of the words: " + this.chats);
     }
 
     /**

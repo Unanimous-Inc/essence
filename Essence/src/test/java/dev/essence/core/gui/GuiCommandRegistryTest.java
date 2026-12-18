@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -30,6 +31,23 @@ public class GuiCommandRegistryTest {
             }
         }
         assertTrue(missing.isEmpty(), "Commands missing from the GUI registry: " + missing);
+    }
+
+    /**
+     * {@code /nick} reads {@code [player] <nickname>}, so both nick rows must ask for the player first:
+     * the nickname first renames whichever player is called that nickname.
+     */
+    @Test
+    public void theNickRowsNameThePlayerBeforeTheNickname() {
+        final GuiCommand detail = GuiCommandRegistry.get("player:nick");
+        assertNotNull(detail, "the player screen offers a nick row");
+        assertEquals(Arrays.asList("{player}", "<nickname>"), detail.getArguments(),
+                "/nick reads [player] <nickname>, so the target comes before the nickname");
+
+        final GuiCommand list = GuiCommandRegistry.get("nick");
+        assertNotNull(list, "the chat list offers a nick row");
+        assertEquals(Arrays.asList("[player]", "<nickname>"), list.getArguments(),
+                "/nick reads [player] <nickname>, so the target comes before the nickname");
     }
 
     @Test
