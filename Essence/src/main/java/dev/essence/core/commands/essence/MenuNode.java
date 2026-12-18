@@ -94,7 +94,17 @@ public final class MenuNode extends EssenceTreeNode {
             plugin.getMenus().openCategory(user.getBase(), name);
             return;
         }
-        plugin.getMenus().openMain(user.getBase());
+        // A screen name this node does not know used to open the top-level menu, so a typo read as the screen
+        // the player meant being empty. Name the argument that was not understood, and the screens that exist.
+        user.sendMessage(ChatColor.RED + "There is no screen called '" + args[0] + "'. Try one of: "
+                + knownScreens() + ".");
+    }
+
+    /** Every screen name this node opens, in the order the tab completer offers them. */
+    private static String knownScreens() {
+        final List<String> names = new ArrayList<>(TYPES);
+        names.addAll(GuiCommandRegistry.CATEGORIES);
+        return String.join(", ", names);
     }
 
     @Override
