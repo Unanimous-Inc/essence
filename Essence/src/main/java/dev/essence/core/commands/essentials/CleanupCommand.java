@@ -30,7 +30,8 @@ public class CleanupCommand extends EssenceTreeNode {
             sender.sendMessage("This sub-command will delete users who haven't logged in in the last <days> days.");
             sender.sendMessage("Optional parameters define the minimum amount required to prevent deletion.");
             sender.sendMessage("Unless you define larger default values, this command will ignore people who have more than 0 money/homes.");
-            throw new Exception("/" + commandLabel + " cleanup <days> [money] [homes]");
+            sender.sendMessage("/" + commandLabel + " cleanup <days> [money] [homes]");
+            return;
         }
 
         sender.sendTl("cleaning");
