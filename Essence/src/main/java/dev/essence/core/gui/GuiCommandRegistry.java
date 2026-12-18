@@ -289,7 +289,7 @@ public final class GuiCommandRegistry {
         "gamemode|<mode> {player}|gamemode",
         "heal|{player}|heal",
         "feed|{player}|feed",
-        "exp|give <amount> {player}|exp",
+        "exp|give {player} <amount>|exp",
         "warn|{player} [reason]|warn",
         "mute|{player} [duration] [reason]|mute",
         "unmute|{player}|unmute",
