@@ -5,6 +5,7 @@ import dev.essence.core.RandomTeleport;
 import dev.essence.core.User;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.MaxMoneyException;
+import org.bukkit.Location;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.util.concurrent.CompletableFuture;
@@ -18,7 +19,8 @@ public class SignRandomTeleport extends EssenceSign {
     protected boolean onSignInteract(final ISign sign, final User player, final String username, final IEssence ess) throws SignException, ChargeException, MaxMoneyException {
         final String name = sign.getLine(1);
         final RandomTeleport randomTeleport = ess.getRandomTeleport();
-        randomTeleport.getRandomLocation(name).thenAccept(location -> {
+        final CompletableFuture<Location> lookup = randomTeleport.getRandomLocation(name);
+        lookup.thenAccept(location -> {
             final CompletableFuture<Boolean> future = new CompletableFuture<>();
             future.thenAccept(success -> {
                 if (success) {
@@ -33,7 +35,8 @@ public class SignRandomTeleport extends EssenceSign {
                 return false;
             });
             player.getAsyncTeleport().now(location, false, PlayerTeleportEvent.TeleportCause.COMMAND, future);
-        }).exceptionally(failure -> {
+        });
+        lookup.exceptionally(failure -> {
             // The lookup is asynchronous, so the handler above has already returned: a failure has to be reported here.
             showError(ess, player.getSource(), failure, this.signName);
             return null;
