@@ -322,6 +322,7 @@ public class EssenceTreePermissionsTest {
         final PlayerMock victim = this.server.addPlayer("resetDeniedVictim");
         final User user = this.ess.getUser(victim);
         user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
+        user.save();
         EssenceConfiguration.flushPendingWrites();
 
         this.assertRefused(staff, RESET_NODE, "resetdata");
