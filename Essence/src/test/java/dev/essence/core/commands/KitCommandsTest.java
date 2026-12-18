@@ -304,15 +304,20 @@ public class KitCommandsTest {
 
     /**
      * A kit the file will not let go has not been deleted. {@code Kits#removeKitIfPresent} cleared the configured key,
-     * queued a write that only logs a refusal, then rebuilt the store from the config it had just changed, so
-     * `/delkit` dropped the kit from `/kit` while {@code kits.yml} still declared it and the next start brought it back.
+     * queued a write that only logs a refusal, then rebuilt the store from the config it had just changed, so the kit
+     * left {@code /kit} while {@code kits.yml} still declared it: a restart brought it back and {@code /createkit}
+     * would build it again in the meantime.
      *
      * <p>The refusal is real rather than stubbed: {@code kits.yml} is replaced by a directory, so no writer can put
-     * bytes at that path. A read-only data folder is not enough here - the file already exists, so an in-place write
+     * bytes at that path. A read-only data folder is not enough - the file already exists, so an in-place write
      * succeeds however the directory is permissioned.</p>
+     *
+     * <p>The store is called directly rather than through {@code /delkit}: with {@code kits.yml} unreadable the
+     * command's own name lookup answers {@code kitNotFound}, which is a refusal for the wrong reason and would let
+     * the case pass on the unfixed store.</p>
      */
     @Test
-    public void deleteKitRefusesToDropAKitTheFileWouldNotLetGo() throws Exception {
+    public void removeKitIfPresentRefusesAKitTheFileWouldNotLetGo() throws Exception {
         final List<String> items = new ArrayList<>();
         items.add("stone 1");
         ess.getKits().addKit("refuseddelete", items, 0L);
@@ -325,10 +330,9 @@ public class KitCommandsTest {
                 "kits.yml could not be cleared to stand a directory in for it: " + kitsYml);
         assertTrue(kitsYml.mkdirs(), "a directory could not be created where kits.yml was: " + kitsYml);
         try {
-            assertThrows(TranslatableException.class,
-                    () -> delkit.run(server, ess.getUser(newPlayer("deleteRefused")), "delkit",
-                            new String[]{"refuseddelete"}),
-                    "/delkit answered as though it had deleted a kit kits.yml would not let go of");
+            assertThrows(IllegalStateException.class,
+                    () -> ess.getKits().removeKitIfPresent("refuseddelete"),
+                    "Kits#removeKitIfPresent answered as though it had removed a kit kits.yml would not let go of");
         } finally {
             assertTrue(kitsYml.delete(),
                     "the directory standing in for kits.yml could not be removed, so the rest of the class would run "
