@@ -500,7 +500,7 @@ public class EssenceSign {
         }
     }
 
-    private void showError(final IEssence ess, final CommandSource sender, final Throwable exception, final String signName) {
+    protected void showError(final IEssence ess, final CommandSource sender, final Throwable exception, final String signName) {
         ess.showError(sender, exception, "\\ sign: " + signName);
     }
 

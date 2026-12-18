@@ -15,7 +15,7 @@ public class SignRandomTeleport extends EssenceSign {
     }
 
     @Override
-    protected boolean onSignInteract(ISign sign, User player, String username, IEssence ess) throws SignException, ChargeException, MaxMoneyException {
+    protected boolean onSignInteract(final ISign sign, final User player, final String username, final IEssence ess) throws SignException, ChargeException, MaxMoneyException {
         final String name = sign.getLine(1);
         final RandomTeleport randomTeleport = ess.getRandomTeleport();
         randomTeleport.getRandomLocation(name).thenAccept(location -> {
@@ -23,9 +23,20 @@ public class SignRandomTeleport extends EssenceSign {
             future.thenAccept(success -> {
                 if (success) {
                     player.sendTl("tprSuccess");
+                } else {
+                    player.sendTl("tprSignFailed");
                 }
             });
+            future.exceptionally(failure -> {
+                // The async teleport hands a failure to this future and to nothing else, so the sign reports it here.
+                showError(ess, player.getSource(), failure, this.signName);
+                return false;
+            });
             player.getAsyncTeleport().now(location, false, PlayerTeleportEvent.TeleportCause.COMMAND, future);
+        }).exceptionally(failure -> {
+            // The lookup is asynchronous, so the handler above has already returned: a failure has to be reported here.
+            showError(ess, player.getSource(), failure, this.signName);
+            return null;
         });
         return true;
     }
