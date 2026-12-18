@@ -101,6 +101,10 @@ public class EssenceTreePermissionsTest {
     /** The node the form that names a player checks, and that the sender form must not reach. */
     private static final String RESET_OTHERS_NODE = "essence.essence.resetdata.others";
 
+    /** How long a case waits for a save to leave its file, and how often it looks. */
+    private static final long FILE_TIMEOUT_MS = 10000L;
+    private static final long FILE_POLL_MS = 10L;
+
     private ServerMock server;
     private Essence ess;
     private World world;
@@ -144,11 +148,8 @@ public class EssenceTreePermissionsTest {
         user.setLastLogout(stale);
         user.save();
         EssenceConfiguration.flushPendingWrites();
-        final File data = new File(new File(this.ess.getDataFolder(), "userdata"),
-                dormant.getUniqueId() + ".yml");
-        assertTrue(data.isFile(),
-            "the dormant account has no userdata file, so a refused /essence cleanup would pass this case "
-                + "with nothing to delete");
+        final File data = this.dataFile(dormant);
+        awaitFile(data);
 
         this.assertRefused(staff, "essence.essence.cleanup", "cleanup", "30");
 
@@ -171,6 +172,56 @@ public class EssenceTreePermissionsTest {
             "/essence homes delete deleted a home for a sender holding only essence.essence: the guard for "
                 + "essence.essence.homes.delete must return before the deletion loop starts, or one grant of the "
                 + "generic /essence node wipes every home on the server");
+    }
+
+    /**
+     * The homes that strand players are exactly the ones recorded in a world that is unloaded or deleted, so a
+     * world filter that refuses such a name refuses the case it exists for.
+     *
+     * <p>The command used to answer {@code invalidWorld} before it looked at a single home. It now decides from the
+     * world name the record holds, which is what a home in an unloaded world still has, and deletes through the user
+     * map's UUID cache; the fixture seeds that cache so the loop has the owner to visit, and reads the home back off
+     * the user the loop visits. The userdata file itself is not asserted: in this fixture the command's save does not
+     * reach the file within the case, so a record read here says nothing about whether the deletion happened.</p>
+     */
+    @Test
+    public void homesDeleteAcceptsAWorldThatIsNotLoaded() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final PlayerMock owner = this.server.addPlayer("homesDeleteGoneOwner");
+        final User user = this.ess.getUser(owner);
+        final WorldMock gone = this.server.addSimpleWorld("homesDeleteGoneWorld");
+        user.setHome("lost", new Location(gone, 0.5, 64.0, 0.5));
+        user.setHome("here", new Location(this.world, 1.5, 64.0, 1.5));
+        EssenceConfiguration.flushPendingWrites();
+        // The delete walks the user map's UUID cache, which a real join fills through getUser(Player); this asserts the
+        // fixture has done the same, so an empty cache cannot make the case pass by visiting nobody.
+        this.ess.getUsers().loadUncachedUser(owner);
+        assertTrue(this.ess.getUsers().getAllUserUUIDs().contains(owner.getUniqueId()),
+            "the fixture did not cache the owner's UUID, so the delete loop had nobody to walk and the case could not "
+                + "tell a filter that works from one that was never asked");
+        assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        assertEquals("homesDeleteGoneWorld", user.getHomeWorld("lost"),
+            "the home was not recorded against the world the filter is asked for before the command ran, so a home "
+                + "missing afterwards would not show the command deleted anything");
+        this.drainConsole();
+
+        this.dispatchFrom(console, "homes", "delete", "homesDeleteGoneWorld");
+        TestTeardown.settleAsyncWork(this.server);
+        EssenceConfiguration.flushPendingWrites();
+
+        final String said = this.drainConsole();
+        assertFalse(said.contains(this.expected("invalidWorld")),
+            "/essence homes delete refused a world that is not loaded: the live world lookup answers null for "
+                + "exactly the homes an operator has to clear. The console read: " + said);
+        assertTrue(said.contains(this.expected("deletedHomesWorld", "homesDeleteGoneWorld")),
+            "/essence homes delete did not report the world it was asked to clear. The console read: " + said);
+        assertNull(user.getHomeWorld("lost"),
+            "/essence homes delete kept the home recorded in the world it was asked to clear: the filter compares the "
+                + "world name the record holds, which is the only thing a home in an unloaded world still has, so a "
+                + "surviving home here is a home the filter matched and the loop then failed to delete");
+        assertTrue(user.getHomes().contains("here"),
+            "/essence homes delete cleared homes outside the world it was asked for: the filter must match on the "
+                + "recorded world name and nothing else");
     }
 
     @Test
@@ -216,6 +267,35 @@ public class EssenceTreePermissionsTest {
         this.assertRefused(this.staff("reloadDenied"), "essence.essence.reload", "reload");
     }
 
+    /**
+     * A name the server has never seen has no entry in the user map's cache, and reading one out of it turned a
+     * typo into an internal error.
+     */
+    @Test
+    public void usermapAnswersANameItHasNeverSeenAsAnUnknownUser() throws Exception {
+        final PlayerMock staff = this.staff("usermapUnknown");
+        this.drain(staff);
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "usermap", "nosuchplayer"), "essence.usermap");
+
+        final String said = this.drain(staff);
+        assertTrue(said.contains(this.expected("userDoesNotExist", "nosuchplayer")),
+            "/essence usermap for a name the server has never seen did not say so: the cache lookup answered null "
+                + "and the command called toString() on it. The sender read: " + said);
+        assertFalse(said.contains(INTERNAL_ERROR_PROSE),
+            "/essence usermap for an unknown name arrived as an internal error: " + said);
+    }
+
+    @Test
+    public void aSubCommandTypedInAnotherCaseIsStillThatSubCommand() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "HOMES");
+
+        this.assertAnsweredWithItsUsage(this.drainConsole(), "/essence homes (fix | delete [world])", "HOMES");
+    }
+
     @Test
     public void debugIsRefusedWithoutItsOwnNode() throws Exception {
         final PlayerMock staff = this.staff("debugDenied");
@@ -243,7 +323,9 @@ public class EssenceTreePermissionsTest {
         final PlayerMock victim = this.server.addPlayer("resetDeniedVictim");
         final User user = this.ess.getUser(victim);
         user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
+        user.save();
         EssenceConfiguration.flushPendingWrites();
+        awaitFile(this.dataFile(victim));
 
         this.assertRefused(staff, RESET_NODE, "resetdata");
         this.assertRefused(staff, RESET_OTHERS_NODE, "resetdata", victim.getName());
@@ -640,15 +722,26 @@ public class EssenceTreePermissionsTest {
         }
     }
 
+    /**
+     * {@code /essence cmd} was the one node with no check of its own: a sender holding only the generic
+     * {@code essence.essence} could list the commands the plugin relays to other plugins. This case used to pin
+     * that hole as the intended behaviour ("the base node keeps reaching the harmless sub-commands"), which is why
+     * it is rewritten rather than kept alongside the refusal below.
+     */
     @Test
-    public void commandListStillRunsForAHolderOfTheParentNode() throws Exception {
+    public void commandListIsRefusedWithoutItsOwnNode() throws Exception {
+        this.assertRefused(this.staff("commandListDenied"), "essence.essence.cmd", "cmd");
+    }
+
+    @Test
+    public void commandListRunsForAHolderOfItsOwnNode() throws Exception {
         final PlayerMock staff = this.staff("commandListAllowed");
 
-        this.asPermitted(staff, () -> this.dispatchFrom(staff, "cmd"));
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "cmd"), "essence.essence.cmd");
 
         assertTrue(this.drain(staff).contains(this.expected("blockListEmpty")),
-            "/essence cmd was refused for a sender holding only essence.essence: the tree's base node must keep "
-                + "reaching the harmless sub-commands, or every helper's /essence grant breaks");
+            "/essence cmd was refused for a sender holding essence.essence.cmd: the gate must refuse only a sender "
+                + "without the node, so granting it has to reach the body");
     }
 
     @Test
@@ -780,6 +873,30 @@ public class EssenceTreePermissionsTest {
     /** The name of the warp {@link #seed(PlayerMock)} gives a player. */
     private String warpName(final PlayerMock player) {
         return player.getName().toLowerCase(Locale.ENGLISH) + "warp";
+    }
+
+    /**
+     * Waits for a file a save produces, naming it when the wait runs out. Draining the write queue hands the save to
+     * the file writer and does not mean the file is written: a starved worker writes it a tick or two later, so a case
+     * that asserts in the lines right after a write races the file it is about.
+     *
+     * @param file the file the save is expected to leave behind
+     */
+    private static void awaitFile(final File file) {
+        final long deadline = System.currentTimeMillis() + FILE_TIMEOUT_MS;
+        while (!file.isFile()) {
+            if (System.currentTimeMillis() > deadline) {
+                fail("nothing was written to " + file.getPath() + " within " + FILE_TIMEOUT_MS
+                    + "ms: the write queue was drained and the file never appeared, so the save and not the case is "
+                    + "what this wait found missing");
+            }
+            try {
+                Thread.sleep(FILE_POLL_MS);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                fail("the wait for " + file.getPath() + " was interrupted before the file appeared");
+            }
+        }
     }
 
     /** The userdata file the plugin writes for one player. */
