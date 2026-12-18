@@ -10,6 +10,8 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Server;
 
+import java.util.logging.Level;
+
 public class Commandsetwarp extends EssenceCommand {
     public Commandsetwarp() {
         this("setwarp");
@@ -55,7 +57,7 @@ public class Commandsetwarp extends EssenceCommand {
             if (event.isCancelled()) {
                 return;
             }
-            warps.setWarp(user, name, user.getLocation());
+            store(user, warps, name);
         } else if (user.isAuthorized("essence.warp.overwrite." + warps.canonicalName(name))) {
             // The node is spelled the way the store holds the warp, which is what /warp lists and an operator grants:
             // a warp stored as 'market' answers to essence.warp.overwrite.market even when the sender typed 'MARKET'.
@@ -64,11 +66,32 @@ public class Commandsetwarp extends EssenceCommand {
             if (event.isCancelled()) {
                 return;
             }
-            warps.setWarp(user, name, user.getLocation());
+            store(user, warps, name);
         } else {
             throw new TranslatableException("warpOverwrite");
         }
         user.sendTl("warpSet", name);
+    }
+
+    /**
+     * Hands the warp to the store and turns a write the disk refused into the refusal it is.
+     *
+     * <p>{@code Warps#setWarp} used to queue the file write and serve the warp anyway, so `/setwarp` answered
+     * "Warp set" for a warp the next start did not have, or for the old location it was meant to replace.</p>
+     *
+     * @param user the sender, recorded as the warp's last owner
+     * @param warps the store
+     * @param name the warp being created or moved
+     * @throws TranslatableException when the warp file could not be written
+     */
+    private void store(final User user, final IWarps warps, final String name) throws TranslatableException {
+        try {
+            warps.setWarp(user, name, user.getLocation());
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, "Could not write warp '" + name + "' to its file, so it was not set: "
+                    + refused.getMessage(), refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
     }
 
     /**

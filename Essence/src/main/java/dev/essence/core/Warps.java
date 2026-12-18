@@ -13,6 +13,7 @@ import dev.essence.legacy.api.InvalidNameException;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -137,7 +138,14 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
         if (user != null) {
             conf.setProperty("lastowner", user.getBase().getUniqueId().toString());
         }
-        conf.save();
+        try {
+            // The warp file is the warp: serving one whose write the disk refused answers `/setwarp` and `/warp` for a
+            // warp the next start does not have, or for an old location the operator believes they replaced.
+            conf.writeNow();
+        } catch (final ConfigurateException refused) {
+            throw new IllegalStateException("the warp file for " + name + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
         // An existing warp keeps the key it was loaded under, which is what getList names it by, and a put of an
         // equal-but-differently-spelled key would swap only the value: the old entry has to go so the listing and
         // canonicalName report the spelling this call stored.
