@@ -1227,6 +1227,48 @@ public class ModerationCommandsTest {
                 "the sender was not told the lowercase cell was removed");
     }
 
+    /**
+     * A sentence the player's file refuses is not a sentence. {@code User#setJailed} and the two deadline setters
+     * handed their write to a queue that only logs a refusal, so {@code /jail} told the admin a player was serving
+     * time, the player was teleported into the cell, and the next start read a free player out of a file that never
+     * held the flag.
+     *
+     * <p>The refusal is real rather than stubbed: the player's own data file is replaced by a directory, so no writer
+     * can put bytes at that path.</p>
+     */
+    @Test
+    public void aSentenceTheFileRefusesIsNeitherServedNorReportedAsGiven() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailSentenceRefused");
+        final User user = this.ess.getUser(target);
+        final File userFile = new File(new File(this.ess.getDataFolder(), "userdata"),
+                target.getUniqueId() + ".yml");
+        assertFalse(user.isJailed(),
+                "the fixture has to start with a free player, or the flag below could pass for one this call wrote");
+        this.collectConsoleMessages();
+
+        try {
+            this.replaceWithDirectory(userFile);
+            this.runAsConsole(this.togglejail, "jailSentenceRefused", "cell");
+        } finally {
+            assertTrue(userFile.delete(),
+                    "the directory standing in for the player's data file could not be removed, so the rest of the "
+                            + "class would run on a file it cannot write: " + userFile);
+        }
+
+        final String said = this.plain(this.collectConsoleMessages());
+        assertFalse(user.isJailed(),
+                "a sentence the file refused is served by the store, so the admin believes a player is serving time "
+                        + "that the next start does not hold - /togglejail reads them as free and /jailedplayers never "
+                        + "lists them");
+        assertFalse(said.contains(this.plain(this.expected("playerJailed", target.getName()))),
+                "/jail answered that the sentence was given although the player's file could not hold it: the sender "
+                        + "read " + said);
+        assertTrue(said.contains("could not be written"),
+                "/jail said nothing about the refusal, so an admin whose disk is full sees a command that did nothing: "
+                        + "the sender has to hear which write failed. The sender read " + said);
+    }
+
     // ---------------------------------------------------------------- warn
 
     /**
