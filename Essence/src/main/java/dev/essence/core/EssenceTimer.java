@@ -1,5 +1,6 @@
 package dev.essence.core;
 
+import dev.essence.core.monitoring.SentryReporter;
 import dev.essence.legacy.api.IEssence;
 import org.bukkit.entity.Player;
 
@@ -25,6 +26,9 @@ public class EssenceTimer implements Runnable {
 
     @Override
     public void run() {
+        // Ends an expired crash-reporting window so its dropped count is reported even when the next crash never
+        // comes; a running window makes this a no-op.
+        SentryReporter.tick();
         final long startTime = System.nanoTime();
         final long currentTime = System.currentTimeMillis();
         long timeSpent = (startTime - lastPoll) / 1000;
@@ -64,6 +68,7 @@ public class EssenceTimer implements Runnable {
                 user.resetInvulnerabilityAfterTeleport();
             } catch (final Exception e) {
                 ess.getLogger().log(Level.WARNING, "EssenceTimer Error:", e);
+                SentryReporter.capture(e, "timer");
             }
         }
         cursor = playerCount == 0 ? 0 : (cursor + visited) % playerCount;
