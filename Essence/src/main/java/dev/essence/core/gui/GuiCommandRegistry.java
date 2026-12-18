@@ -214,7 +214,7 @@ public final class GuiCommandRegistry {
         "msg|<player> <text>",
         "r|<text>",
         "me|<text>",
-        "nick|[nickname] [player]",
+        "nick|[player] <nickname>",
         "realname|<nickname>",
         "mail|<action> [player] [text]",
         "near|[radius]",
