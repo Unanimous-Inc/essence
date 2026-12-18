@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.logging.Level;
 
 /** Persistent storage for player warnings, saved in warn.yml. */
 public final class Warnings implements dev.essence.core.IConf {
@@ -182,11 +183,42 @@ public final class Warnings implements dev.essence.core.IConf {
         synchronized (this.writeLock) {
             final Snapshot current = this.snapshot;
             final List<Warning> removed = current.warnings.get(key);
-            if (removed == null || !ConfigurateUtil.removeChild(this.config.getSection("warnings"), key)) {
+            if (removed == null) {
                 return 0;
             }
+
+            final CommentedConfigurationNode section = this.config.getSection("warnings");
+            if (section == null || !section.isMap()) {
+                return 0;
+            }
+            Object configuredKey = null;
+            for (final Object candidate : section.childrenMap().keySet()) {
+                if (String.valueOf(candidate).equalsIgnoreCase(key)) {
+                    configuredKey = candidate;
+                    break;
+                }
+            }
+            if (configuredKey == null) {
+                return 0;
+            }
+
+            final CommentedConfigurationNode entry = section.node(configuredKey);
+            final CommentedConfigurationNode stored = entry.copy();
+            try {
+                entry.set(null);
+            } catch (final SerializationException ex) {
+                Essence.getWrappedLogger().log(Level.SEVERE, ex.getMessage(), ex);
+                throw new IllegalStateException("cannot clear the warnings on " + player + " from the config", ex);
+            }
+            try {
+                this.config.writeNow();
+            } catch (final ConfigurateException refused) {
+                entry.from(stored);
+                throw new IllegalStateException("warn.yml refused the clear of " + player + "'s warnings: "
+                        + refused.getMessage(), refused);
+            }
+
             this.snapshot = current.without(key);
-            this.config.blockingSave();
             return removed.size();
         }
     }
