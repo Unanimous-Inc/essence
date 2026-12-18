@@ -101,6 +101,10 @@ public class EssenceTreePermissionsTest {
     /** The node the form that names a player checks, and that the sender form must not reach. */
     private static final String RESET_OTHERS_NODE = "essence.essence.resetdata.others";
 
+    /** How long a case waits for a save to leave its file, and how often it looks. */
+    private static final long FILE_TIMEOUT_MS = 10000L;
+    private static final long FILE_POLL_MS = 10L;
+
     private ServerMock server;
     private Essence ess;
     private World world;
@@ -144,11 +148,8 @@ public class EssenceTreePermissionsTest {
         user.setLastLogout(stale);
         user.save();
         EssenceConfiguration.flushPendingWrites();
-        final File data = new File(new File(this.ess.getDataFolder(), "userdata"),
-                dormant.getUniqueId() + ".yml");
-        assertTrue(data.isFile(),
-            "the dormant account has no userdata file, so a refused /essence cleanup would pass this case "
-                + "with nothing to delete");
+        final File data = this.dataFile(dormant);
+        awaitFile(data);
 
         this.assertRefused(staff, "essence.essence.cleanup", "cleanup", "30");
 
@@ -324,6 +325,7 @@ public class EssenceTreePermissionsTest {
         user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
         user.save();
         EssenceConfiguration.flushPendingWrites();
+        awaitFile(this.dataFile(victim));
 
         this.assertRefused(staff, RESET_NODE, "resetdata");
         this.assertRefused(staff, RESET_OTHERS_NODE, "resetdata", victim.getName());
@@ -871,6 +873,30 @@ public class EssenceTreePermissionsTest {
     /** The name of the warp {@link #seed(PlayerMock)} gives a player. */
     private String warpName(final PlayerMock player) {
         return player.getName().toLowerCase(Locale.ENGLISH) + "warp";
+    }
+
+    /**
+     * Waits for a file a save produces, naming it when the wait runs out. Draining the write queue hands the save to
+     * the file writer and does not mean the file is written: a starved worker writes it a tick or two later, so a case
+     * that asserts in the lines right after a write races the file it is about.
+     *
+     * @param file the file the save is expected to leave behind
+     */
+    private static void awaitFile(final File file) {
+        final long deadline = System.currentTimeMillis() + FILE_TIMEOUT_MS;
+        while (!file.isFile()) {
+            if (System.currentTimeMillis() > deadline) {
+                fail("nothing was written to " + file.getPath() + " within " + FILE_TIMEOUT_MS
+                    + "ms: the write queue was drained and the file never appeared, so the save and not the case is "
+                    + "what this wait found missing");
+            }
+            try {
+                Thread.sleep(FILE_POLL_MS);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                fail("the wait for " + file.getPath() + " was interrupted before the file appeared");
+            }
+        }
     }
 
     /** The userdata file the plugin writes for one player. */
