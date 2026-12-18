@@ -32,6 +32,28 @@ public class GuiCommandRegistryTest {
         assertTrue(missing.isEmpty(), "Commands missing from the GUI registry: " + missing);
     }
 
+    /**
+     * A row that deletes or punishes must ask for its second click. The flag lives in the fifth field; the
+     * rows below carry their {@code true} in the fourth, so the confirmation they were written with is off
+     * and one mis-click bans, kicks or deletes.
+     */
+    @Test
+    public void everyRowThatDeletesOrPunishesAsksForItsConfirmation() {
+        final List<String> destructive = Arrays.asList("ban", "banip", "tempban", "tempbanip", "kick", "kickall",
+                "clearinventory", "delkit", "kitreset", "kill", "nuke", "suicide");
+        final List<String> unconfirmed = new ArrayList<>();
+        for (final String id : destructive) {
+            final GuiCommand row = GuiCommandRegistry.get(id);
+            assertNotNull(row, "the menu offers /" + id);
+            if (!row.isConfirm()) {
+                unconfirmed.add(id);
+            }
+        }
+        assertTrue(unconfirmed.isEmpty(),
+                "these rows run from one click because their \"true\" sits in the material field, not the confirm"
+                        + " field: " + unconfirmed);
+    }
+
     @Test
     public void aScreenActionWithTheWrongFieldCountIsRefused() {
         final IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
