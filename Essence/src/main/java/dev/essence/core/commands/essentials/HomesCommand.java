@@ -15,7 +15,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 public class HomesCommand extends EssenceTreeNode {
-    private static final String HOMES_USAGE = "/<command> homes (fix | delete [world])";
+    private static final String HOMES_USAGE = " homes (fix | delete [world])";
 
     public HomesCommand() {
         super("homes");
@@ -28,7 +28,8 @@ public class HomesCommand extends EssenceTreeNode {
             sender.sendMessage("Use \"fix\" to delete all homes inside non-existent or unloaded worlds.");
             sender.sendMessage("Use \"delete\" to delete all existing homes.");
             sender.sendMessage("Use \"delete <worldname>\" to delete all homes inside a specific world.");
-            throw new Exception(HOMES_USAGE);
+            sender.sendMessage("/" + commandLabel + HOMES_USAGE);
+            return;
         }
 
         switch (args[0]) {
@@ -99,7 +100,8 @@ public class HomesCommand extends EssenceTreeNode {
                 });
                 break;
             default:
-                throw new Exception(HOMES_USAGE);
+                sender.sendMessage("/" + commandLabel + HOMES_USAGE);
+                break;
         }
     }
 
