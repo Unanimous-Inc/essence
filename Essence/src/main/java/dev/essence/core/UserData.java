@@ -22,6 +22,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
@@ -652,6 +653,52 @@ public abstract class UserData extends PlayerExtension implements IConf {
     public void setJailed(final boolean set) {
         holder.jailed(set);
         config.save();
+    }
+
+    /**
+     * Records a sentence - the cell, the flag and both clocks the deadline is measured on - and leaves the store
+     * holding it only once the player's file holds it.
+     *
+     * <p>{@link #setJailed(boolean)} and the two deadline setters hand their write to a queue that only logs a refusal,
+     * so {@code /jail} gave a sentence the file never kept: the player was teleported into the cell, the admin was told
+     * they were serving time, and the next start read a free player out of the file. Three queued writes for one
+     * sentence could also leave the flag without the deadline that ends it, which is a permanent punishment. The four
+     * fields are written as one here, and a refused write puts all of them back.</p>
+     *
+     * @param jailed whether the player is serving a sentence
+     * @param cell the cell the player is held in, or {@code null} when the sentence is over
+     * @param jailTimeout the wall-clock deadline, or zero for none
+     * @param onlineJailedTime the played-tick clock the deadline is measured on, or zero when it is the wall clock
+     * @throws IllegalStateException when the file would not keep the sentence, leaving the store as it was
+     */
+    public void setJailState(final boolean jailed, final String cell, final long jailTimeout, final long onlineJailedTime) {
+        final boolean wasJailed = holder.jailed();
+        final String wasCell = holder.jail();
+        final long wasTimeout = holder.timestamps().jail();
+        final long wasOnline = holder.timestamps().onlineJail();
+        holder.jailed(jailed);
+        holder.jail(cell);
+        holder.timestamps().jail(jailTimeout);
+        holder.timestamps().onlineJail(onlineJailedTime);
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.jailed(wasJailed);
+            holder.jail(wasCell);
+            holder.timestamps().jail(wasTimeout);
+            holder.timestamps().onlineJail(wasOnline);
+            // The refused sentence is still in the node this call put it in, and a queued save copies that node: put the
+            // restored holder back into it, or a disk that recovers picks the sentence up after the sender was told it
+            // had been refused. The node is a copy of the holder and can fail its own serialisation, which the refusal
+            // this throw carries then keeps as a suppressed cause rather than losing.
+            try {
+                config.setRootHolder(UserConfigHolder.class, holder);
+            } catch (final RuntimeException unsyncable) {
+                refused.addSuppressed(unsyncable);
+            }
+            throw new IllegalStateException("the jail sentence of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public boolean toggleJailed() {

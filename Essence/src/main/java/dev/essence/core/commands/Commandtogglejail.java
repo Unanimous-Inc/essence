@@ -85,16 +85,21 @@ public class Commandtogglejail extends EssenceCommand {
                         sender.sendTl("jailTeleportFailed", player.getName(), jailName);
                         return;
                     }
-                    player.setJailed(true);
+                    // A sentence with no length named keeps whatever deadline the player was serving, which is what
+                    // setting the two clocks only when args.length > 2 always did.
+                    final long sentence = args.length > 2 ? timeDiff : player.getJailTimeout();
+                    final long served = args.length > 2
+                            // 50 MSPT (milliseconds per tick)
+                            ? (ess.getSettings().isJailOnlineTime() ? ((player.getOffline().getStatistic(PLAY_ONE_TICK)) + (timeDiff / 50)) : 0)
+                            : player.getOnlineJailedTime();
+                    try {
+                        player.setJailState(true, jailName, sentence, served);
+                    } catch (final IllegalStateException refused) {
+                        this.refuse(sender, player, refused);
+                        return;
+                    }
                     dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "jail");
                     player.sendTl("userJailed");
-                    player.setJail(null);
-                    player.setJail(jailName);
-                    if (args.length > 2) {
-                        player.setJailTimeout(timeDiff);
-                        // 50 MSPT (milliseconds per tick)
-                        player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? ((player.getOffline().getStatistic(PLAY_ONE_TICK)) + (timeDiff / 50)) : 0);
-                    }
 
                     final String tlKey;
                     final Object[] objects;
@@ -153,8 +158,13 @@ public class Commandtogglejail extends EssenceCommand {
                     ? Math.max(0L, (onlineBase - onlineTicks) * 50L)
                     : Math.max(0L, player.getJailTimeout() - now);
             final long sentenceTotal = remaining + duration;
-            player.setJailTimeout(Math.max(now, player.getJailTimeout()) + duration);
-            player.setOnlineJailedTime(onlineClock ? (onlineBase + (duration / 50)) : 0);
+            try {
+                player.setJailState(true, player.getJail(), Math.max(now, player.getJailTimeout()) + duration,
+                        onlineClock ? (onlineBase + (duration / 50)) : 0);
+            } catch (final IllegalStateException refused) {
+                this.refuse(sender, player, refused);
+                return;
+            }
             // formatDateDiff reads its argument as an instant, so a length is rendered by putting it after now.
             final String total = DateUtil.formatDateDiff(now + sentenceTotal);
             sender.sendTl("jailSentenceExtended", total);
@@ -175,10 +185,15 @@ public class Commandtogglejail extends EssenceCommand {
             ess.getServer().getPluginManager().callEvent(event);
 
             if (!event.isCancelled()) {
-                player.setJailed(false);
-                player.setJailTimeout(0);
+                try {
+                    // A release clears the flag and the deadline and leaves the online clock where it found it: only
+                    // those two say whether a sentence is being served.
+                    player.setJailState(false, null, 0, player.getOnlineJailedTime());
+                } catch (final IllegalStateException refused) {
+                    this.refuse(sender, player, refused);
+                    return;
+                }
                 player.sendTl("jailReleasedPlayerNotify");
-                player.setJail(null);
                 if (player.getBase().isOnline()) {
                     final CompletableFuture<Boolean> future = getNewTeleportFuture(player, sender, commandLabel);
                     future.thenAccept(success -> this.runOnPrimaryThread(() -> {
@@ -244,4 +259,21 @@ public class Commandtogglejail extends EssenceCommand {
             this.ess.getScheduler().runTask(this.ess, send);
         }
     }
+
+    /**
+     * Tells the sender that the sentence did not reach the player's file.
+     *
+     * <p>The jail state is written from a teleport's continuation, so the command cannot throw the refusal to its
+     * caller: without a reply here an admin whose disk is full sees `/jail` do nothing at all.</p>
+     *
+     * @param sender who ran the command
+     * @param player the player whose sentence could not be written
+     * @param refused what the store refused with
+     */
+    private void refuse(final CommandSource sender, final User player, final IllegalStateException refused) {
+        ess.getLogger().log(Level.WARNING, "Could not write the jail state of " + player.getName()
+                + " to their data file, so no sentence was given: " + refused.getMessage(), refused);
+        sender.sendTl("errorWithMessage", refused.getMessage());
+    }
+
 }
