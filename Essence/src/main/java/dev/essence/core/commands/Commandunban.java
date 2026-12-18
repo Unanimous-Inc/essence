@@ -28,6 +28,11 @@ public class Commandunban extends EssenceCommand {
         try {
             final User user = getPlayer(server, args, 0, true, true);
             name = user.getName();
+            // A name the plugin knows is not a name that is banned: the pardon, the log line and the broadcast below
+            // all ran for a player who was never banned, so the server announced an unban that lifted nothing.
+            if (!ess.getServer().getBanList(BanList.Type.NAME).isBanned(name)) {
+                throw new TranslatableException("playerNotBanned", name);
+            }
             ess.getServer().getBanList(BanList.Type.NAME).pardon(name);
         } catch (final PlayerNotFoundException e) {
             final OfflinePlayer player = server.getOfflinePlayer(args[0]);
