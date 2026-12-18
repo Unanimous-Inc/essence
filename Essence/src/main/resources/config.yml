@@ -1422,6 +1422,27 @@ metrics:
 
 ############################################################
 # +------------------------------------------------------+ #
+# |                    Crash reporting                   | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Essence can send the crashes it survives to your own Sentry project. It is off until you put
+# a DSN here: with 'sentry.dsn' empty, Essence starts no Sentry client, opens no connection and
+# writes no line about it. Put the DSN of a project you own in the quotes below and run
+# '/essence reload' to start reporting without a restart; empty the quotes and reload to stop.
+#
+# What it sends, and only when a DSN is set: the exception and its stack trace, the plugin
+# version, the Minecraft and Java version of the server, and a random install id as the server
+# name (the bStats server UUID when bStats already made one, otherwise one Essence writes to its
+# own folder). It NEVER sends player names, UUIDs, IPs, chat, mail or command contents, world
+# names, file paths, your hostname or your server address: player data collection is off, tracing
+# is off, session tracking is off and no breadcrumbs are kept. Nothing in the SENTRY_*
+# environment variables is read, so this file is the only switch there is.
+sentry:
+  dsn: ""
+
+############################################################
+# +------------------------------------------------------+ #
 # |                   Target selectors                   | #
 # +------------------------------------------------------+ #
 ############################################################

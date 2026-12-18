@@ -2618,4 +2618,14 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         config.setProperty("metrics.enabled", enabled);
         config.save();
     }
+
+    /**
+     * The Sentry DSN the operator set for crash reporting.
+     *
+     * @return the configured DSN, empty when crash reporting is off
+     */
+    public String getSentryDsn() {
+        final String dsn = config.getString("sentry.dsn", "");
+        return dsn == null ? "" : dsn.trim();
+    }
 }
