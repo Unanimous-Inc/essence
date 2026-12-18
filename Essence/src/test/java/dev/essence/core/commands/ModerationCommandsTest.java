@@ -54,6 +54,7 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
 import java.io.IOException;
@@ -833,7 +834,7 @@ public class ModerationCommandsTest {
 
     @Test
     public void aJailWhoseWorldIsNotLoadedOnJoinNamesTheWorld() throws Exception {
-        final World gone = this.server.addSimpleWorld("jailJoinGoneWorld");
+        final WorldMock gone = this.server.addSimpleWorld("jailJoinGoneWorld");
         this.ess.getJails().setJail("goneCell", new Location(gone, 4.5, 64.0, 4.5));
         assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
         final PlayerMock target = this.player("jailJoinGoneTarget");
