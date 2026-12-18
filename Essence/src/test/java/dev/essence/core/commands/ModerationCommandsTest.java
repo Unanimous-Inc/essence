@@ -800,6 +800,71 @@ public class ModerationCommandsTest {
                         + user.getOnlineJailedTime() + " after " + onlineBefore + ")");
     }
 
+    /**
+     * {@code /togglejail <player>} without a cell asks the store to pick one, and the store can only pick when it
+     * holds exactly one. Every other count walked out of the command through {@code break mainCommand} in silence:
+     * the sender got no sentence, no refusal and no hint, and the GUI's player-page row — which sends the player and
+     * nothing else — looked broken rather than refused. A refusal has to name what it could not do.
+     */
+    @Test
+    public void jailWithoutACellSaysThereIsNoCellToPick() throws Exception {
+        final PlayerMock target = this.player("jailNoCellsTarget");
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsConsole(this.togglejail, "jailNoCellsTarget"));
+
+        assertEquals("noJailsDefined", thrown.getTlKey(),
+                "/togglejail <player> with no jail defined answered nothing at all: if the unnamed path still leaves the "
+                        + "command without a message, an admin sees a command that does nothing");
+        assertEquals(this.plain(this.expected("noJailsDefined")), this.plain(thrown.getMessage()),
+                "the refusal for a server with no jails read as something other than the fact the sender needs");
+        assertFalse(this.ess.getUser(target).isJailed(),
+                "a player was jailed by a command that could not pick a cell");
+    }
+
+    @Test
+    public void jailWithoutACellNamesThePlayersItCannotChooseBetween() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        this.ess.getJails().setJail("yard", this.at(-20, 64, 4));
+        final PlayerMock target = this.player("jailTwoCellsTarget");
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsConsole(this.togglejail, "jailTwoCellsTarget"));
+
+        assertEquals("jailNameRequired", thrown.getTlKey(),
+                "/togglejail <player> on a server holding two jails answered nothing: the sender has to be told that the "
+                        + "cell is missing from their command, or the GUI row that sends only a player looks broken");
+        assertEquals(this.plain(this.expected("jailNameRequired", "jailTwoCellsTarget", 2)),
+                this.plain(thrown.getMessage()),
+                "the refusal did not name the player and the count the sender has to choose among");
+        assertFalse(this.ess.getUser(target).isJailed(),
+                "a player was jailed into a cell the sender never named");
+    }
+
+    /**
+     * The number an owner who pays for extra time wants back is the sentence the prisoner now serves, not the slice
+     * that was bought. The reply named the extension, so {@code /jail Steve cell 10m} against an hour still to serve
+     * answered "Jail time extended to 10 minutes" while the prisoner held seventy — the same lie the broadcast key
+     * {@code jailNotifySentenceExtended} tells, since it reads "extended to {1}" and was handed the extension too.
+     */
+    @Test
+    public void extendingASentenceNamesTheSentenceThePrisonerNowServes() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailExtendTotalTarget");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.togglejail, "jailExtendTotalTarget", "cell", "1h");
+        assertTrue(user.isJailed(), "the fixture did not jail the player, so the extension below proves nothing");
+        this.collectConsoleMessages();
+
+        this.runAsConsole(this.togglejail, "jailExtendTotalTarget", "cell", "10m");
+
+        final String said = this.collectConsoleMessages();
+        assertTrue(said.contains(" 1 " + this.expected("hour")),
+                "extending a one-hour sentence by ten minutes did not answer with the sentence the prisoner now "
+                        + "serves, which is an hour and a bit: the reply named only the ten minutes bought. The "
+                        + "console read: " + said);
+    }
+
     @Test
     public void jailWithNoTimeForAPlayerAlreadyInTheCellNamesTheCellInsteadOfADateError() throws Exception {
         this.ess.getJails().setJail("cell", this.at(10, 64, 10));
@@ -1032,6 +1097,59 @@ public class ModerationCommandsTest {
                 () -> this.ess.getJails().getJail("cell"));
         assertEquals("jailNotExist", lookup.getTlKey(),
                 "a cell whose write was refused is still readable from the store");
+    }
+
+    /**
+     * The mirror of the case above, on the delete: a jail is gone only once {@code jail.yml} no longer names it. The
+     * store used to drop the cell from what it serves and then hand the write to the queue, which only logs a
+     * refusal, so the admin was told the jail was removed while the file still held it - and the next load brought
+     * the cell back under a name the store had already forgotten.
+     *
+     * <p>{@code jail.yml} is replaced by a directory here too, so the refusal is the disk's rather than a stub. The
+     * case then follows the cell the admin still has: it is still in the store, and {@code /togglejail} still knows
+     * it.</p>
+     */
+    @Test
+    public void aDelJailWhoseWriteIsRefusedKeepsTheCellAndTellsTheAdmin() throws Exception {
+        this.writeJailYml("cell");
+        this.ess.getJails().reloadConfig();
+        assertEquals(1, this.ess.getJails().getCount(),
+                "jail.yml did not load the cell this case deletes, so a refused delete has nothing to leave behind");
+        final PlayerMock admin = this.player("jailDeleteRefused", "essence.deljail");
+        final File jailYml = new File(this.ess.getDataFolder(), "jail.yml");
+        this.collectMessages(admin);
+
+        final boolean testing = Essence.TESTING;
+        try {
+            this.replaceWithDirectory(jailYml);
+
+            Essence.TESTING = false;
+            this.dispatch(admin, "deljail", "cell");
+        } finally {
+            Essence.TESTING = testing;
+            assertTrue(jailYml.delete(),
+                    "the directory standing in for jail.yml could not be removed, so the rest of the class would run on a store it cannot write: " + jailYml);
+        }
+
+        final String said = this.plain(this.collectMessages(admin));
+        assertTrue(said.contains(this.plain(this.expected("jailDeleteFailed", "cell"))),
+                "/deljail reported nothing when jail.yml could not be written, so an admin deletes a cell and finds it "
+                        + "back after the next restart. The sender read: " + said);
+        assertFalse(said.contains(this.plain(this.expected("deleteJail", "cell"))),
+                "/deljail answered that the jail was removed although the write was refused: " + said);
+
+        assertEquals(1, this.ess.getJails().getCount(),
+                "the store dropped a cell the file still holds: /jails would stop listing it while jail.yml keeps it, and "
+                        + "the next reload brings it back");
+        assertNotNull(this.ess.getJails().getJail("cell"),
+                "the cell a refused delete could not remove is no longer readable from the store, so /togglejail no "
+                        + "longer knows a jail the file still names");
+
+        final PlayerMock prisoner = this.player("jailDeleteRefusedPrisoner");
+        this.runAsConsole(this.togglejail, "jailDeleteRefusedPrisoner", "cell");
+        assertTrue(this.ess.getUser(prisoner).isJailed(),
+                "/togglejail no longer enters a cell whose delete was refused, which is what the refusal promises: the "
+                        + "jail is still there. The store answered with: " + this.ess.getJails().getList());
     }
 
     @Test

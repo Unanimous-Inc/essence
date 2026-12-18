@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -66,6 +67,11 @@ public class EssenceUpgradeTest {
             "banFormatChange: true",
             "");
 
+    /** The userdata steps that read {@code userdata} with {@code File#list()}, which answer null on a folder it cannot list. */
+    private static final String LISTING_STEPS_PENDING = ALL_OTHER_STEPS_DONE
+            .replace("uuidFileChange: true", "uuidFileChange: false")
+            .replace("banFormatChange: true", "banFormatChange: false");
+
     @Test
     public void aUserdataPathThatCannotBeListedDoesNotStopTheStart(@TempDir final Path folder) throws IOException {
         final File userdata = new File(folder.toFile(), "userdata");
@@ -92,6 +98,46 @@ public class EssenceUpgradeTest {
                 "the step marked nothing done, so the next start tries it again on a path that cannot be listed");
     }
 
+    /**
+     * The same hazard on the steps that read the folder with {@code File#list()} rather than {@code listFiles()}. Two
+     * of them walk the answer with a for-each, so a folder that cannot be listed took the start down inside the
+     * one-time upgrade - after the earlier migrations had already run, which leaves the owner with a plugin that
+     * never finishes enabling and a half-upgraded {@code userdata}.
+     *
+     * <p>Both steps are left pending, so the case follows {@code afterSettings} past the first one and into the
+     * second: a guard on one call site only would still throw here. Neither marker is set afterwards, because a
+     * migration that converted nothing must not record itself as done on a folder it never read.</p>
+     */
+    @Test
+    public void aUserdataPathThatCannotBeListedByFileListSkipsThoseMigrations(@TempDir final Path folder) throws IOException {
+        final File userdata = new File(folder.toFile(), "userdata");
+        Files.write(userdata.toPath(), "a regular file where the userdata folder belongs".getBytes(StandardCharsets.UTF_8));
+        assertFalse(userdata.isDirectory(), "the fixture path is a folder, so list() would answer an array and this "
+                + "case would prove nothing");
+        Files.write(new File(folder.toFile(), "upgrades-done.yml").toPath(),
+                LISTING_STEPS_PENDING.getBytes(StandardCharsets.UTF_8));
+
+        final EssenceUpgrade upgrade = new EssenceUpgrade(this.essence(folder));
+        final boolean wasTesting = Essence.TESTING;
+        Essence.TESTING = false;
+        try {
+            assertDoesNotThrow(upgrade::afterSettings,
+                    "a userdata step walked File#list() without asking whether the answer was null, so a server whose "
+                            + "userdata path is not a listable folder crashed inside the one-time upgrade instead of "
+                            + "starting");
+        } finally {
+            Essence.TESTING = wasTesting;
+            EssenceConfiguration.flushPendingWrites();
+        }
+
+        final EssenceConfiguration markers = this.markers(folder);
+        assertFalse(markers.getBoolean("uuidFileChange", false),
+                "the UUID conversion recorded itself done on a folder it could not list, so the migration never runs "
+                        + "again even if an operator fixes the folder");
+        assertFalse(markers.getBoolean("banFormatChange", false),
+                "the ban format conversion recorded itself done on a folder it could not list");
+    }
+
     private EssenceConfiguration markers(final Path folder) {
         final EssenceConfiguration markers = new EssenceConfiguration(new File(folder.toFile(), "upgrades-done.yml"));
         markers.load();
@@ -101,6 +147,8 @@ public class EssenceUpgradeTest {
     private IEssence essence(final Path folder) {
         final IEssence essence = mock(IEssence.class);
         when(essence.getDataFolder()).thenReturn(folder.toFile());
+        // A step that cannot list its folder now says so, and the refusal has to reach a logger the case can hold.
+        when(essence.getLogger()).thenReturn(Logger.getLogger("essenceUpgradeTest"));
         return essence;
     }
 }
