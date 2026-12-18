@@ -38,7 +38,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Userdata has to survive a write and a fresh read from disk.
@@ -84,41 +83,11 @@ public class StorageTest {
     }
 
     /**
-     * The join flow ends a paused save transaction on an asynchronous scheduler thread. Mutating
-     * the record before that lands would be swallowed by the transaction, so wait until the
-     * written file has stopped changing.
+     * The join flow ends a paused save transaction on an asynchronous scheduler thread, and its save is a snapshot
+     * only the primary thread can take. Mutating the record before that lands would be swallowed by the transaction.
      */
     private static void awaitJoinSettled(final User user) {
-        final File file = userFile(user);
-        final long deadline = System.currentTimeMillis() + 5000L;
-        String last = null;
-        long stableSince = 0L;
-        while (System.currentTimeMillis() < deadline) {
-            // The join flow finishes its save on the primary thread, so the record only appears once the
-            // scheduler has run that task: tick here exactly as a running server would.
-            server.getScheduler().performTicks(1L);
-            final String current = readFile(file);
-            final boolean idle = server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
-                    && server.getScheduler().getActiveWorkers().isEmpty();
-            if (idle && current != null && current.equals(last)) {
-                if (stableSince == 0L) {
-                    stableSince = System.currentTimeMillis();
-                }
-                if (System.currentTimeMillis() - stableSince >= 100L) {
-                    return;
-                }
-            } else {
-                stableSince = 0L;
-            }
-            last = current;
-            try {
-                Thread.sleep(20L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                fail("interrupted while waiting for the join flow to settle");
-            }
-        }
-        fail("the user record never settled on disk: " + file);
+        TestTeardown.awaitSettled(server, "the join flow's save of " + user.getName() + " to land at " + userFile(user));
     }
 
     private static User reloadFromDisk(final User user) {
