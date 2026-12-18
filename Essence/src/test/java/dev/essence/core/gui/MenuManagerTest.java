@@ -1844,6 +1844,31 @@ public class MenuManagerTest {
                 "the click changed no experience: " + this.drainMessages(staff));
     }
 
+    /**
+     * The player page's exp row sends {@code /exp give <player> <amount>}, which the command allows only to
+     * {@code essence.exp.give.others}. The menu derived {@code essence.exp.others} from the base command instead,
+     * so a viewer allowed to look at another player's experience but not to change it was offered a row whose
+     * click the command answered with its refusal.
+     */
+    @Test
+    public void thePlayerPageHidesTheExpRowUntilTheNodeItsCommandReadsIsHeld() {
+        final PlayerMock staff = this.player("Expviewer");
+        final PlayerMock target = this.player("Expsubject");
+        staff.addAttachment(this.ess, "essence.gui.use", true);
+        staff.addAttachment(this.ess, "essence.exp", true);
+        staff.addAttachment(this.ess, "essence.exp.others", true);
+
+        this.menus.openPlayerDetail(staff, target.getName(), MenuHolder.Type.PLAYERS);
+        assertFalse(this.holder(staff).getEntries().contains("exp"),
+                "/exp give <player> reads essence.exp.give.others, so the row offers a click it refuses");
+
+        staff.addAttachment(this.ess, "essence.exp.give", true);
+        staff.addAttachment(this.ess, "essence.exp.give.others", true);
+        this.menus.openPlayerDetail(staff, target.getName(), MenuHolder.Type.PLAYERS);
+        assertTrue(this.holder(staff).getEntries().contains("exp"),
+                "the row appears once the command accepts the click it offers");
+    }
+
     /** {@code /itemlore} reads add|set|clear first. */
     @Test
     public void theItemloreRowAddsTheLineItAsksFor() {
