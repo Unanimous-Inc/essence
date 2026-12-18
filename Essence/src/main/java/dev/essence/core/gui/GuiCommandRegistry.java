@@ -249,7 +249,7 @@ public final class GuiCommandRegistry {
         "ptime|<time> [player]",
         "weather|<state> [duration]",
         "pweather|<state> [player]",
-        "thunder|[duration]",
+        "thunder|<true/false/duration>",
         "lightning|[player]",
         "@fun",
         "antioch|[message]",
