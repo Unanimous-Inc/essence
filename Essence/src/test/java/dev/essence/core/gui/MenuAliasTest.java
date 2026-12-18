@@ -163,6 +163,24 @@ public class MenuAliasTest {
     }
 
     /**
+     * The node reads one screen name. A second argument was not read at all: the screen the first one names
+     * opened and the word after it vanished, so a person who typed something more saw a menu and no hint that
+     * the rest of the line had been ignored.
+     */
+    @Test
+    public void aSecondArgumentIsNamedInsteadOfBeingIgnored() {
+        final PlayerMock player = this.allowedPlayer("ScreenExtra");
+
+        this.server.dispatchCommand(player, "essence menu homes now");
+
+        final List<String> said = this.drain(player);
+        assertFalse(said.isEmpty(), "/essence menu homes now answers the player something");
+        final String all = String.join(" ", said);
+        assertTrue(all.contains("now"), "the answer names the argument it did not read: " + all);
+        assertFalse(this.isMenuOpen(player), "a refused invocation opens nothing");
+    }
+
+    /**
      * A player who may run the command and reach the {@code menu} node: {@code essence.essence} is what
      * {@code /essence} asks for before any node is read, and an alias inherits it.
      */
