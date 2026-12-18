@@ -1,6 +1,7 @@
 package dev.essence.core.signs;
 
 import dev.essence.core.ChargeException;
+import dev.essence.core.Mob;
 import dev.essence.core.SpawnMob;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
@@ -17,6 +18,20 @@ public class SignSpawnmob extends EssenceSign {
     protected boolean onSignCreate(final ISign sign, final User player, final String username, final IEssence ess) throws SignException, ChargeException {
         validateInteger(sign, 1);
         validateTrade(sign, 3, ess);
+        // Mob.fromName answers null for a name no mob table holds, so a sign for a mob that does not exist was
+        // accepted here and only the first click found out, inside SpawnMob and with a message about something
+        // else. The same check the click relies on refuses the sign while it is being written.
+        final String mobLine = sign.getLine(2).trim();
+        if (mobLine.isEmpty()) {
+            throw new SignException("invalidMob");
+        }
+        for (final String part : SpawnMob.mobParts(mobLine)) {
+            final int dataAt = part.indexOf(':');
+            final String mobName = dataAt < 0 ? part : part.substring(0, dataAt);
+            if (Mob.fromName(mobName) == null) {
+                throw new SignException("invalidMob");
+            }
+        }
         return true;
     }
 
