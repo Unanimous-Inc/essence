@@ -40,11 +40,15 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -265,6 +269,36 @@ public class KitCommandsTest {
         while (player.nextMessage() != null) {
             // discard whatever the join flow queued
         }
+    }
+
+    /**
+     * A kit the disk refuses has not been created. Before this, {@code Kits#addKit} rebuilt the store from a config
+     * the disk had not accepted and queued the write behind a seam that only logs a refusal, so `/createkit` answered
+     * "Created kit" over a kit the next start dropped.
+     *
+     * <p>The refusal is the disk's, not a stub: the plugin's data folder is made read-only for the command and put
+     * back afterwards.</p>
+     */
+    @Test
+    public void createKitRefusesAKitTheFileWouldNotKeep() throws Exception {
+        final PlayerMock player = newPlayer("createRefused");
+        player.getInventory().setItem(0, new ItemStack(Material.STONE, 1));
+        final Commandcreatekit createkit = new Commandcreatekit();
+        createkit.setEssence(ess);
+
+        final File folder = ess.getDataFolder();
+        final Set<PosixFilePermission> original = Files.getPosixFilePermissions(folder.toPath());
+        try {
+            Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
+            assertThrows(TranslatableException.class,
+                    () -> createkit.run(server, ess.getUser(player), "createkit", new String[]{"refused", "0"}),
+                    "/createkit answered as though it had created a kit that kits.yml could not hold");
+        } finally {
+            Files.setPosixFilePermissions(folder.toPath(), original);
+        }
+
+        assertNull(ess.getKits().getKit("refused"),
+                "a kit the disk refused is served by the store, so /kit hands it out until a restart silently drops it");
     }
 
     @Test
