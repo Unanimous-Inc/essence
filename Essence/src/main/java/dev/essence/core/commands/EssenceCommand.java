@@ -15,6 +15,7 @@ import com.google.common.collect.Maps;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.provider.KnownCommandsProvider;
+import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -362,6 +363,23 @@ public abstract class EssenceCommand implements IEssenceCommand {
         ess.showError(new CommandSource((Essence) ess, sender), throwable, commandLabel);
     }
 
+    /**
+     * Sends from wherever a teleport future completes. {@link dev.essence.core.AsyncTeleport} finishes the
+     * future in the continuation of the chunk load or of the teleport it started, and nothing in our code says which
+     * thread that continuation is on: a send from a worker thread reaches a player's connection off the primary one.
+     * Running inline when the caller is already there keeps every existing ordering, so no announcement moves a tick
+     * later on a normal server.
+     *
+     * @param send the message to deliver
+     */
+    protected void sendOnPrimaryThread(final Runnable send) {
+        if (Bukkit.isPrimaryThread()) {
+            send.run();
+        } else {
+            this.ess.getScheduler().runTask(this.ess, send);
+        }
+    }
+
     public CompletableFuture<Boolean> getNewExceptionFuture(final CommandSource sender, final String commandLabel) {
         final CompletableFuture<Boolean> future = new CompletableFuture<>();
         future.exceptionally(e -> {
@@ -390,7 +408,7 @@ public abstract class EssenceCommand implements IEssenceCommand {
         final CompletableFuture<Boolean> future = this.getNewExceptionFuture(sender, commandLabel);
         future.thenAccept(success -> {
             if (!success) {
-                teleportee.sendTl("teleportRefused");
+                this.sendOnPrimaryThread(() -> teleportee.sendTl("teleportRefused"));
             }
         });
         return future;
