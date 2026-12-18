@@ -148,6 +148,23 @@ public class CommandAuditBatch11Test {
                         + "the command's usage line");
     }
 
+    @Test
+    public void setworthRefusesANegativePrice() {
+        final PlayerMock sender = this.server.addPlayer("setworthNegative");
+        final User user = this.ess.getUser(sender);
+        this.drain(sender);
+
+        final TranslatableException refused = assertThrows(TranslatableException.class,
+                () -> this.command("setworth").run(this.server, user, "setworth", new String[]{"stone", "-5"}),
+                "/setworth stone -5 answered worthSet although Worth#getPrice reads a price below zero as "
+                        + "\"not priced\", so the item became unsellable and the sender was told it was set");
+
+        assertEquals(this.expected("worthPriceNegative", "-5"), plain(refused.getMessage()));
+        final String said = this.drain(sender);
+        assertFalse(said.contains(this.expected("worthSet")),
+                "a refused /setworth still told the sender the worth was set: " + said);
+    }
+
     /** Dispatches a bare command from a sender, the way the server would. */
     private void dispatch(final org.bukkit.command.CommandSender sender, final String name) throws Exception {
         final PluginCommand command = this.server.getPluginCommand(name);
