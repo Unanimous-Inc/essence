@@ -72,6 +72,19 @@ public class EssenceUpgrade {
         doneFile.load();
     }
 
+    /**
+     * The files of a folder the upgrade reads one by one, with a folder the process cannot list answering none of
+     * them: {@link File#listFiles()} answers null there rather than an empty array, and every loop below used to walk
+     * that null and take the start of the server down with it.
+     *
+     * @param folder the folder to list
+     * @return its files, or an empty array when it cannot be listed
+     */
+    private static File[] listOrEmpty(final File folder) {
+        final File[] files = folder.listFiles();
+        return files == null ? new File[0] : files;
+    }
+
     private static void uuidFileConvert(final IEssence ess, final Boolean ignoreUFCache) {
         ess.getLogger().info("Starting Essence UUID userdata conversion");
 
@@ -203,7 +216,7 @@ public class EssenceUpgrade {
         if (!userdataFolder.exists() || !userdataFolder.isDirectory()) {
             return;
         }
-        final File[] userFiles = userdataFolder.listFiles();
+        final File[] userFiles = listOrEmpty(userdataFolder);
         for (File file : userFiles) {
             if (!file.isFile() || !file.getName().endsWith(".yml")) {
                 continue;
@@ -245,7 +258,7 @@ public class EssenceUpgrade {
         if (!userdataFolder.exists() || !userdataFolder.isDirectory()) {
             return;
         }
-        final File[] userFiles = userdataFolder.listFiles();
+        final File[] userFiles = listOrEmpty(userdataFolder);
 
         for (final File file : userFiles) {
             if (!file.isFile() || !file.getName().endsWith(".yml")) {
@@ -323,7 +336,7 @@ public class EssenceUpgrade {
         if (!userdataFolder.exists() || !userdataFolder.isDirectory()) {
             return;
         }
-        final File[] userFiles = userdataFolder.listFiles();
+        final File[] userFiles = listOrEmpty(userdataFolder);
         if (userFiles.length == 0) {
             return;
         }
@@ -437,7 +450,7 @@ public class EssenceUpgrade {
         if (!userdataFolder.exists() || !userdataFolder.isDirectory()) {
             return;
         }
-        final File[] userFiles = userdataFolder.listFiles();
+        final File[] userFiles = listOrEmpty(userdataFolder);
 
         for (final File file : userFiles) {
             if (!file.isFile() || !file.getName().endsWith(".yml")) {
@@ -590,7 +603,7 @@ public class EssenceUpgrade {
         if (!userdataFolder.exists() || !userdataFolder.isDirectory()) {
             return;
         }
-        final File[] userFiles = userdataFolder.listFiles();
+        final File[] userFiles = listOrEmpty(userdataFolder);
 
         for (final File file : userFiles) {
             if (!file.isFile() || !file.getName().endsWith(".yml")) {
@@ -631,7 +644,7 @@ public class EssenceUpgrade {
         if (!userdataFolder.exists() || !userdataFolder.isDirectory()) {
             return;
         }
-        final File[] userFiles = userdataFolder.listFiles();
+        final File[] userFiles = listOrEmpty(userdataFolder);
 
         for (final File file : userFiles) {
             if (!file.isFile() || !file.getName().endsWith(".yml")) {
@@ -687,7 +700,7 @@ public class EssenceUpgrade {
         if (!usersFolder.exists()) {
             return;
         }
-        final File[] listOfFiles = usersFolder.listFiles();
+        final File[] listOfFiles = listOrEmpty(usersFolder);
         for (final File listOfFile : listOfFiles) {
             final String filename = listOfFile.getName();
             if (!listOfFile.isFile() || !filename.endsWith(".yml")) {
