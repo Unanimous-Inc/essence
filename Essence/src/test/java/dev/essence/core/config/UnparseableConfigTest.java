@@ -32,10 +32,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.bukkit.ChatColor;
+import org.bukkit.command.PluginCommand;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
+import org.mockito.Mockito;
 
 import java.io.File;
 import java.io.IOException;
@@ -61,6 +63,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 /**
  * Pins what the startup load does with a file it cannot parse: it is left exactly where the operator put it and
@@ -393,6 +397,76 @@ public class UnparseableConfigTest {
             kitsFolder.setReadable(true, false);
             kitsFolder.setExecutable(true, false);
             Files.deleteIfExists(good.toPath());
+        }
+    }
+
+    @Test
+    @DisplayName("/essence reload finishes when the locale refresh throws")
+    public void aThrowingLocaleRefreshDoesNotStopTheRestOfTheReload() {
+        final PluginCommand reloadable = server.getPluginCommand("essence");
+        assertNotNull(reloadable, "plugin.yml no longer declares /essence");
+        final String refreshedUsage = AdventureUtil.getAdventureFacet().miniToLegacy(I18n.tlLiteral("essenceCommandUsage"));
+        reloadable.setUsage("sentinel-usage");
+        this.records.clear();
+
+        withAThrowingLocaleRefresh(() -> assertDoesNotThrow(ess::reload,
+                "a locale refresh that throws took the whole reload with it: the command descriptions and the listener "
+                        + "registration behind it never ran"));
+
+        assertEquals(refreshedUsage, reloadable.getUsage(),
+                "/essence kept the usage line it had before the reload, so the command-description refresh behind the "
+                        + "locale refresh never ran");
+        assertTrue(ess.getReloadFailures().contains("messages"),
+                "the reload did not name the bundle it could not refresh, so /essence reload can only report success: "
+                        + ess.getReloadFailures());
+    }
+
+    @Test
+    @DisplayName("/essence reload names the message bundle it could not refresh instead of claiming success")
+    public void theReloadCommandNamesTheMessageBundleItCouldNotRefresh() {
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        withAThrowingLocaleRefresh(() -> {
+            this.drainMessages(console);
+            assertTrue(server.dispatchCommand(console, "ess reload"), "the reload command should run");
+            final String said = plain(this.messages(console));
+
+            assertTrue(said.contains(plain(I18n.tlLiteral("essenceReloadIncomplete", "messages"))),
+                    "the sender has to be told the reload was incomplete and which part did not refresh, got " + said);
+            assertFalse(said.contains(plain(I18n.tlLiteral("essenceReload", ess.getDescription().getVersion()))),
+                    "a reload whose locale refresh failed must not claim success: " + said);
+        });
+    }
+
+    /** Runs {@code body} with the plugin's bundle replaced by one whose locale refresh throws, and puts it back after. */
+    private static void withAThrowingLocaleRefresh(final Runnable body) {
+        final I18n live = i18n();
+        final I18n exploding = Mockito.spy(live);
+        doThrow(new IllegalStateException("this message bundle cannot be loaded")).when(exploding).updateLocale(any());
+        setI18n(exploding);
+        try {
+            body.run();
+        } finally {
+            setI18n(live);
+        }
+    }
+
+    private static I18n i18n() {
+        try {
+            final Field field = Essence.class.getDeclaredField("i18n");
+            field.setAccessible(true);
+            return (I18n) field.get(ess);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Essence no longer keeps its message bundle in an i18n field", ex);
+        }
+    }
+
+    private static void setI18n(final I18n i18n) {
+        try {
+            final Field field = Essence.class.getDeclaredField("i18n");
+            field.setAccessible(true);
+            field.set(ess, i18n);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Essence no longer keeps its message bundle in an i18n field", ex);
         }
     }
 

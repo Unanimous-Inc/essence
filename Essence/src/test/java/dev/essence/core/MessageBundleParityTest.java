@@ -39,9 +39,12 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -69,6 +72,11 @@ public class MessageBundleParityTest {
     private static final String BASE_BUNDLE = "messages.properties";
 
     private static final Pattern BUNDLE_NAME = Pattern.compile("messages.*\\.properties");
+
+    /** The command whose numbered usage chain the English-serving bundles have to agree on. */
+    private static final String ESSENCE_COMMAND = "essence";
+
+    private static final Pattern NUMBERED_USAGE = Pattern.compile("(.+)CommandUsage(\\d+)");
 
     /**
      * Bundles kept as an exact mirror of the base bundle. Every other {@code messages_*.properties}
@@ -187,6 +195,55 @@ public class MessageBundleParityTest {
                     + " key(s) whose text differs from " + BASE_BUNDLE + " once escaping is normalised: "
                     + drifted);
         }
+    }
+
+    /**
+     * The numbered usage lines are how {@code /essence} tells a sender which shapes it has: {@code EssenceCommand}
+     * collects them by counting up from {@code <command>CommandUsage1} until a key is missing, so the highest number a
+     * bundle carries is the length of the help block that command prints. Two English-serving bundles that disagree
+     * therefore hand two servers a different answer for the same command.
+     *
+     * <p>{@code messages_en} carried {@code essenceCommandUsage9} for {@code /essence menu} while the base bundle
+     * stopped at {@code essenceCommandUsage8}, so a server on the base bundle was never told that shape exists.
+     * {@code MenuNode} registered on {@code Commandessence} is what makes the shape real; this case is about the three
+     * bundles agreeing on the list, one line per shape, and the line's text is {@code messages_en}'s.</p>
+     */
+    @Test
+    public void testTheEssenceUsageChainIsTheSameInEveryBundleThatServesEnglish() throws IOException {
+        final Set<Integer> base = essenceUsageChain(readBundle(BASE_BUNDLE));
+        assertTrue(base.size() > 1, BASE_BUNDLE + " gives /essence " + base.size() + " numbered usage line(s), so this "
+                + "case would prove nothing about the chain");
+
+        final List<String> english = new ArrayList<>(MIRRORED_BUNDLES);
+        english.addAll(KEY_COMPLETE_BUNDLES);
+        for (final String bundle : english) {
+            final Set<Integer> theirs = essenceUsageChain(readBundle(bundle));
+            final Set<Integer> unreachableFromBase = new TreeSet<>(theirs);
+            unreachableFromBase.removeAll(base);
+            assertTrue(unreachableFromBase.isEmpty(), bundle + " documents " + essenceUsageKeys(unreachableFromBase)
+                    + ", which " + BASE_BUNDLE + " does not have, so a server on the base bundle prints a /essence help "
+                    + "block one shape short of the one this bundle prints: " + base + " against " + theirs);
+        }
+    }
+
+    /** The numbered usage lines one bundle gives {@code /essence}, counted the way {@code EssenceCommand} counts them. */
+    private static Set<Integer> essenceUsageChain(final Map<String, String> bundle) {
+        final Set<Integer> indices = new TreeSet<>();
+        for (final String key : bundle.keySet()) {
+            final Matcher matcher = NUMBERED_USAGE.matcher(key);
+            if (matcher.matches() && ESSENCE_COMMAND.equals(matcher.group(1))) {
+                indices.add(Integer.valueOf(matcher.group(2)));
+            }
+        }
+        return indices;
+    }
+
+    private static List<String> essenceUsageKeys(final Set<Integer> indices) {
+        final List<String> keys = new ArrayList<>();
+        for (final Integer index : indices) {
+            keys.add(ESSENCE_COMMAND + "CommandUsage" + index);
+        }
+        return keys;
     }
 
     @Test
