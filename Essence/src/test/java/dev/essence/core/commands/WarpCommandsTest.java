@@ -193,6 +193,20 @@ public class WarpCommandsTest {
     }
 
     @Test
+    public void delWarpDeletesTheWarpTypedInAnotherCase() throws Exception {
+        this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+
+        this.runDelWarp("MARKET");
+
+        assertFalse(this.ess.getWarps().isWarp("market"),
+                "'/delwarp MARKET' left the warp stored as 'market' in place: if Commanddelwarp#run stopped handing its argument to Warps#isWarp and Warps#removeWarp, which look the name up through StringIgnoreCase, a warp can only be deleted in the exact case it was created with");
+        assertEquals(Collections.emptyList(), new ArrayList<>(this.ess.getWarps().getList()),
+                "'/delwarp MARKET' removed the name but left the warp listed: if Warps#removeWarp removed a different key than the one the warp is stored under, the listing still shows it");
+        assertThrows(WarpNotFoundException.class, () -> this.ess.getWarps().getWarp("market"),
+                "'/delwarp MARKET' removed the listing entry but the stored location is still readable: if Warps#removeWarp only dropped the map entry without deleting the file, a reload brings the warp back");
+    }
+
+    @Test
     public void delWarpWithAnUnknownNameIsRefused() throws Exception {
         final TranslatableException thrown = assertThrows(TranslatableException.class,
                 () -> this.runDelWarp("atlantis"));
@@ -211,6 +225,51 @@ public class WarpCommandsTest {
                 "/setwarp no longer refuses to move an existing warp without the overwrite node: if Commandsetwarp#setWarp dropped the essence.warp.overwrite.<name> check, any player with /setwarp can move every warp");
         this.assertSameBlock(this.at(10.5, 64.0, -30.5), this.ess.getWarps().getWarp("market"),
                 "/setwarp moved the warp before refusing: the stored location must be the one from the refused call's predecessor");
+    }
+
+    @Test
+    public void setWarpInAnotherCaseUpdatesTheOneWarpAndStoresTheTypedSpelling() throws Exception {
+        this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+        Essence.TESTING = false;
+        PermissionBackends.use(this.ess, PermissionBackends.exactOverwriteNodes("essence.warp.overwrite.market"));
+        final Location moved = this.at(40.5, 71.0, 15.5);
+        this.player.teleport(moved);
+
+        this.runAsPlayer(this.setwarp, "MARKET");
+
+        assertEquals(Collections.singletonList("MARKET"), new ArrayList<>(this.ess.getWarps().getList()),
+                "'/setwarp MARKET' left the warp created as 'market' listed as 'market': if Warps#setWarp wrote the new spelling into the file but kept the map key it had loaded the warp under, /warp lists and tab-completes a spelling the store no longer holds");
+        this.assertSameBlock(moved, this.ess.getWarps().getWarp("market"),
+                "'/setwarp MARKET' did not move the existing warp: it either created a second warp or refused the update");
+    }
+
+    @Test
+    public void setWarpChecksTheOverwriteNodeForTheStoredSpelling() throws Exception {
+        this.ess.getWarps().setWarp("Market", this.at(10.5, 64.0, -30.5));
+        Essence.TESTING = false;
+        PermissionBackends.use(this.ess, PermissionBackends.exactOverwriteNodes("essence.warp.overwrite.Market"));
+        final Location moved = this.at(40.5, 71.0, 15.5);
+        this.player.teleport(moved);
+
+        this.runAsPlayer(this.setwarp, "MARKET");
+
+        this.assertSameBlock(moved, this.ess.getWarps().getWarp("Market"),
+                "'/setwarp MARKET' did not move the warp stored as 'Market' for a sender holding essence.warp.overwrite.Market: if Commandsetwarp#setWarp built the node from its argument instead of the stored spelling, it asked for a node the warp list never shows");
+    }
+
+    @Test
+    public void setWarpRefusesAnOverwriteGrantedUnderAnotherSpellingOfTheStoredName() throws Exception {
+        this.ess.getWarps().setWarp("Market", this.at(10.5, 64.0, -30.5));
+        Essence.TESTING = false;
+        PermissionBackends.use(this.ess, PermissionBackends.exactOverwriteNodes("essence.warp.overwrite.market"));
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(this.setwarp, "MARKET"));
+
+        assertEquals("warpOverwrite", thrown.getTlKey(),
+                "'/setwarp MARKET' accepted a grant of essence.warp.overwrite.market for a warp stored as 'Market': the node is the stored spelling /warp lists and tab-completes, so a grant on another case is a node this warp is not set up under and the refusal is the honest answer");
+        this.assertSameBlock(this.at(10.5, 64.0, -30.5), this.ess.getWarps().getWarp("Market"),
+                "'/setwarp MARKET' moved the warp before refusing: the stored location must be the one from the refused call's predecessor");
     }
 
     @Test
