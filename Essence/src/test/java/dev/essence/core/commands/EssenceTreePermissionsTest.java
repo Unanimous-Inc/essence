@@ -646,17 +646,6 @@ public class EssenceTreePermissionsTest {
     }
 
     @Test
-    public void commandListStillRunsForAHolderOfTheParentNode() throws Exception {
-        final PlayerMock staff = this.staff("commandListAllowed");
-
-        this.asPermitted(staff, () -> this.dispatchFrom(staff, "cmd"));
-
-        assertTrue(this.drain(staff).contains(this.expected("blockListEmpty")),
-            "/essence cmd was refused for a sender holding only essence.essence: the tree's base node must keep "
-                + "reaching the harmless sub-commands, or every helper's /essence grant breaks");
-    }
-
-    @Test
     public void cleanupWithoutADayCountAnswersWithItsUsage() throws Exception {
         final CommandSender console = this.server.getConsoleSender();
         this.drainConsole();
@@ -694,6 +683,107 @@ public class EssenceTreePermissionsTest {
         this.dispatchFrom(console, "homes", "explode");
 
         this.assertAnsweredWithItsUsage(this.drainConsole(), "/essence homes (fix | delete [world])", "homes explode");
+    }
+
+    /**
+     * The homes that strand players are exactly the ones recorded in a world that is unloaded or deleted, so a
+     * world filter that refuses such a name refuses the case it exists for.
+     *
+     * <p>The command used to answer {@code invalidWorld} before it looked at a single home. It now decides from the
+     * world name the record holds, which is what a home in an unloaded world still has, and deletes through the user
+     * map's UUID cache; the fixture seeds that cache so the loop has the owner to visit, and reads the home back off
+     * the user the loop visits. The userdata file itself is not asserted: in this fixture the command's save does not
+     * reach the file within the case, so a record read here says nothing about whether the deletion happened.</p>
+     */
+    @Test
+    public void homesDeleteAcceptsAWorldThatIsNotLoaded() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final PlayerMock owner = this.server.addPlayer("homesDeleteGoneOwner");
+        final User user = this.ess.getUser(owner);
+        final WorldMock gone = this.server.addSimpleWorld("homesDeleteGoneWorld");
+        user.setHome("lost", new Location(gone, 0.5, 64.0, 0.5));
+        user.setHome("here", new Location(this.world, 1.5, 64.0, 1.5));
+        EssenceConfiguration.flushPendingWrites();
+        // The delete walks the user map's UUID cache, which a real join fills through getUser(Player); this asserts the
+        // fixture has done the same, so an empty cache cannot make the case pass by visiting nobody.
+        this.ess.getUsers().loadUncachedUser(owner);
+        assertTrue(this.ess.getUsers().getAllUserUUIDs().contains(owner.getUniqueId()),
+            "the fixture did not cache the owner's UUID, so the delete loop had nobody to walk and the case could not "
+                + "tell a filter that works from one that was never asked");
+        assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        assertEquals("homesDeleteGoneWorld", user.getHomeWorld("lost"),
+            "the home was not recorded against the world the filter is asked for before the command ran, so a home "
+                + "missing afterwards would not show the command deleted anything");
+        this.drainConsole();
+
+        this.dispatchFrom(console, "homes", "delete", "homesDeleteGoneWorld");
+        TestTeardown.settleAsyncWork(this.server);
+        EssenceConfiguration.flushPendingWrites();
+
+        final String said = this.drainConsole();
+        assertFalse(said.contains(this.expected("invalidWorld")),
+            "/essence homes delete refused a world that is not loaded: the live world lookup answers null for "
+                + "exactly the homes an operator has to clear. The console read: " + said);
+        assertTrue(said.contains(this.expected("deletedHomesWorld", "homesDeleteGoneWorld")),
+            "/essence homes delete did not report the world it was asked to clear. The console read: " + said);
+        assertNull(user.getHomeWorld("lost"),
+            "/essence homes delete kept the home recorded in the world it was asked to clear: the filter compares the "
+                + "world name the record holds, which is the only thing a home in an unloaded world still has, so a "
+                + "surviving home here is a home the filter matched and the loop then failed to delete");
+        assertTrue(user.getHomes().contains("here"),
+            "/essence homes delete cleared homes outside the world it was asked for: the filter must match on the "
+                + "recorded world name and nothing else");
+    }
+
+    /**
+     * A name the server has never seen has no entry in the user map's cache, and reading one out of it turned a
+     * typo into an internal error.
+     */
+    @Test
+    public void usermapAnswersANameItHasNeverSeenAsAnUnknownUser() throws Exception {
+        final PlayerMock staff = this.staff("usermapUnknown");
+        this.drain(staff);
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "usermap", "nosuchplayer"), "essence.usermap");
+
+        final String said = this.drain(staff);
+        assertTrue(said.contains(this.expected("userDoesNotExist", "nosuchplayer")),
+            "/essence usermap for a name the server has never seen did not say so: the cache lookup answered null "
+                + "and the command called toString() on it. The sender read: " + said);
+        assertFalse(said.contains(INTERNAL_ERROR_PROSE),
+            "/essence usermap for an unknown name arrived as an internal error: " + said);
+    }
+
+    @Test
+    public void aSubCommandTypedInAnotherCaseIsStillThatSubCommand() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "HOMES");
+
+        this.assertAnsweredWithItsUsage(this.drainConsole(), "/essence homes (fix | delete [world])", "HOMES");
+    }
+
+    /**
+     * {@code /essence cmd} was the one node with no check of its own: a sender holding only the generic
+     * {@code essence.essence} could list the commands the plugin relays to other plugins. This case used to pin
+     * that hole as the intended behaviour ("the base node keeps reaching the harmless sub-commands"), which is why
+     * it is rewritten rather than kept alongside the refusal below.
+     */
+    @Test
+    public void commandListIsRefusedWithoutItsOwnNode() throws Exception {
+        this.assertRefused(this.staff("commandListDenied"), "essence.essence.cmd", "cmd");
+    }
+
+    @Test
+    public void commandListRunsForAHolderOfItsOwnNode() throws Exception {
+        final PlayerMock staff = this.staff("commandListAllowed");
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "cmd"), "essence.essence.cmd");
+
+        assertTrue(this.drain(staff).contains(this.expected("blockListEmpty")),
+            "/essence cmd was refused for a sender holding essence.essence.cmd: the gate must refuse only a sender "
+                + "without the node, so granting it has to reach the body");
     }
 
     /**
