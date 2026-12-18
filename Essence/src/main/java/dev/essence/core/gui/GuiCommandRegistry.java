@@ -137,7 +137,7 @@ public final class GuiCommandRegistry {
         "@teleport",
         "home",
         "sethome",
-        "delhome|||true",
+        "delhome|<home>|||true",
         "renamehome|<old> <new>",
         "warp|[warp]",
         "setwarp",
