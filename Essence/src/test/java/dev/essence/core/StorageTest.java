@@ -207,6 +207,37 @@ public class StorageTest {
         assertFalse(user.isShouting(), "shouting");
     }
 
+    /**
+     * A sentence written through {@code User#setJailState} is on disk when the call returns, and a fresh instance reads
+     * it back. This is the round trip {@code EssenceConfiguration#writeNow} only has when it serialises the holder
+     * first: for a user file the save hook is what turns the holder into the node, so a write-through that skipped the
+     * hook would put the file back to its load-time contents - a sentence erased rather than kept.
+     *
+     * <p>Nothing is drained between the write and the read, because nothing is queued: the write is made on the
+     * calling thread, and the reload below reads the file rather than the holder the write left behind.</p>
+     */
+    @Test
+    public void aSentenceWrittenThroughIsOnDiskWhenTheCallReturns() {
+        User user = newUser("jailWrittenThrough");
+        final long deadline = 1_600_000_000_666L;
+
+        user.setJailState(true, "the-pit", deadline, 42L);
+
+        final String onDisk = readFile(userFile(user));
+        assertNotNull(onDisk, "setJailState wrote nothing: the sentence exists only in the holder the caller holds");
+        assertTrue(onDisk.contains("the-pit"),
+                "the cell was missing from the file when setJailState returned, so the write was not made on the "
+                        + "calling thread - or it wrote the node the user was loaded from instead of the holder it was "
+                        + "just changed in; file was: " + onDisk);
+
+        user = reloadFromDisk(user);
+
+        assertTrue(user.isJailed(), "the flag did not survive the round trip, so a restart releases a jailed player");
+        assertEquals("the-pit", user.getJail(), "the cell did not survive the round trip");
+        assertEquals(deadline, user.getJailTimeout(), "the deadline did not survive the round trip");
+        assertEquals(42L, user.getOnlineJailedTime(), "the played-tick clock did not survive the round trip");
+    }
+
     @Test
     public void booleansThatDefaultToOnRoundTrip() {
         User user = newUser("onDefaultPlayer");
