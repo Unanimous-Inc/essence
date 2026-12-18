@@ -298,6 +298,38 @@ public class StorageTest {
         assertTrue(user.isShouting(), "shouting");
     }
 
+    /**
+     * A session record the file refuses is not a session. {@code User#setLastLogin} handed its write to a queue that
+     * only logs a refusal, so {@code /seen} answered with a login time the file did not hold, and the inactivity
+     * thresholds the cleanup reads were measured against a value the next start overwrote.
+     *
+     * <p>The refusal is real rather than stubbed: the player's own data file is replaced by a directory, so no writer
+     * can put bytes at that path.</p>
+     */
+    @Test
+    public void aSessionRecordTheFileRefusesIsNotServed() {
+        final User user = newUser("sessionRefused");
+        final File file = userFile(user);
+        final long before = user.getLastLogin();
+        assertTrue(before != 1_700_000_000_123L,
+                "the fixture's login time is already the one this case writes, so a refused write could pass for a stored one");
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(),
+                "the player's data file could not be cleared to stand a directory in for it: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setLastLogin(1_700_000_000_123L),
+                    "User#setLastLogin answered as though it had recorded a login the file would not keep");
+        } finally {
+            assertTrue(file.delete(),
+                    "the directory standing in for the player's data file could not be removed, so the rest of the "
+                            + "class would run on a file it cannot write: " + file);
+        }
+
+        assertEquals(before, user.getLastLogin(),
+                "a login the file refused is served by the store, so /seen reports a time the next start does not have");
+    }
+
     @Test
     public void timestampsAndCountersRoundTrip() {
         User user = newUser("timestampPlayer");
