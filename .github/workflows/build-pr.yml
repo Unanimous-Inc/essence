@@ -13,7 +13,8 @@ on:
   pull_request:
     # Every base, not a list of them: a PR stacked on a feature branch matched none of the branches this trigger
     # named, so it ran no build and published no JUnit report - and a missing report reads as a pass.
-    branches-ignore: []
+    branches:
+    - '**'
     paths-ignore:
     - '**/*.md'
     - 'docs/**'
