@@ -1256,6 +1256,35 @@ public class ModerationCommandsTest {
     }
 
     /**
+     * A clear the disk refuses has not happened. Before this, {@code Warnings#clear} dropped the warnings from the
+     * served store and handed the write to a queue that only logs a refusal, so `/warn clear` reported "3 cleared"
+     * while {@code warn.yml} kept all three and the next start brought them back.
+     *
+     * <p>The refusal is the disk's, not a stub: the plugin's data folder is made read-only for the command and put
+     * back afterwards.</p>
+     */
+    @Test
+    public void warnClearRefusesAClearTheFileWouldNotKeep() throws Exception {
+        final PlayerMock target = this.player("warnUnclearable");
+        this.ess.getWarnings().add(target.getName(), "console", "griefing");
+        assertEquals(1, this.ess.getWarnings().get(target.getName()).size(),
+                "the fixture's warning did not reach the store, so the refused clear below proves nothing");
+
+        final File folder = this.ess.getDataFolder();
+        final Set<PosixFilePermission> original = Files.getPosixFilePermissions(folder.toPath());
+        try {
+            Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
+            assertThrows(TranslatableException.class, () -> this.runAsConsole(this.warn, "clear", target.getName()),
+                    "/warn clear answered as though it had cleared warnings that warn.yml could not drop");
+        } finally {
+            Files.setPosixFilePermissions(folder.toPath(), original);
+        }
+
+        assertEquals(1, this.ess.getWarnings().get(target.getName()).size(),
+                "a refused /warn clear dropped the warning from the store, so the operator believes it is gone while warn.yml still holds it");
+    }
+
+    /**
      * The owner is spelled {@code Steve:} in {@code warn.yml}, the casing a hand-edited file carries because
      * {@code Warnings#add} stores the lowercased name. The clear has to reach the configured key, and the removal is
      * read back from the file and through a reload as well as from the store: a clear that only drops the map entry is
