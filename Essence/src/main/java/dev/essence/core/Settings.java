@@ -2610,6 +2610,25 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     }
 
     /**
+     * Whether crash reports are sent to Sentry.
+     *
+     * @return true only when the operator turned reporting on
+     */
+    public boolean isSentryEnabled() {
+        return config.getBoolean("sentry.enabled", false);
+    }
+
+    /**
+     * The Sentry DSN crash reports are sent to.
+     *
+     * @return the configured DSN, empty when reporting is not set up
+     */
+    public String getSentryDsn() {
+        final String dsn = config.getString("sentry.dsn", "");
+        return dsn == null ? "" : dsn.trim();
+    }
+
+    /**
      * Persists the metrics opt-in state.
      *
      * @param enabled the new state

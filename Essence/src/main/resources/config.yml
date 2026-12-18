@@ -1422,6 +1422,37 @@ metrics:
 
 ############################################################
 # +------------------------------------------------------+ #
+# |                    Crash reporting                   | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Crash reporting is available in Essence and is OFF by default: with the two lines below exactly as
+# they ship, nothing leaves your server - no Sentry client is started, no connection is opened and no
+# line is logged about it.
+#
+# Turn it on by setting 'enabled: true' and putting the DSN of your own Sentry project in 'dsn'. Then
+# a crash that is Essence's fault - a command, listener, task or async job of this plugin that throws,
+# with at least one frame in Essence's own code - is sent to that project so the cause can be found.
+# An exception raised entirely inside another plugin, the server or a library is dropped before it
+# leaves the server and is never sent. At most 20 reports are sent per hour; anything beyond that is
+# dropped and counted, and one warning line names the count when the hour ends.
+#
+# What a report carries: the stack trace of that crash, the plugin version, the server software and
+# Minecraft version, the command or feature that failed, and a random install id Essence writes to
+# plugins/Essence/install-id.txt on first use. It NEVER carries player names, UUIDs, IPs, chat, mail
+# or command contents, world names, file paths, your hostname or your server address: player data
+# collection is off, tracing and session tracking are off and no breadcrumbs are kept.
+#
+# '/essence reload' applies either line without a restart, in both directions. Nothing in the
+# SENTRY_* environment variables is read, so this file is the only switch there is.
+sentry:
+  # Set to true, with a dsn below, to send crash reports to your Sentry project.
+  enabled: false
+  # The Sentry project the reports go to, for example https://<key>@o12345.ingest.sentry.io/1234567.
+  dsn: ""
+
+############################################################
+# +------------------------------------------------------+ #
 # |                   Target selectors                   | #
 # +------------------------------------------------------+ #
 ############################################################

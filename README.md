@@ -46,6 +46,33 @@ control — under an independent identity and adds features of its own.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
+## Crash reporting
+
+Essence can report its own crashes to Sentry. It is **off by default**: with the shipped
+`sentry.enabled: false` and an empty `sentry.dsn`, no client is started, no connection is opened and
+nothing leaves your server.
+
+Turn it on by setting `sentry.enabled: true` and putting the DSN of your own Sentry project in
+`sentry.dsn` in `config.yml`. Then, when a command, listener, scheduled task or async job started by
+Essence throws, the stack trace is sent to that project so the cause can be found and fixed. An
+exception that has no frame in Essence's own code — one thrown inside another plugin, the server or a
+library — is dropped before it leaves the server.
+
+A report contains the stack trace, the plugin version, the server software and Minecraft version, the
+name of the command or feature that failed, and a random install id that Essence writes to
+`plugins/Essence/install-id.txt` on first use. It never contains player names, UUIDs, IPs, chat, mail
+or command contents, world names or file paths. Tracing, session tracking and breadcrumbs are off, and
+at most 20 reports are sent per hour.
+
+Both lines are read on `/essence reload`, so switching reporting on or off needs no restart. This is
+the only switch: nothing is read from `SENTRY_*` environment variables.
+
+```yaml
+sentry:
+  enabled: false   # nothing is sent until this is true and dsn is set
+  dsn: ""
+```
+
 ## Supported servers
 
 - Paper is recommended; Spigot and CraftBukkit are supported where the API
