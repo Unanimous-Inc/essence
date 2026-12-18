@@ -12,6 +12,11 @@ public class CommandMapCommand extends EssenceTreeNode {
 
     @Override
     protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
+        if (!sender.isAuthorized("essence.essence.cmd")) {
+            sender.sendTl("noPerm", "essence.essence.cmd");
+            return;
+        }
+
         if (ess.getAlternativeCommandsHandler().disabledCommands().size() == 0) {
             sender.sendTl("blockListEmpty");
             return;
