@@ -159,6 +159,8 @@ import static dev.essence.core.I18n.tlLocale;
 
 public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssence {
     private static final Logger BUKKIT_LOGGER = Logger.getLogger("Essence");
+    /** The name a locale refresh that threw is reported under, beside the store names a reload reports. */
+    private static final String MESSAGE_BUNDLE = "messages";
     private static Logger LOGGER = null;
     public static boolean TESTING = false;
     private final transient TNTExplodeListener tntListener = new TNTExplodeListener();
@@ -761,9 +763,19 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
             execTimer.mark("Reload(" + iConf.getClass().getSimpleName() + ")");
         }
+        // The locale refresh is the last step that can throw before the command descriptions and the listener
+        // registration behind it, and neither of those belongs to a store: a bundle that will not load has to leave
+        // the rest of the reload standing, and be named where the stores are named instead of aborting the command
+        // with nothing said.
+        try {
+            i18n.updateLocale(settings.getLocale());
+        } catch (final RuntimeException ex) {
+            failed.add(MESSAGE_BUNDLE);
+            LOGGER.log(Level.SEVERE, AdventureUtil.getAdventureFacet().miniToLegacy(
+                    tlLiteral("essenceReloadStoreFailed", MESSAGE_BUNDLE)), ex);
+        }
         this.reloadFailures = Collections.unmodifiableList(failed);
 
-        i18n.updateLocale(settings.getLocale());
         for (final String commandName : this.getDescription().getCommands().keySet()) {
             final Command command = this.getCommand(commandName);
             if (command != null) {
