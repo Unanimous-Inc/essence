@@ -122,8 +122,13 @@ public class Commandtogglejail extends EssenceCommand {
             final String time = resolveDateArgument(getFinalArg(args, 2));
             final long displayTimeDiff = DateUtil.parseDateDiff(time, true);
             final long timeDiff = DateUtil.parseDateDiff(time, true, ess.getSettings().isJailOnlineTime());
-            player.setJailTimeout(timeDiff);
-            player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? ((player.getOffline().getStatistic(PLAY_ONE_TICK)) + (timeDiff / 50)) : 0);
+            // The sentence is extended, not replaced, because the reply and the broadcast both say so: the new
+            // deadline keeps whatever was left of the old one and adds the time just named to it.
+            final long now = System.currentTimeMillis();
+            final long remaining = Math.max(0L, player.getJailTimeout() - now);
+            player.setJailTimeout(now + remaining + timeDiff);
+            final long onlineBase = player.getOnlineJailedTime() > 0 ? player.getOnlineJailedTime() : player.getOffline().getStatistic(PLAY_ONE_TICK);
+            player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? (onlineBase + (timeDiff / 50)) : 0);
             sender.sendTl("jailSentenceExtended", DateUtil.formatDateDiff(displayTimeDiff));
 
             final String tlKey = "jailNotifySentenceExtended";
