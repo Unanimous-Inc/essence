@@ -144,9 +144,12 @@ per combination of targets, and a line above the cap is refused.
 - `MenuManager` owns four maps (`openMenus`, `pendingDeletes`, `pendingConfirms`,
   `pendingInputs`) and renders 54-slot inventories via `MenuHolder`
   (`PAGE_SIZE = 45`; back/prev/next/close at slots 49/45/53/50).
-- `canUse()` requires `essence.<cmd>`, plus `essence.<cmd>.others` and `essence.<cmd>.<sub>`
-  when those nodes exist in `plugin.yml`; an entry that names its own node is checked
-  against that node alone — so players only see what they may run. A screen that lists
+- `canUse()` requires `essence.<cmd>`, and a row that names another player also needs
+  `essence.<cmd>.others` when `plugin.yml` declares it. A row with no target is the viewer's own
+  command, so that gate never hides it. An entry that states its own node (the registry's `NODES`
+  table, for a row whose command reads a sub-command node such as `essence.exp.give`) is checked
+  against that node, and on the player page against its `.others` sibling as well, so players only
+  see what they may run. A screen that lists
   gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `KITS`, `KIT_DETAIL` on
   `essence.kit`, `TELEPORT` on `essence.tpa`, `REQUESTS` on `essence.tpaccept`, `EXP` on
   `essence.exp`, `JAILS`/`JAIL_DETAIL` on `essence.jails`, `JAILED_PLAYERS` on
