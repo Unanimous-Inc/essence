@@ -117,7 +117,9 @@ public class Commandtpaccept extends EssenceCommand {
             teleport.setTpType(AsyncTeleport.TeleportType.TPA);
             future.thenAccept(success -> {
                 if (success) {
-                    requester.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+                    // This branch moves the acceptor to the requester, so the acceptor is who "Teleporting..." is
+                    // about: the requester was told they were moving while they stood still.
+                    user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
                 }
             });
             teleport.teleportPlayer(user, loc, charge, TeleportCause.COMMAND, future);
