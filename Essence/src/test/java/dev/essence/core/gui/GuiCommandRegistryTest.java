@@ -8,6 +8,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -151,6 +152,97 @@ public class GuiCommandRegistryTest {
         assertEquals("essence " + node, entry.getCommand(),
                 "/" + node + " is an /essence tree node, not a Bukkit command");
         assertTrue(entry.getArguments().isEmpty(), "the node travels in the command field, not as an argument");
+    }
+
+    /**
+     * A {@code TABLE} row is split on {@code |}, so a prompt group that holds one ends the row's argument list
+     * and shifts every later field: {@code sell|<item|hand|all> [amount]} left the row dispatching {@code /hand}
+     * with the rest of the prompt as its material. The separator can never be part of a prompt.
+     */
+    @Test
+    public void noPromptGroupInARowSpansItsFieldSeparator() {
+        final List<String> shifted = new ArrayList<>();
+        for (final String raw : rowStrings()) {
+            if (this.spansSeparator(raw, '<', '>') || this.spansSeparator(raw, '[', ']')) {
+                shifted.add(raw);
+            }
+        }
+        assertTrue(shifted.isEmpty(), "Rows whose prompt group holds the | that splits the row: " + shifted);
+    }
+    private boolean spansSeparator(final String raw, final char open, final char close) {
+        for (int start = raw.indexOf(open); start >= 0; start = raw.indexOf(open, start + 1)) {
+            final int end = raw.indexOf(close, start);
+            if (end < 0 || raw.substring(start, end).indexOf('|') >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Every raw row string the registry is built from, across the list and the detail screens. */
+    private static List<String> rowStrings() {
+        final List<String> rows = new ArrayList<>();
+        rows.addAll(Arrays.asList(GuiCommandRegistry.TABLE));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.PLAYER_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.HOME_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.ECONOMY_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.WARP_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.KIT_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.KIT_SCREEN_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.EXP_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.WARNINGS_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.MAIL_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.JAIL_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.SETTINGS_ACTIONS));
+        return rows;
+    }
+
+    /**
+     * A row whose command the plugin does not declare cannot run at all: the click dispatches a
+     * label no command map holds, so the row answers nothing. Addon rows are exempt because their
+     * command is declared in the addon's own plugin.yml, which this test classpath does not carry,
+     * and {@link GuiCommandRegistry#requiredPlugin} already gates them on the addon being enabled.
+     */
+    @Test
+    public void everyRowCommandsSomethingThePluginDeclares() throws IOException {
+        final Set<String> declared = pluginCommandLabels();
+        final List<String> unknown = new ArrayList<>();
+        for (final GuiCommand row : GuiCommandRegistry.all()) {
+            if (GuiCommandRegistry.requiredPlugin(row) != null) {
+                continue;
+            }
+            final String word = row.getCommand().split(" ")[0].toLowerCase(Locale.ENGLISH);
+            if (!declared.contains(word)) {
+                unknown.add(row.getId() + " -> /" + row.getCommand());
+            }
+        }
+        assertTrue(unknown.isEmpty(), "Rows whose command the plugin does not declare: " + unknown);
+    }
+
+    /** Every label the command map answers to: the declared commands and the aliases plugin.yml gives them. */
+    private static Set<String> pluginCommandLabels() throws IOException {
+        final Set<String> labels = new LinkedHashSet<>(pluginCommands());
+        final InputStream stream = GuiCommandRegistryTest.class.getClassLoader().getResourceAsStream("plugin.yml");
+        assertNotNull(stream, "plugin.yml is not on the test classpath");
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+            String line;
+            boolean inCommands = false;
+            while ((line = reader.readLine()) != null) {
+                if ("commands:".equals(line)) {
+                    inCommands = true;
+                } else if ("permissions:".equals(line)) {
+                    inCommands = false;
+                } else if (inCommands && line.matches("^    aliases: ?\\[.*\\]$")) {
+                    final String aliases = line.substring(line.indexOf('[') + 1, line.lastIndexOf(']'));
+                    for (final String alias : aliases.split(",")) {
+                        if (!alias.trim().isEmpty()) {
+                            labels.add(alias.trim().toLowerCase(Locale.ENGLISH));
+                        }
+                    }
+                }
+            }
+        }
+        return labels;
     }
 
     private static List<String> pluginCommands() throws IOException {
