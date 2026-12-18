@@ -180,6 +180,11 @@ public class Commandtogglejail extends EssenceCommand {
                         });
                     } else if (ess.getSettings().getTeleportWhenFreePolicy() == ISettings.TeleportWhenFreePolicy.SPAWN) {
                         player.getAsyncTeleport().respawn(null, PlayerTeleportEvent.TeleportCause.PLUGIN, future);
+                    } else {
+                        // With teleport-when-freed off nobody moves, so no future above ever completes and the
+                        // sender would never be told: a release is a release whether or not the plugin moves
+                        // the player.
+                        sender.sendTl("jailReleased", player.getName());
                     }
                     return;
                 }
