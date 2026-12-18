@@ -197,6 +197,33 @@ public class CommandmailTest {
         fail("Commandmail.SendAll never wrote '" + text + "' to the record of " + user.getName() + ": " + file);
     }
 
+    @Test
+    public void mailToAPlayerWhoIgnoresTheSenderIsRefusedAndSpendsNoAllowance() throws Exception {
+        final User sender = newUser("mailSenderIgnored");
+        final User ignoring = newUser("mailRecipientIgnoring");
+        final User willing = newUser("mailRecipientWilling");
+        ignoring.setIgnoredPlayer(sender, true);
+        final PlayerMock senderPlayer = (PlayerMock) sender.getBase();
+
+        withMailLimit(1, () -> {
+            asPermitted(senderPlayer, "essence.mail.send", () -> {
+                final TranslatableException refused = assertThrows(TranslatableException.class,
+                        () -> runMail(sender, "send", ignoring.getName(), "hello"),
+                        "/mail send to a player who ignores the sender answered mailSentTo while nothing was "
+                                + "delivered: the ignore check wrapped only the delivery");
+                assertEquals("tradeIgnored", refused.getTlKey());
+            });
+
+            assertTrue(bodies(ignoring).isEmpty(),
+                    "the refused mail was delivered anyway: " + bodies(ignoring));
+
+            asPermitted(senderPlayer, "essence.mail.send", () -> runMail(sender, "send", willing.getName(), "hello"));
+            assertEquals(1, bodies(willing).size(),
+                    "the refused mail spent the sender's per-minute allowance: mails-per-minute is 1 and the next "
+                            + "mail to a player who does not ignore the sender was not delivered");
+        });
+    }
+
     private static List<String> messages(final PlayerMock player) {
         final List<String> messages = new ArrayList<>();
         String next = player.nextMessage();

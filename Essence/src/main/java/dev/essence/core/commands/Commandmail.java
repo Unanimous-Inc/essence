@@ -124,14 +124,15 @@ public class Commandmail extends EssenceCommand {
                 throw new TranslatableException("mailTooLong");
             }
 
-            if (!u.isIgnoredPlayer(user)) {
-                final int limit = ess.getSettings().getMailsPerMinute();
-                if (!permitSend(user.getUUID(), limit)) {
-                    throw new TranslatableException("mailDelay", limit);
-                }
-                u.sendMail(user, msg);
-                MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
+            // Refused before the per-minute allowance is spent and before the sender is told anything was delivered:
+            // the ignore check used to wrap only the delivery, so "Mail sent" went out for a mail that was dropped.
+            refuseIfIgnoring(u, user);
+            final int limit = ess.getSettings().getMailsPerMinute();
+            if (!permitSend(user.getUUID(), limit)) {
+                throw new TranslatableException("mailDelay", limit);
             }
+            u.sendMail(user, msg);
+            MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
 
             user.sendTl("mailSentTo", u.getDisplayName(), u.getName());
             user.sendMessage(msg);
@@ -164,14 +165,13 @@ public class Commandmail extends EssenceCommand {
                 throw new TranslatableException("mailTooLong");
             }
 
-            if (!u.isIgnoredPlayer(user)) {
-                final int limit = ess.getSettings().getMailsPerMinute();
-                if (!permitSend(user.getUUID(), limit)) {
-                    throw new TranslatableException("mailDelay", limit);
-                }
-                u.sendMail(user, msg, dateDiff);
-                MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
+            refuseIfIgnoring(u, user);
+            final int limit = ess.getSettings().getMailsPerMinute();
+            if (!permitSend(user.getUUID(), limit)) {
+                throw new TranslatableException("mailDelay", limit);
             }
+            u.sendMail(user, msg, dateDiff);
+            MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
 
             user.sendTl("mailSentToExpire", u.getDisplayName(), DateUtil.formatDateDiff(dateDiff), u.getName());
             user.sendMessage(msg);
@@ -337,6 +337,20 @@ public class Commandmail extends EssenceCommand {
      * {@code mails-per-minute} mail of their own in a window, and a window that has run out starts a new one. Windows
      * whose minute has passed are dropped on the way through, so the map holds only recent senders.
      */
+    /**
+     * Refuses a mail to a recipient who ignores the sender, before the per-minute allowance is spent and before the
+     * sender is told anything was delivered.
+     *
+     * @param recipient the player the mail is for
+     * @param sender the player writing it
+     * @throws TranslatableException when the recipient ignores the sender
+     */
+    private static void refuseIfIgnoring(final User recipient, final User sender) throws TranslatableException {
+        if (recipient.isIgnoredPlayer(sender)) {
+            throw new TranslatableException("tradeIgnored");
+        }
+    }
+
     private static boolean permitSend(final Object sender, final int limit) {
         final long now = clock.getAsLong();
         synchronized (mailWindows) {
