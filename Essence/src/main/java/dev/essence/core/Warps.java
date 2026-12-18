@@ -159,6 +159,42 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
         return uuid;
     }
 
+    /**
+     * Clears the recorded last owner of every warp it names, so a player whose Essence data was reset no longer owns
+     * a warp.
+     *
+     * <p>The record is removed through the configuration the running warp was loaded through, so a
+     * {@link #getLastOwner(String)} asked a moment later answers null instead of the owner that was just cleared, and
+     * the write is queued like every other warp change. A warp file whose record is not a UUID is left alone: it is
+     * not this player's to clear.</p>
+     *
+     * @param owner the player whose ownership records to remove
+     * @return how many warps were changed
+     */
+    public int clearLastOwner(final UUID owner) {
+        if (owner == null) {
+            return 0;
+        }
+        int cleared = 0;
+        for (final EssenceConfiguration conf : this.warpPoints.values()) {
+            final String recorded = conf.getString("lastowner", null);
+            if (recorded == null) {
+                continue;
+            }
+            try {
+                if (!owner.equals(UUID.fromString(recorded))) {
+                    continue;
+                }
+            } catch (final IllegalArgumentException notAUuid) {
+                continue;
+            }
+            conf.setProperty("lastowner", (String) null);
+            conf.save();
+            cleared++;
+        }
+        return cleared;
+    }
+
     @Override
     public void removeWarp(final String name) throws Exception {
         final EssenceConfiguration conf = warpPoints.get(new StringIgnoreCase(name));
