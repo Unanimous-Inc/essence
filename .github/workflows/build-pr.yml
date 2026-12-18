@@ -11,11 +11,9 @@ on:
     - '.github/ISSUE_TEMPLATE/**'
     - 'LICENSE'
   pull_request:
-    branches:
-    - main
-    - 2.x
-    - mc/*
-    - dev/*
+    # Every base, not a list of them: a PR stacked on a feature branch matched none of the branches this trigger
+    # named, so it ran no build and published no JUnit report - and a missing report reads as a pass.
+    branches-ignore: []
     paths-ignore:
     - '**/*.md'
     - 'docs/**'
