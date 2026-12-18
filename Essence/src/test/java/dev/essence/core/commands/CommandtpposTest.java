@@ -157,7 +157,7 @@ public class CommandtpposTest {
      * send "Teleporting..." before the attempt, so the sender kept a message describing a move that never happened.
      */
     @Test
-    public void refusedTeleportIsNotAnnouncedAsTeleporting() {
+    public void refusedTeleportIsNotAnnouncedAsTeleporting() throws Exception {
         this.drain();
         this.teleports.refuse(this.user.getName());
         try {
