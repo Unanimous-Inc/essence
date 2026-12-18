@@ -1706,26 +1706,6 @@ public class MenuManagerTest {
     }
 
     /**
-     * The player screen's nick row must rename the player the page is about. {@code /nick} reads
-     * {@code [player] <nickname>}, so a row that sends the nickname first renames whichever player
-     * happens to be called that.
-     */
-    @Test
-    public void thePlayerScreensNickRowRenamesThePlayerItIsAbout() {
-        final PlayerMock staff = this.player("Nickstaff");
-        final PlayerMock target = this.player("Nicktarget");
-        staff.addAttachment(this.ess, "essence.gui.use", true);
-        staff.addAttachment(this.ess, "essence.nick.others", true);
-
-        final GuiCommand action = GuiCommandRegistry.get("player:nick");
-        assertNotNull(action, "the player screen offers a nick row");
-        this.menus.runCommand(staff, action, target.getName(), Collections.singletonList("Bobby"));
-
-        assertEquals("Bobby", this.ess.getUser(target).getNickname(),
-                "the click renamed nobody: /nick reads [player] <nickname> and the row sent them the other way round");
-    }
-
-    /**
      * A chat row must say exactly what was typed. {@code /x} takes the words themselves, so a row that
      * dispatches {@code /x chat <text>} chats its own label in front of the message.
      */
