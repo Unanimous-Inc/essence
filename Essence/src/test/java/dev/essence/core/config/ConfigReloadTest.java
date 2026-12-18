@@ -434,6 +434,31 @@ public class ConfigReloadTest {
         assertTrue(ess.isEnabled(), "taking sentry.dsn back out left the plugin disabled");
     }
 
+    @Test
+    public void aDsnInConfigYmlStartsTheClientOnReloadAndRemovingItStopsIt() throws Exception {
+        final File config = new File(ess.getDataFolder(), "config.yml");
+        assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can set sentry.dsn");
+        final String shipped = text(config);
+        try {
+            // A DSN that parses, pointed at a host nothing answers for: starting the client never opens a connection,
+            // and no case here captures an event, so nothing is sent anywhere.
+            write(config, withSentryDsn(shipped, "https://0123456789abcdef@example.invalid/1"));
+            reload("config.yml");
+
+            assertTrue(SentryReporter.isActive(), "a reload with a DSN set left the reporter off");
+            assertTrue(Sentry.isEnabled(), "a reload with a DSN set did not initialise the Sentry SDK");
+
+            write(config, shipped);
+            reload("config.yml");
+
+            assertFalse(SentryReporter.isActive(), "emptying sentry.dsn left the reporter running");
+            assertFalse(Sentry.isEnabled(), "emptying sentry.dsn left the Sentry SDK initialised");
+        } finally {
+            write(config, shipped);
+            reload("config.yml");
+        }
+    }
+
     private static Settings settings() {
         return (Settings) ess.getSettings();
     }
