@@ -42,7 +42,14 @@ public class Commandtpa extends EssenceCommand {
             throw new TranslatableException("requestSentAlready", player.getDisplayName());
         }
 
-        if (player.isAutoTeleportEnabled() && !player.isIgnoredPlayer(user)) {
+        // Nothing is requested from a player who ignores the sender, so the sender is not told a request was sent:
+        // the ignore check used to wrap only the request itself, and "request sent" went out for one that never
+        // existed.
+        if (player.isIgnoredPlayer(user)) {
+            throw new TranslatableException("tradeIgnored");
+        }
+
+        if (player.isAutoTeleportEnabled()) {
             final Trade charge = new Trade(this.getName(), ess);
             final AsyncTeleport teleport = user.getAsyncTeleport();
             teleport.setTpType(AsyncTeleport.TeleportType.TPA);
@@ -57,19 +64,17 @@ public class Commandtpa extends EssenceCommand {
             throw new NoChargeException();
         }
 
-        if (!player.isIgnoredPlayer(user)) {
-            final TPARequestEvent tpaEvent = new TPARequestEvent(user.getSource(), player, false);
-            ess.getServer().getPluginManager().callEvent(tpaEvent);
-            if (tpaEvent.isCancelled()) {
-                throw new TranslatableException("teleportRequestCancelled", player.getDisplayName());
-            }
-            player.requestTeleport(user, false);
-            player.sendTl("teleportRequest", user.getDisplayName());
-            player.sendTl("typeTpaccept");
-            player.sendTl("typeTpdeny");
-            if (ess.getSettings().getTpaAcceptCancellation() != 0) {
-                player.sendTl("teleportRequestTimeoutInfo", ess.getSettings().getTpaAcceptCancellation());
-            }
+        final TPARequestEvent tpaEvent = new TPARequestEvent(user.getSource(), player, false);
+        ess.getServer().getPluginManager().callEvent(tpaEvent);
+        if (tpaEvent.isCancelled()) {
+            throw new TranslatableException("teleportRequestCancelled", player.getDisplayName());
+        }
+        player.requestTeleport(user, false);
+        player.sendTl("teleportRequest", user.getDisplayName());
+        player.sendTl("typeTpaccept");
+        player.sendTl("typeTpdeny");
+        if (ess.getSettings().getTpaAcceptCancellation() != 0) {
+            player.sendTl("teleportRequestTimeoutInfo", ess.getSettings().getTpaAcceptCancellation());
         }
 
         user.sendTl("requestSent", player.getDisplayName());

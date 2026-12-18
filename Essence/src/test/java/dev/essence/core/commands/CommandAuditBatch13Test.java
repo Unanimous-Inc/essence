@@ -21,6 +21,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.permissions.PermissionAttachment;
@@ -36,6 +37,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.util.Arrays;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -201,6 +203,37 @@ public class CommandAuditBatch13Test {
                 "/tp <player> 1 2 north from the console arrived as an internal error: " + said);
         assertTrue(said.contains(this.expected("commandHelpLine1", "tp")),
                 "/tp <player> 1 2 north from the console did not answer with the usage line: " + said);
+    }
+
+    @Test
+    public void tpaRefusesAPlayerWhoIgnoresTheSender() throws Exception {
+        final PlayerMock requester = this.server.addPlayer("tpaIgnoredRequester");
+        final PlayerMock target = this.server.addPlayer("tpaIgnoringTarget");
+        final User requesterUser = this.ess.getUser(requester);
+        final User targetUser = this.ess.getUser(target);
+        targetUser.setIgnoredPlayer(requesterUser, true);
+        this.drain(requester);
+        this.drain(target);
+
+        final PermissionAttachment requesterNode = requester.addAttachment(this.ess, "essence.tpa", true);
+        final PermissionAttachment targetNode = target.addAttachment(this.ess, "essence.tpaccept", true);
+        final TranslatableException refused;
+        Essence.TESTING = false;
+        try {
+            refused = assertThrows(TranslatableException.class,
+                    () -> this.command("tpa").run(this.server, requesterUser, "tpa",
+                            new String[]{target.getName()}),
+                    "/tpa to a player who ignores the sender answered requestSent while no request existed: the "
+                            + "ignore check wrapped only the request, and the confirmation sat outside it");
+        } finally {
+            Essence.TESTING = true;
+            requesterNode.remove();
+            targetNode.remove();
+        }
+
+        assertEquals(this.expected("tradeIgnored"), plain(refused.getMessage()));
+        assertTrue(targetUser.getPendingTpaKeys().isEmpty(),
+                "/tpa left a request queued for a player who ignores the sender: " + targetUser.getPendingTpaKeys());
     }
 
     /** Dispatches a bare command from a sender, the way the server would. */
