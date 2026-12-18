@@ -386,6 +386,29 @@ public class ConfigReloadTest {
     }
 
     @Test
+    public void aValidDsnStartsNoClientWhileTesting() throws Exception {
+        final File config = new File(ess.getDataFolder(), "config.yml");
+        assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can set sentry.dsn");
+        restoreShippedConfig();
+        final String shipped = text(config);
+        try {
+            write(config, withSentry(withSentry(shipped, "enabled", "true"),
+                    "dsn", "\"https://0123456789abcdef@example.invalid/1\""));
+            reload("config.yml");
+
+            assertTrue(settings().isSentryEnabled(), "the fixture did not turn reporting on, so it proves nothing");
+            assertFalse(settings().getSentryDsn().isEmpty(), "the fixture DSN was not read, so it proves nothing");
+            assertFalse(SentryReporter.isActive(), "a valid DSN started a client while testing");
+            assertFalse(Sentry.isEnabled(), "a valid DSN initialised the Sentry SDK while testing");
+            assertFalse(new File(ess.getDataFolder(), "install-id.txt").isFile(),
+                    "a valid DSN while testing ran the reporter far enough to write an install id");
+            assertTrue(ess.isEnabled(), "a valid DSN while testing left the plugin disabled");
+        } finally {
+            write(config, shipped);
+        }
+    }
+
+    @Test
     public void aGoodDsnWithReportingOffSendsNothing() throws Exception {
         final File config = new File(ess.getDataFolder(), "config.yml");
         assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can set sentry.dsn");
