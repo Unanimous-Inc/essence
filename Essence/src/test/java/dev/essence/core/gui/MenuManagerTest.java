@@ -1796,6 +1796,7 @@ public class MenuManagerTest {
         player.addAttachment(this.ess, "essence.exp", true);
         player.addAttachment(this.ess, "essence.exp.give", true);
         final int before = SetExpFix.getTotalExperience(player);
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("exp");
         assertNotNull(action, "the utilities list offers /exp");
@@ -1816,6 +1817,7 @@ public class MenuManagerTest {
         staff.addAttachment(this.ess, "essence.exp.give", true);
         staff.addAttachment(this.ess, "essence.exp.give.others", true);
         final int before = SetExpFix.getTotalExperience(target);
+        this.menus.openMain(staff);
 
         final GuiCommand action = GuiCommandRegistry.get("player:exp");
         assertNotNull(action, "the player screen offers an exp row");
@@ -1832,6 +1834,7 @@ public class MenuManagerTest {
         player.addAttachment(this.ess, "essence.gui.use", true);
         player.addAttachment(this.ess, "essence.itemlore", true);
         player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 1));
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("itemlore");
         assertNotNull(action, "the items list offers /itemlore");
@@ -1854,6 +1857,7 @@ public class MenuManagerTest {
         player.addAttachment(this.ess, "essence.delhome", true);
         final User user = this.ess.getUser(player);
         user.setHome("base", new Location(this.world, 1, 64, 1));
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("delhome");
         assertNotNull(action, "the teleport list offers /delhome");
@@ -1871,6 +1875,7 @@ public class MenuManagerTest {
         player.addAttachment(this.ess, "essence.gui.use", true);
         player.addAttachment(this.ess, "essence.delwarp", true);
         this.ess.getWarps().setWarp("shop", new Location(this.world, 2, 64, 2));
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("delwarp");
         assertNotNull(action, "the teleport list offers /delwarp");
