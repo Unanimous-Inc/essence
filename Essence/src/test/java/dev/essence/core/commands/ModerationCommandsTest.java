@@ -23,6 +23,7 @@ import dev.essence.core.EssencePlayerListener;
 import dev.essence.core.EssenceTimer;
 import dev.essence.core.I18n;
 import dev.essence.core.ISettings;
+import dev.essence.core.Jails;
 import dev.essence.core.OfflinePlayerStub;
 import dev.essence.core.ProviderFactory;
 import dev.essence.core.User;
@@ -35,6 +36,7 @@ import dev.essence.legacy.provider.DamageEventProvider;
 import dev.essence.legacy.provider.Provider;
 import org.bukkit.BanEntry;
 import org.bukkit.BanList;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
@@ -1229,6 +1231,47 @@ public class ModerationCommandsTest {
         this.createdUsers.remove(user);
         this.createdUsers.add(reloaded);
         return reloaded;
+    }
+
+    /**
+     * A jail's teleport future is finished by the library that runs the teleport, and the continuation sends to the
+     * player: completed on a worker thread, that work has to be moved to the primary thread rather than run where the
+     * future was completed. The sink records the thread it ran on, so the case pins the thread and not only the text.
+     */
+    @Test
+    public void aJailContinuationCompletedOffThreadRunsOnThePrimaryThread() throws Exception {
+        final boolean[] ran = new boolean[1];
+        final boolean[] onPrimary = new boolean[1];
+        final Thread[] ranOn = new Thread[1];
+        final Runnable sink = () -> {
+            ran[0] = true;
+            onPrimary[0] = Bukkit.isPrimaryThread();
+            ranOn[0] = Thread.currentThread();
+        };
+
+        final Thread worker = new Thread(() -> Jails.runOnPrimaryThread(this.ess, sink), "off-thread-jail-send");
+        worker.start();
+        worker.join();
+
+        assertFalse(ran[0],
+                "the continuation ran on the worker that completed the future: a jail's reply would then be written "
+                        + "to a player's connection off the primary thread");
+        this.server.getScheduler().performTicks(1L);
+        assertTrue(ran[0], "the scheduled continuation never ran, so a jailed player hears nothing at all");
+        assertTrue(onPrimary[0],
+                "the continuation ran on " + ranOn[0].getName() + " rather than the primary thread, which is the same "
+                        + "defect one tick later");
+
+        final boolean[] inlineRan = new boolean[1];
+        final boolean[] inlinePrimary = new boolean[1];
+        Jails.runOnPrimaryThread(this.ess, () -> {
+            inlineRan[0] = true;
+            inlinePrimary[0] = Bukkit.isPrimaryThread();
+        });
+        assertTrue(inlineRan[0],
+            "a continuation asked for on the primary thread was deferred instead of run inline, so a sentence's "
+                + "answer moves a tick away from the command that gave it");
+        assertTrue(inlinePrimary[0], "the inline continuation did not run on the primary thread");
     }
 
     /** The wording an admin or player reads for a translation key, rendered the way the sender renders it. */

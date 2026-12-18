@@ -9,6 +9,7 @@ import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.IUser;
 import dev.essence.legacy.api.TranslatableException;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -269,13 +270,13 @@ public class Jails implements dev.essence.legacy.api.IJails {
             if (user.getBase().isOnline()) {
                 final Location location = this.getJail(jail);
                 user.getAsyncTeleport().now(location, false, TeleportCause.COMMAND, future);
-                future.thenAccept(success -> {
+                future.thenAccept(success -> runOnPrimaryThread(this.ess, () -> {
                     if (success) {
                         user.setJail(jail);
                     } else {
                         this.logJailTeleportFailure(user, jail, location);
                     }
-                });
+                }));
                 return;
             }
             user.setJail(jail);
@@ -496,7 +497,7 @@ public class Jails implements dev.essence.legacy.api.IJails {
             });
             // whenComplete, not thenAccept: a jail whose world is not loaded fails the future exceptionally,
             // and a continuation that only runs for a value would leave that player with no word at all.
-            future.whenComplete((success, failure) -> {
+            future.whenComplete((success, failure) -> runOnPrimaryThread(this.ess, () -> {
                 if (Boolean.TRUE.equals(success)) {
                     user.sendTl("jailMessage");
                     return;
@@ -510,7 +511,7 @@ public class Jails implements dev.essence.legacy.api.IJails {
                 } else {
                     user.sendTl("teleportRefused");
                 }
-            });
+            }));
 
             try {
                 sendToJail(user, user.getJail(), future);
@@ -522,6 +523,23 @@ public class Jails implements dev.essence.legacy.api.IJails {
         private boolean shouldIgnore(final Player base) {
             // Ignore Citizens NPCs
             return base.getUniqueId().version() == 2 || base.hasMetadata("NPC");
+        }
+    }
+
+    /**
+     * Runs a continuation from a jail teleport on the primary thread. The future is finished in the continuation of
+     * the chunk load or of the teleport, and nothing in our code pins that continuation to the primary thread: a send
+     * from there writes a player's connection from a worker. Inline when the caller is already on the primary thread
+     * keeps every existing ordering, so nothing moves a tick later in practice.
+     *
+     * @param ess  the plugin to schedule on when the caller is not already on the primary thread
+     * @param send the work to run on the primary thread
+     */
+    public static void runOnPrimaryThread(final IEssence ess, final Runnable send) {
+        if (Bukkit.isPrimaryThread()) {
+            send.run();
+        } else {
+            ess.getScheduler().runTask(ess, send);
         }
     }
 }
