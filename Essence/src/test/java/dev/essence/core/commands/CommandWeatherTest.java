@@ -271,6 +271,71 @@ public class CommandWeatherTest {
                 "a bad argument is not a plugin failure: " + said);
     }
 
+    /**
+     * The words the command documents for the player form. {@code isStorm} used to be
+     * {@code args[0].equalsIgnoreCase("storm")}, so {@code rain} — the one word an operator reaches for most —
+     * and every typo cleared the weather while the reply announced the change as though it had been asked for.
+     */
+    @Test
+    public void rainBringsTheStormInsteadOfClearingIt() throws Exception {
+        final PlayerMock player = addPlayer("weatherRainPlayer");
+        final World world = player.getWorld();
+        world.setStorm(false);
+
+        runAsPlayer(player, "rain");
+
+        assertTrue(world.hasStorm(),
+                "/weather rain cleared the weather: every word other than the literal 'storm' was read as clear skies");
+        assertTrue(messages(player).contains("storm"), "the sender is told which weather it set");
+    }
+
+    @Test
+    public void clearClearsTheWeather() throws Exception {
+        final PlayerMock player = addPlayer("weatherClearPlayer");
+        final World world = player.getWorld();
+        world.setStorm(true);
+
+        runAsPlayer(player, "clear");
+
+        assertFalse(world.hasStorm(), "/weather clear left the storm running: 'clear' has to mean clear skies");
+    }
+
+    @Test
+    public void sunStillClearsTheWeather() throws Exception {
+        final PlayerMock player = addPlayer("weatherSunPlayer");
+        final World world = player.getWorld();
+        world.setStorm(true);
+
+        runAsPlayer(player, "sun");
+
+        assertFalse(world.hasStorm(), "/weather sun left the storm running");
+    }
+
+    @Test
+    public void anUnknownWeatherWordChangesNothingAndReadsAsUsage() throws Exception {
+        final PlayerMock player = addPlayer("weatherTypoPlayer");
+        final World world = player.getWorld();
+        world.setStorm(true);
+        world.setWeatherDuration(4242);
+
+        final String said = dispatchAsPlayer(player, "rainn");
+
+        assertTrue(world.hasStorm(), "a word that names no weather cleared the weather anyway");
+        assertEquals(4242, world.getWeatherDuration(), "a word that names no weather changed the weather anyway");
+        assertTrue(answersWithTheUsage(said),
+                "a weather word the command does not set must answer with the usage line: " + said);
+    }
+
+    @Test
+    public void consoleRainBringsTheStorm() throws Exception {
+        final World world = server.getWorld("world");
+        world.setStorm(false);
+
+        runAsConsole("world", "rain");
+
+        assertTrue(world.hasStorm(), "the console form reads its weather word the same way and must not clear it");
+    }
+
     @Test
     public void playerStormStillSetsTheWorld() throws Exception {
         final PlayerMock player = addPlayer("weatherPlayerBranchTarget");
