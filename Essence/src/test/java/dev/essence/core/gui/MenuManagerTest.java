@@ -30,6 +30,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.entity.Firework;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -1678,6 +1679,106 @@ public class MenuManagerTest {
 
         assertFalse(this.server.getBanList(org.bukkit.BanList.Type.NAME).isBanned("Griefer"),
                 "the click ran /unban Griefer");
+    }
+
+    /** {@code /setjail <jailname>} names the cell to create: the row must ask for it. */
+    @Test
+    public void theSetjailRowNamesTheCellItCreates() throws Exception {
+        final PlayerMock player = this.player("Jailmaker");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.setjail", true);
+
+        final GuiCommand action = GuiCommandRegistry.get("setjail");
+        assertNotNull(action, "the moderation list offers /setjail");
+        this.menus.runCommand(player, action, null, Collections.singletonList("cell"));
+
+        assertEquals(Collections.singletonList("cell"), new ArrayList<>(this.ess.getJails().getList()),
+                "/setjail needs a name, so a bare row answered with its usage line: ");
+    }
+
+    /** {@code /deljail <jailname>} needs the cell to delete. */
+    @Test
+    public void theDeljailRowNamesTheCellItDeletes() throws Exception {
+        final PlayerMock player = this.player("Jailbreaker");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.deljail", true);
+        this.ess.getJails().setJail("cell", new Location(this.world, 4, 64, 4));
+
+        final GuiCommand action = GuiCommandRegistry.get("deljail");
+        assertNotNull(action, "the moderation list offers /deljail");
+        this.menus.runCommand(player, action, null, Collections.singletonList("cell"));
+
+        assertTrue(this.ess.getJails().getList().isEmpty(),
+                "/deljail needs a name, so the click left the cell in place: " + this.drainMessages(player));
+    }
+
+    /** {@code /setwarp <warp>} needs the name to store the warp under. */
+    @Test
+    public void theSetwarpRowNamesTheWarpItCreates() {
+        final PlayerMock player = this.player("Warpmaker");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.setwarp", true);
+
+        final GuiCommand action = GuiCommandRegistry.get("setwarp");
+        assertNotNull(action, "the teleport list offers /setwarp");
+        this.menus.runCommand(player, action, null, Collections.singletonList("shop"));
+
+        assertTrue(this.ess.getWarps().isWarp("shop"),
+                "/setwarp needs a name, so a bare row answered with its usage line: " + this.drainMessages(player));
+    }
+
+    /** {@code /settpr <world> <centre|minrange|maxrange> [value]} needs its world and its setting. */
+    @Test
+    public void theSettprRowNamesTheWorldItConfigures() {
+        final PlayerMock player = this.player("Tprsetter");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.settpr", true);
+
+        final GuiCommand action = GuiCommandRegistry.get("settpr");
+        assertNotNull(action, "the teleport list offers /settpr");
+        this.menus.runCommand(player, action, null, Arrays.asList(this.world.getName(), "center"));
+
+        final String said = this.drainMessages(player).toString();
+        assertTrue(said.contains(this.world.getName()),
+                "/settpr needs a world and a setting, so the click answered with its usage line: " + said);
+    }
+
+    /** {@code /sell} needs what to sell: a bare row sells nothing. */
+    @Test
+    public void theSellRowSellsTheHandItIsAskedFor() {
+        final PlayerMock player = this.player("Seller");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.sell", true);
+        player.addAttachment(this.ess, "essence.sell.hand", true);
+        player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 2));
+        this.ess.getWorth().setPrice(this.ess, new ItemStack(Material.STONE), 3);
+        this.setBalance(this.ess.getUser(player), "0");
+
+        final GuiCommand action = GuiCommandRegistry.get("sell");
+        assertNotNull(action, "the economy list offers /sell");
+        this.menus.runCommand(player, action, null, Collections.singletonList("hand"));
+
+        assertEquals(0, this.ess.getUser(player).getMoney().compareTo(new BigDecimal("6")),
+                "/sell needs what to sell, so a bare row sold nothing: " + this.drainMessages(player));
+    }
+
+    /** {@code /firework fire} launches the rocket in hand: the row must name that action. */
+    @Test
+    public void theFireworkRowLaunchesTheRocketItIsAskedFor() {
+        final PlayerMock player = this.player("Pyro");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.firework", true);
+        player.addAttachment(this.ess, "essence.firework.fire", true);
+        player.getInventory().setItemInMainHand(new ItemStack(Material.FIREWORK_ROCKET, 1));
+        player.teleport(new Location(this.world, 4, 65, 4));
+
+        final GuiCommand action = GuiCommandRegistry.get("firework");
+        assertNotNull(action, "the items list offers /firework");
+        this.menus.runCommand(player, action, null, Collections.singletonList("fire"));
+
+        assertEquals(1, this.world.getEntitiesByClass(Firework.class).size(),
+                "/firework needs an action, so a bare row answered with its usage line: "
+                        + this.drainMessages(player));
     }
 
     /**
