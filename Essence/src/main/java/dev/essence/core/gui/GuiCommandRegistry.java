@@ -55,7 +55,8 @@ public final class GuiCommandRegistry {
     private static final String[] NODES = {"time|essence.time.set",
         "warn list|essence.warn.list",
         "warn clear|essence.warn.clear",
-        "player:mail send|essence.mail.send"
+        "player:mail send|essence.mail.send",
+        "player:jail|essence.togglejail"
     };
 
     /**
@@ -293,7 +294,7 @@ public final class GuiCommandRegistry {
         "mute|{player} [duration] [reason]|mute",
         "unmute|{player}|unmute",
         "togglejail|{player}|togglejail",
-        "setjail|{player}|setjail",
+        "jail|{player} <jail>|togglejail",
         "kick|{player} [reason]|kick||true",
         "ban|{player} [reason]|ban||true",
         "tempban|{player} <duration> [reason]|tempban||true",
