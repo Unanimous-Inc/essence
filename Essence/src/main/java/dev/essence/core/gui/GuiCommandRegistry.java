@@ -159,7 +159,7 @@ public final class GuiCommandRegistry {
         "tpoffline|<player>",
         "tppos|<x> <y> <z> [world]",
         "tpr",
-        "settpr",
+        "settpr|<world> <center|minrange|maxrange> [value]",
         "top",
         "bottom",
         "back",
