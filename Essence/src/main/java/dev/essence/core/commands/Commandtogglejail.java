@@ -119,6 +119,13 @@ public class Commandtogglejail extends EssenceCommand {
         }
 
         if (args.length >= 2 && player.isJailed() && args[1].equalsIgnoreCase(player.getJail())) {
+            if (args.length < 3) {
+                // Repeating the cell with no time asks nothing of the sentence: the player is already serving it
+                // there. Parsing the absent argument as a date is what answered this with a date error.
+                sender.sendTl("jailAlreadyIncarcerated", player.getJail());
+                return;
+            }
+
             final String time = resolveDateArgument(getFinalArg(args, 2));
             final long displayTimeDiff = DateUtil.parseDateDiff(time, true);
             final long timeDiff = DateUtil.parseDateDiff(time, true, ess.getSettings().isJailOnlineTime());
