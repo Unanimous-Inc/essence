@@ -94,7 +94,8 @@ Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
 ### Resources (`Essence/src/main/resources/`)
 
 - `plugin.yml` — `main: dev.essence.core.Essence`, `api-version: "1.13"`,
-  `softdepend: [Vault, LuckPerms, PlaceholderAPI]`, **161 commands**, **574 permissions**.
+  `softdepend: [Vault, LuckPerms, PlaceholderAPI]`, **161 commands**, and the permission
+  nodes those commands check.
 - `config.yml` (57 KB), `gui.yml` (titles, per-menu materials with fallback, messages),
   `kits.yml`, `worth.yml`, `tpr.yml`, `custom_items.yml`. `worth.yml` is written in 1.13+
   material names, and config keys are read case- and underscore-insensitively; the lookup
