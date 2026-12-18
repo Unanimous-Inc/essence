@@ -86,15 +86,30 @@ final class PermissionBackends {
      * @return the backend
      */
     static IPermissionsHandler exactWarpNodes(final String... granted) {
+        return exactNodes("essence.warps.", granted);
+    }
+
+    /**
+     * A backend that holds the given {@code essence.warp.overwrite.} nodes under exactly the spelling it was handed,
+     * plus every node outside that family.
+     *
+     * @param granted the overwrite nodes the sender holds
+     * @return the backend
+     */
+    static IPermissionsHandler exactOverwriteNodes(final String... granted) {
+        return exactNodes("essence.warp.overwrite.", granted);
+    }
+
+    private static IPermissionsHandler exactNodes(final String family, final String... granted) {
         final List<String> nodes = Arrays.asList(granted);
         final IPermissionsHandler backend = mock(IPermissionsHandler.class);
-        when(backend.hasPermission(any(Player.class), anyString())).thenAnswer(invocation -> holds(nodes, invocation.getArgument(1)));
-        when(backend.hasPermissionCached(any(Player.class), anyString())).thenAnswer(invocation -> holds(nodes, invocation.getArgument(1)));
-        when(backend.isPermissionSet(any(Player.class), anyString())).thenAnswer(invocation -> holds(nodes, invocation.getArgument(1)));
+        when(backend.hasPermission(any(Player.class), anyString())).thenAnswer(invocation -> holds(family, nodes, invocation.getArgument(1)));
+        when(backend.hasPermissionCached(any(Player.class), anyString())).thenAnswer(invocation -> holds(family, nodes, invocation.getArgument(1)));
+        when(backend.isPermissionSet(any(Player.class), anyString())).thenAnswer(invocation -> holds(family, nodes, invocation.getArgument(1)));
         return backend;
     }
 
-    private static boolean holds(final List<String> granted, final String node) {
-        return !node.startsWith("essence.warps.") || granted.contains(node);
+    private static boolean holds(final String family, final List<String> granted, final String node) {
+        return !node.startsWith(family) || granted.contains(node);
     }
 }
