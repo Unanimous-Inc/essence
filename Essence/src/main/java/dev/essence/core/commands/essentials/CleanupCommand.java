@@ -62,16 +62,6 @@ public class CleanupCommand extends EssenceTreeNode {
                     continue;
                 }
 
-                // A record in use right now is not a cleanup candidate, whatever it says about the last session. An
-                // online player's file still carries the logout time of the session before, and a player in their first
-                // session has no timestamp at all - which the rule above reads as the oldest last-seen there is. Either
-                // way the scan would delete the file from under someone standing in the world, and UserData#reset drops
-                // the cache entry with it, so the instance they keep playing on writes a ghost record back when they
-                // leave. The server is asked by UUID; a name can have been changed since the record was made.
-                if (ess.getServer().getPlayer(u) != null) {
-                    continue;
-                }
-
                 final long timeDiff = currTime - lastLog;
                 final long milliDays = daysArg * 24L * 60L * 60L * 1000L;
                 final int homeCount = user.getHomes().size();
