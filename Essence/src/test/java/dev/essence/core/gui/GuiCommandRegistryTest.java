@@ -102,7 +102,7 @@ public class GuiCommandRegistryTest {
     @Test
     public void noPromptGroupInARowSpansItsFieldSeparator() {
         final List<String> shifted = new ArrayList<>();
-        for (final String raw : rowStrings()) {
+        for (final String raw : GuiCommandRegistry.rawRows()) {
             if (this.spansSeparator(raw, '<', '>') || this.spansSeparator(raw, '[', ']')) {
                 shifted.add(raw);
             }
@@ -120,23 +120,6 @@ public class GuiCommandRegistryTest {
         return false;
     }
 
-    /** Every raw row string the registry is built from, across the list and the detail screens. */
-    private static List<String> rowStrings() {
-        final List<String> rows = new ArrayList<>();
-        rows.addAll(Arrays.asList(GuiCommandRegistry.TABLE));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.PLAYER_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.HOME_DETAIL_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.ECONOMY_DETAIL_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.WARP_DETAIL_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.KIT_DETAIL_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.KIT_SCREEN_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.EXP_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.WARNINGS_DETAIL_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.MAIL_DETAIL_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.JAIL_DETAIL_ACTIONS));
-        rows.addAll(Arrays.asList(GuiCommandRegistry.SETTINGS_ACTIONS));
-        return rows;
-    }
 
     /**
      * {@code /editsign} reads set|clear|copy|paste first, and the sign it edits is the one in front of the

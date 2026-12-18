@@ -388,6 +388,7 @@ public final class GuiCommandRegistry {
     private static final Set<String> COMMANDS = new LinkedHashSet<>();
     private static final Map<String, String> NODE_BY_ID = new LinkedHashMap<>();
     private static final Map<String, String> PLUGIN_BY_COMMAND = new LinkedHashMap<>();
+    private static final List<String> RAW_ROWS = new ArrayList<>();
 
     static {
         for (final String raw : NODES) {
@@ -409,6 +410,7 @@ public final class GuiCommandRegistry {
                 BY_CATEGORY.put(category, new ArrayList<GuiCommand>());
                 continue;
             }
+            RAW_ROWS.add(line);
             final String[] fields = line.split("\\|", -1);
             final String id = field(fields, 0);
             final String arguments = field(fields, 1);
@@ -423,6 +425,7 @@ public final class GuiCommandRegistry {
             COMMANDS.add(entry.getCommand().toLowerCase(Locale.ENGLISH));
         }
         for (final String raw : PLAYER_ACTIONS) {
+            RAW_ROWS.add(raw);
             final String[] fields = raw.split("\\|", -1);
             final String id = field(fields, 0);
             final GuiCommand entry = new GuiCommand(id, field(fields, 2), "player", field(fields, 1),
@@ -446,6 +449,7 @@ public final class GuiCommandRegistry {
     private static void screen(final String screen, final String[] actions) {
         final List<GuiCommand> entries = new ArrayList<>();
         for (final String raw : actions) {
+            RAW_ROWS.add(raw);
             final GuiCommand entry = screenAction(screen, raw);
             BY_ID.put(screen + ":" + entry.getId(), entry);
             entries.add(entry);
@@ -495,6 +499,15 @@ public final class GuiCommandRegistry {
     public static List<GuiCommand> forCategory(final String category) {
         final List<GuiCommand> entries = BY_CATEGORY.get(category);
         return entries == null ? Collections.<GuiCommand>emptyList() : Collections.unmodifiableList(entries);
+    }
+
+    /**
+     * Every raw row string the registry is built from, before the {@code |} split. A guard that checks how a row
+     * spells its prompt has to read the row itself: after the split, a misplaced separator has already moved the
+     * rest of the prompt into another field.
+     */
+    public static List<String> rawRows() {
+        return Collections.unmodifiableList(new ArrayList<>(RAW_ROWS));
     }
 
     public static List<GuiCommand> all() {
