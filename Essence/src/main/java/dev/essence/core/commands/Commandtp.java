@@ -69,7 +69,7 @@ public class Commandtp extends EssenceCommand {
                 user.getAsyncTeleport().now(locpos, true, TeleportCause.COMMAND, future);
                 future.thenAccept(success -> {
                     if (success) {
-                        user.sendTl("teleporting", locpos.getWorld().getName(), locpos.getBlockX(), locpos.getBlockY(), locpos.getBlockZ());
+                        this.sendOnPrimaryThread(() -> user.sendTl("teleporting", locpos.getWorld().getName(), locpos.getBlockX(), locpos.getBlockY(), locpos.getBlockZ()));
                     }
                 });
                 break;
@@ -101,8 +101,10 @@ public class Commandtp extends EssenceCommand {
                 target2.getAsyncTeleport().now(locposother, false, TeleportCause.COMMAND, future);
                 future.thenAccept(success -> {
                     if (success) {
-                        user.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
-                        target2.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
+                        this.sendOnPrimaryThread(() -> {
+                            user.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
+                            target2.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
+                        });
                     }
                 });
                 break;
@@ -158,8 +160,10 @@ public class Commandtp extends EssenceCommand {
             target.getAsyncTeleport().now(loc, false, TeleportCause.COMMAND, future);
             future.thenAccept(success -> {
                 if (success) {
-                    sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-                    target.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+                    this.sendOnPrimaryThread(() -> {
+                        sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+                        target.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+                    });
                 }
             });
         } else {
