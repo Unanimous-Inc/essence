@@ -178,6 +178,10 @@ public class EssenceTreePermissionsTest {
     public void cleanupDeletesAnAccountWithNoLoginRecorded() throws Exception {
         final CommandSender console = this.server.getConsoleSender();
         final PlayerMock ghost = this.server.addPlayer("cleanupNoLogin");
+        // The scan leaves an account alone while its owner is online, so the account under test has to be one it may
+        // visit: otherwise the case would pass or fail on the online guard rather than on the last-login rule.
+        ghost.disconnect();
+        TestTeardown.awaitSettled(this.server, "the quit's save of " + ghost.getName());
         this.forgetTheLogin(ghost, BigDecimal.ZERO);
         final File data = this.dataFile(ghost);
         assertTrue(data.isFile(), "the fixture left no userdata file for the account under test, so its deletion would prove nothing: " + data);
@@ -192,11 +196,6 @@ public class EssenceTreePermissionsTest {
                 + "account impossible to clean at all: " + data);
     }
 
-    /**
-     * The other half of the same decision: "no login recorded" is not a reason to ignore the thresholds. A record the
-     * sender's money figure protects has to survive untouched — and untouched is the assertion, because the old scan
-     * rewrote the file of every account with no login, which is a write into data the command was only asked to read.
-     */
     /**
      * A record that is in use right now is not a cleanup candidate, whatever it says about the last session.
      *
@@ -274,10 +273,18 @@ public class EssenceTreePermissionsTest {
             "the scan dropped the cache entry of a player who is online");
     }
 
+    /**
+     * The other half of the same decision: "no login recorded" is not a reason to ignore the thresholds. A record the
+     * sender's money figure protects has to survive untouched — and untouched is the assertion, because the old scan
+     * rewrote the file of every account with no login, which is a write into data the command was only asked to read.
+     */
     @Test
     public void cleanupKeepsAnUndatedAccountTheThresholdProtectsAndDoesNotRewriteIt() throws Exception {
         final CommandSender console = this.server.getConsoleSender();
         final PlayerMock keeper = this.server.addPlayer("cleanupNoLoginRich");
+        // Offline for the same reason: the threshold has to be what protects this record, not the online guard.
+        keeper.disconnect();
+        TestTeardown.awaitSettled(this.server, "the quit's save of " + keeper.getName());
         this.forgetTheLogin(keeper, BigDecimal.valueOf(50000L));
         final File data = this.dataFile(keeper);
         TestTeardown.awaitSettled(this.server, "the record of " + keeper.getName());
