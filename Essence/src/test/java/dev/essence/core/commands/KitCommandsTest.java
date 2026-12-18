@@ -48,6 +48,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -299,6 +300,39 @@ public class KitCommandsTest {
 
         assertNull(ess.getKits().getKit("refused"),
                 "a kit the disk refused is served by the store, so /kit hands it out until a restart silently drops it");
+    }
+
+    /**
+     * A kit the file will not let go has not been deleted. {@code Kits#removeKitIfPresent} cleared the configured key,
+     * queued a write that only logs a refusal, then rebuilt the store from the config it had just changed, so
+     * `/delkit` dropped the kit from `/kit` while {@code kits.yml} still declared it and the next start brought it back.
+     *
+     * <p>The refusal is the disk's, not a stub: the plugin's data folder is made read-only for the command and put
+     * back afterwards.</p>
+     */
+    @Test
+    public void deleteKitRefusesToDropAKitTheFileWouldNotLetGo() throws Exception {
+        final List<String> items = new ArrayList<>();
+        items.add("stone 1");
+        ess.getKits().addKit("refuseddelete", items, 0L);
+        assertNotNull(ess.getKits().getKit("refuseddelete"),
+                "the fixture's kit did not reach the store, so the refusal below proves nothing");
+
+        final File folder = ess.getDataFolder();
+        final Set<PosixFilePermission> original = Files.getPosixFilePermissions(folder.toPath());
+        try {
+            Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
+            assertThrows(TranslatableException.class,
+                    () -> delkit.run(server, ess.getUser(newPlayer("deleteRefused")), "delkit",
+                            new String[]{"refuseddelete"}),
+                    "/delkit answered as though it had deleted a kit kits.yml would not let go of");
+        } finally {
+            Files.setPosixFilePermissions(folder.toPath(), original);
+        }
+
+        assertNotNull(ess.getKits().getKit("refuseddelete"),
+                "a kit the file refused to drop is gone from the store, so /kit cannot hand it out until the next "
+                        + "restart silently brings it back");
     }
 
     @Test
