@@ -209,8 +209,11 @@ public class CommandAuditBatch05Test {
     public void giveToAFullInventoryAnswersOnceAndOnlyWithTheFailure() throws Exception {
         final PlayerMock target = this.server.addPlayer("giveFullTarget");
         this.ess.getUser(target);
-        for (int slot = 0; slot < 36; slot++) {
-            target.getInventory().setItem(slot, new ItemStack(Material.DIRT, 64));
+        // Every slot the inventory reports, offhand included: Inventories#parseInventoryData counts the offhand
+        // slot as usable space, so a 36-slot fill left the sixty-four stone somewhere to go.
+        final ItemStack full = new ItemStack(Material.STONE, 64);
+        for (int slot = 0; slot < target.getInventory().getContents().length; slot++) {
+            target.getInventory().setItem(slot, full.clone());
         }
         this.drainConsole();
 
