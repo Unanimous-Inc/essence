@@ -87,7 +87,7 @@ public final class GuiCommandRegistry {
         "bounty|<player> <amount>",
         "bounty list|list|bounty",
         "trade|<player>",
-        "sell",
+        "sell|<item|hand|all> [amount]",
         "worth|[item] [amount]",
         "setworth|<player> <amount>",
         "eco give|give <player> <amount>|eco",
