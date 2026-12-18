@@ -308,9 +308,11 @@ public class EssenceTreePermissionsTest {
         this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata", "reset"), RESET_NODE);
 
         final String afterExpiry = this.drain(staff);
-        assertTrue(afterExpiry.contains(this.expected("resetDataUnknownPlayer", "reset")),
-            "an answer arrived after the sequence expired and was not treated as a fresh invocation: an expired "
-                + "sequence must leave nothing a later word can answer. The sender read: " + afterExpiry);
+        assertEquals(this.expected("noPerm", RESET_OTHERS_NODE), afterExpiry.trim(),
+            "a word that used to answer step 1 was answered as a step after the sequence expired: an expired sequence "
+                + "must leave nothing a later word can answer, so the word has to arrive as a fresh invocation — here "
+                + "the named form, which this sender without " + RESET_OTHERS_NODE + " may not use — rather than "
+                + "advancing a step that no longer exists. The sender read: " + afterExpiry);
         assertTrue(this.dataFile(staff).isFile(), "the expired sequence erased the sender's userdata");
         assertTrue(this.ess.getUser(staff).getHomes().contains("base"), "the expired sequence deleted the sender's homes");
     }
