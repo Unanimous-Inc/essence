@@ -20,6 +20,7 @@ import java.io.StringWriter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 
@@ -72,7 +73,10 @@ public class Commandcreatekit extends EssenceCommand {
         if (!ess.getSettings().isPastebinCreateKit()) {
             // The write below replaces every item in a kit of that name, and the reply said it had created one, so a
             // typo in a name destroyed a kit nobody asked to touch. Overwriting is asked for by deleting the kit first.
-            if (ess.getKits().getKit(kitname) != null) {
+            // Kits#addKit lowercases the name before it writes and the store keys kits lowercased, while Kits#getKit
+            // normalises only the separators: asking with the sender's own spelling found no kit under "MyKit" and the
+            // write found "mykit", so the collision is asked for in the spelling the store holds.
+            if (ess.getKits().getKit(kitname.toLowerCase(Locale.ENGLISH)) != null) {
                 throw new TranslatableException("kitAlreadyExists", kitname);
             }
             ess.getKits().addKit(kitname, list, delay);
