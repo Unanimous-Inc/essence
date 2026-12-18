@@ -84,7 +84,16 @@ public class Commandwarn extends EssenceCommand {
 
         final Warnings warnings = ((Essence) ess).getWarnings();
         if ("clear".equals(action)) {
-            final int removed = warnings.clear(user.getName());
+            final int removed;
+            try {
+                removed = warnings.clear(user.getName());
+            } catch (final IllegalStateException refused) {
+                // warn.yml refused the removal, so the warnings are still held: reporting them cleared would
+                // have the operator stop looking for records that are still there.
+                ess.getLogger().log(Level.WARNING, "Could not clear the warnings on " + user.getName()
+                        + " from warn.yml, so they are still held: " + refused.getMessage(), refused);
+                throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+            }
             if (removed == 0) {
                 sender.sendTl("warningsNone", user.getDisplayName());
                 return;
