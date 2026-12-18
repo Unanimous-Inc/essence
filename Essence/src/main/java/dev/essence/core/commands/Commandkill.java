@@ -34,6 +34,7 @@ public class Commandkill extends EssenceLoopCommand {
 
         final EntityDamageEvent ede = provider.callDamageEvent(matchPlayer, sender.isPlayer() && sender.getPlayer().getName().equals(matchPlayer.getName()) ? EntityDamageEvent.DamageCause.SUICIDE : EntityDamageEvent.DamageCause.CUSTOM, Float.MAX_VALUE);
         if (ede.isCancelled() && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.kill.force")) {
+            sender.sendTl("killCancelled", matchPlayer.getDisplayName());
             return;
         }
         ede.getEntity().setLastDamageCause(ede);
