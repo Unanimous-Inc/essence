@@ -19,11 +19,15 @@ package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.ProviderFactory;
 import dev.essence.core.Settings;
 import dev.essence.core.SpawnMob;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
+import dev.essence.legacy.provider.Provider;
+import dev.essence.legacy.provider.WorldInfoProvider;
+import dev.essence.legacy.provider.providers.FixedHeightWorldInfoProvider;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -39,8 +43,10 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -84,6 +90,7 @@ public class CommandAuditBatch12Test {
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
         this.world = this.server.addSimpleWorld("auditBatch12World");
+        this.installWorldInfoProvider();
     }
 
     @AfterAll
@@ -155,7 +162,7 @@ public class CommandAuditBatch12Test {
         this.spawnMobLimit(0);
         try {
             final TranslatableException thrown = assertThrows(TranslatableException.class,
-                    () -> this.spawnCreeper(player, user, new Location(this.world, 0.5, 100, 0.5), 1),
+                    () -> this.spawnCreeper(player, user, this.spawnPocket(), 1),
                     "spawnmob-limit: 0 has to refuse the command, not fail inside it");
 
             assertEquals(this.expected("spawnMobLimitDisabled"), plain(thrown.getMessage()));
@@ -200,6 +207,25 @@ public class CommandAuditBatch12Test {
                     SpawnMob.mobParts(CREEPER), SpawnMob.mobData(CREEPER), count);
         } finally {
             Essence.TESTING = true;
+        }
+    }
+
+    /**
+     * Gives the plugin a {@link WorldInfoProvider}. {@link Essence#TESTING} makes the plugin skip provider
+     * selection while it enables, so the safe-destination lookup a spawn performs would dereference null on
+     * every location the fixture can offer.
+     */
+    private void installWorldInfoProvider() {
+        try {
+            final Field selected = ProviderFactory.class.getDeclaredField("providers");
+            selected.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            final Map<Class<? extends Provider>, Provider> providers =
+                    (Map<Class<? extends Provider>, Provider>) selected.get(this.ess.getProviders());
+            providers.put(WorldInfoProvider.class, new FixedHeightWorldInfoProvider());
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("ProviderFactory no longer keeps its selected providers in a providers map, "
+                    + "so the spawn fixture cannot supply the world info provider it needs", ex);
         }
     }
 
