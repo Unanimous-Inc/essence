@@ -17,6 +17,7 @@
  */
 package dev.essence.core.commands;
 
+import dev.essence.api.v2.events.WarpModifyEvent;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -47,6 +49,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -67,6 +70,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class WarpCommandsTest {
 
+    /** A world the cases create and then remove, so the warp they store is recorded against one the server no longer has. */
+    private static final String GONE_WORLD = "goneWarpWorld";
+
     private ServerMock server;
     private Essence ess;
     private World world;
@@ -76,6 +82,7 @@ public class WarpCommandsTest {
     private Commanddelwarp delwarp;
     private Commandwarp warp;
     private TeleportRecorder recorder;
+    private WarpModifyRecorder warpModifies;
     private IPermissionsHandler pluginPermissions;
 
     @BeforeAll
@@ -94,6 +101,8 @@ public class WarpCommandsTest {
         this.world = this.server.addSimpleWorld("warpWorld");
         this.recorder = new TeleportRecorder();
         this.server.getPluginManager().registerEvents(this.recorder, this.ess);
+        this.warpModifies = new WarpModifyRecorder();
+        this.server.getPluginManager().registerEvents(this.warpModifies, this.ess);
 
         this.setwarp = new Commandsetwarp();
         this.setwarp.setEssence(this.ess);
@@ -120,6 +129,7 @@ public class WarpCommandsTest {
         this.setPerWarpPermission(false);
         this.removeAllWarps();
         this.recorder.clear();
+        this.warpModifies.clear();
         this.player.teleport(this.at(100.5, 70.0, 200.5));
         this.player.clearTeleported();
         this.collectMessages();
@@ -270,6 +280,51 @@ public class WarpCommandsTest {
                 "'/setwarp MARKET' accepted a grant of essence.warp.overwrite.market for a warp stored as 'Market': the node is the stored spelling /warp lists and tab-completes, so a grant on another case is a node this warp is not set up under and the refusal is the honest answer");
         this.assertSameBlock(this.at(10.5, 64.0, -30.5), this.ess.getWarps().getWarp("Market"),
                 "'/setwarp MARKET' moved the warp before refusing: the stored location must be the one from the refused call's predecessor");
+    }
+
+    @Test
+    public void setWarpRefusesToOverwriteAWarpWhoseWorldIsNotLoaded() throws Exception {
+        final WorldMock gone = this.server.addSimpleWorld(GONE_WORLD);
+        this.ess.getWarps().setWarp("market", new Location(gone, 10.5, 64.0, -30.5));
+        assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        assertTrue(this.ess.getWarps().isWarp("market"),
+                "the store stopped knowing a warp whose world went away, so this case could not tell a warp that exists from a warp whose location will not resolve");
+        final Location moved = this.at(40.5, 71.0, 15.5);
+        this.player.teleport(moved);
+        Essence.TESTING = false;
+        // Every node outside essence.warp.overwrite.* is held, so the overwrite node is the only thing missing.
+        PermissionBackends.use(this.ess, PermissionBackends.exactOverwriteNodes());
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsPlayer(this.setwarp, "market"));
+
+        assertEquals("warpOverwrite", thrown.getTlKey(),
+                "'/setwarp market' created a warp it should have had to overwrite: Commandsetwarp#setWarp decided existence by Warps#getWarp, which answers only for a warp whose world is loaded, so a sender holding no essence.warp.overwrite.market moved a warp the store held");
+        assertEquals(GONE_WORLD, this.ess.getWarps().getWarpWorld("market"),
+                "the warp was rewritten despite the refusal: the sender typed a new location and the stored warp now names '" + GONE_WORLD + "' only if the refused call left it alone");
+        assertTrue(this.warpModifies.events().isEmpty(),
+                "the refused call fired a warp modification event, so it took a modify path instead of refusing");
+    }
+
+    @Test
+    public void setWarpOverwritesAWarpWhoseWorldIsNotLoadedWithTheOverwriteNode() throws Exception {
+        final WorldMock gone = this.server.addSimpleWorld(GONE_WORLD);
+        this.ess.getWarps().setWarp("market", new Location(gone, 10.5, 64.0, -30.5));
+        assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        final Location moved = this.at(40.5, 71.0, 15.5);
+        this.player.teleport(moved);
+        Essence.TESTING = false;
+        PermissionBackends.use(this.ess, PermissionBackends.exactOverwriteNodes("essence.warp.overwrite.market"));
+
+        this.runAsPlayer(this.setwarp, "market");
+
+        this.assertSameBlock(moved, this.ess.getWarps().getWarp("market"),
+                "'/setwarp market' did not move a warp whose recorded world is not loaded for a sender holding essence.warp.overwrite.market: the overwrite node is the whole of the permission decision, and an unloaded world must not turn a permitted overwrite into a refusal");
+        final WarpModifyEvent event = this.warpModifies.onlyEvent();
+        assertEquals(WarpModifyEvent.WarpModifyCause.UPDATE, event.getCause(),
+                "the permitted overwrite of a warp whose world is not loaded fired a create event, so listeners were told a warp had been created where one was moved");
+        assertNull(event.getOldLocation(),
+                "the update event named an old location for a warp whose recorded world is not loaded: WarpModifyEvent documents null for that case, and the only other value available is a location the store cannot resolve");
     }
 
     @Test
@@ -456,6 +511,32 @@ public class WarpCommandsTest {
         assertEquals(expected.getBlockX(), actual.getBlockX(), message);
         assertEquals(expected.getBlockY(), actual.getBlockY(), message);
         assertEquals(expected.getBlockZ(), actual.getBlockZ(), message);
+    }
+
+    /**
+     * Records the warp modifications the commands fire, so a case can name the path a command took: a create and an
+     * update of the same warp write the same file, and only the event says which the sender's node bought.
+     */
+    public static class WarpModifyRecorder implements Listener {
+        private final List<WarpModifyEvent> events = Collections.synchronizedList(new ArrayList<WarpModifyEvent>());
+
+        @EventHandler
+        public void onWarpModify(final WarpModifyEvent event) {
+            this.events.add(event);
+        }
+
+        public void clear() {
+            this.events.clear();
+        }
+
+        public List<WarpModifyEvent> events() {
+            return new ArrayList<>(this.events);
+        }
+
+        public WarpModifyEvent onlyEvent() {
+            assertEquals(1, this.events.size(), "expected exactly one warp modification so the path the command took can be read");
+            return this.events.get(0);
+        }
     }
 
     /**
