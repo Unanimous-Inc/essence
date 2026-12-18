@@ -49,6 +49,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -215,6 +216,41 @@ public class WarpCommandsTest {
 
         assertFalse(this.ess.getWarps().isWarp("market"),
                 "a warp the disk refused is served by the store, so /warp takes players to a warp a restart drops");
+    }
+
+    /**
+     * An ownership record the warp's file will not let go of is still an ownership record. {@code Warps#clearLastOwner}
+     * cleared the key, queued a write that only logs a refusal and counted the warp as cleared, so `/essence resetdata`
+     * told the operator how many warps the player no longer owned while every file still named them.
+     *
+     * <p>The refusal is real rather than stubbed: the warp's own file is replaced by a directory, so no writer can put
+     * bytes at that path. The store method is called directly, because the command in front of it can refuse for a
+     * reason of its own.</p>
+     */
+    @Test
+    public void clearLastOwnerRefusesAnOwnershipTheWarpFileWouldNotLetGo() throws Exception {
+        this.runAsPlayer(this.setwarp, "owned");
+        final UUID owner = this.ess.getUser(this.player).getConfigUUID();
+        assertEquals(owner, this.ess.getWarps().getLastOwner("owned"),
+                "the fixture's warp recorded no owner, so the refusal below proves nothing");
+
+        final File warpFile = new File(new File(this.ess.getDataFolder(), "warps"), "owned.yml");
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!warpFile.exists() || warpFile.delete(),
+                "the warp file could not be cleared to stand a directory in for it: " + warpFile);
+        assertTrue(warpFile.mkdirs(), "a directory could not be created where the warp file was: " + warpFile);
+        try {
+            assertThrows(IllegalStateException.class, () -> this.ess.getWarps().clearLastOwner(owner),
+                    "Warps#clearLastOwner counted an ownership it could not write out of the warp file");
+        } finally {
+            assertTrue(warpFile.delete(),
+                    "the directory standing in for the warp file could not be removed, so the rest of the class would "
+                            + "run on a store it cannot write: " + warpFile);
+        }
+
+        assertEquals(owner, this.ess.getWarps().getLastOwner("owned"),
+                "the store dropped an ownership the warp file still holds, so /essence resetdata reported a reset that "
+                        + "the next start undoes");
     }
 
     @Test
