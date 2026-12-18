@@ -48,7 +48,15 @@ public class Commandwarn extends EssenceCommand {
         final String reason = args.length > 1 ? getFinalArg(args, 1) : tlLiteral("defaultWarnReason");
         final String issuer = sender.isPlayer() ? sender.getPlayer().getDisplayName() : dev.essence.core.Console.NAME;
         final Warnings warnings = ((Essence) ess).getWarnings();
-        warnings.add(user.getName(), issuer, reason);
+        try {
+            warnings.add(user.getName(), issuer, reason);
+        } catch (final IllegalStateException refused) {
+            // warn.yml refused the record, so nothing was issued: telling the sender "warned" would leave an
+            // operator believing in a warning that a restart silently drops.
+            ess.getLogger().log(Level.WARNING, "Could not write the warning on " + user.getName()
+                    + " to warn.yml, so it was not recorded: " + refused.getMessage(), refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
 
         sender.sendTl("warnedPlayer", user.getDisplayName(), reason);
         if (user.getBase().isOnline()) {
