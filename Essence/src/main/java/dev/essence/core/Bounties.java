@@ -24,6 +24,7 @@ import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.legacy.api.IEssence;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
@@ -35,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.logging.Level;
 
 /**
  * Persistent storage for the money placed on players' heads, saved in bounties.yml.
@@ -150,6 +152,13 @@ public final class Bounties implements dev.essence.core.IConf {
      * {@code Steve:}, and the config path walk is case-sensitive, so removing a lowercased path would resolve to a
      * virtual node, remove nothing and let the save write the pool back — which a restart pays out again.</p>
      *
+     * <p>The file is written before the pool stops being served, which is the order {@link #add} and the jail store
+     * keep and this method did not: the pool left the snapshot and the write that should have made that true was
+     * handed to a queue that only logs a refusal, so a disk that refused the write paid the pool out and left
+     * {@code bounties.yml} still naming it for the next start to pay again. The write is made on this thread; a
+     * refused one puts the node back and answers null, which is the same answer a player with no bounty gets, so the
+     * caller has nothing to hand over.</p>
+     *
      * @return the pool that was there, or null when the player had no bounty or it could not be cleared
      */
     public BigDecimal claim(final String target) {
@@ -160,12 +169,55 @@ public final class Bounties implements dev.essence.core.IConf {
         synchronized (this.writeLock) {
             final Snapshot current = this.snapshot;
             final Entry entry = current.bounties.get(key);
-            if (entry == null || !ConfigurateUtil.removeChild(this.config.getSection("bounties"), key)) {
+            if (entry == null) {
                 return null;
             }
+
+            final CommentedConfigurationNode pool = configuredPool(key);
+            if (pool == null) {
+                return null;
+            }
+            final CommentedConfigurationNode stored = pool.copy();
+            clearConfiguredPool(pool, key);
+            try {
+                this.config.writeNow();
+            } catch (final ConfigurateException refused) {
+                pool.from(stored);
+                Essence.getWrappedLogger().log(Level.WARNING, "Could not take the bounty on " + entry.getTarget()
+                        + " out of bounties.yml, so it is still held and was not paid: " + refused.getMessage(), refused);
+                return null;
+            }
+
             this.snapshot = current.without(key);
-            this.config.blockingSave();
             return entry.getTotal();
+        }
+    }
+
+    /**
+     * The node a pool is configured under, matched case-insensitively against the keys the file spells.
+     *
+     * @param key the lowercased player name
+     * @return the node holding that pool, or null when the config holds none
+     */
+    private CommentedConfigurationNode configuredPool(final String key) {
+        final CommentedConfigurationNode pools = this.config.getSection("bounties");
+        if (pools == null || !pools.isMap()) {
+            return null;
+        }
+        for (final Object configuredKey : pools.childrenMap().keySet()) {
+            if (String.valueOf(configuredKey).equalsIgnoreCase(key)) {
+                return pools.node(configuredKey);
+            }
+        }
+        return null;
+    }
+
+    private static void clearConfiguredPool(final CommentedConfigurationNode pool, final String key) {
+        try {
+            pool.set(null);
+        } catch (final SerializationException ex) {
+            Essence.getWrappedLogger().log(Level.SEVERE, ex.getMessage(), ex);
+            throw new IllegalStateException("cannot remove the bounty on " + key + " from the config", ex);
         }
     }
 
