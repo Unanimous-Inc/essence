@@ -26,7 +26,7 @@ control — under an independent identity and adds features of its own.
   Selector permission nodes default to op, and multi-target commands recheck
   the command's own `*.multiple` permission.
 - **Built-in GUI for every command** — `/essence menu` opens configurable
-  inventories covering all 161 commands the plugin registers, grouped into
+  inventories covering every command the plugin registers, grouped into
   Economy, Moderation, Teleport, Items, Chat, Utilities, World, Fun and Admin
   categories. Entries are permission-aware: a player only sees commands they
   are allowed to run. Commands that need arguments prompt for them on a
