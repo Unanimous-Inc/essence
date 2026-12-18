@@ -173,6 +173,41 @@ public class EssenceTreePermissionsTest {
                 + "generic /essence node wipes every home on the server");
     }
 
+    /**
+     * The homes that strand players are exactly the ones recorded in a world that is unloaded or deleted, so a
+     * world filter that refuses such a name refuses the case it exists for. Existence has to be decided from the
+     * stored homes instead.
+     */
+    @Test
+    public void homesDeleteDeletesTheHomesOfAWorldThatIsNotLoaded() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final PlayerMock owner = this.server.addPlayer("homesDeleteGoneOwner");
+        final User user = this.ess.getUser(owner);
+        final WorldMock gone = this.server.addSimpleWorld("homesDeleteGoneWorld");
+        user.setHome("lost", new Location(gone, 0.5, 64.0, 0.5));
+        user.setHome("here", new Location(this.world, 1.5, 64.0, 1.5));
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        this.drainConsole();
+
+        this.dispatchFrom(console, "homes", "delete", "homesDeleteGoneWorld");
+        TestTeardown.settleAsyncWork(this.server);
+        EssenceConfiguration.flushPendingWrites();
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.expected("deletedHomesWorld", "homesDeleteGoneWorld")),
+            "/essence homes delete refused a world that is not loaded instead of deleting the homes recorded in it: "
+                + "the world lookup answered null for exactly the homes an operator has to clear. The console read: "
+                + said);
+        final User reloaded = this.reload(owner);
+        assertFalse(reloaded.getHomes().contains("lost"),
+            "/essence homes delete kept a home recorded in the world it was asked to clear: if the filter still "
+                + "resolves the location, a home in a world that is not loaded reads as no home and is never deleted");
+        assertTrue(reloaded.getHomes().contains("here"),
+            "/essence homes delete deleted a home in another world: the filter must match on the recorded world name "
+                + "and nothing else");
+    }
+
     @Test
     public void homesFixIsRefusedWithoutItsOwnNodeAndDeletesNoHome() throws Exception {
         final PlayerMock staff = this.staff("homesFixDenied");
@@ -214,6 +249,55 @@ public class EssenceTreePermissionsTest {
     @Test
     public void reloadIsRefusedWithoutItsOwnNode() throws Exception {
         this.assertRefused(this.staff("reloadDenied"), "essence.essence.reload", "reload");
+    }
+
+    /**
+     * Every command label in Bukkit is case-insensitive, so {@code /essence Reload} is the same command as
+     * {@code /essence reload}. The node map was a plain {@code HashMap} keyed as registered, so any other
+     * capitalisation answered with the usage line — the very mistake the usage line is meant to report.
+     */
+    @Test
+    public void reloadRunsWhenTheNodeIsTypedInAnotherCase() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "RELOAD");
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.expected("essenceReload", this.ess.getDescription().getVersion())),
+                "/essence RELOAD answered with something other than a reload: the node names are matched "
+                        + "case-sensitively while every command label is not, so the branch that reloads was "
+                        + "never reached. The console read: " + said);
+        assertFalse(said.contains(INTERNAL_ERROR_PROSE), "/essence RELOAD arrived as an internal error: " + said);
+    }
+
+    /**
+     * A name the server has never seen has no entry in the user map's cache, and reading one out of it turned a
+     * typo into an internal error.
+     */
+    @Test
+    public void usermapAnswersANameItHasNeverSeenAsAnUnknownUser() throws Exception {
+        final PlayerMock staff = this.staff("usermapUnknown");
+        this.drain(staff);
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "usermap", "nosuchplayer"), "essence.usermap");
+
+        final String said = this.drain(staff);
+        assertTrue(said.contains(this.expected("userDoesNotExist", "nosuchplayer")),
+            "/essence usermap for a name the server has never seen did not say so: the cache lookup answered null "
+                + "and the command called toString() on it. The sender read: " + said);
+        assertFalse(said.contains(INTERNAL_ERROR_PROSE),
+            "/essence usermap for an unknown name arrived as an internal error: " + said);
+    }
+
+    @Test
+    public void aSubCommandTypedInAnotherCaseIsStillThatSubCommand() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "HOMES");
+
+        this.assertAnsweredWithItsUsage(this.drainConsole(), "/essence homes (fix | delete [world])", "HOMES");
     }
 
     @Test
@@ -640,15 +724,26 @@ public class EssenceTreePermissionsTest {
         }
     }
 
+    /**
+     * {@code /essence cmd} was the one node with no check of its own: a sender holding only the generic
+     * {@code essence.essence} could list the commands the plugin relays to other plugins. This case used to pin
+     * that hole as the intended behaviour ("the base node keeps reaching the harmless sub-commands"), which is why
+     * it is rewritten rather than kept alongside the refusal below.
+     */
     @Test
-    public void commandListStillRunsForAHolderOfTheParentNode() throws Exception {
+    public void commandListIsRefusedWithoutItsOwnNode() throws Exception {
+        this.assertRefused(this.staff("commandListDenied"), "essence.essence.cmd", "cmd");
+    }
+
+    @Test
+    public void commandListRunsForAHolderOfItsOwnNode() throws Exception {
         final PlayerMock staff = this.staff("commandListAllowed");
 
-        this.asPermitted(staff, () -> this.dispatchFrom(staff, "cmd"));
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "cmd"), "essence.essence.cmd");
 
         assertTrue(this.drain(staff).contains(this.expected("blockListEmpty")),
-            "/essence cmd was refused for a sender holding only essence.essence: the tree's base node must keep "
-                + "reaching the harmless sub-commands, or every helper's /essence grant breaks");
+            "/essence cmd was refused for a sender holding essence.essence.cmd: the gate must refuse only a sender "
+                + "without the node, so granting it has to reach the body");
     }
 
     @Test
@@ -780,6 +875,19 @@ public class EssenceTreePermissionsTest {
     /** The name of the warp {@link #seed(PlayerMock)} gives a player. */
     private String warpName(final PlayerMock player) {
         return player.getName().toLowerCase(Locale.ENGLISH) + "warp";
+    }
+
+    /**
+     * Rebuilds a user from its userdata file the way a restart does, so an assertion reads what the disk holds
+     * rather than the cached instance a command may have written through a second copy.
+     *
+     * @param player the player whose record is read back
+     * @return the user built from the file
+     */
+    private User reload(final PlayerMock player) {
+        EssenceConfiguration.flushPendingWrites();
+        this.ess.getUsers().invalidate(player.getUniqueId());
+        return this.ess.getUser(player);
     }
 
     /** The userdata file the plugin writes for one player. */
