@@ -494,8 +494,10 @@ public class Jails implements dev.essence.legacy.api.IJails {
                 }
                 return false;
             });
-            future.thenAccept(success -> {
-                if (success) {
+            // whenComplete, not thenAccept: a jail whose world is not loaded fails the future exceptionally,
+            // and a continuation that only runs for a value would leave that player with no word at all.
+            future.whenComplete((success, failure) -> {
+                if (Boolean.TRUE.equals(success)) {
                     user.sendTl("jailMessage");
                     return;
                 }
