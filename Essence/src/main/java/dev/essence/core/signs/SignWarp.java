@@ -4,7 +4,6 @@ import dev.essence.core.ChargeException;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.legacy.api.IEssence;
-import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
 import java.util.concurrent.CompletableFuture;
@@ -22,22 +21,20 @@ public class SignWarp extends EssenceSign {
         if (warpName.isEmpty()) {
             sign.setLine(1, "§c<Warp name>");
             throw new SignException("invalidSignLine", 1);
-        } else {
-            try {
-                ess.getWarps().getWarp(warpName);
-            } catch (final Exception ex) {
-                if (ex instanceof TranslatableException) {
-                    final TranslatableException te = (TranslatableException) ex;
-                    throw new SignException(ex, te.getTlKey(), te.getArgs());
-                }
-                throw new SignException(ex, "errorWithMessage", ex.getMessage());
-            }
-            final String group = sign.getLine(2);
-            if ("Everyone".equalsIgnoreCase(group) || "Everybody".equalsIgnoreCase(group)) {
-                sign.setLine(2, "§2Everyone");
-            }
-            return true;
         }
+        // A warp file records its world by name, so the store resolves that world only when it is asked for the
+        // location: a warp in a world this server has not loaded answers a location lookup with "no such warp", and a
+        // creation check that probed getWarp told the player a warp that plainly exists was gone. Existence is
+        // isWarp's answer, the same one the interact path below decides with, and which world it points at is the
+        // store's business rather than the sign's.
+        if (!ess.getWarps().isWarp(warpName)) {
+            throw new SignException("warpNotExist");
+        }
+        final String group = sign.getLine(2);
+        if ("Everyone".equalsIgnoreCase(group) || "Everybody".equalsIgnoreCase(group)) {
+            sign.setLine(2, "§2Everyone");
+        }
+        return true;
     }
 
     @Override
