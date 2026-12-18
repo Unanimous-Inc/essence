@@ -79,6 +79,50 @@ public class GuiCommandRegistryTest {
     }
 
     /**
+     * A {@code TABLE} row is split on {@code |}, so a prompt group that holds one ends the row's argument list
+     * and shifts every later field: {@code sell|<item|hand|all> [amount]} left the row dispatching {@code /hand}
+     * with the rest of the prompt as its material. The separator can never be part of a prompt.
+     */
+    @Test
+    public void noPromptGroupInARowSpansItsFieldSeparator() {
+        final List<String> shifted = new ArrayList<>();
+        for (final String raw : rowStrings()) {
+            if (this.spansSeparator(raw, '<', '>') || this.spansSeparator(raw, '[', ']')) {
+                shifted.add(raw);
+            }
+        }
+        assertTrue(shifted.isEmpty(), "Rows whose prompt group holds the | that splits the row: " + shifted);
+    }
+
+    private boolean spansSeparator(final String raw, final char open, final char close) {
+        for (int start = raw.indexOf(open); start >= 0; start = raw.indexOf(open, start + 1)) {
+            final int end = raw.indexOf(close, start);
+            if (end < 0 || raw.substring(start, end).indexOf('|') >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Every raw row string the registry is built from, across the list and the detail screens. */
+    private static List<String> rowStrings() {
+        final List<String> rows = new ArrayList<>();
+        rows.addAll(Arrays.asList(GuiCommandRegistry.TABLE));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.PLAYER_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.HOME_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.ECONOMY_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.WARP_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.KIT_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.KIT_SCREEN_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.EXP_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.WARNINGS_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.MAIL_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.JAIL_DETAIL_ACTIONS));
+        rows.addAll(Arrays.asList(GuiCommandRegistry.SETTINGS_ACTIONS));
+        return rows;
+    }
+
+    /**
      * {@code /editsign} reads set|clear|copy|paste first, and the sign it edits is the one in front of the
      * player: the row cannot be pinned by a click in a test, so its shape is pinned here.
      */
