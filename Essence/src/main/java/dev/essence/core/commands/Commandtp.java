@@ -98,10 +98,10 @@ public class Commandtp extends EssenceCommand {
                 if (!target2.isTeleportEnabled()) {
                     throw new TranslatableException("teleportDisabled", target2.getDisplayName());
                 }
-                user.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
                 target2.getAsyncTeleport().now(locposother, false, TeleportCause.COMMAND, future);
                 future.thenAccept(success -> {
                     if (success) {
+                        user.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
                         target2.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
                     }
                 });
@@ -154,11 +154,11 @@ public class Commandtp extends EssenceCommand {
                 throw new NotEnoughArgumentsException(sender.tl("teleportInvalidLocation"));
             }
             final Location loc = new Location(target.getWorld(), x, y, z, target.getLocation().getYaw(), target.getLocation().getPitch());
-            sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
             final CompletableFuture<Boolean> future = getNewTeleportFuture(target, sender, commandLabel);
             target.getAsyncTeleport().now(loc, false, TeleportCause.COMMAND, future);
             future.thenAccept(success -> {
                 if (success) {
+                    sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
                     target.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
                 }
             });
