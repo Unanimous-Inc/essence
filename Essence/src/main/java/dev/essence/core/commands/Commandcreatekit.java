@@ -79,7 +79,15 @@ public class Commandcreatekit extends EssenceCommand {
             if (ess.getKits().getKit(kitname.toLowerCase(Locale.ENGLISH)) != null) {
                 throw new TranslatableException("kitAlreadyExists", kitname);
             }
-            ess.getKits().addKit(kitname, list, delay);
+            try {
+                ess.getKits().addKit(kitname, list, delay);
+            } catch (final IllegalStateException refused) {
+                // kits.yml did not take the kit, so it was not created: "Created kit" over a kit the next start
+                // drops leaves the builder believing in a kit nobody can claim.
+                ess.getLogger().log(Level.WARNING, "Could not write kit '" + kitname + "' to kits.yml, so it was not created: "
+                        + refused.getMessage(), refused);
+                throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+            }
             user.sendTl("createdKit", kitname, list.size(), delay);
         } else {
             uploadPaste(user.getSource(), kitname, delay, list);
