@@ -886,6 +886,9 @@ permissions:
   essence.essence.cleanup:
     description: Allows access to '/essence cleanup', which deletes dormant user data
     default: op
+  essence.essence.cmd:
+    description: Allows access to '/essence cmd', which lists the commands relayed to other plugins
+    default: op
   essence.essence.debug:
     description: Allows access to '/essence debug'
     default: op
