@@ -56,7 +56,10 @@ public interface IWarps extends IConf {
     void removeWarp(String name) throws Exception;
 
     /**
-     * Set a warp
+     * Set a warp.
+     *
+     * <p>A name that matches an existing warp in another case updates that warp rather than adding a second one, and
+     * the store then holds the name as given: a warp has one entry, and the listing shows the spelling set last.</p>
      *
      * @param name - Name of warp
      * @param loc  - Location of warp
@@ -65,7 +68,10 @@ public interface IWarps extends IConf {
     void setWarp(String name, Location loc) throws Exception;
 
     /**
-     * Set a warp
+     * Set a warp.
+     *
+     * <p>See {@link #setWarp(String, Location)} for how a name that matches an existing warp in another case is
+     * treated.</p>
      *
      * @param user - User of warp
      * @param name - Name of warp
