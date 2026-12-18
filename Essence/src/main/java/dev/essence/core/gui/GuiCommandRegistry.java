@@ -167,7 +167,7 @@ public final class GuiCommandRegistry {
         "world|[world]",
         "@items",
         "kit|[kit]",
-        "createkit|<name> [delay]",
+        "createkit|<name> <delay>",
         "delkit|<kit>|||true",
         "kitreset|<kit>|||true",
         "showkit|<kit>",
