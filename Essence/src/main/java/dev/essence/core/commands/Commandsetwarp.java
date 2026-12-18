@@ -58,7 +58,9 @@ public class Commandsetwarp extends EssenceCommand {
                 return;
             }
             warps.setWarp(user, name, user.getLocation());
-        } else if (user.isAuthorized("essence.warp.overwrite." + StringUtil.safeString(name))) {
+        } else if (user.isAuthorized("essence.warp.overwrite." + warps.canonicalName(name))) {
+            // The node is spelled the way the store holds the warp, which is what /warp lists and an operator grants:
+            // a warp stored as 'market' answers to essence.warp.overwrite.market even when the sender typed 'MARKET'.
             final WarpModifyEvent event = new WarpModifyEvent(user, name, warpLoc, user.getLocation(), WarpModifyEvent.WarpModifyCause.UPDATE);
             Bukkit.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) {
