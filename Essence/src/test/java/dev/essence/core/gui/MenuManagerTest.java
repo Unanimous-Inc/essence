@@ -1675,6 +1675,7 @@ public class MenuManagerTest {
         final PlayerMock player = this.player("Jailmaker");
         player.addAttachment(this.ess, "essence.gui.use", true);
         player.addAttachment(this.ess, "essence.setjail", true);
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("setjail");
         assertNotNull(action, "the moderation list offers /setjail");
@@ -1691,6 +1692,7 @@ public class MenuManagerTest {
         player.addAttachment(this.ess, "essence.gui.use", true);
         player.addAttachment(this.ess, "essence.deljail", true);
         this.ess.getJails().setJail("cell", new Location(this.world, 4, 64, 4));
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("deljail");
         assertNotNull(action, "the moderation list offers /deljail");
@@ -1706,6 +1708,7 @@ public class MenuManagerTest {
         final PlayerMock player = this.player("Warpmaker");
         player.addAttachment(this.ess, "essence.gui.use", true);
         player.addAttachment(this.ess, "essence.setwarp", true);
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("setwarp");
         assertNotNull(action, "the teleport list offers /setwarp");
@@ -1721,6 +1724,7 @@ public class MenuManagerTest {
         final PlayerMock player = this.player("Tprsetter");
         player.addAttachment(this.ess, "essence.gui.use", true);
         player.addAttachment(this.ess, "essence.settpr", true);
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("settpr");
         assertNotNull(action, "the teleport list offers /settpr");
@@ -1741,6 +1745,7 @@ public class MenuManagerTest {
         player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 2));
         this.ess.getWorth().setPrice(this.ess, new ItemStack(Material.STONE), 3);
         this.setBalance(this.ess.getUser(player), "0");
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("sell");
         assertNotNull(action, "the economy list offers /sell");
@@ -1759,6 +1764,7 @@ public class MenuManagerTest {
         player.addAttachment(this.ess, "essence.firework.fire", true);
         player.getInventory().setItemInMainHand(new ItemStack(Material.FIREWORK_ROCKET, 1));
         player.teleport(new Location(this.world, 4, 65, 4));
+        this.menus.openMain(player);
 
         final GuiCommand action = GuiCommandRegistry.get("firework");
         assertNotNull(action, "the items list offers /firework");
