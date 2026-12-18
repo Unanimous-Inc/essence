@@ -80,7 +80,7 @@ public class GuiCommandRegistryTest {
      */
     @Test
     public void everyRowCommandsSomethingThePluginDeclares() throws IOException {
-        final Set<String> declared = new LinkedHashSet<>(pluginCommands());
+        final Set<String> declared = pluginCommandLabels();
         final List<String> unknown = new ArrayList<>();
         for (final GuiCommand row : GuiCommandRegistry.all()) {
             if (GuiCommandRegistry.requiredPlugin(row) != null) {
@@ -202,6 +202,32 @@ public class GuiCommandRegistryTest {
         assertEquals("essence " + node, entry.getCommand(),
                 "/" + node + " is an /essence tree node, not a Bukkit command");
         assertTrue(entry.getArguments().isEmpty(), "the node travels in the command field, not as an argument");
+    }
+
+    /** Every label the command map answers to: the declared commands and the aliases plugin.yml gives them. */
+    private static Set<String> pluginCommandLabels() throws IOException {
+        final Set<String> labels = new LinkedHashSet<>(pluginCommands());
+        final InputStream stream = GuiCommandRegistryTest.class.getClassLoader().getResourceAsStream("plugin.yml");
+        assertNotNull(stream, "plugin.yml is not on the test classpath");
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+            String line;
+            boolean inCommands = false;
+            while ((line = reader.readLine()) != null) {
+                if ("commands:".equals(line)) {
+                    inCommands = true;
+                } else if ("permissions:".equals(line)) {
+                    inCommands = false;
+                } else if (inCommands && line.matches("^    aliases: ?\\[.*\\]$")) {
+                    final String aliases = line.substring(line.indexOf('[') + 1, line.lastIndexOf(']'));
+                    for (final String alias : aliases.split(",")) {
+                        if (!alias.trim().isEmpty()) {
+                            labels.add(alias.trim().toLowerCase(Locale.ENGLISH));
+                        }
+                    }
+                }
+            }
+        }
+        return labels;
     }
 
     private static List<String> pluginCommands() throws IOException {
