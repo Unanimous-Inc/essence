@@ -22,6 +22,8 @@ import dev.essence.core.I18n;
 import dev.essence.core.Kit;
 import dev.essence.core.Settings;
 import dev.essence.core.config.reload.ConfigWatcher;
+import dev.essence.core.monitoring.SentryReporter;
+import io.sentry.Sentry;
 import org.bukkit.ChatColor;
 import org.bukkit.World;
 import org.junit.jupiter.api.AfterAll;
@@ -42,6 +44,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -84,13 +90,41 @@ public class ConfigReloadTest {
     private static World worldA;
     private static World worldB;
 
+    /**
+     * Every warning or worse this plugin logs that names Sentry, collected from the logger the plugin's own handler
+     * feeds. The crash-reporting cases read it to tell "said nothing" from "said something"; nothing else here does.
+     */
+    private static final List<String> SENTRY_WARNINGS = Collections.synchronizedList(new ArrayList<String>());
+    /** How many of those the plugin had said by the time it finished enabling, before any case wrote a config.yml. */
+    private static int sentryWarningsAtLoad;
+
     @BeforeAll
     public static void setUp() {
+        Logger.getLogger("Essence").addHandler(new Handler() {
+            @Override
+            public void publish(final LogRecord record) {
+                if (record.getLevel().intValue() < Level.WARNING.intValue() || record.getMessage() == null) {
+                    return;
+                }
+                if (record.getMessage().toLowerCase(Locale.ENGLISH).contains("sentry")) {
+                    SENTRY_WARNINGS.add(record.getMessage());
+                }
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
         server = MockBukkit.mock();
         worldA = server.addSimpleWorld("world_a");
         worldB = server.addSimpleWorld("world_b");
         Essence.TESTING = true;
         ess = MockBukkit.load(Essence.class);
+        sentryWarningsAtLoad = SENTRY_WARNINGS.size();
     }
 
     @AfterAll
@@ -351,6 +385,55 @@ public class ConfigReloadTest {
         assertTrue(watcher.watching().isEmpty(), "a stopped watcher still lists files it is not watching");
     }
 
+    @Test
+    public void anEmptySentryDsnStartsNoClientAndSaysNothing() throws Exception {
+        assertEquals(0, sentryWarningsAtLoad,
+                "loading the plugin with the shipped, empty sentry.dsn logged " + SENTRY_WARNINGS);
+        assertFalse(SentryReporter.isActive(), "the plugin started a Sentry client with sentry.dsn empty");
+        assertFalse(Sentry.isEnabled(), "the plugin initialised the Sentry SDK with sentry.dsn empty");
+        assertFalse(new File(ess.getDataFolder(), "install-id.txt").isFile(),
+                "the reporter wrote an install id, so it ran although sentry.dsn is empty");
+
+        final int before = SENTRY_WARNINGS.size();
+        reload("config.yml");
+
+        assertFalse(SentryReporter.isActive(), "a reload with sentry.dsn empty started a client");
+        assertFalse(Sentry.isEnabled(), "a reload with sentry.dsn empty initialised the Sentry SDK");
+        assertEquals(before, SENTRY_WARNINGS.size(),
+                "a reload with sentry.dsn empty logged " + SENTRY_WARNINGS.subList(before, SENTRY_WARNINGS.size()));
+        assertTrue(ess.isEnabled(), "a reload with sentry.dsn empty left the plugin disabled");
+    }
+
+    @Test
+    public void anUnparseableSentryDsnWarnsOnceAndLeavesThePluginWorking() throws Exception {
+        final File config = new File(ess.getDataFolder(), "config.yml");
+        assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can set sentry.dsn");
+        final String shipped = text(config);
+        final int before = SENTRY_WARNINGS.size();
+        try {
+            write(config, withSentryDsn(shipped, "not a dsn"));
+            reload("config.yml");
+
+            assertEquals(before + 1, SENTRY_WARNINGS.size(),
+                    "an unparseable sentry.dsn has to be one warning line, got " + SENTRY_WARNINGS);
+            assertTrue(SENTRY_WARNINGS.get(before).contains("sentry.dsn"),
+                    "the warning has to name the key it refuses, got: " + SENTRY_WARNINGS.get(before));
+            assertFalse(SentryReporter.isActive(), "an unparseable sentry.dsn started a client");
+            assertFalse(Sentry.isEnabled(), "an unparseable sentry.dsn initialised the Sentry SDK");
+            assertTrue(ess.isEnabled(), "an unparseable sentry.dsn left the plugin disabled");
+
+            reload("config.yml");
+            assertEquals(before + 1, SENTRY_WARNINGS.size(),
+                    "the same unparseable sentry.dsn warned again on the next reload: " + SENTRY_WARNINGS);
+        } finally {
+            write(config, shipped);
+        }
+
+        reload("config.yml");
+        assertFalse(SentryReporter.isActive(), "taking sentry.dsn back out left a client running");
+        assertTrue(ess.isEnabled(), "taking sentry.dsn back out left the plugin disabled");
+    }
+
     private static Settings settings() {
         return (Settings) ess.getSettings();
     }
@@ -403,6 +486,27 @@ public class ConfigReloadTest {
 
     private static void write(final File file, final String content) throws IOException {
         Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String text(final File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The shipped config.yml with {@code sentry.dsn} set to one value, built line by line so a case cannot silently
+     * edit a key that is not there: a missing line fails the case instead of writing nothing.
+     */
+    private static String withSentryDsn(final String config, final String dsn) {
+        final String[] lines = config.split("\n", -1);
+        int replaced = 0;
+        for (int line = 0; line < lines.length; line++) {
+            if (lines[line].startsWith("  dsn:")) {
+                lines[line] = "  dsn: \"" + dsn + "\"";
+                replaced++;
+            }
+        }
+        assertEquals(1, replaced, "config.yml no longer holds one sentry.dsn line, so no case here can set it");
+        return String.join("\n", lines);
     }
 
     private static void drain(final MessageTarget target) {
