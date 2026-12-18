@@ -94,7 +94,7 @@ public class ConfigReloadTest {
     private static String shippedConfig;
 
     @BeforeAll
-    public static void setUp() {
+    public static void setUp() throws Exception {
         server = MockBukkit.mock();
         worldA = server.addSimpleWorld("world_a");
         worldB = server.addSimpleWorld("world_b");
@@ -519,7 +519,7 @@ public class ConfigReloadTest {
      * Puts config.yml back to what the plugin wrote at load and applies it, so a case starts from the same file
      * whatever the cases before it did.
      */
-    private static void restoreShippedConfig() throws IOException {
+    private static void restoreShippedConfig() throws Exception {
         write(new File(ess.getDataFolder(), "config.yml"), shippedConfig);
         reload("config.yml");
     }
