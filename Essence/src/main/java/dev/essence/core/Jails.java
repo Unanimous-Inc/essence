@@ -294,14 +294,41 @@ public class Jails implements dev.essence.legacy.api.IJails {
                 + (world == null ? "unknown" : world.getName()) + "': the teleport did not complete, so the player was not marked as jailed.");
     }
 
+    /**
+     * Stores a cell and makes it real: the file is written before the cell is served.
+     *
+     * <p>The order is the whole point. Publishing first put a cell into {@code /jails} and into {@code /togglejail}'s
+     * lookup before the file that outlives the restart had it, so a refused write left an admin setting a jail that
+     * the next load did not have - and the refusal never reached them. The write is made on this thread and a refused
+     * one throws, so nothing is served and the caller can tell the sender.</p>
+     *
+     * @param jailName the cell's name, stored as {@link #canonicalName(String)} gives it
+     * @param loc where the cell is
+     * @throws Exception when the cell could not be written to {@code jail.yml}, leaving the store as it was
+     */
     @Override
     public void setJail(String jailName, final Location loc) throws Exception {
-        jailName = jailName.toLowerCase(Locale.ENGLISH);
+        final String jail = canonicalName(jailName);
+        final LazyLocation cell = LazyLocation.fromLocation(loc);
         synchronized (this.writeLock) {
-            this.snapshot = this.snapshot.with(jailName, LazyLocation.fromLocation(loc));
-            this.config.setProperty("jails." + jailName, loc);
-            this.config.save();
+            this.config.setProperty("jails." + jail, loc);
+            this.config.writeNow();
+            this.snapshot = this.snapshot.with(jail, cell);
         }
+    }
+
+    /**
+     * The spelling a cell is stored under, which is the spelling every reply about it has to use.
+     *
+     * <p>A jail's identity is the lowercased name: the config path walk is case-sensitive, so the store keeps one key
+     * per cell and matches it case-insensitively. A reply that echoed what was typed would disagree with
+     * {@code /jails} and {@code /togglejail} for a cell typed {@code Market}.</p>
+     *
+     * @param jailName the name as the sender typed it
+     * @return the name as the store holds it
+     */
+    public static String canonicalName(final String jailName) {
+        return jailName.toLowerCase(Locale.ENGLISH);
     }
 
     @Override

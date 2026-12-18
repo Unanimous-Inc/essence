@@ -822,6 +822,26 @@ public class EssenceConfiguration {
     }
 
     /**
+     * Writes this configuration's current node to its file on the calling thread and reports a write the disk refused.
+     *
+     * <p>{@link #save()} answers whether the calling thread was the primary one, not whether the bytes landed: the
+     * write is handed to the queue, and a queue that fails only logs. A store that publishes a value once the file
+     * holds it - a jail cell that {@code /jails} must not list before a restart would find it - needs the answer.
+     * The write runs under the file's own monitor, which is the one a queued write and a load also take, so it cannot
+     * interleave with either.</p>
+     *
+     * @throws ConfigurateException when the file could not be written, so the caller can refuse the edit
+     */
+    public void writeNow() throws ConfigurateException {
+        synchronized (this.loader) {
+            if (!this.isWritable()) {
+                throw new ConfigurateException("the configuration of " + this.configFile.getName() + " is closed");
+            }
+            this.loader.save(this.configurationNode.copy());
+        }
+    }
+
+    /**
      * Serialises the holder into a snapshot on the server's primary thread, then leaves the write to
      * {@link #delaySave()} on the write queue.
      * <p>
