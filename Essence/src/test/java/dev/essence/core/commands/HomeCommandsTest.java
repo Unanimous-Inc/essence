@@ -217,6 +217,14 @@ public class HomeCommandsTest {
         return fail("no teleport was handed to AsyncTeleport within five seconds");
     }
 
+    /** Refuses every teleport the way another plugin does, through the event the async teleport reads as a refusal. */
+    private static final class CancelPreTeleport implements Listener {
+        @EventHandler
+        public void onPreTeleport(final PreTeleportEvent event) {
+            event.setCancelled(true);
+        }
+    }
+
     /** Records the teleport targets {@code AsyncTeleport} resolves, so a case can name the location it was given. */
     public static class TeleportRecorder implements Listener {
         private final List<PreTeleportEvent> preTeleports = Collections.synchronizedList(new ArrayList<PreTeleportEvent>());
@@ -580,6 +588,24 @@ public class HomeCommandsTest {
         assertTrue(refusal.contains("camp") && refusal.contains("mine"),
             "Commandhome.java:95-102 has to name the homes it is talking about, not just the world: a player with two "
                 + "homes in a missing world needs to recognise which ones they are: " + refusal);
+    }
+
+    @Test
+    public void aRefusedHomeTeleportTellsThePlayerItDidNotHappen() throws Exception {
+        final PlayerMock player = newPlayer("refusedHomePlayer");
+        final User user = ess.getUser(player);
+        user.setHome("refused", new Location(world, 40.5, 64.0, 40.5));
+        player.teleport(new Location(world, 200.5, 64.0, 200.5));
+        drainMessages(player);
+
+        final CancelPreTeleport canceller = new CancelPreTeleport();
+        server.getPluginManager().registerEvents(canceller, ess);
+        try {
+            runHome(user, "refused");
+            awaitMessageContaining(player, "The teleport did not happen");
+        } finally {
+            HandlerList.unregisterAll(canceller);
+        }
     }
 
     @Test
