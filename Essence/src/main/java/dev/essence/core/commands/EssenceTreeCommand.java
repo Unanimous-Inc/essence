@@ -9,13 +9,20 @@ import org.bukkit.Server;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.HashSet;
+import java.util.TreeMap;
 
 public class EssenceTreeCommand extends EssenceCommand {
-    private final Map<String, EssenceTreeNode> nodes = new HashMap<>();
+    /**
+     * The sub-commands, keyed case-insensitively because every command label in Bukkit is: {@code /essence
+     * Reload} is the same command as {@code /essence reload}, and a plain {@code HashMap} answered the first
+     * with the usage line while tab completion offered the second. A {@code TreeMap} on
+     * {@link String#CASE_INSENSITIVE_ORDER} keeps the spelling a node was registered under as the key that
+     * iteration and the public listing see.
+     */
+    private final Map<String, EssenceTreeNode> nodes = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
     private final List<String> publicNodes = new ArrayList<>();
 
     public EssenceTreeCommand(final String command) {
