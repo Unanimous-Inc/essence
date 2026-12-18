@@ -37,33 +37,33 @@ Gradle extension points: `essence { injectBukkitApi, injectBstats }` (providers 
 
 ## 2. Core module — package map
 
-`Essence/src/main/java/dev/essence/**` (476 files). Two API generations coexist:
+Two API generations coexist:
 `dev.essence.api.v2` (new public API) and `dev.essence.legacy.api` (EssentialsX-era surface).
 
-| Package | Files | Responsibility | Key classes |
-|---|---|---|---|
-| `core` | 55 | Plugin singleton + domain services | `Essence`, `User` (~1380 lines), `UserData`, `Settings`, `I18n`, `EssenceUpgrade`, `Warnings`, `Warps`, `Worth`, `Kits`, `Jails`, `Worlds`, `ProviderFactory`, `EssenceTimer`, `Backup` |
-| `core.commands` | 174 | One `Command<name>` class per Bukkit command | `EssenceCommand` (base), `EssenceLoopCommand`, `EssenceTreeCommand`, `EssenceTreeNode`, `Commandsudo`, `Commandwarn`, `Commandessence` |
-| `core.commands.essentials` | 11 | `/essence` subcommand tree | `ReloadCommand`, `VersionCommand`, `DebugCommand`, `DumpCommand` |
-| `core.commands.essence` | 2 | `/essence menu`, `/essence metrics` | `MenuNode`, `MetricsCommand` |
-| `core.gui` | 8 | **Essence-specific** command GUI | `MenuManager` (819 lines), `GuiCommandRegistry`, `GuiCommand`, `MenuHolder`, `MenuListener`, `MenuInputListener`, `GuiSignListener`, `SignInputSupport` |
-| `core.selectors` | 1 | **Essence-specific** native `@a/@p/@r/@s` | `NativeSelectors` (312 lines) |
-| `api.v2.services` | 5 | Public services registered for plugins | `IWorlds`, `WorldEntry`, `WorldSettings`, `WorldSpawn`, `BalanceTop` |
-| `core.worlds` | 2 | **Essence-specific** world lifecycle | `WorldLifecycle` (create, load, unload, move a folder to `worlds-trash`), `WorldReferences` (warps, jail cells, random-teleport groups and homes that still point at a world) |
-| `core.config` (+ `annotations`, `entities`, `holders`, `processors`, `serializers`) | ~17 | Configurate YAML config | `EssenceConfiguration`, `EssenceUserConfiguration`, `GuiConfig`, `ConfigurateUtil`, `ConfigurationSaveTask` |
-| `core.userstorage` | 3 | User registry + UUID cache | `ModernUserMap`, `ModernUUIDCache`, `IUserMap` |
-| `core.economy` (+ `layers`, `vault`) | 4 | Economy abstraction over Vault | `EconomyLayers`, `EconomyLayer`, `VaultLayer`, `VaultEconomyProvider` |
-| `core.signs` | 31 | **Upstream** shop/trade signs (unrelated to the GUI sign editor) | `Signs`, `SignBuy`, `SignTrade`, `SignBlockListener` |
-| `core.items` (+ `transform`) | 5 | Item DB + alias resolution | `AbstractItemDb`, `FlatItemDb`, `LegacyItemDb`, `CustomItemResolver` |
-| `core.perm` (+ `impl`) | 9 | Permission backends | `PermissionsHandler`, `PermissionsDefaults`, `LuckPermsHandler`, `ModernVaultHandler` |
-| `core.adventure` | 2 | Adventure/MiniMessage faceting (Paper vs bundled) | `AdventureUtil`, `SpigotAdventureFacet` |
-| `core.textreader` | 12 | Book/help/motd/rules paging | `BookPager`, `TextPager`, `KeywordReplacer` |
-| `core.placeholders` | 2 | PlaceholderAPI bridge | `PlaceholderSupport`, `EssencePlaceholderExpansion` |
-| `core.utils` | 17 | Version gates, formatting, paste | `VersionUtil`, `FormatUtil`, `PasteUtil` |
-| `core.messaging`, `core.craftbukkit`, `core.metrics`, `core.updatecheck` | ~8 | Reply recipients; old-CraftBukkit compat; bStats; update check | — |
-| `api.v2` (+ `events`, `events.chat`, `services`, `services.mail`) | ~20 | New public API | `ChatEvent`, `MailService`, `BalanceTop` |
-| `legacy.api` (+ `events`, `events.teleport`) | ~43 | EssentialsX-era API | `IEssence`, `IUser`, `NickChangeEvent`, `VanishStatusChangeEvent` |
-| `core.api` | 11 | Older EssentialsX-style interfaces | `IItemDb`, `IJails`, `ITeleport` |
+| Package | Responsibility | Key classes |
+|---|---|---|
+| `core` | Plugin singleton + domain services | `Essence`, `User`, `UserData`, `Settings`, `I18n`, `EssenceUpgrade`, `Warnings`, `Warps`, `Worth`, `Kits`, `Jails`, `Worlds`, `ProviderFactory`, `EssenceTimer`, `Backup` |
+| `core.commands` | One `Command<name>` class per Bukkit command | `EssenceCommand` (base), `EssenceLoopCommand`, `EssenceTreeCommand`, `EssenceTreeNode`, `Commandsudo`, `Commandwarn`, `Commandessence` |
+| `core.commands.essentials` | `/essence` subcommand tree | `ReloadCommand`, `VersionCommand`, `DebugCommand`, `DumpCommand` |
+| `core.commands.essence` | `/essence` tree nodes the GUI and metrics need | `MenuNode`, `MetricsCommand`, `ResetDataCommand` |
+| `core.gui` | **Essence-specific** command GUI | `MenuManager`, `GuiCommandRegistry`, `GuiCommand`, `MenuHolder`, `MenuListener`, `MenuInputListener`, `GuiSignListener`, `SignInputSupport` |
+| `core.selectors` | **Essence-specific** native `@a/@p/@r/@s` | `NativeSelectors` |
+| `api.v2.services` | Public services registered for plugins | `IWorlds`, `WorldEntry`, `WorldSettings`, `WorldSpawn`, `BalanceTop` |
+| `core.worlds` | **Essence-specific** world lifecycle | `WorldLifecycle` (create, load, unload, move a folder to `worlds-trash`), `WorldReferences` (warps, jail cells, random-teleport groups and homes that still point at a world) |
+| `core.config` (+ `annotations`, `entities`, `holders`, `processors`, `serializers`) | Configurate YAML config | `EssenceConfiguration`, `EssenceUserConfiguration`, `GuiConfig`, `ConfigurateUtil`, `ConfigurationSaveTask` |
+| `core.userstorage` | User registry + UUID cache | `ModernUserMap`, `ModernUUIDCache`, `IUserMap` |
+| `core.economy` (+ `layers`, `vault`) | Economy abstraction over Vault | `EconomyLayers`, `EconomyLayer`, `VaultLayer`, `VaultEconomyProvider` |
+| `core.signs` | **Upstream** shop/trade signs (unrelated to the GUI sign editor) | `Signs`, `SignBuy`, `SignTrade`, `SignBlockListener` |
+| `core.items` (+ `transform`) | Item DB + alias resolution | `AbstractItemDb`, `FlatItemDb`, `LegacyItemDb`, `CustomItemResolver` |
+| `core.perm` (+ `impl`) | Permission backends | `PermissionsHandler`, `PermissionsDefaults`, `LuckPermsHandler`, `ModernVaultHandler` |
+| `core.adventure` | Adventure/MiniMessage faceting (Paper vs bundled) | `AdventureUtil`, `SpigotAdventureFacet` |
+| `core.textreader` | Book/help/motd/rules paging | `BookPager`, `TextPager`, `KeywordReplacer` |
+| `core.placeholders` | PlaceholderAPI bridge | `PlaceholderSupport`, `EssencePlaceholderExpansion` |
+| `core.utils` | Version gates, formatting, paste | `VersionUtil`, `FormatUtil`, `PasteUtil` |
+| `core.messaging`, `core.craftbukkit`, `core.metrics`, `core.updatecheck` | Reply recipients; old-CraftBukkit compat; bStats; update check | — |
+| `api.v2` (+ `events`, `events.chat`, `services`, `services.mail`) | New public API | `ChatEvent`, `MailService`, `BalanceTop` |
+| `legacy.api` (+ `events`, `events.teleport`) | EssentialsX-era API | `IEssence`, `IUser`, `NickChangeEvent`, `VanishStatusChangeEvent` |
+| `core.api` | Older EssentialsX-style interfaces | `IItemDb`, `IJails`, `ITeleport` |
 
 `dev.essence.legacy.provider.*`, `dev.essence.legacy.nms.*` and `dev.essence.providers.*`
 do **not** live here — they are in `providers/*`.
@@ -94,9 +94,9 @@ Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
 ### Resources (`Essence/src/main/resources/`)
 
 - `plugin.yml` — `main: dev.essence.core.Essence`, `api-version: "1.13"`,
-  `softdepend: [Vault, LuckPerms, PlaceholderAPI]`, **161 commands**, and the permission
-  nodes those commands check.
-- `config.yml` (57 KB), `gui.yml` (titles, per-menu materials with fallback, messages),
+  `softdepend: [Vault, LuckPerms, PlaceholderAPI]`, and the permission nodes its commands
+  check.
+- `config.yml`, `gui.yml` (titles, per-menu materials with fallback, messages),
   `kits.yml`, `worth.yml`, `tpr.yml`, `custom_items.yml`. `worth.yml` is written in 1.13+
   material names, and config keys are read case- and underscore-insensitively; the lookup
   rules, the startup report for keys that name no material, and the default file are
@@ -129,9 +129,9 @@ per combination of targets, and a line above the cap is refused.
 
 ### Built-in GUI — `core/gui/`
 
-- `GuiCommandRegistry` is a static catalogue: a pipe-delimited `TABLE` of 177 command
+- `GuiCommandRegistry` is a static catalogue: a pipe-delimited `TABLE` of command
   entries across 9 categories (Economy, Moderation, Teleport, Items, Chat, Utilities,
-  World, Fun, Admin), 30 `PLAYER_ACTIONS` for the per-player detail menu, and
+  World, Fun, Admin), `PLAYER_ACTIONS` for the per-player detail menu, and
   `HOME_DETAIL_ACTIONS` / `WARP_DETAIL_ACTIONS` / `KIT_DETAIL_ACTIONS` for the per-item
   screens, `KIT_SCREEN_ACTIONS` for the kits screen's own build-from-inventory button, and
   `EXP_ACTIONS` / `JAIL_DETAIL_ACTIONS` / `SETTINGS_ACTIONS` / `WARNINGS_DETAIL_ACTIONS` /
@@ -386,7 +386,7 @@ What is durable is the shape of the coverage: which area each subpackage tests.
 | `updatecheck/` | `UpdateCheckerDevFetchTest`, `UpdateCheckerReleaseFetchTest` | a failed release or dev fetch still completing the future without poisoning the next call |
 
 **Uncovered:** both addon modules (`EssenceDiscord`, `EssenceXMPP`) and all 5 `providers/`
-modules; all but a handful of the ~160 commands in `plugin.yml`; signs, items/crafting,
+modules; all but a handful of the commands in `plugin.yml`; signs, items/crafting,
 placeholders, geoip lookups, teleport warmups and the legacy API events; and every legacy
 server version (1.8.8, 1.12.2). Permission gates are testable, but only by clearing
 `Essence.TESTING` around the case: while it is set, `User.isAuthorized` answers false for
