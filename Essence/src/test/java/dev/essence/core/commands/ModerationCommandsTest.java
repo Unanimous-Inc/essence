@@ -378,6 +378,42 @@ public class ModerationCommandsTest {
                 "the offline player was muted despite the refusal: the essence.mute.offline check has to run before the mute is written");
     }
 
+    /**
+     * A silence the player's file refuses is not a silence. {@code User#setMuted}, {@code setMuteReason} and
+     * {@code setMuteTimeout} each handed their write to a queue that only logs a refusal, so `/mute` told the moderator
+     * the player was silenced while the user file never held the flag: the next start cleared it and nobody knew.
+     *
+     * <p>The refusal is real rather than stubbed: the player's own data file is replaced by a directory, so no writer
+     * can put bytes at that path. The store method is called directly, because the command in front of it can refuse
+     * for a reason of its own.</p>
+     */
+    @Test
+    public void aMuteTheFileRefusesIsNotServed() throws Exception {
+        final PlayerMock target = this.player("muteUnwritten");
+        final User user = this.ess.getUser(target);
+        final File userFile = new File(new File(this.ess.getDataFolder(), "userdata"),
+                target.getUniqueId() + ".yml");
+        assertFalse(user.isMuted(),
+                "the fixture has to start with an unmuted player, or the flag below could pass for one this call wrote");
+
+        try {
+            this.replaceWithDirectory(userFile);
+            assertThrows(IllegalStateException.class,
+                    () -> user.setMuteState(true, "spam", System.currentTimeMillis() + 60_000L),
+                    "User#setMuteState answered as though it had muted a player whose file would not keep it");
+        } finally {
+            assertTrue(userFile.delete(),
+                    "the directory standing in for the player's data file could not be removed, so the rest of the "
+                            + "class would run on a file it cannot write: " + userFile);
+        }
+
+        assertFalse(user.isMuted(),
+                "a silence the file refused is served by the store, so /mute list and the chat gate act on it until a "
+                        + "restart silently lifts it");
+        assertNull(user.getMuteReason(), "a silenced reason survived a refused write");
+        assertEquals(0L, user.getMuteTimeout(), "a mute deadline survived a refused write");
+    }
+
     // ---------------------------------------------------------------- kick
 
     @Test
