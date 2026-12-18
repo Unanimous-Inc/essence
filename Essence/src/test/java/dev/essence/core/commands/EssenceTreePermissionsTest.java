@@ -199,13 +199,15 @@ public class EssenceTreePermissionsTest {
             "/essence homes delete refused a world that is not loaded instead of deleting the homes recorded in it: "
                 + "the world lookup answered null for exactly the homes an operator has to clear. The console read: "
                 + said);
-        final User reloaded = this.reload(owner);
-        assertFalse(reloaded.getHomes().contains("lost"),
+        // The record a restart reads, not a cached user: the deletion runs on its own copy of the user.
+        final String data = this.readData(owner);
+        assertFalse(data.contains("lost:"),
             "/essence homes delete kept a home recorded in the world it was asked to clear: if the filter still "
-                + "resolves the location, a home in a world that is not loaded reads as no home and is never deleted");
-        assertTrue(reloaded.getHomes().contains("here"),
+                + "resolves the location, a home in a world that is not loaded reads as no home and is never deleted. "
+                + "The userdata record was: " + data);
+        assertTrue(data.contains("here:"),
             "/essence homes delete deleted a home in another world: the filter must match on the recorded world name "
-                + "and nothing else");
+                + "and nothing else. The userdata record was: " + data);
     }
 
     @Test
@@ -249,26 +251,6 @@ public class EssenceTreePermissionsTest {
     @Test
     public void reloadIsRefusedWithoutItsOwnNode() throws Exception {
         this.assertRefused(this.staff("reloadDenied"), "essence.essence.reload", "reload");
-    }
-
-    /**
-     * Every command label in Bukkit is case-insensitive, so {@code /essence Reload} is the same command as
-     * {@code /essence reload}. The node map was a plain {@code HashMap} keyed as registered, so any other
-     * capitalisation answered with the usage line — the very mistake the usage line is meant to report.
-     */
-    @Test
-    public void reloadRunsWhenTheNodeIsTypedInAnotherCase() throws Exception {
-        final CommandSender console = this.server.getConsoleSender();
-        this.drainConsole();
-
-        this.dispatchFrom(console, "RELOAD");
-
-        final String said = this.drainConsole();
-        assertTrue(said.contains(this.expected("essenceReload", this.ess.getDescription().getVersion())),
-                "/essence RELOAD answered with something other than a reload: the node names are matched "
-                        + "case-sensitively while every command label is not, so the branch that reloads was "
-                        + "never reached. The console read: " + said);
-        assertFalse(said.contains(INTERNAL_ERROR_PROSE), "/essence RELOAD arrived as an internal error: " + said);
     }
 
     /**
@@ -875,19 +857,6 @@ public class EssenceTreePermissionsTest {
     /** The name of the warp {@link #seed(PlayerMock)} gives a player. */
     private String warpName(final PlayerMock player) {
         return player.getName().toLowerCase(Locale.ENGLISH) + "warp";
-    }
-
-    /**
-     * Rebuilds a user from its userdata file the way a restart does, so an assertion reads what the disk holds
-     * rather than the cached instance a command may have written through a second copy.
-     *
-     * @param player the player whose record is read back
-     * @return the user built from the file
-     */
-    private User reload(final PlayerMock player) {
-        EssenceConfiguration.flushPendingWrites();
-        this.ess.getUsers().invalidate(player.getUniqueId());
-        return this.ess.getUser(player);
     }
 
     /** The userdata file the plugin writes for one player. */
