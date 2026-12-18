@@ -1,5 +1,6 @@
 package dev.essence.core.commands;
 
+import dev.essence.core.Jails;
 import dev.essence.core.User;
 import dev.essence.core.utils.StringUtil;
 import dev.essence.legacy.api.TranslatableException;
@@ -17,15 +18,16 @@ public class Commandsetjail extends EssenceCommand {
         if (args.length < 1) {
             throw new NotEnoughArgumentsException();
         }
+        final String jail = Jails.canonicalName(args[0]);
         try {
-            ess.getJails().setJail(args[0], user.getLocation());
+            ess.getJails().setJail(jail, user.getLocation());
         } catch (final Exception refused) {
             // The store keeps nothing it could not write, so this jail does not exist. An admin who is told "Jail
             // cell has been set" and finds nothing there after a restart has no way to know the write was refused.
-            ess.getLogger().log(Level.WARNING, "Could not write jail '" + args[0] + "' to jail.yml, so it was not created: "
+            ess.getLogger().log(Level.WARNING, "Could not write jail '" + jail + "' to jail.yml, so it was not created: "
                     + refused.getMessage(), refused);
-            throw new TranslatableException(refused, "jailSetFailed", StringUtil.sanitizeString(args[0]));
+            throw new TranslatableException(refused, "jailSetFailed", StringUtil.sanitizeString(jail));
         }
-        user.sendTl("jailSet", StringUtil.sanitizeString(args[0]));
+        user.sendTl("jailSet", StringUtil.sanitizeString(jail));
     }
 }
