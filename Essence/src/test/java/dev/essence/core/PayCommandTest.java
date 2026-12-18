@@ -87,6 +87,17 @@ public class PayCommandTest {
         command.run(server, sender, "pay", args);
     }
 
+    private static File userDataFile(final User user) {
+        return new File(new File(ess.getDataFolder(), "userdata"), user.getConfigUUID() + ".yml");
+    }
+
+    private static User reloaded(final User user) {
+        final PlayerMock base = (PlayerMock) user.getBase();
+        user.cleanup();
+        ess.getUsers().invalidate(base.getUniqueId());
+        return ess.getUser(base);
+    }
+
     private static void drainMessages(final PlayerMock player) {
         while (player.nextMessage() != null) {
             // discard whatever the join flow queued
@@ -168,7 +179,9 @@ public class PayCommandTest {
      * whose file refuses the credit used to leave the amount gone from the payer and never added to the receiver.
      *
      * <p>The refusal is real rather than stubbed: the receiver's own data file is replaced by a directory, so no writer
-     * can put bytes at that path, and the payer's file is left alone.</p>
+     * can put bytes at that path, and the payer's file is left alone. Both balances are then read back from the files,
+     * not from the objects the command touched, because a balance the store serves and the file does not hold is the
+     * defect itself.</p>
      */
     @Test
     public void aPaymentTheReceiversFileRefusesLeavesBothBalancesWhereTheyWere() throws Exception {
@@ -177,8 +190,7 @@ public class PayCommandTest {
         sender.setMoney(new BigDecimal("100"));
         receiver.setMoney(new BigDecimal("50"));
 
-        final File receiverFile = new File(new File(ess.getDataFolder(), "userdata"),
-                receiver.getConfigUUID() + ".yml");
+        final File receiverFile = userDataFile(receiver);
         EssenceConfiguration.flushPendingWrites();
         assertTrue(!receiverFile.exists() || receiverFile.delete(),
                 "the receiver's data file could not be cleared to stand a directory in for it: " + receiverFile);
@@ -192,14 +204,17 @@ public class PayCommandTest {
                     "the directory standing in for the receiver's file could not be removed, so the rest of the class "
                             + "would run on a file it cannot write: " + receiverFile);
         }
+        EssenceConfiguration.flushPendingWrites();
 
         assertTrue(refused.getMessage().contains("still yours"),
                 "the sender was not told the payment did not complete: an operator whose disk refused the credit has to "
                         + "know the money is theirs. The sender read: " + refused.getMessage());
-        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")),
-                "the payer was debited for a payment the receiver never received: a refused credit has to put the "
-                        + "debit back, or the amount leaves the economy with nobody holding it");
-        assertEquals(0, receiver.getMoney().compareTo(new BigDecimal("50")),
+        final User senderAfterRestart = reloaded(sender);
+        final User receiverAfterRestart = reloaded(receiver);
+        assertEquals(0, senderAfterRestart.getMoney().compareTo(new BigDecimal("100")),
+                "the payer's file holds a debit for a payment the receiver never received, so the money is gone after a "
+                        + "restart: a refused credit has to be followed by a credit back to the payer");
+        assertEquals(0, receiverAfterRestart.getMoney().compareTo(new BigDecimal("50")),
                 "the receiver's balance moved for a credit their file never took");
     }
 
