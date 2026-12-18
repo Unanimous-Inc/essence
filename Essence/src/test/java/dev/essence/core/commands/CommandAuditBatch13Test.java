@@ -25,6 +25,7 @@ import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.event.EventHandler;
@@ -46,6 +47,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -332,6 +334,95 @@ public class CommandAuditBatch13Test {
         assertFalse(said.contains(this.expected("teleporting")),
                 "/tp <player> x y z told the sender the teleport was under way before it was attempted, and nothing "
                         + "corrected it when another plugin refused the move: " + said);
+    }
+
+    /**
+     * A teleport future is completed by the library that runs the teleport, and a refusal is a send to a player:
+     * completed on a worker thread, that send has to be moved to the primary thread rather than written to the
+     * connection from there. The future is completed from a thread that is not the server's, which is the shape the
+     * library has when the chunk load finishes on a worker.
+     */
+    @Test
+    public void aRefusedTeleportCompletedOffThreadIsSentOnThePrimaryThread() throws Exception {
+        final PlayerMock target = this.server.addPlayer("refusedOffThreadTarget");
+        final User user = this.ess.getUser(target);
+        this.drain(target);
+        final CompletableFuture<Boolean> future = this.command("tp")
+                .getNewTeleportFuture(user, new CommandSource(this.ess, this.server.getConsoleSender()), "tp");
+
+        final Thread completing = new Thread(() -> future.complete(Boolean.FALSE), "off-thread-teleport");
+        completing.start();
+        completing.join();
+
+        assertFalse(this.drain(target).contains(this.expected("teleportRefused")),
+                "the refusal reached the player from the thread that completed the future: a player's connection is "
+                        + "written from the primary thread, so a send from the completing thread is a send from a "
+                        + "worker whenever the library finishes the teleport there");
+        this.server.getScheduler().performTicks(1L);
+        assertTrue(this.drain(target).contains(this.expected("teleportRefused")),
+                "the refusal was dropped instead of being scheduled: a player whose teleport was refused is then "
+                        + "told nothing at all");
+    }
+
+    /**
+     * The other half of the same helper: completed on the primary thread, the refusal goes out inline, so a refused
+     * {@code /tp} answers in the same tick as every other line the command gives and no announcement moves.
+     */
+    @Test
+    public void aRefusedTeleportCompletedOnThePrimaryThreadIsSentAtOnce() throws Exception {
+        final PlayerMock target = this.server.addPlayer("refusedOnThreadTarget");
+        final User user = this.ess.getUser(target);
+        this.drain(target);
+        final CompletableFuture<Boolean> future = this.command("tp")
+                .getNewTeleportFuture(user, new CommandSource(this.ess, this.server.getConsoleSender()), "tp");
+
+        future.complete(Boolean.FALSE);
+
+        assertTrue(this.drain(target).contains(this.expected("teleportRefused")),
+                "a refusal completed on the primary thread was deferred to a later tick, so every announcement the "
+                        + "command makes moves away from the answer it belongs to");
+    }
+
+    /**
+     * The seam itself, with a sink that records the thread it ran on rather than only that a line arrived: completed
+     * on a worker thread, the send is scheduled and runs on the primary thread; completed on the primary thread, it
+     * runs inline so nothing moves a tick later.
+     */
+    @Test
+    public void thePrimaryThreadSendRunsTheSinkOnThePrimaryThreadAndDefersItFromAWorker() throws Exception {
+        final EssenceCommand tp = this.command("tp");
+        final boolean[] ran = new boolean[1];
+        final boolean[] onPrimary = new boolean[1];
+        final Thread[] ranOn = new Thread[1];
+        final Runnable sink = () -> {
+            ran[0] = true;
+            onPrimary[0] = Bukkit.isPrimaryThread();
+            ranOn[0] = Thread.currentThread();
+        };
+
+        final Thread worker = new Thread(() -> tp.sendOnPrimaryThread(sink), "off-thread-send");
+        worker.start();
+        worker.join();
+
+        assertFalse(ran[0],
+                "the send ran on the worker that asked for it: a send to a player from a worker writes a connection "
+                        + "off the primary thread, which is what the seam exists to stop");
+        this.server.getScheduler().performTicks(1L);
+        assertTrue(ran[0], "the deferred send never ran: a scheduled send has to reach the player on the next tick");
+        assertTrue(onPrimary[0],
+                "the deferred send ran on " + ranOn[0].getName() + ", not the primary thread: scheduling it is the "
+                        + "point, and a sink that runs anywhere else is the same defect one tick later");
+
+        final boolean[] inlineRan = new boolean[1];
+        final boolean[] inlinePrimary = new boolean[1];
+        tp.sendOnPrimaryThread(() -> {
+            inlineRan[0] = true;
+            inlinePrimary[0] = Bukkit.isPrimaryThread();
+        });
+        assertTrue(inlineRan[0],
+                "a send asked for on the primary thread was deferred instead of run inline, so every announcement "
+                        + "moves a tick away from the answer it belongs to");
+        assertTrue(inlinePrimary[0], "the inline send did not run on the primary thread");
     }
 
     /** Dispatches a bare command from a sender, the way the server would. */
