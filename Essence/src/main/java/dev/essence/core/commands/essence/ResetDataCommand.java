@@ -303,6 +303,13 @@ public class ResetDataCommand extends EssenceTreeNode {
 
         ess.getLogger().log(Level.INFO, "Essence data reset: " + actor(sequence.sender) + " erased the Essence data of "
                 + name + " (" + sequence.targetId + ") at " + Instant.ofEpochMilli(now) + "; backup " + backup.getAbsolutePath());
+
+        // A player whose homes, balance and mail have just gone must not find out by typing /home. The line goes through
+        // the same seam as every other message, so a target who is offline is skipped rather than looked up, and the
+        // sender of a self reset is not told twice about the same erasure.
+        if (target.getBase().isOnline() && !sequence.targetId.equals(senderId(sequence.sender))) {
+            this.tell(target.getSource(), "resetDataTargetReset", senderName(sequence.sender));
+        }
         this.tell(sequence.sender, "resetDataDone", name, sequence.targetId, backup.getAbsolutePath());
     }
 
@@ -458,9 +465,17 @@ public class ResetDataCommand extends EssenceTreeNode {
 
     /** Who ran the reset, as the audit line and the backup name them. */
     private static String actor(final CommandSource sender) {
-        return sender.isPlayer()
-                ? sender.getPlayer().getName() + " (" + sender.getPlayer().getUniqueId() + ")"
-                : Console.NAME;
+        return sender.isPlayer() ? senderName(sender) + " (" + sender.getPlayer().getUniqueId() + ")" : senderName(sender);
+    }
+
+    /** Who ran the reset, as one line to a player names them. */
+    private static String senderName(final CommandSource sender) {
+        return sender.isPlayer() ? sender.getPlayer().getName() : Console.NAME;
+    }
+
+    /** The sender's UUID, or null for the console, so a self reset is not announced to the sender as well. */
+    private static UUID senderId(final CommandSource sender) {
+        return sender.isPlayer() ? sender.getPlayer().getUniqueId() : null;
     }
 
     /**

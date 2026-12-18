@@ -422,9 +422,9 @@ public class EssenceTreePermissionsTest {
         EssenceConfiguration.flushPendingWrites();
 
         final String said = this.drainConsole();
-        assertTrue(said.contains(this.backupFolder().getAbsolutePath()),
-            "/essence resetdata erased a player without telling the console where the backup is: the operator has no "
-                + "other way to find it. The console read: " + said);
+        assertEquals(1, this.occurrences(said, this.backupFolder().getAbsolutePath()),
+            "/essence resetdata did not tell the console exactly once where the backup is: the operator has no other "
+                + "way to find it, and a second copy of the line reads as a second reset. The console read: " + said);
 
         assertFalse(this.dataFile(victim).isFile(),
             "the completed reset left the target's userdata file on disk, and that file holds the balance, the homes, "
@@ -516,6 +516,41 @@ public class EssenceTreePermissionsTest {
             granted.remove();
             victim.setOp(false);
         }
+    }
+
+    @Test
+    public void resetDataTellsTheOnlineTargetOnceAndAnOfflineTargetNotAtAll() throws Exception {
+        final PlayerMock online = this.server.addPlayer("resetNotifiedVictim");
+        this.seed(online);
+        final PlayerMock offline = this.server.addPlayer("resetSilentVictim");
+        this.seed(offline);
+        this.drain(online);
+        this.drain(offline);
+        offline.disconnect();
+        TestTeardown.settleAsyncWork(this.server);
+        final CommandSender console = this.server.getConsoleSender();
+        final String notice = this.expected("resetDataTargetReset", "Console");
+        this.drainConsole();
+
+        this.walkNamedSequence(console, online);
+        EssenceConfiguration.flushPendingWrites();
+
+        final String toldTarget = this.drain(online);
+        assertEquals(1, this.occurrences(toldTarget, notice),
+            "the player whose homes, balance and mail were just erased was not told exactly once who erased them: they "
+                + "find out by typing /home otherwise, and a player holding no record of being told cannot ask an "
+                + "operator what happened. What they read: " + toldTarget);
+        assertEquals(1, this.occurrences(this.drainConsole(), this.backupFolder().getAbsolutePath()),
+            "the sender's success line was not exactly one for a reset that had a target to notify as well");
+
+        this.walkNamedSequence(console, offline);
+        EssenceConfiguration.flushPendingWrites();
+
+        assertFalse(this.dataFile(offline).isFile(),
+            "the reset of a player who logged out before it finished did not erase their record");
+        assertEquals(0, this.occurrences(this.drain(offline), notice),
+            "a player who was offline at the reset was messaged anyway: nothing may be sent to a target the plugin has "
+                + "to look up to reach");
     }
 
     @Test
@@ -767,6 +802,23 @@ public class EssenceTreePermissionsTest {
             }
         }
         return owned.toArray(new File[0]);
+    }
+
+    /**
+     * How many times one text appears in what a sender read, so a case can tell "told once" from "told at all".
+     *
+     * @param said everything the sender read during the dispatch
+     * @param text the text to count
+     * @return the number of occurrences
+     */
+    private int occurrences(final String said, final String text) {
+        int found = 0;
+        int from = said.indexOf(text);
+        while (from >= 0) {
+            found++;
+            from = said.indexOf(text, from + text.length());
+        }
+        return found;
     }
 
     /** Everything one player's userdata file holds, as the bytes the next reader would see. */
