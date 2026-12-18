@@ -235,7 +235,7 @@ public final class GuiCommandRegistry {
         "speed|<speed>",
         "break|<radius>",
         "burn|<player> [duration]",
-        "ice|<radius>",
+        "ice|[player]",
         "ext|<radius>",
         "remove|<radius>",
         "kill|<player>||true",
