@@ -11,7 +11,10 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -150,6 +153,41 @@ public class BountiesTest {
 
         assertEquals(0, bounties.get("Steve").compareTo(BigDecimal.ZERO));
         assertTrue(bounties.top().isEmpty());
+    }
+
+    /**
+     * A claim whose write the disk refuses must not hand the money over: the pool is only gone once the file says so.
+     * Before this, the pool left the snapshot, the queued save logged the refusal, the killer was paid, and
+     * {@code bounties.yml} still named the pool for the next start to pay a second time.
+     *
+     * <p>The refusal is the disk's, not a stub: the plugin's data folder is made read-only for the claim and put
+     * back afterwards, so the file keeps the pool it held and the reload below reads the file a restart reads.</p>
+     */
+    @Test
+    public void aClaimTheDiskRefusesHandsNothingOverAndKeepsThePool() throws IOException {
+        this.writeBountiesYml("Steve", "25");
+        ess.getBounties().reloadConfig();
+        assertEquals(0, ess.getBounties().get("Steve").compareTo(new BigDecimal("25")),
+                "the fixture's pool did not load, so the refused claim below proves nothing");
+
+        final File folder = ess.getDataFolder();
+        final Set<PosixFilePermission> original = Files.getPosixFilePermissions(folder.toPath());
+        BigDecimal claimed;
+        try {
+            Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
+            claimed = ess.getBounties().claim("Steve");
+        } finally {
+            Files.setPosixFilePermissions(folder.toPath(), original);
+        }
+
+        assertNull(claimed,
+                "claiming a pool whose bounties.yml could not be written handed " + claimed + " to the killer while "
+                        + "the file still named the pool, so the next start pays the same bounty again");
+        assertEquals(0, ess.getBounties().get("Steve").compareTo(new BigDecimal("25")),
+                "the refused claim dropped the pool from the store even though it was never paid out");
+        ess.getBounties().reloadConfig();
+        assertEquals(0, ess.getBounties().get("Steve").compareTo(new BigDecimal("25")),
+                "the pool is no longer in bounties.yml after a refused claim, so the money was lost rather than kept");
     }
 
     /**
