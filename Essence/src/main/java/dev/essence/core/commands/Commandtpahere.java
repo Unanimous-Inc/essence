@@ -38,19 +38,24 @@ public class Commandtpahere extends EssenceCommand {
             throw new TranslatableException("requestSentAlready", player.getDisplayName());
         }
 
-        if (!player.isIgnoredPlayer(user)) {
-            final TPARequestEvent tpaEvent = new TPARequestEvent(user.getSource(), player, true);
-            ess.getServer().getPluginManager().callEvent(tpaEvent);
-            if (tpaEvent.isCancelled()) {
-                throw new TranslatableException("teleportRequestCancelled", player.getDisplayName());
-            }
-            player.requestTeleport(user, true);
-            player.sendTl("teleportHereRequest", user.getDisplayName());
-            player.sendTl("typeTpaccept");
-            player.sendTl("typeTpdeny");
-            if (ess.getSettings().getTpaAcceptCancellation() != 0) {
-                player.sendTl("teleportRequestTimeoutInfo", ess.getSettings().getTpaAcceptCancellation());
-            }
+        // Nothing is requested from a player who ignores the sender, so the sender is not told a request was sent:
+        // this is the shape /tpa was fixed to, and the ignore check here used to wrap only the request itself, which
+        // left "request sent" and "type /tpacancel" going out for a request that was never made.
+        if (player.isIgnoredPlayer(user)) {
+            throw new TranslatableException("tradeIgnored");
+        }
+
+        final TPARequestEvent tpaEvent = new TPARequestEvent(user.getSource(), player, true);
+        ess.getServer().getPluginManager().callEvent(tpaEvent);
+        if (tpaEvent.isCancelled()) {
+            throw new TranslatableException("teleportRequestCancelled", player.getDisplayName());
+        }
+        player.requestTeleport(user, true);
+        player.sendTl("teleportHereRequest", user.getDisplayName());
+        player.sendTl("typeTpaccept");
+        player.sendTl("typeTpdeny");
+        if (ess.getSettings().getTpaAcceptCancellation() != 0) {
+            player.sendTl("teleportRequestTimeoutInfo", ess.getSettings().getTpaAcceptCancellation());
         }
         user.sendTl("requestSent", player.getDisplayName());
         user.sendTl("typeTpacancel");

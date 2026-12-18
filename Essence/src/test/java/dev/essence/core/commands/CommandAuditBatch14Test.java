@@ -23,6 +23,7 @@ import dev.essence.core.ProviderFactory;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.provider.Provider;
 import dev.essence.legacy.provider.WorldInfoProvider;
 import dev.essence.legacy.provider.providers.FixedHeightWorldInfoProvider;
@@ -45,8 +46,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -154,6 +157,42 @@ public class CommandAuditBatch14Test {
     }
 
     /**
+     * {@code /tpahere} to a player who ignores the sender asks them for nothing, so the sender must not read "request
+     * sent" and "type /tpacancel": the confirmation sat outside the ignore check, exactly as {@code /tpa}'s did before
+     * it was fixed, and the request it named had never been made.
+     */
+    @Test
+    public void tpahereRefusesAPlayerWhoIgnoresTheSender() throws Exception {
+        final PlayerMock requester = this.server.addPlayer("tpahereIgnoredRequester");
+        final PlayerMock target = this.server.addPlayer("tpahereIgnoringTarget");
+        final User requesterUser = this.ess.getUser(requester);
+        final User targetUser = this.ess.getUser(target);
+        targetUser.setIgnoredPlayer(requesterUser, true);
+        this.drain(requester);
+        this.drain(target);
+
+        final PermissionAttachment requesterNode = requester.addAttachment(this.ess, "essence.tpahere", true);
+        final PermissionAttachment targetNode = target.addAttachment(this.ess, "essence.tpaccept", true);
+        final TranslatableException refused;
+        Essence.TESTING = false;
+        try {
+            refused = assertThrows(TranslatableException.class,
+                    () -> this.command("tpahere").run(this.server, requesterUser, "tpahere",
+                            new String[]{target.getName()}),
+                    "/tpahere to a player who ignores the sender answered requestSent while no request existed: the "
+                            + "ignore check wrapped only the request, and the confirmation sat outside it");
+        } finally {
+            Essence.TESTING = true;
+            requesterNode.remove();
+            targetNode.remove();
+        }
+
+        assertEquals(this.expected("tradeIgnored"), plain(refused.getMessage()));
+        assertTrue(targetUser.getPendingTpaKeys().isEmpty(),
+                "/tpahere left a request queued for a player who ignores the sender: " + targetUser.getPendingTpaKeys());
+    }
+
+    /**
      * A {@code /tpaccept} of a {@code /tpahere} request moves the acceptor to the requester, so the acceptor is the
      * player the success line is about. It used to be sent to the requester, who was standing still.
      */
@@ -193,6 +232,18 @@ public class CommandAuditBatch14Test {
                         + "success line went to the requester, who stood still");
         assertFalse(this.drain(requester).contains(moving),
                 "the requester was told they were teleporting while the acceptor was the one moved");
+    }
+
+    /** The command instance {@code plugin.yml} declares under {@code /name}, ready to be driven directly. */
+    private EssenceCommand command(final String name) {
+        try {
+            final Class<?> type = Class.forName(EssenceCommand.class.getPackage().getName() + ".Command" + name);
+            final EssenceCommand command = (EssenceCommand) type.getDeclaredConstructor().newInstance();
+            command.setEssence(this.ess);
+            return command;
+        } catch (final ReflectiveOperationException ex) {
+            throw new IllegalStateException("no command class for /" + name, ex);
+        }
     }
 
     /** Dispatches a bare command from a sender, the way the server would. */
