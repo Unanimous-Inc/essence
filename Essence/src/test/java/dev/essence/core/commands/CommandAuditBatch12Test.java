@@ -158,6 +158,7 @@ public class CommandAuditBatch12Test {
         final PlayerMock player = this.server.addPlayer("zeroLimit");
         final User user = this.ess.getUser(player);
         final int entities = this.world.getEntities().size();
+        final int creepers = this.creepers();
 
         this.spawnMobLimit(0);
         try {
@@ -172,7 +173,8 @@ public class CommandAuditBatch12Test {
 
         assertEquals(entities, this.world.getEntities().size(),
                 "a refused /spawnmob with spawnmob-limit: 0 spawned an entity anyway");
-        assertEquals(0, this.creepers(), "a refused /spawnmob with spawnmob-limit: 0 spawned a creeper anyway");
+        assertEquals(creepers, this.creepers(),
+                "a refused /spawnmob with spawnmob-limit: 0 spawned a creeper anyway");
     }
 
     /**
@@ -184,13 +186,15 @@ public class CommandAuditBatch12Test {
         final PlayerMock player = this.server.addPlayer("tenLimit");
         final User user = this.ess.getUser(player);
         final int entities = this.world.getEntities().size();
+        final int creepers = this.creepers();
 
         this.spawnMobLimit(10);
         this.spawnCreeper(player, user, this.spawnPocket(), 1);
 
         assertEquals(entities + 1, this.world.getEntities().size(),
                 "a /spawnmob creeper within spawnmob-limit: 10 did not add an entity to the world");
-        assertEquals(1, this.creepers(), "a /spawnmob creeper within spawnmob-limit: 10 spawned no creeper");
+        assertEquals(creepers + 1, this.creepers(),
+                "a /spawnmob creeper within spawnmob-limit: 10 spawned no creeper");
     }
 
     /**
