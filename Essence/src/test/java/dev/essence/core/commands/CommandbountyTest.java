@@ -20,6 +20,7 @@ package dev.essence.core.commands;
 import dev.essence.core.Bounties;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,12 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.io.File;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -111,6 +117,36 @@ public class CommandbountyTest {
         assertNull(poolFor(target.getName()),
                 "Bounties#add runs after the parse, so a refused amount creates no pool; a rewrite that posts the"
                         + " amount first and validates later turns this red");
+    }
+
+    /**
+     * A post whose write the disk refuses must not take the sender's money. Before this, the snapshot was served
+     * and the write was handed to a queue that only logs, so the sender was debited, told the bounty was placed, and
+     * {@code bounties.yml} held nothing to pay a killer from after the next start.
+     *
+     * <p>The refusal is the disk's, not a stub: the plugin's data folder is made read-only for the post and put back
+     * afterwards.</p>
+     */
+    @Test
+    public void aPostWhoseFileWriteIsRefusedTakesNoMoneyAndPostsNoPool() throws Exception {
+        final User sender = newUser("steveWrite");
+        final User target = newUser("alexWrite");
+        sender.setMoney(new BigDecimal("100"));
+
+        final File folder = ess.getDataFolder();
+        final Set<PosixFilePermission> original = Files.getPosixFilePermissions(folder.toPath());
+        try {
+            Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
+            assertThrows(TranslatableException.class, () -> bounty(sender, target.getName(), "10"),
+                    "a post whose bounties.yml could not be written answered as though the bounty had been placed");
+        } finally {
+            Files.setPosixFilePermissions(folder.toPath(), original);
+        }
+
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")),
+                "a post the disk refused took the sender's 10 anyway, with no pool written to pay it back from");
+        assertNull(poolFor(target.getName()),
+                "a post the disk refused left a pool the store serves even though bounties.yml does not hold it");
     }
 
     @Test
