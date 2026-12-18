@@ -41,7 +41,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * {@code /essence reload homes}: each online player's userdata file is read as a candidate and swapped in only when it
@@ -53,11 +52,6 @@ import static org.junit.jupiter.api.Assertions.fail;
  * player who is offline is picked up on their next login.</p>
  */
 public class HomesReloadTest {
-
-    /** How long a case waits for the join flow's own save to put the record on disk. */
-    private static final long RECORD_WAIT_MS = 10000L;
-    /** Consecutive idle readings of the scheduler's async pool that mean the join save has finished. */
-    private static final int IDLE_READINGS = 2;
 
     private static ServerMock server;
     private static Essence ess;
@@ -178,8 +172,8 @@ public class HomesReloadTest {
      * {@code addPlayer} outran that save: the same class then failed on two different cases on two different trees,
      * which is a race in the fixture, not a server defect.</p>
      *
-     * <p>Bounded, and it names what it waited for when the bound runs out, so a red reads "the join flow never wrote
-     * the record" instead of a bare timeout.</p>
+     * <p>The wait itself is {@link TestTeardown#awaitFile}: bounded, ticked, and it names the record it looked for when
+     * the bound runs out, so a red reads "the join flow never wrote the record" instead of a bare timeout.</p>
      *
      * @param user     the player whose record is awaited
      * @param testCase the case waiting, so the failure names its owner
@@ -187,31 +181,7 @@ public class HomesReloadTest {
      */
     private static File awaitRecord(final User user, final String testCase) {
         final File file = userFile(user);
-        final long deadline = System.currentTimeMillis() + RECORD_WAIT_MS;
-        int idleReadings = 0;
-        while (System.currentTimeMillis() < deadline) {
-            EssenceConfiguration.flushPendingWrites();
-            server.getScheduler().performTicks(1L);
-            if (server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
-                    && server.getScheduler().getActiveWorkers().isEmpty()) {
-                idleReadings++;
-            } else {
-                idleReadings = 0;
-            }
-            if (idleReadings >= IDLE_READINGS && file.isFile()) {
-                return file;
-            }
-            try {
-                Thread.sleep(20L);
-            } catch (final InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                fail("interrupted while waiting for the join flow to write " + file);
-            }
-        }
-        fail(testCase + " waited " + RECORD_WAIT_MS + " ms for the join flow to write the record of "
-                + user.getName() + " and the write queue never produced it: " + file
-                + " exists=" + file.exists() + ", its folder holds "
-                + (file.getParentFile().list() == null ? "no readable entries" : file.getParentFile().list().length + " entries"));
+        TestTeardown.awaitFile(server, file, testCase + ": the join flow's record of " + user.getName());
         return file;
     }
 
