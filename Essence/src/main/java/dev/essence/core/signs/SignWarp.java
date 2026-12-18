@@ -69,6 +69,8 @@ public class SignWarp extends EssenceSign {
         future.thenAccept(success -> {
             if (success) {
                 Trade.log("Sign", "Warp", "Interact", username, null, username, charge, sign.getBlock().getLocation(), player.getMoney(), ess);
+            } else {
+                player.sendTl("teleportRefused");
             }
         });
         future.exceptionally(e -> {

@@ -147,7 +147,7 @@ public class Commandtogglejail extends EssenceCommand {
                 player.sendTl("jailReleasedPlayerNotify");
                 player.setJail(null);
                 if (player.getBase().isOnline()) {
-                    final CompletableFuture<Boolean> future = getNewExceptionFuture(sender, commandLabel);
+                    final CompletableFuture<Boolean> future = getNewTeleportFuture(player, sender, commandLabel);
                     future.thenAccept(success -> {
                         if (success) {
                             sender.sendTl("jailReleased", player.getName());
@@ -156,7 +156,13 @@ public class Commandtogglejail extends EssenceCommand {
                     if (ess.getSettings().getTeleportWhenFreePolicy() == ISettings.TeleportWhenFreePolicy.BACK) {
                         player.getAsyncTeleport().back(future);
                         future.exceptionally(e -> {
-                            player.getAsyncTeleport().respawn(null, PlayerTeleportEvent.TeleportCause.PLUGIN, new CompletableFuture<>());
+                            final CompletableFuture<Boolean> fallback = new CompletableFuture<>();
+                            fallback.whenComplete((success, failure) -> {
+                                if (failure != null || !Boolean.TRUE.equals(success)) {
+                                    ess.getLogger().log(Level.FINE, "The fallback respawn of " + player.getName() + " after their jail sentence did not happen", failure);
+                                }
+                            });
+                            player.getAsyncTeleport().respawn(null, PlayerTeleportEvent.TeleportCause.PLUGIN, fallback);
                             sender.sendTl("jailReleased", player.getName());
                             return false;
                         });

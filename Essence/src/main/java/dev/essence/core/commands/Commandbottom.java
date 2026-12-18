@@ -24,7 +24,7 @@ public class Commandbottom extends EssenceCommand {
         final float yaw = user.getLocation().getYaw();
         final Location unsafe = new Location(user.getWorld(), bottomX, ess.provider(WorldInfoProvider.class).getMinHeight(user.getWorld()), bottomZ, yaw, pitch);
         final Location safe = LocationUtil.getSafeDestination(ess, unsafe);
-        final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
         future.thenAccept(success -> {
             if (success) {
                 user.sendTl("teleportBottom", safe.getWorld().getName(), safe.getBlockX(), safe.getBlockY(), safe.getBlockZ());

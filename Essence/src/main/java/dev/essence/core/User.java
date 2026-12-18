@@ -817,18 +817,39 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
                     if (ess.getSettings().getTeleportWhenFreePolicy() == ISettings.TeleportWhenFreePolicy.BACK) {
                         final CompletableFuture<Boolean> future = new CompletableFuture<>();
                         getAsyncTeleport().back(future);
-                        future.exceptionally(e -> {
-                            getAsyncTeleport().respawn(null, TeleportCause.PLUGIN, new CompletableFuture<>());
-                            return false;
+                        future.whenComplete((success, failure) -> {
+                            if (failure != null) {
+                                this.respawnAfterJail(failure);
+                            } else if (!Boolean.TRUE.equals(success)) {
+                                ess.getLogger().log(Level.FINE, "A released prisoner could not be sent back to where they were: " + this.getName());
+                            }
                         });
                     } else if (ess.getSettings().getTeleportWhenFreePolicy() == ISettings.TeleportWhenFreePolicy.SPAWN) {
-                        getAsyncTeleport().respawn(null, TeleportCause.PLUGIN, new CompletableFuture<>());
+                        this.respawnAfterJail(null);
                     }
                     return true;
                 }
             }
         }
         return false;
+    }
+
+    /**
+     * Sends a released prisoner to their respawn point when the configured policy asks for it.
+     *
+     * <p>The player is already out of jail, so a move that fails or is refused is logged rather than
+     * reported: there is no caller left to hand the outcome to.</p>
+     *
+     * @param failure what stopped the move back, or null when this is the first attempt
+     */
+    private void respawnAfterJail(final Throwable failure) {
+        final CompletableFuture<Boolean> future = new CompletableFuture<>();
+        future.whenComplete((success, thrown) -> {
+            if (thrown != null || !Boolean.TRUE.equals(success)) {
+                ess.getLogger().log(Level.FINE, "A released prisoner was not respawned after their jail sentence: " + this.getName(), thrown);
+            }
+        });
+        getAsyncTeleport().respawn(null, TeleportCause.PLUGIN, future);
     }
 
     //Returns true if status expired during this check

@@ -70,7 +70,7 @@ public class Commandtpr extends EssenceCommand {
 
         (event.isModified() ? randomTeleport.getRandomLocation(event.getCenter(), event.getMinRange(), event.getMaxRange()) : randomTeleport.getRandomLocation(randomLocationName))
                 .thenAccept(location -> {
-                    final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
+                    final CompletableFuture<Boolean> future = getNewTeleportFuture(target, user.getSource(), commandLabel);
                     future.thenAccept(success -> {
                         if (success) {
                             target.sendTl("tprSuccessDone");
@@ -110,7 +110,7 @@ public class Commandtpr extends EssenceCommand {
         sender.sendTl("tprOtherUser", userToTeleport.getDisplayName());
         (event.isModified() ? randomTeleport.getRandomLocation(event.getCenter(), event.getMinRange(), event.getMaxRange()) : randomTeleport.getRandomLocation(potentialLocation))
                 .thenAccept(location -> {
-                    final CompletableFuture<Boolean> future = getNewExceptionFuture(sender, commandLabel);
+                    final CompletableFuture<Boolean> future = getNewTeleportFuture(userToTeleport, sender, commandLabel);
                     future.thenAccept(success -> {
                         if (success) {
                             userToTeleport.sendTl("tprSuccessDone");

@@ -46,7 +46,7 @@ public class Commandtppos extends EssenceCommand {
         final Trade charge = new Trade(this.getName(), ess);
         charge.isAffordableFor(user);
         user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-        user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
 
         throw new NoChargeException();
     }
@@ -78,7 +78,7 @@ public class Commandtppos extends EssenceCommand {
         }
         sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
         user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-        user.getAsyncTeleport().teleport(loc, null, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        user.getAsyncTeleport().teleport(loc, null, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
     }
 
     /**

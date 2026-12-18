@@ -76,7 +76,7 @@ public class Commandspawn extends EssenceCommand {
 
         final User otherUser = getPlayer(server, args, 0, true, false);
         if (!isSpawnTeleportCancelled(otherUser, null)) {
-            otherUser.getAsyncTeleport().warp(otherUser, SPAWN_WARP, null, TeleportCause.COMMAND, getNewExceptionFuture(sender, commandLabel));
+            otherUser.getAsyncTeleport().warp(otherUser, SPAWN_WARP, null, TeleportCause.COMMAND, getNewTeleportFuture(otherUser, sender, commandLabel));
         }
         throw new NoChargeException();
     }
@@ -171,7 +171,7 @@ public class Commandspawn extends EssenceCommand {
         if (ess.getSettings().getPerWarpPermission() && !owner.isAuthorized("essence.warps." + warpName)) {
             throw new TranslatableException("warpUsePermission");
         }
-        owner.getAsyncTeleport().warp(user, warpName, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        owner.getAsyncTeleport().warp(user, warpName, charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
         MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "spawn");
     }
 }
