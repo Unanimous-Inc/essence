@@ -156,6 +156,29 @@ public class CommandAuditBatch10Test {
                 "a refused /renamehome renamed the sender's own home");
     }
 
+    @Test
+    public void renamehomeRefusesANameThatIsAlreadyTaken() {
+        final PlayerMock sender = this.server.addPlayer("renameTakenSender");
+        final User user = this.ess.getUser(sender);
+        user.setHome("first", new Location(this.world, 1.5, 64.0, 1.5));
+        user.setHome("second", new Location(this.world, 3.5, 64.0, 3.5));
+
+        final TranslatableException refused = assertThrows(TranslatableException.class,
+                () -> this.command("renamehome").run(this.server, user, "renamehome",
+                        new String[]{"first", "second"}),
+                "/renamehome first second renamed the home over an occupied name: UserData#renameHome put the new "
+                        + "key over the home that was already there, so the destination was destroyed and the sender "
+                        + "was told a home had been renamed");
+
+        assertEquals(this.expected("homeExists", "second"), plain(refused.getMessage()));
+        assertTrue(user.hasHome("first"), "the refused rename dropped the home it was moving: " + user.getHomes());
+        assertTrue(user.hasHome("second"), "the refused rename dropped the home that already had the name");
+        assertEquals(3.5, user.getHome("second").getX(), 0.001,
+                "the refused rename moved the home that already had that name");
+        assertEquals(1.5, user.getHome("first").getX(), 0.001,
+                "the refused rename moved the home it was asked to rename");
+    }
+
     /** Dispatches a bare command from a sender, the way the server would. */
     private void dispatch(final org.bukkit.command.CommandSender sender, final String name) throws Exception {
         final PluginCommand command = this.server.getPluginCommand(name);
