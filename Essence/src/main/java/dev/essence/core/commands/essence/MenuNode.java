@@ -50,6 +50,13 @@ public final class MenuNode extends EssenceTreeNode {
             user.sendMessage(ChatColor.RED + "You do not have permission to use the Essence menus.");
             return;
         }
+        // One screen name is read; everything after it used to be dropped without a word, so a person who typed
+        // more saw the first screen open and no hint that the rest of the line went nowhere.
+        if (args.length > 1) {
+            user.sendMessage(ChatColor.RED + "Only one screen name is read: '" + args[1]
+                    + "' was not. Try /essence menu " + args[0] + ".");
+            return;
+        }
         final Essence plugin = (Essence) ess;
         if (args.length > 0 && "reload".equalsIgnoreCase(args[0])) {
             if (!user.isAuthorized("essence.gui.reload")) {
