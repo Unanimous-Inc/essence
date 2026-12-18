@@ -101,13 +101,6 @@ public class EssenceTreePermissionsTest {
     /** The node the form that names a player checks, and that the sender form must not reach. */
     private static final String RESET_OTHERS_NODE = "essence.essence.resetdata.others";
 
-    /** How long a case waits for the userdata write it set up to reach the disk. */
-    private static final long USERDATA_WAIT_MS = 10000L;
-    /** How long one wait slice is, so the wait rechecks the file instead of sleeping through the bound. */
-    private static final long USERDATA_POLL_MS = 20L;
-    /** Consecutive idle readings of the scheduler's async pool that mean a join flow's own save has finished. */
-    private static final int IDLE_READINGS = 2;
-
     private ServerMock server;
     private Essence ess;
     private World world;
@@ -797,60 +790,18 @@ public class EssenceTreePermissionsTest {
     /**
      * The userdata file of a player whose record a case just seeded, once the write has reached the disk.
      *
-     * @param player the player whose userdata file is awaited
-     * @return the file, present on disk
-     */
-    private File awaitDataFile(final PlayerMock player) {
-        return this.awaitFile(this.dataFile(player));
-    }
-
-    /**
-     * Waits, bounded, for a file a save was supposed to produce, and fails naming the path it looked for.
-     *
      * <p>{@code User#save()} and every store save go through {@link EssenceConfiguration#save()}, which does not write:
      * it hands a snapshot of the record to the write queue, and a save that arrives while the join flow holds that
      * record's transaction is dropped outright and replaced by the save that closes it. The player a case adds is
      * joined by {@code delayedJoin} on the scheduler's async pool, so the record on disk is usually that thread's
-     * write rather than the case's, and a save from off the primary thread only <em>schedules</em> its snapshot —
-     * nothing runs that task between two lines of a case, because only a tick does. So
-     * {@code EssenceConfiguration.flushPendingWrites()} drains the queue and still returns with no file: draining a
-     * write queue is not a claim that the save happened.
+     * write rather than the case's. {@link TestTeardown#awaitFile} is what waits for it.
      *
-     * <p>Both readings matter here, so the wait does both: it ticks the scheduler to let a queued snapshot run, and it
-     * waits for the async pool to go idle so the join flow's own save is not still to come. A case that asserted
-     * straight after the flush failed on this shape under load and passed on a second run of the same commit.
-     *
-     * @param file the file to wait for
+     * @param player the player whose userdata file is awaited
      * @return the file, present on disk
      */
-    private File awaitFile(final File file) {
-        final long deadline = System.currentTimeMillis() + USERDATA_WAIT_MS;
-        int idleReadings = 0;
-        while (System.currentTimeMillis() < deadline) {
-            EssenceConfiguration.flushPendingWrites();
-            this.server.getScheduler().performTicks(1L);
-            if (this.server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
-                    && this.server.getScheduler().getActiveWorkers().isEmpty()) {
-                idleReadings++;
-            } else {
-                idleReadings = 0;
-            }
-            if (idleReadings >= IDLE_READINGS && file.isFile()) {
-                // The tick above can queue a snapshot of its own; drain it so the bytes on disk are the record this
-                // case built, not the one the join flow had.
-                EssenceConfiguration.flushPendingWrites();
-                return file;
-            }
-            try {
-                Thread.sleep(USERDATA_POLL_MS);
-            } catch (final InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                fail("interrupted while waiting for " + file + " to be written");
-            }
-        }
-        final String[] entries = file.getParentFile().list();
-        fail("waited " + USERDATA_WAIT_MS + " ms for " + file + " and nothing wrote it: exists=" + file.exists()
-                + ", its folder holds " + (entries == null ? "no readable entries" : entries.length + " entries"));
+    private File awaitDataFile(final PlayerMock player) {
+        final File file = this.dataFile(player);
+        TestTeardown.awaitFile(this.server, file, "the userdata record of " + player.getName());
         return file;
     }
 
