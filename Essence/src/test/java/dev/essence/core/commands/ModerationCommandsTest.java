@@ -1034,6 +1034,59 @@ public class ModerationCommandsTest {
                 "a cell whose write was refused is still readable from the store");
     }
 
+    /**
+     * The mirror of the case above, on the delete: a jail is gone only once {@code jail.yml} no longer names it. The
+     * store used to drop the cell from what it serves and then hand the write to the queue, which only logs a
+     * refusal, so the admin was told the jail was removed while the file still held it - and the next load brought
+     * the cell back under a name the store had already forgotten.
+     *
+     * <p>{@code jail.yml} is replaced by a directory here too, so the refusal is the disk's rather than a stub. The
+     * case then follows the cell the admin still has: it is still in the store, and {@code /togglejail} still knows
+     * it.</p>
+     */
+    @Test
+    public void aDelJailWhoseWriteIsRefusedKeepsTheCellAndTellsTheAdmin() throws Exception {
+        this.writeJailYml("cell");
+        this.ess.getJails().reloadConfig();
+        assertEquals(1, this.ess.getJails().getCount(),
+                "jail.yml did not load the cell this case deletes, so a refused delete has nothing to leave behind");
+        final PlayerMock admin = this.player("jailDeleteRefused", "essence.deljail");
+        final File jailYml = new File(this.ess.getDataFolder(), "jail.yml");
+        this.collectMessages(admin);
+
+        final boolean testing = Essence.TESTING;
+        try {
+            this.replaceWithDirectory(jailYml);
+
+            Essence.TESTING = false;
+            this.dispatch(admin, "deljail", "cell");
+        } finally {
+            Essence.TESTING = testing;
+            assertTrue(jailYml.delete(),
+                    "the directory standing in for jail.yml could not be removed, so the rest of the class would run on a store it cannot write: " + jailYml);
+        }
+
+        final String said = this.plain(this.collectMessages(admin));
+        assertTrue(said.contains(this.plain(this.expected("jailDeleteFailed", "cell"))),
+                "/deljail reported nothing when jail.yml could not be written, so an admin deletes a cell and finds it "
+                        + "back after the next restart. The sender read: " + said);
+        assertFalse(said.contains(this.plain(this.expected("deleteJail", "cell"))),
+                "/deljail answered that the jail was removed although the write was refused: " + said);
+
+        assertEquals(1, this.ess.getJails().getCount(),
+                "the store dropped a cell the file still holds: /jails would stop listing it while jail.yml keeps it, and "
+                        + "the next reload brings it back");
+        assertNotNull(this.ess.getJails().getJail("cell"),
+                "the cell a refused delete could not remove is no longer readable from the store, so /togglejail no "
+                        + "longer knows a jail the file still names");
+
+        final PlayerMock prisoner = this.player("jailDeleteRefusedPrisoner");
+        this.runAsConsole(this.togglejail, "jailDeleteRefusedPrisoner", "cell");
+        assertTrue(this.ess.getUser(prisoner).isJailed(),
+                "/togglejail no longer enters a cell whose delete was refused, which is what the refusal promises: the "
+                        + "jail is still there. The store answered with: " + this.ess.getJails().getList());
+    }
+
     @Test
     public void deljailRefusesAnUnknownCell() throws Exception {
         this.writeJailYml("cell");

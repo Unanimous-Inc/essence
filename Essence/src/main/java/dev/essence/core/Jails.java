@@ -31,6 +31,7 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import org.bukkit.plugin.PluginManager;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
@@ -212,6 +213,13 @@ public class Jails implements dev.essence.legacy.api.IJails {
      * cannot be taken out of the config throws instead, so a caller that only looks at the boolean is
      * never told "not found" about a jail that is still there.</p>
      *
+     * <p>The file is written before the cell stops being served, which is the order {@link #setJail} keeps and
+     * this method did not: the cell left the snapshot first and the queued save that followed only logs a
+     * refusal, so an admin was told the jail was gone while {@code jail.yml} still named it. The write is made
+     * on this thread and a refused one throws, and the node it cleared is put back, because the file the next
+     * load reads still holds the cell - a node that lost it would answer the next delete of the same cell with
+     * "loaded but not in the config".</p>
+     *
      * @param jail the jail to remove
      * @return true if a jail was removed, false if no jail of that name existed
      * @throws Exception if the jail matches but could not be removed
@@ -221,38 +229,49 @@ public class Jails implements dev.essence.legacy.api.IJails {
             return false;
         }
 
-        final String jailName = jail.toLowerCase(Locale.ENGLISH);
+        final String jailName = canonicalName(jail);
         synchronized (this.writeLock) {
             if (this.snapshot.jails.get(jailName) == null) {
                 return false;
             }
 
-            removeConfiguredJail(jailName);
+            final CommentedConfigurationNode cell = configuredJail(jailName);
+            final CommentedConfigurationNode stored = cell.copy();
+            clearConfiguredJail(cell, jailName);
+            try {
+                this.config.writeNow();
+            } catch (final ConfigurateException refused) {
+                cell.from(stored);
+                throw refused;
+            }
             this.snapshot = this.snapshot.without(jailName);
-            this.config.blockingSave();
             return true;
         }
     }
 
-    private void removeConfiguredJail(final String jailName) {
+    /**
+     * The node a cell is configured under, matched case-insensitively against the keys the file spells.
+     *
+     * @param jailName the lowercased jail name
+     * @return the node holding that cell
+     */
+    private CommentedConfigurationNode configuredJail(final String jailName) {
         final CommentedConfigurationNode jailsNode = this.config.getSection("jails");
         if (jailsNode == null) {
             throw new IllegalStateException("cannot remove jail " + jailName + ": the config has no jails section");
         }
 
-        Object configuredKey = null;
         for (final Object key : jailsNode.childrenMap().keySet()) {
             if (String.valueOf(key).equalsIgnoreCase(jailName)) {
-                configuredKey = key;
-                break;
+                return jailsNode.node(key);
             }
         }
-        if (configuredKey == null) {
-            throw new IllegalStateException("cannot remove jail " + jailName + ": it is loaded but not in the config");
-        }
+        throw new IllegalStateException("cannot remove jail " + jailName + ": it is loaded but not in the config");
+    }
 
+    private void clearConfiguredJail(final CommentedConfigurationNode cell, final String jailName) {
         try {
-            jailsNode.node(configuredKey).set(null);
+            cell.set(null);
         } catch (final SerializationException ex) {
             Essence.getWrappedLogger().log(Level.SEVERE, ex.getMessage(), ex);
             throw new IllegalStateException("cannot remove jail " + jailName + " from the config", ex);
