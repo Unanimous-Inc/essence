@@ -228,7 +228,7 @@ public final class GuiCommandRegistry {
         "gc",
         "toggleshout",
         "@utilities",
-        "exp|give <amount> [player]",
+        "exp|give <amount>",
         "feed|[player]",
         "heal|[player]",
         "rest",
