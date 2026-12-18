@@ -22,8 +22,11 @@ foojay resolver; produced jars target Java 8.
 
 ## Project layout
 
-- `Essence/` — core plugin. Main class `dev.essence.core.Essence`; ~466 Java files,
-  161 commands and 514 permissions declared in `Essence/src/main/resources/plugin.yml`.
+- `Essence/` — core plugin. Main class `dev.essence.core.Essence`; every command, listener and
+  store lives in `Essence/src/main/java/dev/essence/core/`. The commands and every permission node
+  they or the listeners check are declared in `Essence/src/main/resources/plugin.yml` — count them
+  there, not here: numbers copied into this file went stale twice, and both lists grow with every
+  feature.
 - `EssenceDiscord/`, `EssenceXMPP/` — addon plugins, each `depend: [Essence]` and each
   `api-version: "1.13"`. Discord account linking lives inside `EssenceDiscord/`. AntiBuild, Chat, GeoIP and
   Protect are no longer separate plugins; they live in `Essence/` under
