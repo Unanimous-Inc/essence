@@ -1,6 +1,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
 import org.bukkit.Server;
 
@@ -20,7 +21,19 @@ public class Commandwarpinfo extends EssenceCommand {
             throw new NotEnoughArgumentsException();
         }
         final String name = args[0];
-        final Location loc = ess.getWarps().getWarp(name);
+        if (!ess.getWarps().isWarp(name)) {
+            throw new TranslatableException("warpNotExist");
+        }
+        final Location loc;
+        try {
+            loc = ess.getWarps().getWarp(name);
+        } catch (final WarpNotFoundException worldNotLoaded) {
+            // Existence was settled by isWarp above, so the store refusing the location is about the world the
+            // warp is recorded in, not about the warp. An operator sent looking for a missing warp has nothing
+            // to fix: the warp is there and only its world is not.
+            final String world = ess.getWarps().getWarpWorld(name);
+            throw new TranslatableException("worldNotLoaded", world == null || world.isEmpty() ? name : world);
+        }
         sender.sendTl("warpInfo", name);
         sender.sendTl("whoisLocation", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
     }
