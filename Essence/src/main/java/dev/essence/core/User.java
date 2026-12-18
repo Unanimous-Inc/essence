@@ -334,7 +334,23 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             value = preTransactionEvent.getAmount();
 
             setMoney(getMoney().subtract(value), cause);
-            reciever.setMoney(reciever.getMoney().add(value), cause);
+            try {
+                reciever.setMoney(reciever.getMoney().add(value), cause);
+            } catch (final IllegalStateException refused) {
+                // A payment is two writes. The payer's file took the debit and the receiver's did not, so the amount
+                // would leave the economy with nobody holding it: put the payer's money back through the same write and
+                // say which of the two failed.
+                try {
+                    setMoney(getMoney().add(value), cause);
+                } catch (final IllegalStateException alsoRefused) {
+                    refused.addSuppressed(alsoRefused);
+                    throw new IllegalStateException("the payment to " + reciever.getName() + " did not complete and "
+                            + NumberUtil.displayCurrency(value, ess) + " could not be put back: " + refused.getMessage(),
+                            refused);
+                }
+                throw new IllegalStateException("the payment to " + reciever.getName() + " did not complete; your "
+                        + NumberUtil.displayCurrency(value, ess) + " is still yours: " + refused.getMessage(), refused);
+            }
             sendTl("moneySentTo", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)), reciever.getDisplayName());
             reciever.sendTl("moneyRecievedFrom", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)), getDisplayName());
             final TransactionEvent transactionEvent = new TransactionEvent(this.getSource(), reciever, value);
