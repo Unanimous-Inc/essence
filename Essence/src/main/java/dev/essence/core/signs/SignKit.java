@@ -47,9 +47,13 @@ public class SignKit extends EssenceSign {
             try {
                 final Kit kit = new Kit(kitName, ess);
                 kit.checkDelay(player);
+                // The cooldown is spent only on a claim that handed the kit over: expandItems answers false when it
+                // gave nothing (a full inventory, a cancelled KitClaimEvent), and setting the time before it spent the
+                // delay for no items - the order /kit itself gives.
+                if (!kit.expandItems(player)) {
+                    return false;
+                }
                 kit.setTime(player);
-                kit.expandItems(player);
-
                 charge.charge(player);
                 Trade.log("Sign", "Kit", "Interact", username, null, username, charge, sign.getBlock().getLocation(), player.getMoney(), ess);
             } catch (final NoChargeException ex) {
