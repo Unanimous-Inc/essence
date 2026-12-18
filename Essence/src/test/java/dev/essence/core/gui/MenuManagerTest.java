@@ -1692,6 +1692,7 @@ public class MenuManagerTest {
         warden.addAttachment(this.ess, "essence.gui.use", true);
         warden.addAttachment(this.ess, "essence.togglejail", true);
         this.ess.getJails().setJail("cell", new Location(this.world, 8, 64, 8));
+        this.menus.openMain(warden);
 
         final GuiCommand action = GuiCommandRegistry.get("player:jail");
         assertNotNull(action, "the player screen offers a row that jails the player into a cell it asks for");
@@ -1714,6 +1715,7 @@ public class MenuManagerTest {
         final PlayerMock player = this.player("Xtalker");
         player.addAttachment(this.ess, "essence.gui.use", true);
         player.addAttachment(this.ess, "essence.x", true);
+        this.menus.openMain(player);
         this.chats.clear();
 
         final GuiCommand action = GuiCommandRegistry.get("x chat");
@@ -1730,6 +1732,7 @@ public class MenuManagerTest {
         final PlayerMock player = this.player("Xforcers");
         player.addAttachment(this.ess, "essence.gui.use", true);
         player.addAttachment(this.ess, "essence.x", true);
+        this.menus.openMain(player);
         this.chats.clear();
 
         final GuiCommand action = GuiCommandRegistry.get("x forced chat");
