@@ -4,9 +4,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.commands.EssenceTreeNode;
 import com.google.common.collect.Lists;
-import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.World;
 
 import java.util.Collections;
@@ -65,10 +63,10 @@ public class HomesCommand extends EssenceTreeNode {
                     return;
                 }
 
+                // A world name that is not loaded is a valid filter: the homes that strand players are exactly the
+                // ones recorded in a world that is unloaded or deleted, so deciding existence from a live world
+                // lookup refused the case the filter exists for.
                 final boolean filterByWorld = args.length >= 2;
-                if (filterByWorld && Bukkit.getWorld(args[1]) == null) {
-                    throw new TranslatableException("invalidWorld");
-                }
                 if (filterByWorld) {
                     sender.sendTl("deletingHomesWorld", args[1]);
                 } else {
@@ -82,8 +80,7 @@ public class HomesCommand extends EssenceTreeNode {
                         }
                         for (String homeName : user.getHomes()) {
                             try {
-                                final Location home = user.getHome(homeName);
-                                if (!filterByWorld || home != null && home.getWorld() != null && home.getWorld().getName().equals(args[1])) {
+                                if (!filterByWorld || args[1].equals(user.getHomeWorld(homeName))) {
                                     user.delHome(homeName);
                                 }
                             } catch (Exception e) {
