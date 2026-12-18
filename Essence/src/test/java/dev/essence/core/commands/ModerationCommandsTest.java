@@ -39,6 +39,7 @@ import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -957,6 +958,80 @@ public class ModerationCommandsTest {
                 "/deljail removed the name from the list but the stored location is still readable: if Jails#removeJail only dropped the map entry without clearing the configuration node, a reload brings the jail back");
     }
 
+    /**
+     * The stored spelling is the identity: {@code Jails#setJail} lowercases the name, so {@code /jails} and
+     * {@code /togglejail} know the cell as {@code market} whatever was typed. A reply that echoed the typed spelling
+     * put two names for one cell in two consecutive messages — "Jail Market has been set", then "market" — and left an
+     * admin typing {@code /togglejail Steve Castle} against a cell the store has never heard of.
+     */
+    @Test
+    public void setjailAnswersWithTheSpellingTheStoreHolds() throws Exception {
+        final PlayerMock builder = this.player("jailSpelling");
+        builder.teleport(this.at(4.5, 65.0, -7.5));
+        this.collectMessages(builder);
+
+        this.setjail.run(this.server, this.ess.getUser(builder), "setjail", new String[]{"Market"});
+
+        final String said = this.collectMessages(builder);
+        assertTrue(said.contains(this.expected("jailSet", "market")),
+                "/setjail answered with a spelling the store does not hold: the reply has to name the cell the way "
+                        + "/jails and /togglejail know it. The sender read: " + said);
+        assertFalse(said.contains("Market"),
+                "/setjail echoed the name as it was typed while the store holds the lowercased one: " + said);
+        this.runAsConsole(this.jails);
+        final String listed = this.collectConsoleMessages();
+        assertTrue(listed.contains("market"),
+                "/jails did not list the cell this case created, so the reply was never compared with the store: "
+                        + listed);
+    }
+
+    /**
+     * A cell only exists once {@code jail.yml} holds it. The store used to publish the cell first and write second, so
+     * a write the disk refused left {@code /jails} listing a cell and {@code /togglejail} accepting it while the next
+     * load had nothing — and the sender was told the jail had been set.
+     *
+     * <p>The refusal is real rather than stubbed: {@code jail.yml} is replaced by a directory, so no writer can put
+     * bytes at that path. The case then asserts both halves of the defect — the store never served the cell, and the
+     * sender heard that it was not created.</p>
+     */
+    @Test
+    public void aSetJailWhoseWriteIsRefusedIsNeitherServedNorReportedAsSet() throws Exception {
+        final PlayerMock builder = this.player("jailWriteRefused", "essence.setjail");
+        builder.teleport(this.at(4.5, 65.0, -7.5));
+        final File jailYml = new File(this.ess.getDataFolder(), "jail.yml");
+        EssenceConfiguration.flushPendingWrites();
+        this.ess.getJails().reloadConfig();
+        assertEquals(0, this.ess.getJails().getCount(),
+                "the fixture has to start on an empty jail store, or a cell that was already there could pass for one this call wrote");
+        this.collectMessages(builder);
+
+        final boolean testing = Essence.TESTING;
+        try {
+            this.replaceWithDirectory(jailYml);
+
+            Essence.TESTING = false;
+            this.dispatch(builder, "setjail", "cell");
+        } finally {
+            Essence.TESTING = testing;
+            assertTrue(jailYml.delete(),
+                    "the directory standing in for jail.yml could not be removed, so the rest of the class would run on a store it cannot write: " + jailYml);
+        }
+
+        final String said = this.collectMessages(builder);
+        assertTrue(said.contains(this.expected("jailSetFailed", "cell")),
+                "/setjail reported nothing when jail.yml could not be written: an admin sets a cell, /jails lists it, "
+                        + "and the next restart forgets it. The sender read: " + said);
+        assertFalse(said.contains(this.expected("jailSet", "cell")),
+                "/setjail answered that the jail was set although the write was refused: " + said);
+        assertEquals(0, this.ess.getJails().getCount(),
+                "the store served a cell the file never got: /jails would list it and /togglejail would accept it until "
+                        + "the next load dropped it");
+        final TranslatableException lookup = assertThrows(TranslatableException.class,
+                () -> this.ess.getJails().getJail("cell"));
+        assertEquals("jailNotExist", lookup.getTlKey(),
+                "a cell whose write was refused is still readable from the store");
+    }
+
     @Test
     public void deljailRefusesAnUnknownCell() throws Exception {
         this.writeJailYml("cell");
@@ -1379,6 +1454,32 @@ public class ModerationCommandsTest {
             builder.append(line).append('\n');
         }
         return builder.toString();
+    }
+
+    /**
+     * Runs one plugin command through the plugin's own dispatcher, so a refusal reaches the sender the way it does in
+     * play instead of escaping at the call site the way a direct {@code run} does.
+     *
+     * @param sender the player typing the command
+     * @param commandName the command, as {@code plugin.yml} declares it
+     * @param args the arguments after the label
+     */
+    private void dispatch(final PlayerMock sender, final String commandName, final String... args) throws Exception {
+        final PluginCommand command = this.server.getPluginCommand(commandName);
+        assertNotNull(command, "plugin.yml no longer declares /" + commandName + ", so this case cannot dispatch it");
+        this.ess.onCommand(sender, command, commandName, args);
+    }
+
+    /**
+     * Replaces a file with a directory of the same name, which is the one way to make a write to that path fail
+     * without stubbing the store: a directory cannot be written over.
+     *
+     * @param file the file standing where the store writes
+     */
+    private void replaceWithDirectory(final File file) {
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(), "the file under test could not be removed: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
     }
 
     private void assertSameBlock(final Location expected, final Location actual, final String message) {

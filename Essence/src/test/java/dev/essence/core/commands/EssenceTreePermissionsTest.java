@@ -24,6 +24,7 @@ import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.legacy.api.MaxMoneyException;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
@@ -48,7 +49,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -94,6 +97,13 @@ public class EssenceTreePermissionsTest {
 
     /** The opening sentence of the {@code internalError} message. */
     private static final String INTERNAL_ERROR_PROSE = "That command failed before it could start";
+
+    /** A login or logout timestamp as a userdata record carries one, so a wait can tell a dated record from an undated one. */
+    private static final Pattern RECORDED_LOGIN = Pattern.compile("(login|logout): 1[0-9]{12}");
+
+    /** How long a wait for the console to read a sentence waits, and how often it looks. */
+    private static final long CONSOLE_TIMEOUT_MS = 20000L;
+    private static final long CONSOLE_POLL_MS = 20L;
 
     /** The node the form of {@code /essence resetdata} that resets the sender checks. */
     private static final String RESET_NODE = "essence.essence.resetdata";
@@ -151,6 +161,61 @@ public class EssenceTreePermissionsTest {
         assertTrue(data.isFile(),
             "/essence cleanup deleted a dormant account's userdata for a sender holding only essence.essence: "
                 + "the guard for essence.essence.cleanup must return before the deletion loop starts");
+    }
+
+    /**
+     * An account nobody can date is the most inactive account there is, and the scan used to write a last-login for it
+     * — a data write inside a loop that only reads, whose local copy stayed 0 — so the account was skipped on this run
+     * and on every run after it. The write was the one thing that guaranteed it could never be cleaned, while
+     * `/essence cleanup 30` reported that the userfiles were cleaned.
+     *
+     * <p>The command now treats "no login recorded" as the oldest possible last-seen. An account with nothing of
+     * value — no money, no homes, and nothing above the thresholds the sender names — is exactly what the command
+     * exists to remove, and the threshold case beside this one keeps an account with money in it.</p>
+     */
+    @Test
+    public void cleanupDeletesAnAccountWithNoLoginRecorded() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final PlayerMock ghost = this.server.addPlayer("cleanupNoLogin");
+        this.forgetTheLogin(ghost, BigDecimal.ZERO);
+        final File data = this.dataFile(ghost);
+        assertTrue(data.isFile(), "the fixture left no userdata file for the account under test, so its deletion would prove nothing: " + data);
+        this.drainConsole();
+
+        this.dispatchFrom(console, "cleanup", "30", "10000");
+        this.awaitConsole(this.expected("cleaned"), "the end of the /essence cleanup scan");
+
+        assertFalse(data.isFile(),
+            "an account with no login recorded survived /essence cleanup 30 even though it holds no money and no "
+                + "homes: the scan wrote a last-login for it and then skipped it, which is the write that made such an "
+                + "account impossible to clean at all: " + data);
+    }
+
+    /**
+     * The other half of the same decision: "no login recorded" is not a reason to ignore the thresholds. A record the
+     * sender's money figure protects has to survive untouched — and untouched is the assertion, because the old scan
+     * rewrote the file of every account with no login, which is a write into data the command was only asked to read.
+     */
+    @Test
+    public void cleanupKeepsAnUndatedAccountTheThresholdProtectsAndDoesNotRewriteIt() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final PlayerMock keeper = this.server.addPlayer("cleanupNoLoginRich");
+        this.forgetTheLogin(keeper, BigDecimal.valueOf(50000L));
+        final File data = this.dataFile(keeper);
+        TestTeardown.awaitSettled(this.server, "the record of " + keeper.getName());
+        final byte[] seeded = Files.readAllBytes(data.toPath());
+        this.drainConsole();
+
+        this.dispatchFrom(console, "cleanup", "30", "10000");
+        this.awaitConsole(this.expected("cleaned"), "the end of the /essence cleanup scan");
+        TestTeardown.awaitSettled(this.server, "the scan's writes to " + data);
+
+        assertTrue(data.isFile(),
+            "a record holding more money than the sender's threshold was deleted by /essence cleanup 30 10000: " + data);
+        assertArrayEquals(seeded, Files.readAllBytes(data.toPath()),
+            "the scan rewrote the record of an account it kept: a pass that only reads must leave the file byte for "
+                + "byte as it was, and a last-login written here is what used to stop this account from ever being "
+                + "cleaned: " + data);
     }
 
     @Test
@@ -793,6 +858,67 @@ public class EssenceTreePermissionsTest {
                 + "leaves the admin with no shape to type. The console read: " + said);
         assertFalse(said.contains(INTERNAL_ERROR_PROSE),
             "/essence " + typed + " reported an internal error for a usage mistake: " + said);
+    }
+
+    /**
+     * Gives an account the shape the cleanup cases are about: no login recorded, and the money the caller seeds.
+     *
+     * <p>The join flow stamps its own login and saves it from the async pool, so the write is settled first and the
+     * two timestamps are zeroed afterwards. The wait then reads the file rather than the cached instance, because the
+     * scan reads the record a restart would read as well as this one.</p>
+     *
+     * @param player the account under test
+     * @param money the balance the record has to hold
+     */
+    private void forgetTheLogin(final PlayerMock player, final BigDecimal money) {
+        final User user = this.ess.getUser(player);
+        TestTeardown.awaitSettled(this.server, "the join's save of " + player.getName());
+        try {
+            user.setMoney(money, false);
+        } catch (final MaxMoneyException tooMuch) {
+            fail("the fixture could not set the balance of " + player.getName() + ": " + tooMuch.getMessage());
+        }
+        user.setLastLogin(0L);
+        user.setLastLogout(0L);
+        final File data = this.dataFile(player);
+        TestTeardown.awaitState(this.server, "the userdata record at " + data + " to carry no login timestamp",
+            () -> !RECORDED_LOGIN.matcher(this.readTextQuietly(data)).find());
+    }
+
+    /** The bytes of a file, or an empty string while a write holds it, for a wait that re-reads on every pass. */
+    private String readTextQuietly(final File file) {
+        try {
+            return this.readText(file);
+        } catch (final IOException notWrittenYet) {
+            return "";
+        }
+    }
+
+    /**
+     * Waits, bounded, for the console to read a sentence, so a case can tell a scan that finished from one whose
+     * async task is still running, and fails naming the sentence it waited for.
+     *
+     * @param fragment the sentence the console has to read
+     * @param what what the wait is for, for the failure to name
+     * @return everything the console read while waiting, so a failing assertion can print it
+     */
+    private String awaitConsole(final String fragment, final String what) {
+        final StringBuilder read = new StringBuilder();
+        final long deadline = System.currentTimeMillis() + CONSOLE_TIMEOUT_MS;
+        while (System.currentTimeMillis() < deadline) {
+            read.append(this.drainConsole());
+            if (read.indexOf(fragment) >= 0) {
+                return read.toString();
+            }
+            try {
+                Thread.sleep(CONSOLE_POLL_MS);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for " + what);
+            }
+        }
+        fail("waited " + CONSOLE_TIMEOUT_MS + " ms for " + what + " and the console never read it: it read " + read);
+        return read.toString();
     }
 
     /**
