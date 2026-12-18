@@ -233,7 +233,7 @@ public final class GuiCommandRegistry {
         "heal|[player]",
         "rest",
         "speed|<speed> [player]",
-        "break|<radius>",
+        "break",
         "burn|<player> [duration]",
         "ice|<radius>",
         "ext|<radius>",
