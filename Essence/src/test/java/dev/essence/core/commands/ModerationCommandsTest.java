@@ -858,8 +858,10 @@ public class ModerationCommandsTest {
 
         this.runAsConsole(this.togglejail, "jailExtendTotalTarget", "cell", "10m");
 
-        final String said = this.collectConsoleMessages();
-        assertTrue(said.contains(" 1 " + this.expected("hour")),
+        // The rendering puts its colour code between "to" and the number, so the sentence has to be compared without
+        // the codes: " §c1 hour" is not " 1 hour".
+        final String said = this.plain(this.collectConsoleMessages());
+        assertTrue(said.contains(" 1 " + this.plain(this.expected("hour"))),
                 "extending a one-hour sentence by ten minutes did not answer with the sentence the prisoner now "
                         + "serves, which is an hour and a bit: the reply named only the ten minutes bought. The "
                         + "console read: " + said);
