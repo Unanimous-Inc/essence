@@ -83,8 +83,9 @@ public class Commandsetwarp extends EssenceCommand {
      * @param warps the store
      * @param name the warp being created or moved
      * @throws TranslatableException when the warp file could not be written
+     * @throws Exception when the warp store refused the name, which it reports itself
      */
-    private void store(final User user, final IWarps warps, final String name) throws TranslatableException {
+    private void store(final User user, final IWarps warps, final String name) throws Exception {
         try {
             warps.setWarp(user, name, user.getLocation());
         } catch (final IllegalStateException refused) {
