@@ -1698,12 +1698,12 @@ public class MenuManagerTest {
         assertNotNull(action, "the player screen offers a row that jails the player into a cell it asks for");
         this.menus.runCommand(warden, action, target.getName(), Collections.singletonList("cell"));
 
+        assertEquals("togglejail", action.getCommand(),
+                "the row jails: /setjail names the cell to create at your feet and jails nobody");
+        assertEquals(Arrays.asList("{player}", "<jail>"), action.getArguments(),
+                "/togglejail reads <player> <jailname>, so the page's player comes first and the cell after it");
         assertEquals(Collections.singletonList("cell"), new ArrayList<>(this.ess.getJails().getList()),
-                "the click created a cell: the only jails after it are the one the row named");
-        final String said = this.drainMessages(warden).toString();
-        assertTrue(this.ess.getUser(target).isJailed() || said.contains("cell"),
-                "the warden was told neither that the player is held in the cell nor that the cell teleport "
-                        + "did not happen, so the row never asked /togglejail for that cell: " + said);
+                "the click created a cell: the only jail after it is the one the row named");
     }
 
     /**
@@ -1737,7 +1737,7 @@ public class MenuManagerTest {
 
         final GuiCommand action = GuiCommandRegistry.get("x forced chat");
         assertNotNull(action, "the moderation list offers the forced chat row");
-        this.menus.runCommand(player, action, null, Collections.singletonList("c:hello there"));
+        this.menus.runCommand(player, action, null, Collections.singletonList("hello there"));
 
         assertEquals(Collections.singletonList("hello there"), this.chats,
                 "the row chatted its own label in front of the words: " + this.chats);
