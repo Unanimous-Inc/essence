@@ -21,6 +21,7 @@ import dev.essence.core.commands.Commandpay;
 import dev.essence.core.commands.InvalidModifierException;
 import dev.essence.core.commands.NotEnoughArgumentsException;
 import dev.essence.core.commands.PlayerNotFoundException;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -29,12 +30,14 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.io.File;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins the {@code /pay} path: who the command refuses to pay, and that every refusal leaves both balances
@@ -158,6 +161,46 @@ public class PayCommandTest {
                         + "never reaches payUser; removing that check turns this red");
         assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")), "the sender keeps the hundred");
         assertEquals(0, receiver.getMoney().compareTo(BigDecimal.ZERO), "the receiver is not paid");
+    }
+
+    /**
+     * A payment is two writes, and the second one can be refused. The payer's balance is written first, so a receiver
+     * whose file refuses the credit used to leave the amount gone from the payer and never added to the receiver.
+     *
+     * <p>The refusal is real rather than stubbed: the receiver's own data file is replaced by a directory, so no writer
+     * can put bytes at that path, and the payer's file is left alone.</p>
+     */
+    @Test
+    public void aPaymentTheReceiversFileRefusesLeavesBothBalancesWhereTheyWere() throws Exception {
+        final User sender = newUser("steve10");
+        final User receiver = newUser("alex10");
+        sender.setMoney(new BigDecimal("100"));
+        receiver.setMoney(new BigDecimal("50"));
+
+        final File receiverFile = new File(new File(ess.getDataFolder(), "userdata"),
+                receiver.getConfigUUID() + ".yml");
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!receiverFile.exists() || receiverFile.delete(),
+                "the receiver's data file could not be cleared to stand a directory in for it: " + receiverFile);
+        assertTrue(receiverFile.mkdirs(), "a directory could not be created where the file was: " + receiverFile);
+        final TranslatableException refused;
+        try {
+            refused = assertThrows(TranslatableException.class, () -> pay(sender, receiver.getName(), "5"),
+                    "/pay answered as though it had paid a player whose file would not keep the money");
+        } finally {
+            assertTrue(receiverFile.delete(),
+                    "the directory standing in for the receiver's file could not be removed, so the rest of the class "
+                            + "would run on a file it cannot write: " + receiverFile);
+        }
+
+        assertTrue(refused.getMessage().contains("still yours"),
+                "the sender was not told the payment did not complete: an operator whose disk refused the credit has to "
+                        + "know the money is theirs. The sender read: " + refused.getMessage());
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")),
+                "the payer was debited for a payment the receiver never received: a refused credit has to put the "
+                        + "debit back, or the amount leaves the economy with nobody holding it");
+        assertEquals(0, receiver.getMoney().compareTo(new BigDecimal("50")),
+                "the receiver's balance moved for a credit their file never took");
     }
 
     @Test
