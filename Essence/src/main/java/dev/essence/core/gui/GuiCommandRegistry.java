@@ -238,7 +238,7 @@ public final class GuiCommandRegistry {
         "burn|<player> <duration>",
         "ice|[player]",
         "ext|[player]",
-        "remove|<radius>",
+        "remove|<mob/all> [radius]",
         "kill|<player>|||true",
         "spawnmob|<mob> [amount]",
         "tree",
