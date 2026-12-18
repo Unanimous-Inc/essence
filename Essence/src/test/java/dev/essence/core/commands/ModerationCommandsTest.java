@@ -22,13 +22,17 @@ import dev.essence.core.Essence;
 import dev.essence.core.EssencePlayerListener;
 import dev.essence.core.EssenceTimer;
 import dev.essence.core.I18n;
+import dev.essence.core.ISettings;
 import dev.essence.core.OfflinePlayerStub;
+import dev.essence.core.ProviderFactory;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.userstorage.ModernUserMap;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
+import dev.essence.legacy.provider.DamageEventProvider;
+import dev.essence.legacy.provider.Provider;
 import org.bukkit.BanEntry;
 import org.bukkit.BanList;
 import org.bukkit.Location;
@@ -36,7 +40,9 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +54,7 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
 import java.io.IOException;
@@ -60,6 +67,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -108,6 +116,7 @@ public class ModerationCommandsTest {
     private CommandSource console;
     private Commandmute mute;
     private Commandkick kick;
+    private Commandkill kill;
     private Commandban ban;
     private Commandtempban tempban;
     private Commandtogglejail togglejail;
@@ -120,6 +129,7 @@ public class ModerationCommandsTest {
     private KickRecorder kicks;
     private TeleportRecorder teleports;
     private TeleportBlocker teleportBlocker;
+    private DamageBlocker damageBlocker;
     private final List<PlayerMock> created = new ArrayList<>();
     private final List<User> createdUsers = new ArrayList<>();
 
@@ -142,6 +152,9 @@ public class ModerationCommandsTest {
         this.mute.setEssence(this.ess);
         this.kick = new Commandkick();
         this.kick.setEssence(this.ess);
+        this.kill = new Commandkill();
+        this.kill.setEssence(this.ess);
+        this.installDamageProvider();
         this.ban = new Commandban();
         this.ban.setEssence(this.ess);
         this.tempban = new Commandtempban();
@@ -167,6 +180,8 @@ public class ModerationCommandsTest {
         this.server.getPluginManager().registerEvents(this.teleports, this.ess);
         this.teleportBlocker = new TeleportBlocker();
         this.server.getPluginManager().registerEvents(this.teleportBlocker, this.ess);
+        this.damageBlocker = new DamageBlocker();
+        this.server.getPluginManager().registerEvents(this.damageBlocker, this.ess);
 
         this.forceUnsafeTeleports();
     }
@@ -186,6 +201,7 @@ public class ModerationCommandsTest {
         this.kicks.clear();
         this.teleports.clear();
         this.teleportBlocker.clear();
+        this.damageBlocker.clear();
         this.collectConsoleMessages();
     }
 
@@ -505,6 +521,43 @@ public class ModerationCommandsTest {
                 "the refused admin was not told the target is exempt: if Commandtempban stopped sending tempbanExempt — it sends the sentence and returns where /ban throws — a refused tempban looks like a successful one");
     }
 
+    // ---------------------------------------------------------------- kill
+
+    /**
+     * A protection plugin that cancels the damage is the normal way a {@code /kill} is refused on a real
+     * server. The command returned without a word, so the sender was left believing the kill had been issued.
+     */
+    @Test
+    public void killTellsTheSenderWhenAnotherPluginCancelsTheDamage() throws Exception {
+        final PlayerMock target = this.player("killCancelledTarget");
+        final PlayerMock admin = this.player("killCancelledBy");
+        this.damageBlocker.block(target.getName());
+        this.collectMessages(admin);
+
+        this.runAsPlayer(admin, this.kill, target.getName());
+
+        assertEquals(target.getMaxHealth(), target.getHealth(),
+                "/kill killed a player whose damage another plugin cancelled: the refusal has to leave the player alive");
+        assertTrue(this.collectMessages(admin).contains(this.expected("killCancelled", target.getDisplayName())),
+                "the sender was told nothing when the damage was cancelled, so a refused kill reads as a kill that "
+                        + "happened: the cancelled branch must name the cancellation");
+    }
+
+    @Test
+    public void killStillKillsTheTargetWhenNothingCancelsTheDamage() throws Exception {
+        final PlayerMock target = this.player("killAllowedTarget");
+        final PlayerMock admin = this.player("killAllowedBy");
+        this.collectMessages(admin);
+
+        this.runAsPlayer(admin, this.kill, target.getName());
+
+        assertTrue(target.getHealth() <= 0.0,
+                "the fixture did not kill the player, so the refusal case above proves nothing: if the cancelled "
+                        + "branch is no longer reached, this case has to fail instead");
+        assertTrue(this.collectMessages(admin).contains(this.expected("kill", target.getDisplayName())),
+                "a kill that happened is no longer reported to the sender");
+    }
+
     // ---------------------------------------------------------------- jail
 
     @Test
@@ -679,6 +732,126 @@ public class ModerationCommandsTest {
                 "/jail moved a jailed player to a second cell: if Commandtogglejail stopped refusing a different cell while the player is already jailed, the move happens without a JailStatusChangeEvent and without telling the admin where they were");
         assertTrue(this.collectConsoleMessages().contains(this.expected("jailAlreadyIncarcerated", "cell")),
                 "the admin was not told which cell the player is already in: if Commandtogglejail stopped sending jailAlreadyIncarcerated with User#getJail, a mistyped cell silently does nothing");
+    }
+
+    /**
+     * An extension is an extension: the deadline it stores keeps whatever is left of the sentence and adds the
+     * time just named to it. It used to overwrite the remainder, while the reply and the broadcast both said the
+     * sentence had been extended.
+     */
+    @Test
+    public void extendingAJailSentenceAddsToWhatIsLeftOfIt() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailExtendTarget");
+        final User user = this.ess.getUser(target);
+
+        this.runAsConsole(this.togglejail, "jailExtendTarget", "cell", "1h");
+        final long oneHourOut = System.currentTimeMillis() + 60 * MINUTE;
+        this.assertJailExpiry(user, oneHourOut - 2 * MINUTE, oneHourOut + 2 * MINUTE,
+                "the fixture did not store a one-hour sentence, so the extension below proves nothing");
+
+        this.runAsConsole(this.togglejail, "jailExtendTarget", "cell", "10m");
+
+        this.assertJailExpiry(user, oneHourOut + 8 * MINUTE, oneHourOut + 12 * MINUTE,
+                "extending a one-hour sentence by ten minutes set the deadline ten minutes from now instead of "
+                        + "keeping the hour that was left: the player serves a shorter sentence than the one they "
+                        + "were already given, while the reply says it was extended");
+    }
+
+    @Test
+    public void jailWithNoTimeForAPlayerAlreadyInTheCellNamesTheCellInsteadOfADateError() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailNoTimeTarget");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.togglejail, "jailNoTimeTarget", "cell");
+        assertTrue(user.isJailed(), "the fixture did not jail the player, so the repeat below proves nothing");
+        this.collectConsoleMessages();
+
+        this.runAsConsole(this.togglejail, "jailNoTimeTarget", "cell");
+
+        final String said = this.collectConsoleMessages();
+        assertTrue(said.contains(this.expected("jailAlreadyIncarcerated", "cell")),
+                "/jail <player> <cell> with no time did not say the player is already in that cell: the date parser "
+                        + "was handed the empty argument, so an admin checking where a prisoner is serving got a date "
+                        + "error instead. The console read: " + said);
+        assertFalse(said.contains(this.expected("illegalDate")),
+                "/jail <player> <cell> with no time still answers with a date error: " + said);
+    }
+
+    /**
+     * With {@code teleport-when-freed} off nobody moves, so no teleport future exists to report the release from
+     * and the sender used to be told nothing at all about a release that did happen.
+     */
+    @Test
+    public void releasingAPlayerWithTeleportWhenFreedOffStillTellsTheSender() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailReleaseOffTarget");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.togglejail, "jailReleaseOffTarget", "cell");
+        assertTrue(user.isJailed(), "the fixture did not jail the player, so the release below proves nothing");
+
+        this.setTeleportWhenFreePolicy(ISettings.TeleportWhenFreePolicy.OFF);
+        try {
+            this.collectConsoleMessages();
+
+            this.runAsConsole(this.togglejail, "jailReleaseOffTarget");
+
+            assertFalse(user.isJailed(), "the fixture did not release the player, so the notice below proves nothing");
+            assertTrue(this.collectConsoleMessages().contains(this.expected("jailReleased", user.getName())),
+                    "/unjail released the player and told the sender nothing because no teleport was issued: a "
+                            + "release is a release whether or not the plugin moves the player");
+        } finally {
+            this.setTeleportWhenFreePolicy(ISettings.TeleportWhenFreePolicy.BACK);
+        }
+    }
+
+    /**
+     * The join listener hands the jail teleport a future and used to say "you are jailed" from it without reading
+     * the answer, so a player the server would not move was told they were serving a sentence in a cell they were
+     * not standing in.
+     */
+    @Test
+    public void aRefusedJailTeleportOnJoinDoesNotCallThePlayerJailed() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailJoinTarget");
+        final User user = this.ess.getUser(target);
+        user.setJailed(true);
+        user.setJail("cell");
+        user.setJailTimeout(System.currentTimeMillis() + 60 * MINUTE);
+        user.setOnlineJailedTime(0);
+        this.teleportBlocker.block(target.getName());
+        this.collectMessages(target);
+
+        this.server.getPluginManager().callEvent(new PlayerJoinEvent(target, "joined"));
+
+        final String said = this.collectMessages(target);
+        assertFalse(said.contains(this.expected("jailMessage")),
+                "a player whose jail teleport was refused was still told 'you do the crime, you do the time' while "
+                        + "standing wherever they joined: the join listener has to read the teleport's answer");
+        assertTrue(said.contains(this.expected("teleportRefused")),
+                "the refused jail teleport told the player nothing at all about staying where they are: " + said);
+    }
+
+    @Test
+    public void aJailWhoseWorldIsNotLoadedOnJoinNamesTheWorld() throws Exception {
+        final WorldMock gone = this.server.addSimpleWorld("jailJoinGoneWorld");
+        this.ess.getJails().setJail("goneCell", new Location(gone, 4.5, 64.0, 4.5));
+        assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        final PlayerMock target = this.player("jailJoinGoneTarget");
+        final User user = this.ess.getUser(target);
+        user.setJailed(true);
+        user.setJail("goneCell");
+        user.setJailTimeout(System.currentTimeMillis() + 60 * MINUTE);
+        user.setOnlineJailedTime(0);
+        this.collectMessages(target);
+
+        this.server.getPluginManager().callEvent(new PlayerJoinEvent(target, "joined"));
+
+        final String said = this.collectMessages(target);
+        assertFalse(said.contains(this.expected("jailMessage")),
+                "a player whose cell is in a world that is not loaded was told they are in jail: " + said);
+        assertTrue(said.contains(this.expected("worldNotLoaded", "jailJoinGoneWorld")),
+                "the player was not told which world their cell is in, so they cannot ask an admin to load it: " + said);
     }
 
     @Test
@@ -1112,6 +1285,44 @@ public class ModerationCommandsTest {
     }
 
     /**
+     * Selects a {@link DamageEventProvider} for the class.
+     *
+     * <p>{@code Essence.TESTING} skips {@code ProviderFactory#finalizeRegistration()}, so {@code ess.provider}
+     * answers null for every type and {@code /kill} fails on the provider rather than reaching the case. The
+     * provider installed here fires the event the way the platform one does, so a listener can cancel it.</p>
+     */
+    @SuppressWarnings("unchecked")
+    private void installDamageProvider() {
+        try {
+            final Field field = ProviderFactory.class.getDeclaredField("providers");
+            field.setAccessible(true);
+            final Map<Class<? extends Provider>, Provider> providers =
+                    (Map<Class<? extends Provider>, Provider>) field.get(this.ess.getProviders());
+            providers.put(DamageEventProvider.class, new EventFiringDamageProvider());
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("ProviderFactory no longer holds its selected providers in a providers field, "
+                    + "so /kill cannot be exercised under MockBukkit", ex);
+        }
+    }
+
+    /**
+     * Sets {@code teleport-when-freed}, read from the field {@code Settings} caches the policy in once it has
+     * parsed it: the policy is not looked up per call, so the field is the value the command actually reads.
+     *
+     * @param policy the policy the release path has to see
+     */
+    private void setTeleportWhenFreePolicy(final ISettings.TeleportWhenFreePolicy policy) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("teleportWhenFreePolicy");
+            field.setAccessible(true);
+            field.set(this.ess.getSettings(), policy);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer caches the teleport-when-freed policy in a "
+                    + "teleportWhenFreePolicy field, so a release cannot be exercised under MockBukkit", ex);
+        }
+    }
+
+    /**
      * Turns on {@code force-disable-teleport-safety} for the class, read from the field {@code Settings}
      * caches it in. A MockBukkit world has no terrain, so every destination is judged unsafe and an
      * online teleport would end in the safety search instead of in the cell; a forced unsafe
@@ -1187,6 +1398,43 @@ public class ModerationCommandsTest {
             assertEquals(1, this.preTeleports.size(),
                     "expected exactly one teleport so its target can be read: if the command skipped the teleport entirely, there is no destination to check");
             return this.preTeleports.get(0);
+        }
+    }
+
+    /**
+     * Refuses the damage aimed at the players named here the way a protection plugin does — by cancelling the
+     * {@link EntityDamageEvent} a {@link DamageEventProvider} fired.
+     */
+    public static class DamageBlocker implements Listener {
+        private final Set<String> blocked = Collections.synchronizedSet(new HashSet<String>());
+
+        @EventHandler
+        public void onDamage(final EntityDamageEvent event) {
+            if (event.getEntity() instanceof Player && this.blocked.contains(event.getEntity().getName())) {
+                event.setCancelled(true);
+            }
+        }
+
+        public void block(final String playerName) {
+            this.blocked.add(playerName);
+        }
+
+        public void clear() {
+            this.blocked.clear();
+        }
+    }
+
+    /**
+     * The damage event the platform's own provider fires, without the platform-specific constructor: a
+     * {@link DamageEventProvider} is selected by {@code Essence.TESTING} for no type at all, so this stands in for
+     * the one a real server chooses.
+     */
+    public static class EventFiringDamageProvider implements DamageEventProvider {
+        @Override
+        public EntityDamageEvent callDamageEvent(final Player player, final EntityDamageEvent.DamageCause cause, final double damage) {
+            final EntityDamageEvent event = new EntityDamageEvent(player, cause, damage);
+            player.getServer().getPluginManager().callEvent(event);
+            return event;
         }
     }
 
