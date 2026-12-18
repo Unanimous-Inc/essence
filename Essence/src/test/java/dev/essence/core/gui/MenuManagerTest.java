@@ -1740,11 +1740,11 @@ public class MenuManagerTest {
 
         final GuiCommand action = GuiCommandRegistry.get("settpr");
         assertNotNull(action, "the teleport list offers /settpr");
-        this.menus.runCommand(player, action, null, Arrays.asList(this.world.getName(), "center"));
+        this.menus.runCommand(player, action, null, Arrays.asList(this.world.getName(), "minrange", "32"));
 
-        final String said = this.drainMessages(player).toString();
-        assertTrue(said.contains(this.world.getName()),
-                "/settpr needs a world and a setting, so the click answered with its usage line: " + said);
+        assertEquals(32.0D, this.ess.getRandomTeleport().getMinRange(this.world.getName()), 0.001D,
+                "/settpr needs a world and a setting, so the click answered with its usage line: "
+                        + this.drainMessages(player));
     }
 
     /** {@code /sell} needs what to sell: a bare row sells nothing. */
