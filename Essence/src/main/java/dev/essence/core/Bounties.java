@@ -117,7 +117,14 @@ public final class Bounties implements dev.essence.core.IConf {
     /**
      * Adds to the pool on a player.
      *
+     * <p>The file is written before the new total is served, which is the order {@link #claim} and the jail store
+     * keep and this method did not: the snapshot was published and the write that should have made it true was
+     * handed to a queue that only logs a refusal, so a disk that refused the write left a pool the plugin served and
+     * a sender who had already paid for it, with nothing in {@code bounties.yml} to be paid out of after the next
+     * start. A refused write puts the section back and throws, so the caller keeps its money.</p>
+     *
      * @return the new total
+     * @throws IllegalStateException if the pool could not be written, naming the file's refusal
      */
     public BigDecimal add(final String target, final BigDecimal amount) {
         if (target == null || target.isEmpty() || amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
@@ -128,10 +135,21 @@ public final class Bounties implements dev.essence.core.IConf {
             final Snapshot current = this.snapshot;
             final Entry existing = current.bounties.get(key);
             final BigDecimal total = existing == null ? amount : existing.getTotal().add(amount);
-            this.snapshot = current.with(key, new Entry(existing == null ? target : existing.getTarget(), total));
+
+            final CommentedConfigurationNode pools = this.config.getSection("bounties");
+            final CommentedConfigurationNode stored = pools == null ? null : pools.copy();
             this.config.setProperty("bounties." + key + ".total", total);
-            // Money changed hands, so the write must land before the command returns.
-            this.config.blockingSave();
+            try {
+                this.config.writeNow();
+            } catch (final ConfigurateException refused) {
+                if (pools != null && stored != null) {
+                    pools.from(stored);
+                }
+                throw new IllegalStateException("bounties.yml refused the write of the pool on "
+                        + (existing == null ? target : existing.getTarget()) + ": " + refused.getMessage(), refused);
+            }
+
+            this.snapshot = current.with(key, new Entry(existing == null ? target : existing.getTarget(), total));
             return total;
         }
     }
