@@ -65,6 +65,8 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -1226,6 +1228,32 @@ public class ModerationCommandsTest {
     }
 
     // ---------------------------------------------------------------- warn
+
+    /**
+     * A warning the disk refuses to write is not a warning. Before this, {@code Warnings#add} published it and handed
+     * the write to a queue that only logs a refusal, so `/warn` told the operator it had issued one that
+     * {@code warn.yml} never held and the next restart dropped.
+     *
+     * <p>The refusal is the disk's, not a stub: the plugin's data folder is made read-only for the command and put
+     * back afterwards.</p>
+     */
+    @Test
+    public void warnRefusesToRecordAWarningTheFileWouldNotKeep() throws Exception {
+        final PlayerMock target = this.player("warnUnwritten");
+
+        final File folder = this.ess.getDataFolder();
+        final Set<PosixFilePermission> original = Files.getPosixFilePermissions(folder.toPath());
+        try {
+            Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
+            assertThrows(TranslatableException.class, () -> this.runAsConsole(this.warn, target.getName(), "griefing"),
+                    "/warn answered as though it had recorded a warning that warn.yml could not hold");
+        } finally {
+            Files.setPosixFilePermissions(folder.toPath(), original);
+        }
+
+        assertTrue(this.ess.getWarnings().get(target.getName()).isEmpty(),
+                "a warning the disk refused is served by the store, so /warn list shows it until a restart silently drops it");
+    }
 
     /**
      * The owner is spelled {@code Steve:} in {@code warn.yml}, the casing a hand-edited file carries because
