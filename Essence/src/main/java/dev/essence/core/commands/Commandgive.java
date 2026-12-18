@@ -37,6 +37,11 @@ public class Commandgive extends EssenceLoopCommand {
         }
 
         try {
+            if (args.length > 2 && NumberUtil.isInt(args[2]) && Integer.parseInt(args[2]) < 1) {
+                // A typed zero is a request for nothing, not a request for the default stack: handing out one
+                // (or the configured default) is not what the sender asked for.
+                throw new NotEnoughArgumentsException();
+            }
             if (args.length > 3 && VersionUtil.PRE_FLATTENING && NumberUtil.isInt(args[2]) && NumberUtil.isInt(args[3])) {
                 stack.setAmount(Integer.parseInt(args[2]));
                 stack.setDurability(Short.parseShort(args[3]));
@@ -79,15 +84,20 @@ public class Commandgive extends EssenceLoopCommand {
         final boolean isDropItemsIfFull = ess.getSettings().isDropItemsIfFull();
         final ItemStack finalStack = stack;
         loopOnlinePlayersConsumer(server, sender, false, true, args[0], player -> {
-            sender.sendTl("giveSpawn", finalStack.getAmount(), itemName, player.getDisplayName());
-
             final Map<Integer, ItemStack> leftovers = Inventories.addItem(player.getBase(), player.isAuthorized("essence.oversizedstacks") ? ess.getSettings().getOversizedStackSize() : 0, finalStack);
 
-            for (final ItemStack item : leftovers.values()) {
-                if (isDropItemsIfFull) {
+            if (leftovers.isEmpty() || isDropItemsIfFull) {
+                for (final ItemStack item : leftovers.values()) {
                     final World w = player.getWorld();
                     w.dropItemNaturally(player.getLocation(), item);
-                } else {
+                }
+                // One answer per give: the items went into the inventory, or onto the ground in front of the
+                // player, so the sender is told once and told the truth.
+                sender.sendTl("giveSpawn", finalStack.getAmount(), itemName, player.getDisplayName());
+            } else {
+                // Anything that did not fit is not given at all, so the successful line is never sent: the
+                // sender used to read "Giving 64 of stone to Steve" and "64 stone were not given" together.
+                for (final ItemStack item : leftovers.values()) {
                     sender.sendTl("giveSpawnFailure", item.getAmount(), itemName, player.getDisplayName());
                 }
             }
