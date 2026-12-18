@@ -7,6 +7,7 @@ import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.EnumUtil;
 import com.google.common.collect.Iterables;
 import dev.essence.legacy.api.events.JailStatusChangeEvent;
+import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.Statistic;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -73,7 +74,7 @@ public class Commandtogglejail extends EssenceCommand {
                 final long timeDiff = preTimeDiff;
                 final long finalDisplayTime = displayTime;
                 final CompletableFuture<Boolean> future = getNewExceptionFuture(sender, commandLabel);
-                future.thenAccept(success -> {
+                future.thenAccept(success -> this.runOnPrimaryThread(() -> {
                     if (!success) {
                         sender.sendTl("jailTeleportFailed", player.getName(), jailName);
                         return;
@@ -103,7 +104,7 @@ public class Commandtogglejail extends EssenceCommand {
 
                     ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral(tlKey, objects)));
                     ess.broadcastTl(null, "essence.jail.notify", tlKey, objects);
-                });
+                }));
                 if (player.getBase().isOnline()) {
                     ess.getJails().sendToJail(player, jailName, future);
                 } else {
@@ -163,11 +164,11 @@ public class Commandtogglejail extends EssenceCommand {
                 player.setJail(null);
                 if (player.getBase().isOnline()) {
                     final CompletableFuture<Boolean> future = getNewTeleportFuture(player, sender, commandLabel);
-                    future.thenAccept(success -> {
+                    future.thenAccept(success -> this.runOnPrimaryThread(() -> {
                         if (success) {
                             sender.sendTl("jailReleased", player.getName());
                         }
-                    });
+                    }));
                     if (ess.getSettings().getTeleportWhenFreePolicy() == ISettings.TeleportWhenFreePolicy.BACK) {
                         player.getAsyncTeleport().back(future);
                         future.exceptionally(e -> {
@@ -208,6 +209,22 @@ public class Commandtogglejail extends EssenceCommand {
             }
         } else {
             return COMMON_DATE_DIFFS;
+        }
+    }
+
+    /**
+     * Runs a send from wherever the jail's teleport future completed. The future is finished in the continuation of
+     * the chunk load or the teleport it started, and nothing in our code pins that continuation to the primary
+     * thread: a send from there writes a player's connection from a worker. Running inline when the caller is
+     * already on the primary thread keeps every existing ordering, so nothing moves a tick later in practice.
+     *
+     * @param send the work to run on the primary thread
+     */
+    private void runOnPrimaryThread(final Runnable send) {
+        if (Bukkit.isPrimaryThread()) {
+            send.run();
+        } else {
+            this.ess.getScheduler().runTask(this.ess, send);
         }
     }
 }
