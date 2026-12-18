@@ -70,6 +70,11 @@ public class Commandcreatekit extends EssenceCommand {
         }
         // Some users might want to directly write to config knowing the consequences. *shrug*
         if (!ess.getSettings().isPastebinCreateKit()) {
+            // The write below replaces every item in a kit of that name, and the reply said it had created one, so a
+            // typo in a name destroyed a kit nobody asked to touch. Overwriting is asked for by deleting the kit first.
+            if (ess.getKits().getKit(kitname) != null) {
+                throw new TranslatableException("kitAlreadyExists", kitname);
+            }
             ess.getKits().addKit(kitname, list, delay);
             user.sendTl("createdKit", kitname, list.size(), delay);
         } else {
