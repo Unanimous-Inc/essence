@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -30,6 +32,40 @@ public class GuiCommandRegistryTest {
             }
         }
         assertTrue(missing.isEmpty(), "Commands missing from the GUI registry: " + missing);
+    }
+
+    /**
+     * Rows whose label named a value the command does not read. Each one is pinned as the row it must be:
+     * {@code /discordbroadcast} needs its channel, {@code /break} takes no radius, {@code /customtext}'s
+     * second value is a page, {@code /powertool}'s argument is the command to bind and {@code /ping} echoes
+     * whatever it is given.
+     */
+    @Test
+    public void theRowsThatNamedTheWrongValueNameTheRightOne() {
+        final GuiCommand discordbroadcast = GuiCommandRegistry.get("discordbroadcast");
+        assertNotNull(discordbroadcast, "the admin list offers /discordbroadcast");
+        assertEquals(Arrays.asList("<channel>", "<text>"), discordbroadcast.getArguments(),
+                "/discordbroadcast reads <channel> <msg>, so a bare text answered with the usage line");
+
+        final GuiCommand breakBlock = GuiCommandRegistry.get("break");
+        assertNotNull(breakBlock, "the utilities list offers /break");
+        assertEquals(Collections.<String>emptyList(), breakBlock.getArguments(),
+                "/break breaks the block in front of the player; it reads no radius");
+
+        final GuiCommand customtext = GuiCommandRegistry.get("customtext");
+        assertNotNull(customtext, "the moderation list offers /customtext");
+        assertEquals(Arrays.asList("<chapter>", "[page]"), customtext.getArguments(),
+                "/customtext reads <chapter> [page]; its second value is a page, not text");
+
+        final GuiCommand powertool = GuiCommandRegistry.get("powertool");
+        assertNotNull(powertool, "the items list offers /powertool");
+        assertEquals(Arrays.asList("[command]"), powertool.getArguments(),
+                "/powertool binds the command typed, not an item: the item is the one in hand");
+
+        final GuiCommand ping = GuiCommandRegistry.get("ping");
+        assertNotNull(ping, "the chat list offers /ping");
+        assertEquals(Arrays.asList("[text]"), ping.getArguments(),
+                "/ping echoes what it is given; it does not read a player");
     }
 
     @Test
