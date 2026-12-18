@@ -886,4 +886,39 @@ public class EssenceTreePermissionsTest {
         }
         return builder.toString();
     }
+
+    /** THROWAWAY DIAGNOSTIC (ESSE-146), never for merge: the old shape, asserting after the flush alone. */
+    @Test
+    public void diagnosticAFlushAfterASaveFromAnotherThreadProvesNothing() {
+        final PlayerMock player = this.server.addPlayer("diagFlushGap");
+        final User user = this.ess.getUser(player);
+        final File data = this.dataFile(player);
+        this.server.getScheduler().runTaskAsynchronously(this.ess,
+            () -> user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5)));
+
+        EssenceConfiguration.flushPendingWrites();
+
+        assertTrue(data.isFile(),
+            "flushPendingWrites() returned and the record was not on disk: draining the queue proves the writes it "
+                + "already held ran, not that a save was ever handed to it. Looked for: " + data);
+    }
+
+    /** THROWAWAY DIAGNOSTIC (ESSE-146), never for merge: the same save, waited for by ticking and idling. */
+    @Test
+    public void diagnosticTheSameSaveLandsOnceTheSchedulerTicks() throws Exception {
+        final PlayerMock player = this.server.addPlayer("diagAwait");
+        final User user = this.ess.getUser(player);
+        final File data = this.dataFile(player);
+        this.server.getScheduler().runTaskAsynchronously(this.ess,
+            () -> user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5)));
+
+        final long deadline = System.currentTimeMillis() + 10000L;
+        while (!data.isFile() && System.currentTimeMillis() < deadline) {
+            EssenceConfiguration.flushPendingWrites();
+            this.server.getScheduler().performTicks(1L);
+            Thread.sleep(20L);
+        }
+
+        assertTrue(data.isFile(), "the waited-for write never reached the disk: " + data);
+    }
 }
