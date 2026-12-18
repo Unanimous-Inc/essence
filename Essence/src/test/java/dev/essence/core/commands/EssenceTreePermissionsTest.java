@@ -177,12 +177,11 @@ public class EssenceTreePermissionsTest {
      * The homes that strand players are exactly the ones recorded in a world that is unloaded or deleted, so a
      * world filter that refuses such a name refuses the case it exists for.
      *
-     * <p>What is pinned here is the refusal and the decision behind it: the command used to answer
-     * {@code invalidWorld} before it looked at a single home, and the store records the world a home is in by name,
-     * which is what the filter compares against. The delete loop itself walks the user map's UUID cache and loads
-     * its own copy of each user, so the deletion it performs is not observable from this fixture without reaching
-     * through that cache; the fixture asserts the cache holds the owner so the loop is not empty for the wrong
-     * reason.</p>
+     * <p>The command used to answer {@code invalidWorld} before it looked at a single home. It now decides from the
+     * world name the record holds, which is what a home in an unloaded world still has, and deletes through the user
+     * map's UUID cache; the fixture seeds that cache so the loop has the owner to visit, and reads the home back off
+     * the user the loop visits. The userdata file itself is not asserted: in this fixture the command's save does not
+     * reach the file within the case, so a record read here says nothing about whether the deletion happened.</p>
      */
     @Test
     public void homesDeleteAcceptsAWorldThatIsNotLoaded() throws Exception {
@@ -193,7 +192,12 @@ public class EssenceTreePermissionsTest {
         user.setHome("lost", new Location(gone, 0.5, 64.0, 0.5));
         user.setHome("here", new Location(this.world, 1.5, 64.0, 1.5));
         EssenceConfiguration.flushPendingWrites();
+        // The delete walks the user map's UUID cache, which a real join fills through getUser(Player); this asserts the
+        // fixture has done the same, so an empty cache cannot make the case pass by visiting nobody.
         this.ess.getUsers().loadUncachedUser(owner);
+        assertTrue(this.ess.getUsers().getAllUserUUIDs().contains(owner.getUniqueId()),
+            "the fixture did not cache the owner's UUID, so the delete loop had nobody to walk and the case could not "
+                + "tell a filter that works from one that was never asked");
         assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
         this.drainConsole();
 
@@ -207,10 +211,13 @@ public class EssenceTreePermissionsTest {
                 + "exactly the homes an operator has to clear. The console read: " + said);
         assertTrue(said.contains(this.expected("deletedHomesWorld", "homesDeleteGoneWorld")),
             "/essence homes delete did not report the world it was asked to clear. The console read: " + said);
-        assertEquals("homesDeleteGoneWorld", user.getHomeWorld("lost"),
-            "the home is not recorded against the world the filter was asked for, so the delete loop has nothing it "
-                + "could match: the filter reads the recorded world name through UserData#getHomeWorld, which resolves "
-                + "nothing and so answers for a world that is not loaded");
+        assertNull(user.getHomeWorld("lost"),
+            "/essence homes delete kept the home recorded in the world it was asked to clear: the filter compares the "
+                + "world name the record holds, which is the only thing a home in an unloaded world still has, so a "
+                + "surviving home here is a home the filter matched and the loop then failed to delete");
+        assertTrue(user.getHomes().contains("here"),
+            "/essence homes delete cleared homes outside the world it was asked for: the filter must match on the "
+                + "recorded world name and nothing else");
     }
 
     @Test
