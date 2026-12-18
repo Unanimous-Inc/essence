@@ -812,6 +812,12 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
 
         initAdventureFacet();
+
+        // config.yml is one of the stores above, so this reload may have changed the DSN: start or stop the reporter
+        // now instead of at the next restart. The enable-time reload runs before the plugin is ready and is skipped.
+        if (this.startupFinished) {
+            this.applySentryDsn();
+        }
     }
 
     /**
@@ -854,8 +860,13 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         // The settings field is typed as the legacy interface, which predates the candidate reader and cannot grow a
         // method without breaking every plugin compiled against it.
         final Settings settingsStore = (Settings) this.settings;
-        configReload.register("config.yml", settingsStore::readCandidate, settingsStore::applyCandidate,
-                settingsStore::problemsIn);
+        configReload.register("config.yml", settingsStore::readCandidate, candidate -> {
+            final dev.essence.core.config.reload.ChangeCounts counts = settingsStore.applyCandidate(candidate);
+            // A '/essence reload config.yml' has to move the crash reporter too, or an admin who edits only this file
+            // waits for a restart to start or stop it.
+            this.applySentryDsn();
+            return counts;
+        }, settingsStore::problemsIn);
         // The stores whose maps are published as one snapshot, in the order the swap slice converts them.
         configReload.register("warn.yml", warnings::readCandidate, warnings::applyCandidate);
         configReload.register("bounties.yml", bounties::readCandidate, bounties::applyCandidate);
