@@ -42,9 +42,13 @@ import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -188,6 +192,29 @@ public class WarpCommandsTest {
         assertTrue(this.recorder.preTeleports().isEmpty(),
                 "/warp teleported for a warp that does not exist: if Commandwarp stopped handing the unknown name to AsyncTeleport#warp, or a fallback to the spawn warp was added, the player is moved despite the refusal");
         assertFalse(this.player.hasTeleported(), "/warp moved the player for a warp that does not exist");
+    }
+
+    /**
+     * A warp whose file the disk refuses has not been set. {@code Warps#setWarp} queued the write, which only logs a
+     * refusal, and served the warp anyway, so `/setwarp market` answered "Warp set" for a warp the next start did not
+     * have, or for the old location an overwrite was meant to replace.
+     *
+     * <p>The refusal is the disk's: the warps folder is made read-only for the command and put back after.</p>
+     */
+    @Test
+    public void setWarpRefusesAWarpTheFileWouldNotKeep() throws Exception {
+        final File warpsFolder = new File(this.ess.getDataFolder(), "warps");
+        final Set<PosixFilePermission> original = Files.getPosixFilePermissions(warpsFolder.toPath());
+        try {
+            Files.setPosixFilePermissions(warpsFolder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
+            assertThrows(TranslatableException.class, () -> this.runAsPlayer(this.setwarp, "market"),
+                    "/setwarp answered as though it had set a warp whose file the disk refused");
+        } finally {
+            Files.setPosixFilePermissions(warpsFolder.toPath(), original);
+        }
+
+        assertFalse(this.ess.getWarps().isWarp("market"),
+                "a warp the disk refused is served by the store, so /warp takes players to a warp a restart drops");
     }
 
     @Test
