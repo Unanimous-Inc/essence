@@ -89,7 +89,7 @@ public final class GuiCommandRegistry {
         "trade|<player>",
         "sell",
         "worth|[item] [amount]",
-        "setworth|<player> <amount>",
+        "setworth|<item> <price>",
         "eco give|give <player> <amount>|eco",
         "eco take|take <player> <amount>|eco",
         "eco set|set <player> <amount>|eco",
