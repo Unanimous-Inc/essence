@@ -494,7 +494,21 @@ public class Jails implements dev.essence.legacy.api.IJails {
                 }
                 return false;
             });
-            future.thenAccept(success -> user.sendTl("jailMessage"));
+            future.thenAccept(success -> {
+                if (success) {
+                    user.sendTl("jailMessage");
+                    return;
+                }
+                // A jail teleport the server refused left the player standing wherever they joined, so the
+                // sentence's own line would be a lie. Name the world when it is the world that is missing, and
+                // say plainly that the move did not happen otherwise.
+                final String world = ess.getJails().getJailWorld(user.getJail());
+                if (world != null && !world.isEmpty() && ess.getServer().getWorld(world) == null) {
+                    user.sendTl("worldNotLoaded", world);
+                } else {
+                    user.sendTl("teleportRefused");
+                }
+            });
 
             try {
                 sendToJail(user, user.getJail(), future);
