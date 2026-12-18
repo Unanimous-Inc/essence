@@ -34,6 +34,8 @@ import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -114,6 +116,29 @@ public class CommandpowertoolTest {
         final TranslatableException thrown = assertThrows(TranslatableException.class,
                 () -> runAsPlayer(player, "say", "hello"));
         assertEquals("powerToolAir", thrown.getTlKey());
+    }
+
+    /**
+     * A tool with no powertool assigned has no {@code r:} entry to offer.
+     * {@code User#getPowertool(ItemStack)} answers null for such a tool and the completer iterated it; the guard
+     * this case pins keeps the fixed options coming.
+     *
+     * <p>This case is green at the head before the guard as well: the completer's own
+     * {@code catch (Exception ignored)} swallowed the {@link NullPointerException}, so the only difference the
+     * guard makes is that no exception is thrown at all. It is here so a later narrowing of that catch cannot turn
+     * a keystroke into a command error unnoticed.</p>
+     */
+    @Test
+    public void aToolWithNoPowertoolCompletesWithTheFixedOptionsOnly() {
+        final PlayerMock player = addPlayer("powertoolTabTarget");
+        player.getInventory().setItemInMainHand(new ItemStack(Material.STONE));
+        final User user = ess.getUser(player);
+
+        final List<String> options = command().getTabCompleteOptions(server, user, "powertool", new String[]{"r"});
+
+        assertEquals(Arrays.asList("d:", "c:", "l:"), options,
+                "a plain tool's /powertool completion did not offer exactly the fixed options: an unassigned tool "
+                        + "used to be iterated as a null list, and the options after it were lost to the catch");
     }
 
     @Test

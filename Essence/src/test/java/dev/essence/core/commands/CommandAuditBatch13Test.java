@@ -24,8 +24,11 @@ import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
+import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -41,7 +44,9 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -77,6 +82,7 @@ public class CommandAuditBatch13Test {
     private ServerMock server;
     private Essence ess;
     private World world;
+    private RefusingTeleports teleports;
 
     @BeforeAll
     public void loadServerAndPlugin() {
@@ -84,6 +90,8 @@ public class CommandAuditBatch13Test {
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
         this.world = this.server.addSimpleWorld("auditBatch13World");
+        this.teleports = new RefusingTeleports();
+        this.server.getPluginManager().registerEvents(this.teleports, this.ess);
     }
 
     @AfterAll
@@ -292,6 +300,40 @@ public class CommandAuditBatch13Test {
                 "the sender was not told how long the thunder lasts");
     }
 
+    /**
+     * {@code /tp <player> x y z} said "Teleporting..." before the teleport was attempted, so a refusal from
+     * another plugin left the sender holding a message about a move that never happened. The sibling
+     * {@code /tp <x y z>} branch already speaks from the future; this one has to as well.
+     */
+    @Test
+    public void tpToCoordinatesSpeaksOnlyOnceTheTeleportHappened() throws Exception {
+        final PlayerMock sender = this.server.addPlayer("tpSpeakSender");
+        final PlayerMock target = this.server.addPlayer("tpSpeakTarget");
+        final User user = this.ess.getUser(sender);
+        this.ess.getUser(target);
+        sender.teleport(this.world.getSpawnLocation());
+        this.drain(sender);
+        this.teleports.refuse(target.getName());
+
+        final PermissionAttachment others = sender.addAttachment(this.ess, "essence.tp.others", true);
+        final PermissionAttachment position = sender.addAttachment(this.ess, "essence.tp.position", true);
+        final boolean testing = Essence.TESTING;
+        try {
+            Essence.TESTING = false;
+            this.command("tp").run(this.server, user, "tp", new String[]{target.getName(), "10", "64", "10"});
+        } finally {
+            Essence.TESTING = testing;
+            this.teleports.clear();
+            others.remove();
+            position.remove();
+        }
+
+        final String said = this.drain(sender);
+        assertFalse(said.contains(this.expected("teleporting")),
+                "/tp <player> x y z told the sender the teleport was under way before it was attempted, and nothing "
+                        + "corrected it when another plugin refused the move: " + said);
+    }
+
     /** Dispatches a bare command from a sender, the way the server would. */
     private void dispatch(final org.bukkit.command.CommandSender sender, final String name) throws Exception {
         this.dispatch(sender, name, new String[0]);
@@ -357,5 +399,27 @@ public class CommandAuditBatch13Test {
             message = console.nextMessage();
         }
         return plain(builder.toString());
+    }
+
+    /**
+     * Refuses every teleport for the player named, the way a plugin that cancels {@link PreTeleportEvent} does.
+     */
+    public static class RefusingTeleports implements Listener {
+        private final Set<String> refused = Collections.synchronizedSet(new HashSet<String>());
+
+        @EventHandler
+        public void onPreTeleport(final PreTeleportEvent event) {
+            if (this.refused.contains(event.getTeleportee().getBase().getName())) {
+                event.setCancelled(true);
+            }
+        }
+
+        public void refuse(final String playerName) {
+            this.refused.add(playerName);
+        }
+
+        public void clear() {
+            this.refused.clear();
+        }
     }
 }
