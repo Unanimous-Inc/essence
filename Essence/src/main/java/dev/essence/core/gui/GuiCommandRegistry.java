@@ -55,8 +55,7 @@ public final class GuiCommandRegistry {
     private static final String[] NODES = {"time|essence.time.set",
         "warn list|essence.warn.list",
         "warn clear|essence.warn.clear",
-        "player:mail send|essence.mail.send",
-        "player:jail|essence.togglejail"
+        "player:mail send|essence.mail.send"
     };
 
     /**
@@ -122,9 +121,9 @@ public final class GuiCommandRegistry {
         "sudo|<player> <text>",
         "sudo chat|<player> c:<text>",
         "sudo silent|-s <player> <text>",
-        "x chat|<text>|x",
-        "x forced chat|c:<text>|x",
-        "x command|/<command>|x",
+        "x chat|<text>",
+        "x forced chat|c:<text>",
+        "x command|/<command>",
         "helpop|<text>",
         "socialspy",
         "ignore|<player>",
@@ -214,7 +213,7 @@ public final class GuiCommandRegistry {
         "msg|<player> <text>",
         "r|<text>",
         "me|<text>",
-        "nick|[player] <nickname>",
+        "nick|[nickname] [player]",
         "realname|<nickname>",
         "mail|<action> [player] [text]",
         "near|[radius]",
@@ -294,7 +293,7 @@ public final class GuiCommandRegistry {
         "mute|{player} [duration] [reason]|mute",
         "unmute|{player}|unmute",
         "togglejail|{player}|togglejail",
-        "jail|{player} <jail>|togglejail",
+        "setjail|{player}|setjail",
         "kick|{player} [reason]|kick||true",
         "ban|{player} [reason]|ban||true",
         "tempban|{player} <duration> [reason]|tempban||true",

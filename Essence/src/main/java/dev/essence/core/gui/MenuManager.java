@@ -79,7 +79,7 @@ public final class MenuManager {
     private static final List<String> PLAYER_ACTION_IDS = Arrays.asList(
             "whois", "seen", "playtime", "getpos", "balance", "pay", "eco give", "eco take",
             "invsee", "enderchest", "clearinventory", "tphere", "tp", "gamemode", "heal", "feed",
-            "exp", "warn", "mute", "unmute", "togglejail", "jail", "kick", "ban", "tempban",
+            "exp", "warn", "mute", "unmute", "togglejail", "setjail", "kick", "ban", "tempban",
             "kill", "sudo", "sudo chat", "sudo silent", "mail send");
     private static final Pattern SAFE_ENTRY = Pattern.compile("[A-Za-z0-9_.: -]{1,64}");
     private static final String PERMISSION_PREFIX = "essence.";

@@ -78,9 +78,8 @@ public class Commandtime extends EssenceCommand {
 
         for (final World world : worlds) {
             if (!canUpdateWorld(sender, world)) {
-                // The refused world is the one named. A sender with no player - the console, or any non-player
-                // source the plugin builds - has no world of its own, and reading one threw inside the refusal.
-                throw new TranslatableException("timeSetWorldPermission", world.getName());
+                //We can ensure that this is User as the console has all permissions (for essence commands).
+                throw new TranslatableException("timeSetWorldPermission", sender.getUser().getBase().getWorld().getName());
             }
         }
 
