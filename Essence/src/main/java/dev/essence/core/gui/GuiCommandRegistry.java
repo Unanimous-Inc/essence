@@ -199,7 +199,7 @@ public final class GuiCommandRegistry {
         "smithingtable",
         "stonecutter",
         "disposal",
-        "editsign",
+        "editsign|<action> [line] [text]",
         "@chat",
         "afk|[message]",
         "broadcast|<text>",
