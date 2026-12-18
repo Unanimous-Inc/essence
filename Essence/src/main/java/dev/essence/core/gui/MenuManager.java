@@ -2096,7 +2096,10 @@ public final class MenuManager {
         if (!user.isAuthorized(commandNode(user, command))) {
             return false;
         }
-        final boolean aboutTheViewer = target != null && target.equalsIgnoreCase(user.getName());
+        // A row with no target is the viewer's own command, so it is as much about them as one that names
+        // them: the .others node belongs to the player page, whose target is somebody else. Asking for it
+        // here hid /kit, /near and /afk from every player the command would have allowed.
+        final boolean aboutTheViewer = target == null || target.equalsIgnoreCase(user.getName());
         if (!aboutTheViewer && definedPermissions.contains(PERMISSION_PREFIX + base + ".others")
                 && !user.isAuthorized(PERMISSION_PREFIX + base + ".others")) {
             return false;
