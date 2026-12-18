@@ -18,6 +18,11 @@ dependencies {
     implementation 'org.checkerframework:checker-qual:3.49.0'
     implementation 'nu.studer:java-ordered-properties:1.0.4'
 
+    // Crash reporting. 8.69.0 is the newest line that still ships Java 8 bytecode: every class in the published jar
+    // is class-file 52 and none references a JDK type or method added after 8, which is what the produced jars target
+    // even though the build toolchain is newer. It has no transitive compile dependency, so nothing else joins the jar.
+    implementation 'io.sentry:sentry:8.69.0'
+
     // GeoIP (formerly the EssenceGeoIP addon)
     implementation 'com.maxmind.geoip2:geoip2:2.12.0'
     implementation 'javatar:javatar:2.5'
@@ -148,6 +153,7 @@ shadowJar {
         include (dependency('io.leangen.geantyref:geantyref'))
         include (dependency('org.checkerframework:checker-qual'))
         include (dependency('nu.studer:java-ordered-properties'))
+        include (dependency('io.sentry:sentry'))
         include (dependency('com.maxmind.geoip2:geoip2'))
         include (dependency('com.maxmind.db:maxmind-db'))
         include (dependency('javatar:javatar'))
@@ -189,6 +195,10 @@ shadowJar {
     }
     relocate 'io.papermc.lib', 'dev.essence.core.paperlib'
     relocate 'org.bstats', 'dev.essence.core.libs.bstats'
+    // A Paper server commonly runs another plugin that binds its own Sentry, and two unrelocated copies of the same
+    // package fail on the first class they both define. The published jar carries no META-INF/services entry, so
+    // there is no service file whose name has to be relocated with it.
+    relocate 'io.sentry', 'dev.essence.core.libs.sentry'
     relocate 'org.spongepowered.configurate', 'dev.essence.core.libs.configurate'
     relocate 'org.yaml.snakeyaml', 'dev.essence.core.libs.snakeyaml'
     relocate 'io.leangen.geantyref', 'dev.essence.core.libs.geantyref'
