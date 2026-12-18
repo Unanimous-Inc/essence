@@ -142,7 +142,7 @@ public final class GuiCommandRegistry {
         "renamehome|<old> <new>",
         "warp|[warp]",
         "setwarp|<warp>",
-        "delwarp|||true",
+        "delwarp|<warp>|||true",
         "warpinfo|<warp>",
         "tpa|<player>",
         "tpahere|<player>",
