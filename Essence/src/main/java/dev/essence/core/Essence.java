@@ -535,8 +535,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
                 metrics.recordStartupTime(System.currentTimeMillis() - startupStart);
             }
 
-            // Last, with the plugin otherwise ready: crash reporting is off unless the operator asked for it, and a
-            // client that cannot start costs one warning line rather than the plugin.
+            // Last, with the plugin otherwise ready: crash reporting is on by default, and a client that cannot start
+            // costs one warning line rather than the plugin.
             this.startupFinished = true;
             this.applySentrySettings();
         } catch (final NumberFormatException ex) {
@@ -815,6 +815,13 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
 
         initAdventureFacet();
+
+        // config.yml is one of the stores above, so this reload may have changed either crash-reporting switch: start
+        // or stop the client now instead of at the next restart. The enable-time reload runs before the plugin is
+        // ready and is skipped, because reporting is started once, at the end of enable.
+        if (this.startupFinished) {
+            this.applySentrySettings();
+        }
     }
 
     /**
@@ -859,8 +866,13 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         // The settings field is typed as the legacy interface, which predates the candidate reader and cannot grow a
         // method without breaking every plugin compiled against it.
         final Settings settingsStore = (Settings) this.settings;
-        configReload.register("config.yml", settingsStore::readCandidate, settingsStore::applyCandidate,
-                settingsStore::problemsIn);
+        configReload.register("config.yml", settingsStore::readCandidate, candidate -> {
+            final dev.essence.core.config.reload.ChangeCounts counts = settingsStore.applyCandidate(candidate);
+            // A '/essence reload config.yml' has to move the crash reporter too, or an admin who edits only this file
+            // waits for a restart to start or stop it.
+            this.applySentrySettings();
+            return counts;
+        }, settingsStore::problemsIn);
         // The stores whose maps are published as one snapshot, in the order the swap slice converts them.
         configReload.register("warn.yml", warnings::readCandidate, warnings::applyCandidate);
         configReload.register("bounties.yml", bounties::readCandidate, bounties::applyCandidate);
