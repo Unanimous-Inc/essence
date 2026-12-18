@@ -187,6 +187,12 @@ public class EssenceTreePermissionsTest {
         user.setHome("lost", new Location(gone, 0.5, 64.0, 0.5));
         user.setHome("here", new Location(this.world, 1.5, 64.0, 1.5));
         EssenceConfiguration.flushPendingWrites();
+        // The delete walks the user map's UUID cache, which a real join fills through getUser(Player); this asserts
+        // the fixture has done the same, so an empty cache cannot make the case pass by visiting nobody.
+        this.ess.getUsers().loadUncachedUser(owner);
+        assertTrue(this.ess.getUsers().getAllUserUUIDs().contains(owner.getUniqueId()),
+            "the fixture did not cache the owner's UUID, so the delete loop had nobody to walk and the case could "
+                + "not tell a filter that works from one that was never asked");
         assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
         // The player leaves first: the delete runs on its own copy of the user, and a cached online instance would
         // write its own homes back over the delete when its data is saved again.
