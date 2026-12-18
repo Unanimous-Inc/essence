@@ -91,7 +91,14 @@ public class UsermapCommand extends EssenceTreeNode {
                     }
                 } catch (IllegalArgumentException ignored) {
                     final String sanitizedName = userMap.getSanitizedName(args[0]);
-                    sender.sendTl("usermapEntry", sanitizedName, userMap.getNameCache().get(sanitizedName).toString());
+                    final UUID cached = userMap.getNameCache().get(sanitizedName);
+                    if (cached == null) {
+                        // A name the server has never seen has no entry in the cache, and reading one out of it
+                        // is what answered with an internal error instead of saying so.
+                        sender.sendTl("userDoesNotExist", args[0]);
+                        return;
+                    }
+                    sender.sendTl("usermapEntry", sanitizedName, cached.toString());
                 }
             }
         }
