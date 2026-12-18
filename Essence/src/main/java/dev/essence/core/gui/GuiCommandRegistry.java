@@ -107,7 +107,7 @@ public final class GuiCommandRegistry {
         "unmute|<player>",
         "jails",
         "setjail|<jail>",
-        "deljail",
+        "deljail|<jail>",
         "togglejail|<player>",
         "jailedplayers",
         "vanish|[player] [state]",
