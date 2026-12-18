@@ -535,8 +535,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
                 metrics.recordStartupTime(System.currentTimeMillis() - startupStart);
             }
 
-            // Last, with the plugin otherwise ready: crash reporting is on by default, and a client that cannot start
-            // costs one warning line rather than the plugin.
+            // Last, with the plugin otherwise ready: crash reporting is off unless the operator asked for it, and a
+            // client that cannot start costs one warning line rather than the plugin.
             this.startupFinished = true;
             this.applySentrySettings();
         } catch (final NumberFormatException ex) {

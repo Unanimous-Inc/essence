@@ -33,8 +33,8 @@ import java.util.logging.Logger;
 /**
  * The one door between Essence and Sentry.
  *
- * <p>Reporting is on by default, but everything here is inert the moment either {@code sentry.enabled} is false or
- * {@code sentry.dsn} is empty: no client, no thread, no traffic and no line. {@link #capture} is the whole reporting
+ * <p>Reporting is off by default and everything here is inert unless {@code sentry.enabled} is true and a DSN is
+ * set: no client, no thread, no traffic and no line. {@link #capture} is the whole reporting
  * API, so a call site is one line and costs a volatile read when the client is off.</p>
  *
  * <p>Two rules sit between a failure and the network. Only a failure with a frame in this plugin's own code is
