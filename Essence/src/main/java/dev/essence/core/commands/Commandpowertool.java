@@ -112,9 +112,11 @@ public class Commandpowertool extends EssenceCommand {
 
             try {
                 final ItemStack itemStack = Inventories.getItemInHand(user.getBase());
-                final List<String> powertools = user.getPowertool(itemStack);
-                for (final String tool : powertools) {
-                    options.add("r:" + tool);
+                final List<String> powertools = itemStack == null ? null : user.getPowertool(itemStack);
+                if (powertools != null) {
+                    for (final String tool : powertools) {
+                        options.add("r:" + tool);
+                    }
                 }
             } catch (final Exception ignored) {
             }
@@ -142,9 +144,11 @@ public class Commandpowertool extends EssenceCommand {
             try {
                 final User user = getPlayer(server, args, 0, true, true);
                 final ItemStack itemStack = ess.getItemDb().get(args[1]);
-                final List<String> powertools = user.getPowertool(itemStack);
-                for (final String tool : powertools) {
-                    options.add("r:" + tool);
+                final List<String> powertools = itemStack == null ? null : user.getPowertool(itemStack);
+                if (powertools != null) {
+                    for (final String tool : powertools) {
+                        options.add("r:" + tool);
+                    }
                 }
             } catch (final Exception ignored) {
             }
