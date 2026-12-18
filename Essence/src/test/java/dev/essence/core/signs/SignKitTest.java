@@ -121,6 +121,19 @@ public class SignKitTest {
     }
 
     @Test
+    public void aSignForAKitThatDoesNotExistIsRefusedWhenItIsCreated() throws Exception {
+        assertNull(this.kits.getKit(MISSING), "the fixture kit is configured, so this case proves nothing");
+
+        final SignException refused = assertThrows(SignException.class,
+                () -> new SignKit().onSignCreate(this.sign(MISSING), mock(User.class), "tester", this.ess),
+                "a [Kit] sign was created for a kit no kits.yml declares: the lookup answers null rather than "
+                        + "throwing, so the catch around it never refused anything and the mistake surfaced only when "
+                        + "somebody clicked the sign");
+        assertEquals("kitNotFound", refused.getTlKey(),
+                "the refusal for a kit that does not exist is not the kitNotFound the command path answers with");
+    }
+
+    @Test
     public void aClickThatHandsNothingOutDoesNotSpendTheCooldown() throws Exception {
         final User user = this.userWithFullInventory();
 
