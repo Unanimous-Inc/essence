@@ -219,7 +219,7 @@ public final class GuiCommandRegistry {
         "mail|<action> [player] [text]",
         "near|[radius]",
         "list",
-        "ping|[player]",
+        "ping|[text]",
         "seen|<player>",
         "whois|<player>",
         "playtime|[player]",
