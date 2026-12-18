@@ -53,6 +53,7 @@ public final class GuiCommandRegistry {
      * offer the entry without it.
      */
     private static final String[] NODES = {"time|essence.time.set",
+        "exp|essence.exp.give",
         "warn list|essence.warn.list",
         "warn clear|essence.warn.clear",
         "player:mail send|essence.mail.send",
