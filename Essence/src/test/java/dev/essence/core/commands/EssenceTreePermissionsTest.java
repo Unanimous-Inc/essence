@@ -101,6 +101,13 @@ public class EssenceTreePermissionsTest {
     /** The node the form that names a player checks, and that the sender form must not reach. */
     private static final String RESET_OTHERS_NODE = "essence.essence.resetdata.others";
 
+    /** How long a case waits for the userdata write it set up to reach the disk. */
+    private static final long USERDATA_WAIT_MS = 10000L;
+    /** How long one wait slice is, so the wait rechecks the file instead of sleeping through the bound. */
+    private static final long USERDATA_POLL_MS = 20L;
+    /** Consecutive idle readings of the scheduler's async pool that mean a join flow's own save has finished. */
+    private static final int IDLE_READINGS = 2;
+
     private ServerMock server;
     private Essence ess;
     private World world;
@@ -143,12 +150,7 @@ public class EssenceTreePermissionsTest {
         user.setLastLogin(stale);
         user.setLastLogout(stale);
         user.save();
-        EssenceConfiguration.flushPendingWrites();
-        final File data = new File(new File(this.ess.getDataFolder(), "userdata"),
-                dormant.getUniqueId() + ".yml");
-        assertTrue(data.isFile(),
-            "the dormant account has no userdata file, so a refused /essence cleanup would pass this case "
-                + "with nothing to delete");
+        final File data = this.awaitDataFile(dormant);
 
         this.assertRefused(staff, "essence.essence.cleanup", "cleanup", "30");
 
@@ -243,14 +245,15 @@ public class EssenceTreePermissionsTest {
         final PlayerMock victim = this.server.addPlayer("resetDeniedVictim");
         final User user = this.ess.getUser(victim);
         user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
-        EssenceConfiguration.flushPendingWrites();
+        final File data = this.awaitDataFile(victim);
 
         this.assertRefused(staff, RESET_NODE, "resetdata");
         this.assertRefused(staff, RESET_OTHERS_NODE, "resetdata", victim.getName());
 
-        assertTrue(this.dataFile(victim).isFile(),
+        assertTrue(data.isFile(),
             "/essence resetdata deleted a player's userdata for a sender holding only essence.essence: the guards for "
-                + RESET_NODE + " and " + RESET_OTHERS_NODE + " must return before the backup or the erase starts");
+                + RESET_NODE + " and " + RESET_OTHERS_NODE + " must return before the backup or the erase starts: "
+                + data);
     }
 
     @Test
@@ -273,7 +276,7 @@ public class EssenceTreePermissionsTest {
         final PlayerMock staff = this.staff("resetWrongAnswer");
         final User user = this.ess.getUser(staff);
         user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
-        EssenceConfiguration.flushPendingWrites();
+        final File data = this.awaitDataFile(staff);
         this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
         this.drain(staff);
 
@@ -283,8 +286,9 @@ public class EssenceTreePermissionsTest {
         assertTrue(said.contains(this.expected("resetDataWrongAnswer", "confirm", Integer.valueOf(1), Integer.valueOf(4))),
             "an answer the first step did not ask for was not reported as a cancellation: a sender who typed the wrong "
                 + "word is left unable to tell a refused step from an accepted one. The sender read: " + said);
-        assertTrue(this.dataFile(staff).isFile(),
-            "a wrong answer to step 1 erased the sender's userdata: the sequence must cancel before anything is touched");
+        assertTrue(data.isFile(),
+            "a wrong answer to step 1 erased the sender's userdata: the sequence must cancel before anything is "
+                + "touched: " + data);
         assertTrue(this.ess.getUser(staff).getHomes().contains("base"),
             "a wrong answer to step 1 deleted the sender's homes");
     }
@@ -294,7 +298,7 @@ public class EssenceTreePermissionsTest {
         final PlayerMock staff = this.staff("resetExpiry");
         final User user = this.ess.getUser(staff);
         user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
-        EssenceConfiguration.flushPendingWrites();
+        final File data = this.awaitDataFile(staff);
         this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
         this.drain(staff);
 
@@ -313,7 +317,7 @@ public class EssenceTreePermissionsTest {
                 + "must leave nothing a later word can answer, so the word has to arrive as a fresh invocation — here "
                 + "the named form, which this sender without " + RESET_OTHERS_NODE + " may not use — rather than "
                 + "advancing a step that no longer exists. The sender read: " + afterExpiry);
-        assertTrue(this.dataFile(staff).isFile(), "the expired sequence erased the sender's userdata");
+        assertTrue(data.isFile(), "the expired sequence erased the sender's userdata: " + data);
         assertTrue(this.ess.getUser(staff).getHomes().contains("base"), "the expired sequence deleted the sender's homes");
     }
 
@@ -342,13 +346,14 @@ public class EssenceTreePermissionsTest {
         final PlayerMock victim = this.server.addPlayer("resetOthersDeniedVictim");
         final User user = this.ess.getUser(victim);
         user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
-        EssenceConfiguration.flushPendingWrites();
+        final File data = this.awaitDataFile(victim);
 
         this.assertRefused(staff, RESET_OTHERS_NODE, "resetdata", victim.getName());
 
-        assertTrue(this.dataFile(victim).isFile(),
+        assertTrue(data.isFile(),
             "the named form erased a player for a sender holding only " + RESET_NODE + ": naming a player has to check "
-                + RESET_OTHERS_NODE + " itself, or the node that grants the sender's own reset also grants everybody else's");
+                + RESET_OTHERS_NODE + " itself, or the node that grants the sender's own reset also grants everybody "
+                + "else's: " + data);
         this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
         assertTrue(this.drain(staff).contains(this.expected("resetDataStepErase", Integer.valueOf(1), Integer.valueOf(4),
                 staff.getName(), staff.getUniqueId())),
@@ -758,7 +763,9 @@ public class EssenceTreePermissionsTest {
         this.ess.getWarnings().add(player.getName(), "resetIssuer", "resetReason");
         this.ess.getBounties().add(player.getName(), BigDecimal.TEN);
         this.ess.getWarps().setWarp(user, this.warpName(player), new Location(this.world, 1.5, 64.0, 1.5));
-        EssenceConfiguration.flushPendingWrites();
+        // The file has to be on disk before the command runs: a case that reads it afterwards to prove the wipe
+        // happened, or that it spared another player, sees nothing at all when the write had not landed.
+        this.awaitDataFile(player);
     }
 
     /**
@@ -785,6 +792,66 @@ public class EssenceTreePermissionsTest {
     /** The userdata file the plugin writes for one player. */
     private File dataFile(final PlayerMock player) {
         return new File(new File(this.ess.getDataFolder(), "userdata"), player.getUniqueId() + ".yml");
+    }
+
+    /**
+     * The userdata file of a player whose record a case just seeded, once the write has reached the disk.
+     *
+     * @param player the player whose userdata file is awaited
+     * @return the file, present on disk
+     */
+    private File awaitDataFile(final PlayerMock player) {
+        return this.awaitFile(this.dataFile(player));
+    }
+
+    /**
+     * Waits, bounded, for a file a save was supposed to produce, and fails naming the path it looked for.
+     *
+     * <p>{@code User#save()} and every store save go through {@link EssenceConfiguration#save()}, which does not write:
+     * it hands a snapshot of the record to the write queue, and a save that arrives while the join flow holds that
+     * record's transaction is dropped outright and replaced by the save that closes it. The player a case adds is
+     * joined by {@code delayedJoin} on the scheduler's async pool, so the record on disk is usually that thread's
+     * write rather than the case's, and a save from off the primary thread only <em>schedules</em> its snapshot —
+     * nothing runs that task between two lines of a case, because only a tick does. So
+     * {@code EssenceConfiguration.flushPendingWrites()} drains the queue and still returns with no file: draining a
+     * write queue is not a claim that the save happened.
+     *
+     * <p>Both readings matter here, so the wait does both: it ticks the scheduler to let a queued snapshot run, and it
+     * waits for the async pool to go idle so the join flow's own save is not still to come. A case that asserted
+     * straight after the flush failed on this shape under load and passed on a second run of the same commit.
+     *
+     * @param file the file to wait for
+     * @return the file, present on disk
+     */
+    private File awaitFile(final File file) {
+        final long deadline = System.currentTimeMillis() + USERDATA_WAIT_MS;
+        int idleReadings = 0;
+        while (System.currentTimeMillis() < deadline) {
+            EssenceConfiguration.flushPendingWrites();
+            this.server.getScheduler().performTicks(1L);
+            if (this.server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
+                    && this.server.getScheduler().getActiveWorkers().isEmpty()) {
+                idleReadings++;
+            } else {
+                idleReadings = 0;
+            }
+            if (idleReadings >= IDLE_READINGS && file.isFile()) {
+                // The tick above can queue a snapshot of its own; drain it so the bytes on disk are the record this
+                // case built, not the one the join flow had.
+                EssenceConfiguration.flushPendingWrites();
+                return file;
+            }
+            try {
+                Thread.sleep(USERDATA_POLL_MS);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for " + file + " to be written");
+            }
+        }
+        final String[] entries = file.getParentFile().list();
+        fail("waited " + USERDATA_WAIT_MS + " ms for " + file + " and nothing wrote it: exists=" + file.exists()
+                + ", its folder holds " + (entries == null ? "no readable entries" : entries.length + " entries"));
+        return file;
     }
 
     /** The folder {@code /essence resetdata} writes its pre-wipe backups to. */
