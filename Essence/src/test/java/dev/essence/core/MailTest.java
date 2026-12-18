@@ -19,6 +19,7 @@ package dev.essence.core;
 
 import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.core.commands.Commandmail;
+import dev.essence.core.config.EssenceConfiguration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -67,6 +69,53 @@ public class MailTest {
 
     private static MailMessage mail(final boolean read, final long expireAt) {
         return new MailMessage(read, false, "Sender", UUID.randomUUID(), 1_600_000_000_000L, expireAt, "body");
+    }
+
+    /**
+     * Mail the player's file refuses has not been sent. {@code User#setMailList} put the messages in the holder and
+     * handed the write to a queue that only logs a refusal, so {@code /mail send} told the sender it had been delivered,
+     * the recipient read it in {@code /mail read}, and the next start had neither the message nor any trace of it.
+     *
+     * <p>The refusal is real rather than stubbed: the player's own data file is replaced by a directory, so no writer
+     * can put bytes at that path.</p>
+     */
+    @Test
+    public void mailTheFileRefusesIsNotServed() {
+        final User user = userWithMail("mailRefused");
+        final File file = userFile(user);
+        final ArrayList<MailMessage> sent = new ArrayList<>();
+        sent.add(mail(false, 0L));
+        assertEquals(0, user.getMailMessages().size(),
+                "the fixture has to start with an empty mailbox, or the assertion below could pass on a message this call never wrote");
+
+        replaceWithDirectory(file);
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setMailList(sent),
+                    "User#setMailList answered as though it had stored mail the file would not keep");
+        } finally {
+            assertTrue(file.delete(),
+                    "the directory standing in for the player's data file could not be removed, so the rest of the "
+                            + "class would run on a file it cannot write: " + file);
+        }
+
+        assertEquals(0, user.getMailMessages().size(),
+                "mail the file refused is served by the store, so the recipient reads it now and loses it at the next "
+                        + "start with nothing to tell either side");
+    }
+
+    /**
+     * Stands a directory where a player's data file goes, so no writer can put bytes at that path.
+     *
+     * <p>The file has to be gone before the directory can take its place, and a write this test queued a moment
+     * earlier would put it back between the two: the queue is drained first, as it is for every other refusal
+     * fixture in this suite.</p>
+     *
+     * @param file the player's data file
+     */
+    private static void replaceWithDirectory(final File file) {
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(), "the file under test could not be removed: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
     }
 
     /**
