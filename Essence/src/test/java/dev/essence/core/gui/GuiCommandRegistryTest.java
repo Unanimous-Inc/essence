@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -30,6 +31,27 @@ public class GuiCommandRegistryTest {
             }
         }
         assertTrue(missing.isEmpty(), "Commands missing from the GUI registry: " + missing);
+    }
+
+    /**
+     * A prompt is only a label: the person reads it, so a row that names the wrong value is answered in
+     * the wrong order even though every answer lands where the row puts it. These two rows cannot be
+     * pinned by a click for that reason.
+     */
+    @Test
+    public void theSetworthRowAsksForAnItemAndAPrice() {
+        final GuiCommand setworth = GuiCommandRegistry.get("setworth");
+        assertNotNull(setworth, "the economy list offers /setworth");
+        assertEquals(Arrays.asList("<item>", "<price>"), setworth.getArguments(),
+                "/setworth reads [item] <price>; asking for a player priced an item named after the player");
+    }
+
+    @Test
+    public void theCreatekitRowAsksForTheDelayTheCommandRequires() {
+        final GuiCommand createkit = GuiCommandRegistry.get("createkit");
+        assertNotNull(createkit, "the items list offers /createkit");
+        assertEquals(Arrays.asList("<name>", "<delay>"), createkit.getArguments(),
+                "/createkit requires <kitname> <delay>; an optional delay lets a person send one the command refuses");
     }
 
     @Test
