@@ -149,6 +149,12 @@ public class KitCommandsTest {
         Files.write(file.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
     }
 
+    /** Writes kits.yml with the given body, for a case that needs a spelling the three shared kits do not use. */
+    private static void writeKitsYml(final String yaml) throws IOException {
+        final File file = new File(ess.getDataFolder(), "kits.yml");
+        Files.write(file.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
+    }
+
     /**
      * Flips {@code drop-items-if-full}, which {@code Settings} reads from its live configuration on every call,
      * so the full-inventory branch can be exercised without reloading the plugin.
@@ -367,6 +373,41 @@ public class KitCommandsTest {
                 "the removed kit is refused with the wrong message: if Commandkit#giveKits stopped constructing Kit (which owns the kitNotFound refusal) and read Kits#getKit directly, the sender gets no usable error");
         assertEquals(0, count(player, Material.STONE_SWORD),
                 "the removed kit still handed out items: if Kit#expandItems read the kit map instead of throwing when the kit is gone, a deleted kit is still claimable");
+    }
+
+    /**
+     * A kit whose key holds a dot is listed like any other, so the name the list shows must be a name
+     * {@code /kit} and {@code /delkit} accept. {@code Kits#getKit} rewrote '.' and '/' in the argument while
+     * the loaded keys kept the file's spelling, so the kit was advertised by {@code /kit} and then not found.
+     */
+    @Test
+    public void aKitKeyWithADotIsClaimableAndRemovableUnderTheNameItIsListed() throws Exception {
+        final PlayerMock player = newPlayer("kitdotted");
+        writeKitsYml("kits:\n"
+            + "  starter.pvp:\n"
+            + "    delay: 0\n"
+            + "    items:\n"
+            + "    - stonesword 1\n");
+        ess.getKits().reloadConfig();
+
+        final String listed = ess.getKits().listKits(ess, ess.getUser(player)).trim();
+        assertFalse(listed.isEmpty(), "a kit declared with a dot is not listed at all: " + listed);
+        final String shown = listed.split(" ")[0].toLowerCase(java.util.Locale.ENGLISH);
+
+        asPermitted(player, () -> claim(player, shown), "essence.kits." + shown);
+
+        assertEquals(1, count(player, Material.STONE_SWORD),
+                "the kit the list showed as '" + shown + "' was not handed out: /kit looked it up under a"
+                        + " different spelling than the store holds it");
+
+        asPermitted(player, () -> delkit.run(server, ess.getUser(player), "delkit", new String[]{shown}),
+            "essence.kits." + shown);
+
+        assertFalse(ess.getKits().getKitKeys().contains(shown),
+            "the kit survived /delkit " + shown + ": the removal matched the configured key against a"
+                + " normalised one and let the delete write nothing");
+        assertFalse(readKitsYml().contains("starter.pvp"),
+            "the dotted kit is still in kits.yml, so it returns on the next restart; file was: " + readKitsYml());
     }
 
     @Test
