@@ -901,6 +901,12 @@ permissions:
   essence.essence.reload:
     description: Allows access to '/essence reload'
     default: op
+  essence.essence.resetdata:
+    description: Allows access to '/essence resetdata', which erases all of the sender's Essence data after four confirmations
+    default: op
+  essence.essence.resetdata.others:
+    description: Allows access to '/essence resetdata <player>', which erases another player's Essence data after five confirmations
+    default: op
   essence.itemtest:
     description: Allows access to the /essence itemtest command
   essence.usermap:

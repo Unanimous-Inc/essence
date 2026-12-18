@@ -12,6 +12,7 @@ import dev.essence.core.commands.essence.MetricsCommand;
 import dev.essence.core.commands.essence.MooCommand;
 import dev.essence.core.commands.essence.NyanCommand;
 import dev.essence.core.commands.essence.ReloadCommand;
+import dev.essence.core.commands.essence.ResetDataCommand;
 import dev.essence.core.commands.essence.UsermapCommand;
 import dev.essence.core.commands.essence.VersionCommand;
 import org.bukkit.Server;
@@ -29,6 +30,7 @@ public class Commandessence extends EssenceTreeCommand {
         registerNode(new DumpCommand());
         registerNode(new ReloadCommand());
         registerNode(new CleanupCommand());
+        registerNode(new ResetDataCommand());
         registerNode(new HomesCommand());
         registerNode(new MenuNode());
         registerNode(new MetricsCommand());
