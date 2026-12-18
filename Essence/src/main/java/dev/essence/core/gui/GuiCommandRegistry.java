@@ -265,7 +265,7 @@ public final class GuiCommandRegistry {
         "link",
         "unlink",
         "discord",
-        "discordbroadcast|<text>",
+        "discordbroadcast|<channel> <text>",
         "xmpp",
         "setxmpp",
         "xmppspy"
