@@ -19,11 +19,13 @@ package dev.essence.core.config;
 
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.IConf;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.config.reload.ReloadResult;
 import dev.essence.legacy.api.ISettings;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,11 +39,13 @@ import org.mockbukkit.mockbukkit.command.MessageTarget;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.logging.Handler;
@@ -50,6 +54,7 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -65,6 +70,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The file used to be renamed {@code <file>.broken.<epoch>} instead. That was worse than it looked: the operator's
  * file vanished from the path they were editing, so their next save wrote a fresh file that looked correct and was
  * empty. A server that cannot start on a broken file must still not touch it.
+ * <p>
+ * A reload reads the whole plugin, so this class also pins what one broken store costs it: each store is reloaded on
+ * its own, a store that throws is named and does not stop the ones behind it, and whoever ran {@code /essence reload}
+ * is told the reload was incomplete rather than that it succeeded.
  * <p>
  * The plugin is loaded once for the whole class, as in {@code MailTest}, because a per-test MockBukkit load costs
  * more memory than the CI worker has.
@@ -299,6 +308,135 @@ public class UnparseableConfigTest {
                 "the unusable currency pattern did not fall back to the default");
         assertTrue(this.wasLogged("currency-format") && this.wasLogged("'['"),
                 "the dropped value was not reported with its key and the value seen, got " + this.loggedMessages());
+    }
+
+    @Test
+    @DisplayName("/essence reload keeps going past a store that throws and names the store")
+    public void aStoreThatThrowsDoesNotStopTheReload() throws IOException {
+        final File kitsFile = new File(ess.getDataFolder(), "kits.yml");
+        final String kitsBefore = new String(Files.readAllBytes(kitsFile.toPath()), StandardCharsets.UTF_8);
+        try {
+            write(kitsFile, "kits:\n  reloadproof:\n    items:\n      - stone\n");
+            final RecordingStore after = new RecordingStore();
+            withStores(Arrays.<IConf>asList(new ExplodingStore(), after, ess.getKits()), () -> {
+                this.records.clear();
+                assertDoesNotThrow(() -> ess.reload(),
+                        "a store that throws out of its own reload must not take the whole reload with it");
+                assertTrue(after.reloaded, "the store behind the failing one was never reloaded");
+                assertTrue(ess.getKits().getKitKeys().contains("reloadproof"),
+                        "the kits store behind the failing one never read the edited file, holding "
+                                + ess.getKits().getKitKeys());
+                assertTrue(this.wasLogged("ExplodingStore"),
+                        "the console line has to name the store, got " + this.loggedMessages());
+            });
+        } finally {
+            write(kitsFile, kitsBefore);
+        }
+    }
+
+    @Test
+    @DisplayName("/essence reload tells the sender the reload was incomplete instead of claiming success")
+    public void theReloadCommandRefusesToClaimSuccessAfterAStoreFails() throws IOException {
+        final ConsoleCommandSenderMock console = server.getConsoleSender();
+        withStores(Collections.<IConf>singletonList(new ExplodingStore()), () -> {
+            this.drainMessages(console);
+            assertTrue(server.dispatchCommand(console, "ess reload"), "the reload command should run");
+
+            final String said = plain(this.messages(console));
+            final String success = plain(I18n.tlLiteral("essenceReload", ess.getDescription().getVersion()));
+            assertFalse(said.contains(success), "an incomplete reload must not claim success: " + said);
+            assertTrue(said.contains("ExplodingStore"), "the reply has to name the store that failed: " + said);
+        });
+    }
+
+    @Test
+    @DisplayName("a kit file that does not parse costs only itself")
+    public void aMalformedKitFileCostsOnlyItself() throws IOException {
+        final File kitsFolder = new File(ess.getDataFolder(), "kits");
+        assertTrue(kitsFolder.isDirectory() || kitsFolder.mkdirs(), "the fixture needs the kits folder");
+        final File broken = new File(kitsFolder, "aaa-broken.yml");
+        final File good = new File(kitsFolder, "zzz-good.yml");
+        try {
+            write(broken, "kits: [unclosed\n");
+            write(good, "kits:\n  folderkit:\n    items:\n      - stone\n");
+            this.records.clear();
+
+            assertDoesNotThrow(() -> ess.getKits().reloadConfig(), "one bad kit file must not abort the folder");
+
+            assertTrue(ess.getKits().getKitKeys().contains("folderkit"),
+                    "the kit beside the broken file never loaded, holding " + ess.getKits().getKitKeys());
+            assertTrue(this.wasLogged("aaa-broken.yml"),
+                    "the console has to name the file it could not read, got " + this.loggedMessages());
+        } finally {
+            Files.deleteIfExists(broken.toPath());
+            Files.deleteIfExists(good.toPath());
+        }
+    }
+
+    @Test
+    @DisplayName("/essence reload survives a kits folder it cannot list")
+    public void aKitsFolderThatCannotBeListedDoesNotAbortTheReload() throws IOException {
+        final File kitsFolder = new File(ess.getDataFolder(), "kits");
+        assertTrue(kitsFolder.isDirectory() || kitsFolder.mkdirs(), "the fixture needs the kits folder");
+        final File good = new File(kitsFolder, "good.yml");
+        write(good, "kits:\n  folderkit:\n    items:\n      - stone\n");
+        ess.getKits().reloadConfig();
+        assertTrue(ess.getKits().getKitKeys().contains("folderkit"), "the fixture kit did not load to begin with");
+
+        final boolean denied = kitsFolder.setReadable(false, false) && kitsFolder.setExecutable(false, false);
+        try {
+            // A process running as root still lists the folder, and then this case would prove nothing.
+            Assumptions.assumeTrue(denied && kitsFolder.listFiles() == null,
+                    "this filesystem still lists a folder whose permissions deny it");
+            assertDoesNotThrow(() -> ess.reload(), "an unlistable kits folder must not abort the reload");
+        } finally {
+            kitsFolder.setReadable(true, false);
+            kitsFolder.setExecutable(true, false);
+            Files.deleteIfExists(good.toPath());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<IConf> reloadableStores() {
+        try {
+            final Field field = Essence.class.getDeclaredField("confList");
+            field.setAccessible(true);
+            return (List<IConf>) field.get(ess);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Essence no longer keeps its reloadable stores in a confList field", ex);
+        }
+    }
+
+    /** Runs {@code body} with the plugin's reload list replaced, and puts the real one back afterwards. */
+    private static void withStores(final List<IConf> stores, final Runnable body) {
+        final List<IConf> live = reloadableStores();
+        final List<IConf> original = new ArrayList<>(live);
+        try {
+            live.clear();
+            live.addAll(stores);
+            body.run();
+        } finally {
+            live.clear();
+            live.addAll(original);
+        }
+    }
+
+    /** A store whose reload throws the way an unexpected error inside a parser would. */
+    private static final class ExplodingStore implements IConf {
+        @Override
+        public void reloadConfig() {
+            throw new IllegalStateException("this store cannot be reloaded");
+        }
+    }
+
+    /** A store that records whether the reload reached it. */
+    private static final class RecordingStore implements IConf {
+        private boolean reloaded;
+
+        @Override
+        public void reloadConfig() {
+            this.reloaded = true;
+        }
     }
 
     /** Asks the reload service for {@code config.yml} and returns the result once the tick that applies it has run. */
