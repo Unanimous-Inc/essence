@@ -22,6 +22,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.craftbukkit.SetExpFix;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
 import dev.essence.core.utils.NumberUtil;
@@ -1784,6 +1785,99 @@ public class MenuManagerTest {
 
         assertEquals(1, this.world.getEntitiesByClass(Firework.class).size(),
                 "/firework needs an action, so a bare row answered with its usage line: "
+                        + this.drainMessages(player));
+    }
+
+    /** {@code /exp} reads give|take|set|reset|show first, so the utilities row must send one. */
+    @Test
+    public void theExpRowGivesExperienceInsteadOfAnsweringWithTheUsageLine() {
+        final PlayerMock player = this.player("Exprow");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.exp", true);
+        player.addAttachment(this.ess, "essence.exp.give", true);
+        final int before = SetExpFix.getTotalExperience(player);
+
+        final GuiCommand action = GuiCommandRegistry.get("exp");
+        assertNotNull(action, "the utilities list offers /exp");
+        this.menus.runCommand(player, action, null, Collections.singletonList("100"));
+
+        assertEquals(before + 100, SetExpFix.getTotalExperience(player),
+                "the click changed no experience, so /exp answered with its usage line: "
+                        + this.drainMessages(player));
+    }
+
+    /** The same action on a player's page must name the sub-command and the player. */
+    @Test
+    public void thePlayerScreensExpRowGivesThemExperience() {
+        final PlayerMock staff = this.player("Expstaff");
+        final PlayerMock target = this.player("Exptarget");
+        staff.addAttachment(this.ess, "essence.gui.use", true);
+        staff.addAttachment(this.ess, "essence.exp", true);
+        staff.addAttachment(this.ess, "essence.exp.give", true);
+        staff.addAttachment(this.ess, "essence.exp.give.others", true);
+        final int before = SetExpFix.getTotalExperience(target);
+
+        final GuiCommand action = GuiCommandRegistry.get("player:exp");
+        assertNotNull(action, "the player screen offers an exp row");
+        this.menus.runCommand(staff, action, target.getName(), Collections.singletonList("100"));
+
+        assertEquals(before + 100, SetExpFix.getTotalExperience(target),
+                "the click changed no experience: " + this.drainMessages(staff));
+    }
+
+    /** {@code /itemlore} reads add|set|clear first. */
+    @Test
+    public void theItemloreRowAddsTheLineItAsksFor() {
+        final PlayerMock player = this.player("Lorist");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.itemlore", true);
+        player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 1));
+
+        final GuiCommand action = GuiCommandRegistry.get("itemlore");
+        assertNotNull(action, "the items list offers /itemlore");
+        this.menus.runCommand(player, action, null, Collections.singletonList("sharp"));
+
+        final ItemStack held = player.getInventory().getItemInMainHand();
+        assertNotNull(held.getItemMeta(), "the held stone kept its meta");
+        assertNotNull(held.getItemMeta().getLore(),
+                "/itemlore bare text is not a shape it reads, so the click added no lore: "
+                        + this.drainMessages(player));
+        assertTrue(held.getItemMeta().getLore().contains("sharp"),
+                "the line typed is the line added: " + held.getItemMeta().getLore());
+    }
+
+    /** {@code /delhome} needs the home to delete. */
+    @Test
+    public void theDelhomeRowDeletesTheHomeItAsksFor() {
+        final PlayerMock player = this.player("Homeless");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.delhome", true);
+        final User user = this.ess.getUser(player);
+        user.setHome("base", new Location(this.world, 1, 64, 1));
+
+        final GuiCommand action = GuiCommandRegistry.get("delhome");
+        assertNotNull(action, "the teleport list offers /delhome");
+        this.menus.runCommand(player, action, null, Collections.singletonList("base"));
+
+        assertFalse(user.getHomes().contains("base"),
+                "the home survived the click, so /delhome answered with its usage line: "
+                        + this.drainMessages(player));
+    }
+
+    /** {@code /delwarp} needs the warp to delete. */
+    @Test
+    public void theDelwarpRowDeletesTheWarpItAsksFor() throws Exception {
+        final PlayerMock player = this.player("Warpless");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.delwarp", true);
+        this.ess.getWarps().setWarp("shop", new Location(this.world, 2, 64, 2));
+
+        final GuiCommand action = GuiCommandRegistry.get("delwarp");
+        assertNotNull(action, "the teleport list offers /delwarp");
+        this.menus.runCommand(player, action, null, Collections.singletonList("shop"));
+
+        assertFalse(this.ess.getWarps().isWarp("shop"),
+                "the warp survived the click, so /delwarp answered with its usage line: "
                         + this.drainMessages(player));
     }
 
