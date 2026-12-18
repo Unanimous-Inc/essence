@@ -800,6 +800,30 @@ public class ModerationCommandsTest {
                         + user.getOnlineJailedTime() + " after " + onlineBefore + ")");
     }
 
+    /**
+     * The number an owner who pays for extra time wants back is the sentence the prisoner now serves, not the slice
+     * that was bought. The reply named the extension, so {@code /jail Steve cell 10m} against an hour still to serve
+     * answered "Jail time extended to 10 minutes" while the prisoner held seventy — the same lie the broadcast key
+     * {@code jailNotifySentenceExtended} tells, since it reads "extended to {1}" and was handed the extension too.
+     */
+    @Test
+    public void extendingASentenceNamesTheSentenceThePrisonerNowServes() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        final PlayerMock target = this.player("jailExtendTotalTarget");
+        final User user = this.ess.getUser(target);
+        this.runAsConsole(this.togglejail, "jailExtendTotalTarget", "cell", "1h");
+        assertTrue(user.isJailed(), "the fixture did not jail the player, so the extension below proves nothing");
+        this.collectConsoleMessages();
+
+        this.runAsConsole(this.togglejail, "jailExtendTotalTarget", "cell", "10m");
+
+        final String said = this.collectConsoleMessages();
+        assertTrue(said.contains(" 1 " + this.expected("hour")),
+                "extending a one-hour sentence by ten minutes did not answer with the sentence the prisoner now "
+                        + "serves, which is an hour and a bit: the reply named only the ten minutes bought. The "
+                        + "console read: " + said);
+    }
+
     @Test
     public void jailWithNoTimeForAPlayerAlreadyInTheCellNamesTheCellInsteadOfADateError() throws Exception {
         this.ess.getJails().setJail("cell", this.at(10, 64, 10));

@@ -128,22 +128,33 @@ public class Commandtogglejail extends EssenceCommand {
             }
 
             final String time = resolveDateArgument(getFinalArg(args, 2));
-            final long displayTimeDiff = DateUtil.parseDateDiff(time, true);
             // The length of the sentence, in milliseconds, in both clock configurations: parseDateDiff starts its
             // calendar at now unless emptyEpoch is set, so the deadline form is only a length when the online clock
             // is off. The empty-epoch form is the same duration either way, and it is the one both numbers below
             // need.
             final long duration = DateUtil.parseDateDiff(time, true, true);
-            // The sentence is extended, not replaced, because the reply and the broadcast both say so: the new
-            // deadline keeps whatever was left of the old one and adds the time just named to it.
+            // The sentence is extended, not replaced: the new deadline keeps whatever was left of the old one and
+            // adds the time just named to it. The reply names that total rather than the extension, because the
+            // number an admin wants back after paying for extra time is the one the prisoner now serves - and the
+            // broadcast key already reads "extended to {1}", which only became true with a total passed to it.
             final long now = System.currentTimeMillis();
+            final long onlineTicks = player.getOffline().getStatistic(PLAY_ONE_TICK);
+            final long onlineBase = player.getOnlineJailedTime() > 0 ? player.getOnlineJailedTime() : onlineTicks;
+            final boolean onlineClock = ess.getSettings().isJailOnlineTime();
+            // What was left of the old sentence in the clock it is actually served on: a wall-clock deadline when the
+            // online clock is off, a count of the ticks played inside the cell when it is on.
+            final long remaining = onlineClock
+                    ? Math.max(0L, (onlineBase - onlineTicks) * 50L)
+                    : Math.max(0L, player.getJailTimeout() - now);
+            final long sentenceTotal = remaining + duration;
             player.setJailTimeout(Math.max(now, player.getJailTimeout()) + duration);
-            final long onlineBase = player.getOnlineJailedTime() > 0 ? player.getOnlineJailedTime() : player.getOffline().getStatistic(PLAY_ONE_TICK);
-            player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? (onlineBase + (duration / 50)) : 0);
-            sender.sendTl("jailSentenceExtended", DateUtil.formatDateDiff(displayTimeDiff));
+            player.setOnlineJailedTime(onlineClock ? (onlineBase + (duration / 50)) : 0);
+            // formatDateDiff reads its argument as an instant, so a length is rendered by putting it after now.
+            final String total = DateUtil.formatDateDiff(now + sentenceTotal);
+            sender.sendTl("jailSentenceExtended", total);
 
             final String tlKey = "jailNotifySentenceExtended";
-            final Object[] objects = new Object[]{player.getName(), DateUtil.formatDateDiff(displayTimeDiff), sender.getSender().getName()};
+            final Object[] objects = new Object[]{player.getName(), total, sender.getSender().getName()};
             ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral(tlKey, objects)));
             ess.broadcastTl(null, "essence.jail.notify", tlKey, objects);
             return;
