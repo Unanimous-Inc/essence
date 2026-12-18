@@ -6,9 +6,11 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import dev.essence.core.config.EssenceConfiguration;
 
 import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -180,5 +182,37 @@ public class CorruptUserDataTest {
         } catch (IOException e) {
             return null;
         }
+    }
+
+    /** THROWAWAY DIAGNOSTIC (ESSE-147), never for merge: the old wait returns with the save still pending. */
+    @Test
+    public void diagnosticTheOldWaitReturnsWithNothingOnDisk() {
+        final PlayerMock player = server.addPlayer("diagSilentWait");
+        final User user = ess.getUser(player);
+        final File file = userFile(player);
+        server.getScheduler().runTaskAsynchronously(ess, () -> user.setMoney(BigDecimal.TEN, false));
+
+        awaitSettled(file);
+
+        assertTrue(file.isFile(), "the wait returned and no record was on disk: it spent its bound and said nothing. "
+            + "Looked for: " + file);
+    }
+
+    /** THROWAWAY DIAGNOSTIC (ESSE-147), never for merge: the same save, waited for by ticking and idling. */
+    @Test
+    public void diagnosticTickingAndIdlingPutsTheSaveOnDisk() throws Exception {
+        final PlayerMock player = server.addPlayer("diagHonestWait");
+        final User user = ess.getUser(player);
+        final File file = userFile(player);
+        server.getScheduler().runTaskAsynchronously(ess, () -> user.setMoney(BigDecimal.TEN, false));
+
+        final long deadline = System.currentTimeMillis() + 10000L;
+        while (!file.isFile() && System.currentTimeMillis() < deadline) {
+            EssenceConfiguration.flushPendingWrites();
+            server.getScheduler().performTicks(1L);
+            Thread.sleep(20L);
+        }
+
+        assertTrue(file.isFile(), "the waited-for save never reached the disk: " + file);
     }
 }
