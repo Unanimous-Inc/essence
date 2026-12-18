@@ -167,6 +167,20 @@ public class GuiCommandRegistryTest {
                 "/createkit requires <kitname> <delay>; an optional delay lets a person send one the command refuses");
     }
 
+    /**
+     * {@code /burn} reads {@code <player> <seconds>} and refuses one argument with its usage line, so its
+     * second prompt must be required: an optional one lets a person send the one-argument form.
+     */
+    @Test
+    public void theBurnRowAsksForTheDurationTheCommandRequires() {
+        final GuiCommand burn = GuiCommandRegistry.get("burn");
+        assertNotNull(burn, "the utilities list offers /burn");
+        assertEquals(Arrays.asList("<player>", "<duration>"), burn.getArguments(),
+                "/burn requires <player> <seconds>; an optional duration lets a person send the form it refuses");
+        assertFalse(GuiCommand.isOptional(burn.getArguments().get(1)),
+                "the duration prompt is optional, so the click can send /burn <player> alone");
+    }
+
     @Test
     public void aScreenActionWithTheWrongFieldCountIsRefused() {
         final IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
