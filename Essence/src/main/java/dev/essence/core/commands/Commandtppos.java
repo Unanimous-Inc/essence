@@ -13,6 +13,7 @@ import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class Commandtppos extends EssenceCommand {
     public Commandtppos() {
@@ -45,8 +46,13 @@ public class Commandtppos extends EssenceCommand {
         }
         final Trade charge = new Trade(this.getName(), ess);
         charge.isAffordableFor(user);
-        user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-        user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
+        user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, future);
+        future.thenAccept(success -> {
+            if (success) {
+                user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+            }
+        });
 
         throw new NoChargeException();
     }
@@ -76,9 +82,14 @@ public class Commandtppos extends EssenceCommand {
                 || x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
             throw new NotEnoughArgumentsException(sender.tl("teleportInvalidLocation"));
         }
-        sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-        user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-        user.getAsyncTeleport().teleport(loc, null, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
+        user.getAsyncTeleport().teleport(loc, null, TeleportCause.COMMAND, future);
+        future.thenAccept(success -> {
+            if (success) {
+                sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+                user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+            }
+        });
     }
 
     /**
