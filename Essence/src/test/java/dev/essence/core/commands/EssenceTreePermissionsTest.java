@@ -70,6 +70,9 @@ public class EssenceTreePermissionsTest {
     /** The node that only allows using the command at all; every sender below already holds it. */
     private static final String PARENT_NODE = "essence.essence";
 
+    /** The opening sentence of the {@code internalError} message. */
+    private static final String INTERNAL_ERROR_PROSE = "That command failed before it could start";
+
     private ServerMock server;
     private Essence ess;
     private World world;
@@ -255,6 +258,62 @@ public class EssenceTreePermissionsTest {
                 + "reaching the harmless sub-commands, or every helper's /essence grant breaks");
     }
 
+    @Test
+    public void cleanupWithoutADayCountAnswersWithItsUsage() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "cleanup");
+
+        this.assertAnsweredWithItsUsage(this.drainConsole(), "/essence cleanup <days> [money] [homes]", "cleanup");
+    }
+
+    @Test
+    public void cleanupWithADayCountThatIsNotANumberAnswersWithItsUsage() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "cleanup", "soon");
+
+        this.assertAnsweredWithItsUsage(this.drainConsole(), "/essence cleanup <days> [money] [homes]", "cleanup soon");
+    }
+
+    @Test
+    public void homesWithoutASubCommandAnswersWithItsUsage() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "homes");
+
+        this.assertAnsweredWithItsUsage(this.drainConsole(), "/essence homes (fix | delete [world])", "homes");
+    }
+
+    @Test
+    public void homesWithAnUnknownSubCommandAnswersWithItsUsage() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "homes", "explode");
+
+        this.assertAnsweredWithItsUsage(this.drainConsole(), "/essence homes (fix | delete [world])", "homes explode");
+    }
+
+    /**
+     * Asserts a sub-command answered a usage mistake with its own usage line, and not with the
+     * {@code internalError} sentence and the stack trace the dispatcher adds to a bare exception.
+     *
+     * @param said everything the console read during the dispatch
+     * @param usage the usage line the sub-command has to answer with
+     * @param typed what the console typed, for the failure message
+     */
+    private void assertAnsweredWithItsUsage(final String said, final String usage, final String typed) {
+        assertTrue(said.contains(usage),
+            "/essence " + typed + " did not answer with its own usage line (" + usage + "): a usage mistake "
+                + "leaves the admin with no shape to type. The console read: " + said);
+        assertFalse(said.contains(INTERNAL_ERROR_PROSE),
+            "/essence " + typed + " reported an internal error for a usage mistake: " + said);
+    }
+
     /**
      * Dispatches one sub-command from a sender holding only {@code essence.essence} and asserts the
      * refusal is the stock {@code noPerm} sentence naming the node the sub-command checks.
@@ -323,12 +382,15 @@ public class EssenceTreePermissionsTest {
     }
 
     /** Empties the console's message queue, so a case reads only what its own dispatch produced. */
-    private void drainConsole() {
+    private String drainConsole() {
         final MessageTarget console = (MessageTarget) this.server.getConsoleSender();
+        final StringBuilder builder = new StringBuilder();
         String message = console.nextMessage();
         while (message != null) {
+            builder.append(message).append('\n');
             message = console.nextMessage();
         }
+        return builder.toString();
     }
 
     private String drain(final PlayerMock player) {
