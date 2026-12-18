@@ -85,6 +85,28 @@ public class EssenceUpgrade {
         return files == null ? new File[0] : files;
     }
 
+    /**
+     * The names inside a folder an upgrade reads one by one, with {@code null} when the folder cannot be listed.
+     *
+     * <p>{@link File#list()} answers null exactly as {@link File#listFiles()} does, and the userdata steps walked that
+     * null through a for-each: a {@code NullPointerException} inside the one-time upgrade aborted the rest of the
+     * upgrade and the enable, so the owner saw a plugin that would not start rather than a migration that had nothing
+     * to do. A step whose folder cannot be listed says so once and skips itself; the markers file is left alone, so the
+     * migration runs on the next start instead of being recorded done without having converted anything.</p>
+     *
+     * @param folder the folder to list
+     * @param ess the plugin whose logger names the folder that could not be read
+     * @return the names in that folder, or null when it cannot be listed
+     */
+    private static String[] listNamesOrNull(final File folder, final IEssence ess) {
+        final String[] names = folder.list();
+        if (names == null) {
+            ess.getLogger().log(Level.WARNING, "Skipping the userdata upgrade: " + folder
+                    + " cannot be listed, so there is nothing to convert from it. The upgrade runs again on the next start.");
+        }
+        return names;
+    }
+
     private static void uuidFileConvert(final IEssence ess, final Boolean ignoreUFCache) {
         ess.getLogger().info("Starting Essence UUID userdata conversion");
 
@@ -93,14 +115,19 @@ public class EssenceUpgrade {
             return;
         }
 
+        final String[] files = listNamesOrNull(userdir, ess);
+        if (files == null) {
+            return;
+        }
+
         int countFiles = 0;
         int countFails = 0;
         int countEssCache = 0;
         int countBukkit = 0;
 
-        ess.getLogger().info("Found " + userdir.list().length + " files to convert...");
+        ess.getLogger().info("Found " + files.length + " files to convert...");
 
-        for (final String string : userdir.list()) {
+        for (final String string : files) {
             if (!string.endsWith(".yml") || string.length() < 5) {
                 continue;
             }
@@ -108,7 +135,7 @@ public class EssenceUpgrade {
             final int showProgress = countFiles % 250;
 
             if (showProgress == 0) {
-                ess.getLogger().info("Converted " + countFiles + "/" + userdir.list().length);
+                ess.getLogger().info("Converted " + countFiles + "/" + files.length);
             }
 
             countFiles++;
@@ -859,9 +886,14 @@ public class EssenceUpgrade {
             return;
         }
 
+        final String[] files = listNamesOrNull(userdir, ess);
+        if (files == null) {
+            return;
+        }
+
         int countFiles = 0;
         int countReqFiles = 0;
-        for (final String string : userdir.list()) {
+        for (final String string : files) {
             if (!string.endsWith(".yml") || string.length() < 5) {
                 continue;
             }
@@ -913,11 +945,16 @@ public class EssenceUpgrade {
             return;
         }
 
+        final String[] files = listNamesOrNull(userdir, ess);
+        if (files == null) {
+            return;
+        }
+
         int countFiles = 0;
 
-        ess.getLogger().info("Found " + userdir.list().length + " files to convert...");
+        ess.getLogger().info("Found " + files.length + " files to convert...");
 
-        for (final String string : userdir.list()) {
+        for (final String string : files) {
             if (!string.endsWith(".yml") || string.length() < 5) {
                 continue;
             }
@@ -925,7 +962,7 @@ public class EssenceUpgrade {
             final int showProgress = countFiles % 250;
 
             if (showProgress == 0) {
-                ess.getLogger().info("Converted " + countFiles + "/" + userdir.list().length);
+                ess.getLogger().info("Converted " + countFiles + "/" + files.length);
             }
 
             countFiles++;
