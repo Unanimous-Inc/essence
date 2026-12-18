@@ -45,13 +45,11 @@ public class Commandsetwarp extends EssenceCommand {
      */
     protected void setWarp(final User user, final String name) throws Exception {
         final IWarps warps = ess.getWarps();
-        Location warpLoc = null;
 
-        try {
-            warpLoc = warps.getWarp(name);
-        } catch (final WarpNotFoundException ignored) {
-        }
-        if (warpLoc == null) {
+        // Existence is the store's answer and never depends on the world being loaded: getWarp resolves the recorded
+        // location, so a warp set up for a world that is not currently loaded reads as a warp that does not exist,
+        // and asking it here sent the overwrite of that warp down the create path without the overwrite node.
+        if (!warps.isWarp(name)) {
             final WarpModifyEvent event = new WarpModifyEvent(user, name, null, user.getLocation(), WarpModifyEvent.WarpModifyCause.CREATE);
             Bukkit.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) {
@@ -61,7 +59,7 @@ public class Commandsetwarp extends EssenceCommand {
         } else if (user.isAuthorized("essence.warp.overwrite." + warps.canonicalName(name))) {
             // The node is spelled the way the store holds the warp, which is what /warp lists and an operator grants:
             // a warp stored as 'market' answers to essence.warp.overwrite.market even when the sender typed 'MARKET'.
-            final WarpModifyEvent event = new WarpModifyEvent(user, name, warpLoc, user.getLocation(), WarpModifyEvent.WarpModifyCause.UPDATE);
+            final WarpModifyEvent event = new WarpModifyEvent(user, name, previousLocation(warps, name), user.getLocation(), WarpModifyEvent.WarpModifyCause.UPDATE);
             Bukkit.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 return;
@@ -71,5 +69,20 @@ public class Commandsetwarp extends EssenceCommand {
             throw new TranslatableException("warpOverwrite");
         }
         user.sendTl("warpSet", name);
+    }
+
+    /**
+     * The location an existing warp is being moved away from, for the event the update fires.
+     *
+     * @param warps the warp store
+     * @param name the warp name
+     * @return the stored location, or {@code null} when the world it is recorded in is not loaded
+     */
+    private static Location previousLocation(final IWarps warps, final String name) {
+        try {
+            return warps.getWarp(name);
+        } catch (final WarpNotFoundException worldNotLoaded) {
+            return null;
+        }
     }
 }
