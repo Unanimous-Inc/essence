@@ -137,6 +137,22 @@ public class CommandAuditBatch15Test {
         assertFalse(said.contains(this.expected("internalError")), said);
     }
 
+    @Test
+    public void unbanOfAKnownPlayerWhoIsNotBannedSaysSo() throws Exception {
+        final PlayerMock known = this.server.addPlayer("knownNotBanned");
+        this.ess.getUser(known);
+        this.drainConsole();
+
+        this.dispatch(this.server.getConsoleSender(), "unban", "knownNotBanned");
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.expected("playerNotBanned", "knownNotBanned")),
+                "/unban of a player the plugin knows and no ban list holds answered with an unban notice instead of "
+                        + "saying the player is not banned: " + said);
+        assertFalse(said.contains("unbanned"),
+                "/unban of a player who is not banned still announced an unban: " + said);
+    }
+
     /** Dispatches a bare command from a sender, the way the server would. */
     private void dispatch(final org.bukkit.command.CommandSender sender, final String name) throws Exception {
         this.dispatch(sender, name, new String[0]);

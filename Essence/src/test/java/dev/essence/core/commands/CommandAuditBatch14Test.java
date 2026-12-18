@@ -19,9 +19,18 @@ package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.ProviderFactory;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.legacy.provider.Provider;
+import dev.essence.legacy.provider.WorldInfoProvider;
+import dev.essence.legacy.provider.providers.FixedHeightWorldInfoProvider;
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -31,8 +40,10 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -142,6 +153,48 @@ public class CommandAuditBatch14Test {
                         + "to teleport to the player named: " + said);
     }
 
+    /**
+     * A {@code /tpaccept} of a {@code /tpahere} request moves the acceptor to the requester, so the acceptor is the
+     * player the success line is about. It used to be sent to the requester, who was standing still.
+     */
+    @Test
+    public void tpacceptTellsThePlayerWhoMovesThatTheyAreMoving() throws Exception {
+        final PlayerMock requester = this.server.addPlayer("tpacceptRequester");
+        final PlayerMock acceptor = this.server.addPlayer("tpacceptAcceptor");
+        final User requesterUser = this.ess.getUser(requester);
+        final User acceptorUser = this.ess.getUser(acceptor);
+        final Location destination = this.standablePocket(100, 65, 100);
+        requester.teleport(destination);
+        acceptor.teleport(this.standablePocket(120, 65, 120));
+        this.installWorldInfoProvider();
+        this.setting("teleport-delay", 0);
+        this.setting("teleport-cooldown", 0);
+        acceptorUser.setLastTeleportTimestamp(0L);
+        // The request the acceptor accepts: it asks for the acceptor to be brought to the requester.
+        acceptorUser.requestTeleport(requesterUser, true);
+        this.drain(requester);
+        this.drain(acceptor);
+
+        final PermissionAttachment acceptorNode = acceptor.addAttachment(this.ess, "essence.tpaccept", true);
+        final PermissionAttachment requesterNode = requester.addAttachment(this.ess, "essence.tpahere", true);
+        try {
+            Essence.TESTING = false;
+            this.dispatch(acceptor, "tpaccept", requester.getName());
+            this.server.getScheduler().performTicks(1L);
+        } finally {
+            Essence.TESTING = true;
+            acceptorNode.remove();
+            requesterNode.remove();
+        }
+
+        final String moving = this.expected("teleporting", requester.getWorld().getName(), 100, 65, 100);
+        assertTrue(this.drain(acceptor).contains(moving),
+                "/tpaccept of a /tpahere request did not tell the player who was moved that they were moving: the "
+                        + "success line went to the requester, who stood still");
+        assertFalse(this.drain(requester).contains(moving),
+                "the requester was told they were teleporting while the acceptor was the one moved");
+    }
+
     /** Dispatches a bare command from a sender, the way the server would. */
     private void dispatch(final org.bukkit.command.CommandSender sender, final String name) throws Exception {
         this.dispatch(sender, name, new String[0]);
@@ -153,6 +206,39 @@ public class CommandAuditBatch14Test {
         final PluginCommand command = this.server.getPluginCommand(name);
         assertNotNull(command, "plugin.yml no longer declares /" + name + ", so these cases cannot dispatch it");
         this.ess.onCommand(sender, command, name, args);
+    }
+
+    /** A spot the safe-destination lookup accepts: light to stand in and stone to stand on. */
+    private Location standablePocket(final int x, final int y, final int z) {
+        this.world.getBlockAt(x, y - 1, z).setType(Material.STONE);
+        this.world.getBlockAt(x, y, z).setType(Material.LIGHT);
+        this.world.getBlockAt(x, y + 1, z).setType(Material.LIGHT);
+        return new Location(this.world, x + 0.5, y, z + 0.5);
+    }
+
+    /** Gives the plugin a {@link WorldInfoProvider}, which {@link Essence#TESTING} makes it skip while enabling. */
+    private void installWorldInfoProvider() {
+        try {
+            final Field selected = ProviderFactory.class.getDeclaredField("providers");
+            selected.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            final Map<Class<? extends Provider>, Provider> providers =
+                    (Map<Class<? extends Provider>, Provider>) selected.get(this.ess.getProviders());
+            providers.put(WorldInfoProvider.class, new FixedHeightWorldInfoProvider());
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("ProviderFactory no longer keeps its selected providers in a providers map", ex);
+        }
+    }
+
+    /** Puts a value into the plugin settings for this case, the way an operator's config.yml would. */
+    private void setting(final String path, final int value) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
+            field.setAccessible(true);
+            ((EssenceConfiguration) field.get(this.ess.getSettings())).setProperty(path, value);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its configuration in a config field", ex);
+        }
     }
 
     /** The wording an admin reads for a translation key, without its colour codes. */
