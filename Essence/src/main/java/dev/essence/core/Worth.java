@@ -12,6 +12,7 @@ import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
@@ -238,8 +239,16 @@ public class Worth implements IConf {
             path = path + "." + itemStack.getDurability();
         }
 
+        final CommentedConfigurationNode root = this.config.getRootNode();
+        final CommentedConfigurationNode stored = root.copy();
         this.config.setProperty(path, price);
-        this.config.save();
+        try {
+            this.config.writeNow();
+        } catch (final ConfigurateException refused) {
+            root.from(stored);
+            throw new IllegalStateException("worth.yml refused the write of " + itemname + "'s price: "
+                    + refused.getMessage(), refused);
+        }
         this.indexPrices(false);
     }
 
