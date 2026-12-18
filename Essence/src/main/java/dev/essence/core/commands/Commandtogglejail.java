@@ -128,16 +128,17 @@ public class Commandtogglejail extends EssenceCommand {
 
             final String time = resolveDateArgument(getFinalArg(args, 2));
             final long displayTimeDiff = DateUtil.parseDateDiff(time, true);
-            final long timeDiff = DateUtil.parseDateDiff(time, true, ess.getSettings().isJailOnlineTime());
+            // The length of the sentence, in milliseconds, in both clock configurations: parseDateDiff starts its
+            // calendar at now unless emptyEpoch is set, so the deadline form is only a length when the online clock
+            // is off. The empty-epoch form is the same duration either way, and it is the one both numbers below
+            // need.
+            final long duration = DateUtil.parseDateDiff(time, true, true);
             // The sentence is extended, not replaced, because the reply and the broadcast both say so: the new
-            // deadline keeps whatever was left of the old one and adds the time just named to it. parseDateDiff
-            // answers a deadline (now plus what was typed) rather than a duration, so the extension is how far
-            // the parse landed from now, not the parse itself.
+            // deadline keeps whatever was left of the old one and adds the time just named to it.
             final long now = System.currentTimeMillis();
-            final long extension = timeDiff - now;
-            player.setJailTimeout(Math.max(now, player.getJailTimeout()) + extension);
+            player.setJailTimeout(Math.max(now, player.getJailTimeout()) + duration);
             final long onlineBase = player.getOnlineJailedTime() > 0 ? player.getOnlineJailedTime() : player.getOffline().getStatistic(PLAY_ONE_TICK);
-            player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? (onlineBase + (extension / 50)) : 0);
+            player.setOnlineJailedTime(ess.getSettings().isJailOnlineTime() ? (onlineBase + (duration / 50)) : 0);
             sender.sendTl("jailSentenceExtended", DateUtil.formatDateDiff(displayTimeDiff));
 
             final String tlKey = "jailNotifySentenceExtended";
