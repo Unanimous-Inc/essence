@@ -36,10 +36,14 @@ public class ReloadCommand extends EssenceTreeNode {
 
         if (args.length == 0) {
             ess.reload();
+            final List<String> failed = ((Essence) ess).getReloadFailures();
             final ConfigProblem problem = ess.getSettings().getParseProblem();
-            if (problem == null) {
+            if (!failed.isEmpty()) {
+                sender.sendTl("essenceReloadIncomplete", String.join(", ", failed));
+            } else if (problem == null) {
                 sender.sendTl("essenceReload", ess.getDescription().getVersion());
-            } else {
+            }
+            if (problem != null) {
                 sender.sendTl("failedToParseConfigInPlace", ess.getSettings().getConfigFile().toString(),
                         problem.describe());
             }

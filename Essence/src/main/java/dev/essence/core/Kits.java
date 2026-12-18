@@ -1,5 +1,6 @@
 package dev.essence.core;
 
+import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigNodes;
 import dev.essence.core.config.ConfigProblem;
@@ -25,6 +26,7 @@ import java.util.Set;
 import java.util.logging.Level;
 
 import static dev.essence.core.I18n.capitalCase;
+import static dev.essence.core.I18n.tlLiteral;
 
 public class Kits implements IConf {
     private final IEssence ess;
@@ -244,24 +246,49 @@ public class Kits implements IConf {
 
         // Kits from kits subdirectory
         final File kitsFolder = new File(this.ess.getDataFolder(), "kits");
-        if (kitsFolder.exists() && kitsFolder.isDirectory()) {
+        if (kitsFolder.isDirectory()) {
             final File[] kitsFiles = kitsFolder.listFiles();
-
-            //noinspection ConstantConditions - will not be null, conditions checked above.
-            for (final File kitFile : kitsFiles) {
-                if (kitFile.getName().endsWith(".yml")) {
-                    final EssenceConfiguration kitConfig = new EssenceConfiguration(kitFile);
-                    kitConfig.load();
-                    final CommentedConfigurationNode subFolderKits = kitConfig.getSection("kits");
-                    if (subFolderKits != null) {
-                        for (final Map.Entry<String, CommentedConfigurationNode> kitEntry : ConfigurateUtil.getMap(subFolderKits).entrySet()) {
-                            parseKit(kitEntry.getKey(), kitEntry.getValue(), kitConfig, sources, kits);
-                        }
+            // A folder the process cannot list answers null rather than an empty array, and that must cost the kits
+            // in kits.yml nothing, exactly as an unreadable warps folder does not abort the warps reload.
+            if (kitsFiles != null) {
+                for (final File kitFile : kitsFiles) {
+                    if (kitFile.getName().endsWith(".yml")) {
+                        this.parseKitFile(kitFile, sources, kits);
                     }
                 }
             }
         }
         this.snapshot = new Snapshot(Collections.unmodifiableMap(sources), Collections.unmodifiableMap(kits));
+    }
+
+    /**
+     * Adds the kits one file in the {@code kits} folder declares, skipping a file this store cannot read.
+     *
+     * <p>Shaped like {@link Warps#reloadConfig()}'s per-file load: a file that fails is named on the console once and
+     * the rest of the folder still loads. {@link EssenceConfiguration#load()} already refuses a file that does not
+     * parse without throwing, so this guards the rest of the read - whatever a future change to it can raise - and
+     * keeps one unusable file from costing the kits beside it.</p>
+     *
+     * @param kitFile the {@code .yml} file to read
+     * @param sources where the kits were declared, filled in for the names in this file
+     * @param kits    the kit values, filled in from this file
+     */
+    private void parseKitFile(final File kitFile, final Map<String, EssenceConfiguration> sources,
+                              final Map<String, Map<String, Object>> kits) {
+        try {
+            final EssenceConfiguration kitConfig = new EssenceConfiguration(kitFile);
+            kitConfig.load();
+            final CommentedConfigurationNode subFolderKits = kitConfig.getSection("kits");
+            if (subFolderKits != null) {
+                final Map<String, CommentedConfigurationNode> declared = ConfigurateUtil.getMap(subFolderKits);
+                for (final Map.Entry<String, CommentedConfigurationNode> kitEntry : declared.entrySet()) {
+                    parseKit(kitEntry.getKey(), kitEntry.getValue(), kitConfig, sources, kits);
+                }
+            }
+        } catch (final RuntimeException ex) {
+            Essence.getWrappedLogger().log(Level.SEVERE, AdventureUtil.getAdventureFacet().miniToLegacy(
+                    tlLiteral("loadKitError", kitFile.getName())), ex);
+        }
     }
 
     /**
