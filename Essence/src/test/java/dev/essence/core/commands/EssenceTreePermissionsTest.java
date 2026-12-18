@@ -17,6 +17,8 @@
  */
 package dev.essence.core.commands;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
@@ -38,11 +40,21 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Pins the nodes the destructive sub-commands of the {@code /essence} tree check for themselves:
@@ -63,6 +75,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * false, so the cases that turn on a node run with the flag cleared and only the nodes they name
  * attached to the player; the console case keeps it set, since the console is exempt from the
  * permission gates and must stay exempt.</p>
+ *
+ * <p>{@code /essence resetdata}, which erases every piece of Essence data one player has, is pinned
+ * here too, in the same fixture and through the same seam: its two nodes, its confirmation sequence
+ * (a wrong answer cancels, a minute of silence expires it, a second invocation restarts it, and two
+ * senders do not share one), its backup (written first, refused rather than skipped when it cannot
+ * be written, and a JSON record of every store the reset goes on to clear), the scope of the wipe
+ * (every store it names, and nothing of a second player's), and the state it has no business
+ * touching at all: the player's op flag and a permission node they held are read before and after.
+ * A refusal case is useless if the allowed one is refused for the same reason, so each one either
+ * holds every node but the one under test or finishes the sequence the command actually demands.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class EssenceTreePermissionsTest {
@@ -72,6 +94,12 @@ public class EssenceTreePermissionsTest {
 
     /** The opening sentence of the {@code internalError} message. */
     private static final String INTERNAL_ERROR_PROSE = "That command failed before it could start";
+
+    /** The node the form of {@code /essence resetdata} that resets the sender checks. */
+    private static final String RESET_NODE = "essence.essence.resetdata";
+
+    /** The node the form that names a player checks, and that the sender form must not reach. */
+    private static final String RESET_OTHERS_NODE = "essence.essence.resetdata.others";
 
     private ServerMock server;
     private Essence ess;
@@ -207,6 +235,334 @@ public class EssenceTreePermissionsTest {
     @Test
     public void dumpIsRefusedWithoutItsOwnNode() throws Exception {
         this.assertRefused(this.staff("dumpDenied"), "essence.essence.dump", "dump");
+    }
+
+    @Test
+    public void resetDataIsRefusedWithoutItsOwnNode() throws Exception {
+        final PlayerMock staff = this.staff("resetDenied");
+        final PlayerMock victim = this.server.addPlayer("resetDeniedVictim");
+        final User user = this.ess.getUser(victim);
+        user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
+        EssenceConfiguration.flushPendingWrites();
+
+        this.assertRefused(staff, RESET_NODE, "resetdata");
+        this.assertRefused(staff, RESET_OTHERS_NODE, "resetdata", victim.getName());
+
+        assertTrue(this.dataFile(victim).isFile(),
+            "/essence resetdata deleted a player's userdata for a sender holding only essence.essence: the guards for "
+                + RESET_NODE + " and " + RESET_OTHERS_NODE + " must return before the backup or the erase starts");
+    }
+
+    @Test
+    public void resetDataStartsForAHolderOfItsOwnNode() throws Exception {
+        final PlayerMock staff = this.staff("resetAllowed");
+        this.drain(staff);
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
+
+        final String said = this.drain(staff);
+        assertTrue(said.contains(this.expected("resetDataStepErase", Integer.valueOf(1), Integer.valueOf(4),
+                staff.getName(), staff.getUniqueId())),
+            "/essence resetdata did not ask its first step of a sender holding " + RESET_NODE + ": the guard must "
+                + "refuse only a sender without the node, so granting it has to reach the body. The sender read: " + said);
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata", "cancel"), RESET_NODE);
+    }
+
+    @Test
+    public void resetDataCancelsOnAWrongAnswerAndErasesNothing() throws Exception {
+        final PlayerMock staff = this.staff("resetWrongAnswer");
+        final User user = this.ess.getUser(staff);
+        user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
+        EssenceConfiguration.flushPendingWrites();
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
+        this.drain(staff);
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata", "confirm"), RESET_NODE);
+
+        final String said = this.drain(staff);
+        assertTrue(said.contains(this.expected("resetDataWrongAnswer", "confirm", Integer.valueOf(1), Integer.valueOf(4))),
+            "an answer the first step did not ask for was not reported as a cancellation: a sender who typed the wrong "
+                + "word is left unable to tell a refused step from an accepted one. The sender read: " + said);
+        assertTrue(this.dataFile(staff).isFile(),
+            "a wrong answer to step 1 erased the sender's userdata: the sequence must cancel before anything is touched");
+        assertTrue(this.ess.getUser(staff).getHomes().contains("base"),
+            "a wrong answer to step 1 deleted the sender's homes");
+    }
+
+    @Test
+    public void resetDataSequenceExpiresAndThenCannotBeAnswered() throws Exception {
+        final PlayerMock staff = this.staff("resetExpiry");
+        final User user = this.ess.getUser(staff);
+        user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
+        EssenceConfiguration.flushPendingWrites();
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
+        this.drain(staff);
+
+        this.server.getScheduler().performTicks(20L * 60L);
+
+        final String expired = this.drain(staff);
+        assertTrue(expired.contains(this.expected("resetDataExpired", staff.getName())),
+            "a sequence left unanswered for a minute was not told to have expired, so the sender waits on a sequence "
+                + "that is gone. The sender read: " + expired);
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata", "reset"), RESET_NODE);
+
+        final String afterExpiry = this.drain(staff);
+        assertTrue(afterExpiry.contains(this.expected("resetDataUnknownPlayer", "reset")),
+            "an answer arrived after the sequence expired and was not treated as a fresh invocation: an expired "
+                + "sequence must leave nothing a later word can answer. The sender read: " + afterExpiry);
+        assertTrue(this.dataFile(staff).isFile(), "the expired sequence erased the sender's userdata");
+        assertTrue(this.ess.getUser(staff).getHomes().contains("base"), "the expired sequence deleted the sender's homes");
+    }
+
+    @Test
+    public void resetDataStartsOverWhenTheCommandIsRunAgain() throws Exception {
+        final PlayerMock staff = this.staff("resetRestart");
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata", "reset"), RESET_NODE);
+        this.drain(staff);
+
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
+
+        final String said = this.drain(staff);
+        assertTrue(said.contains(this.expected("resetDataRestarted")),
+            "a second invocation of /essence resetdata while a sequence was live did not say the first one was "
+                + "discarded. The sender read: " + said);
+        assertTrue(said.contains(this.expected("resetDataStepErase", Integer.valueOf(1), Integer.valueOf(4),
+                staff.getName(), staff.getUniqueId())),
+            "a second invocation did not restart the sequence at step 1. The sender read: " + said);
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata", "cancel"), RESET_NODE);
+    }
+
+    @Test
+    public void resetDataNamedFormIsRefusedWithoutTheOthersNode() throws Exception {
+        final PlayerMock staff = this.staff("resetOthersDenied");
+        final PlayerMock victim = this.server.addPlayer("resetOthersDeniedVictim");
+        final User user = this.ess.getUser(victim);
+        user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
+        EssenceConfiguration.flushPendingWrites();
+
+        this.assertRefused(staff, RESET_OTHERS_NODE, "resetdata", victim.getName());
+
+        assertTrue(this.dataFile(victim).isFile(),
+            "the named form erased a player for a sender holding only " + RESET_NODE + ": naming a player has to check "
+                + RESET_OTHERS_NODE + " itself, or the node that grants the sender's own reset also grants everybody else's");
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata"), RESET_NODE);
+        assertTrue(this.drain(staff).contains(this.expected("resetDataStepErase", Integer.valueOf(1), Integer.valueOf(4),
+                staff.getName(), staff.getUniqueId())),
+            "the refusal above proves nothing unless the same sender reaches the self form with the same grant");
+        this.asPermitted(staff, () -> this.dispatchFrom(staff, "resetdata", "cancel"), RESET_NODE);
+    }
+
+    @Test
+    public void resetDataRefusesANameItCannotResolve() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.dispatchFrom(console, "resetdata", "SomebodyWhoNeverJoined");
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.expected("resetDataUnknownPlayer", "SomebodyWhoNeverJoined")),
+            "a name no record answers to was not refused by name: a prefix or a guess here would reset the wrong player. "
+                + "The console read: " + said);
+
+        this.dispatchFrom(console, "resetdata", "reset");
+
+        assertTrue(this.drainConsole().contains(this.expected("resetDataUnknownPlayer", "reset")),
+            "a refused name left a sequence behind: the next word typed was read as its answer instead of as a new "
+                + "invocation, so the refusal did not start from nothing");
+    }
+
+    @Test
+    public void resetDataRefusesToEraseWhenItsBackupCannotBeWritten() throws Exception {
+        final PlayerMock victim = this.server.addPlayer("resetNoBackupVictim");
+        this.seed(victim);
+        final File folder = this.backupFolder();
+        final File parked = new File(folder.getParentFile(), "reset-backups-parked");
+        if (folder.exists() && !folder.renameTo(parked)) {
+            fail("the backup folder could not be moved aside, so nothing below can make the backup fail: " + folder);
+        }
+        try {
+            assertTrue(folder.createNewFile(),
+                "the backup folder could not be replaced with a plain file, so the backup cannot be made to fail: " + folder);
+            final CommandSender console = this.server.getConsoleSender();
+            this.drainConsole();
+
+            this.walkNamedSequence(console, victim);
+            EssenceConfiguration.flushPendingWrites();
+
+            final String said = this.drainConsole();
+            assertTrue(said.contains("the folder " + folder.getAbsolutePath() + " could not be created"),
+                "a reset whose backup could not be written did not say why: the refusal is the only thing between an "
+                    + "operator and an unbacked wipe. The console read: " + said);
+            assertTrue(this.dataFile(victim).isFile(),
+                "a reset whose backup could not be written deleted the userdata file anyway: the backup has to land "
+                    + "before the first store is touched");
+            assertTrue(this.ess.getUser(victim).getHomes().contains("base"),
+                "a reset whose backup could not be written deleted the player's homes");
+            assertFalse(this.ess.getWarnings().get(victim.getName()).isEmpty(),
+                "a reset whose backup could not be written cleared the player's warnings");
+        } finally {
+            assertTrue(folder.delete() || !folder.exists(), "the stand-in file for the backup folder could not be removed");
+            parked.renameTo(folder);
+        }
+    }
+
+    @Test
+    public void resetDataClearsEveryStoreOfTheTargetAndLeavesAnotherPlayerAlone() throws Exception {
+        final PlayerMock victim = this.server.addPlayer("resetWipeVictim");
+        final PlayerMock bystander = this.server.addPlayer("resetWipeBystander");
+        this.seed(victim);
+        this.seed(bystander);
+        final String bystanderBefore = this.readData(bystander);
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.walkNamedSequence(console, victim);
+        EssenceConfiguration.flushPendingWrites();
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.backupFolder().getAbsolutePath()),
+            "/essence resetdata erased a player without telling the console where the backup is: the operator has no "
+                + "other way to find it. The console read: " + said);
+
+        assertFalse(this.dataFile(victim).isFile(),
+            "the completed reset left the target's userdata file on disk, and that file holds the balance, the homes, "
+                + "the kit usage, the cooldowns, the mail and every toggle");
+        final User after = this.ess.getUser(victim);
+        assertTrue(after.getHomes().isEmpty(), "the completed reset left the target's homes in the record: " + after.getHomes());
+        assertTrue(after.getMoney().compareTo(BigDecimal.valueOf(1200L)) != 0,
+            "the completed reset left the target's balance at " + after.getMoney());
+        assertEquals(0L, after.getKitTimestamp("daily"), "the completed reset left the target's kit usage in place");
+        assertFalse(after.isMuted(), "the completed reset left the target muted");
+        assertNull(after.getJail(), "the completed reset left the target's jail record in place");
+        assertTrue(this.ess.getWarnings().get(victim.getName()).isEmpty(),
+            "the completed reset left the target's warnings in warn.yml");
+        assertEquals(0, this.ess.getBounties().get(victim.getName()).compareTo(BigDecimal.ZERO),
+            "the completed reset left a bounty pool on the target");
+        assertNull(this.ess.getWarps().getLastOwner(this.warpName(victim)),
+            "the completed reset left the target as the last owner of its warp");
+
+        assertEquals(bystanderBefore, this.readData(bystander),
+            "the reset rewrote another player's userdata file, so it clears more than the player it names");
+        final User untouched = this.ess.getUser(bystander);
+        assertTrue(untouched.getHomes().contains("base"), "the reset deleted another player's home");
+        assertTrue(untouched.isMuted(), "the reset unmuted another player");
+        assertEquals("resetJail", untouched.getJail(), "the reset cleared another player's jail record");
+        assertEquals(42L, untouched.getKitTimestamp("daily"), "the reset cleared another player's kit usage");
+        assertEquals(1, this.ess.getWarnings().get(bystander.getName()).size(),
+            "the reset cleared another player's warnings");
+        assertEquals(0, this.ess.getBounties().get(bystander.getName()).compareTo(BigDecimal.TEN),
+            "the reset cleared the bounty on another player");
+        assertEquals(bystander.getUniqueId(), this.ess.getWarps().getLastOwner(this.warpName(bystander)),
+            "the reset cleared another player's warp ownership");
+    }
+
+    @Test
+    public void resetDataWritesABackupThatParsesWithThePlayersRecord() throws Exception {
+        final PlayerMock victim = this.server.addPlayer("resetBackupVictim");
+        this.seed(victim);
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        this.walkNamedSequence(console, victim);
+        EssenceConfiguration.flushPendingWrites();
+
+        final File[] backups = this.backupsFor(victim);
+        assertEquals(1, backups.length,
+            "a completed reset wrote " + backups.length + " backups for one player instead of one: " + this.backupFolder());
+        final JsonObject root = JsonParser.parseString(this.readText(backups[0])).getAsJsonObject();
+        assertTrue(root.has("meta") && root.has("userdata") && root.has("warnings") && root.has("bounty")
+                && root.has("warps") && root.has("stores"),
+            "the backup does not hold the sections a restore needs: " + root);
+        assertEquals(victim.getUniqueId().toString(), root.getAsJsonObject("meta").get("target-uuid").getAsString(),
+            "the backup does not name the player it belongs to: " + root.getAsJsonObject("meta"));
+        final JsonObject userdata = root.getAsJsonObject("userdata");
+        assertTrue(userdata.has("homes") && userdata.getAsJsonObject("homes").has("base"),
+            "the backup does not carry the homes it was written to protect: " + userdata);
+        assertEquals(1, root.getAsJsonArray("warnings").size(), "the backup does not carry the warnings it removed: " + root);
+        assertEquals("10", root.getAsJsonObject("bounty").get("total").getAsString(),
+            "the backup does not carry the bounty it removed: " + root.getAsJsonObject("bounty"));
+        assertEquals(1, root.getAsJsonArray("warps").size(), "the backup does not carry the warp ownership it cleared: " + root);
+    }
+
+    @Test
+    public void resetDataLeavesOpAndPermissionStateIdentical() throws Exception {
+        final PlayerMock victim = this.server.addPlayer("resetOpVictim");
+        this.seed(victim);
+        victim.setOp(true);
+        final PermissionAttachment granted = victim.addAttachment(this.ess, "essence.fly.others", true);
+        this.ess.getUser(victim);
+        EssenceConfiguration.flushPendingWrites();
+        final boolean opBefore = victim.isOp();
+        final boolean nodeBefore = victim.hasPermission("essence.fly.others");
+        final CommandSender console = this.server.getConsoleSender();
+        this.drainConsole();
+
+        try {
+            this.walkNamedSequence(console, victim);
+            EssenceConfiguration.flushPendingWrites();
+
+            assertEquals(opBefore, victim.isOp(),
+                "the reset changed the player's op flag: the wipe is scoped to Essence data and may not touch it");
+            assertEquals(nodeBefore, victim.hasPermission("essence.fly.others"),
+                "the reset changed a permission node the player held: nothing here may grant or take a permission");
+            assertTrue(victim.isOp(), "the case needs an operator to prove anything, and one was not set");
+            assertTrue(victim.hasPermission("essence.fly.others"),
+                "the case needs a node the player holds to prove anything, and one was not attached");
+            assertFalse(this.dataFile(victim).isFile(),
+                "the wipe did not run, so this case proves nothing about the op flag or the node");
+        } finally {
+            granted.remove();
+            victim.setOp(false);
+        }
+    }
+
+    @Test
+    public void resetDataSequencesFromTwoSendersDoNotInterleave() throws Exception {
+        final PlayerMock first = this.staff("resetFirstSender");
+        final PlayerMock second = this.staff("resetSecondSender");
+        final PlayerMock firstTarget = this.server.addPlayer("resetFirstTarget");
+        final PlayerMock secondTarget = this.server.addPlayer("resetSecondTarget");
+        this.seed(firstTarget);
+        this.seed(secondTarget);
+        final PermissionAttachment firstNode = first.addAttachment(this.ess, RESET_OTHERS_NODE, true);
+        final PermissionAttachment secondNode = second.addAttachment(this.ess, RESET_OTHERS_NODE, true);
+        final boolean testing = Essence.TESTING;
+        try {
+            Essence.TESTING = false;
+            this.dispatchFrom(first, "resetdata", firstTarget.getName());
+            this.dispatchFrom(second, "resetdata", secondTarget.getName());
+            this.drain(first);
+            this.drain(second);
+
+            this.dispatchFrom(first, "resetdata", "reset");
+            this.drain(first);
+
+            this.dispatchFrom(second, "resetdata", firstTarget.getName());
+
+            final String secondSaid = this.drain(second);
+            assertTrue(secondSaid.contains(this.expected("resetDataWrongAnswer", firstTarget.getName(),
+                    Integer.valueOf(1), Integer.valueOf(5))),
+                "a word that only answers the first sender's sequence was accepted by the second sender's: two people "
+                    + "typing at once are feeding one wipe. The second sender read: " + secondSaid);
+
+            this.dispatchFrom(first, "resetdata", firstTarget.getName());
+
+            final String firstSaid = this.drain(first);
+            assertTrue(firstSaid.contains(this.expected("resetDataStepBackup", Integer.valueOf(3), Integer.valueOf(5),
+                    firstTarget.getName(), firstTarget.getUniqueId(), "reset-backups")),
+                "the second sender's cancelled sequence took the first sender's with it: the first sender is no longer "
+                    + "on the step its own answer reached. The first sender read: " + firstSaid);
+            assertTrue(this.dataFile(firstTarget).isFile(), "the interleaving erased the first sender's target");
+            assertTrue(this.dataFile(secondTarget).isFile(), "the interleaving erased the second sender's target");
+            this.dispatchFrom(first, "resetdata", "cancel");
+            this.drain(first);
+        } finally {
+            Essence.TESTING = testing;
+            firstNode.remove();
+            secondNode.remove();
+        }
     }
 
     @Test
@@ -346,6 +702,80 @@ public class EssenceTreePermissionsTest {
         this.ess.getUser(player);
         this.drain(player);
         return player;
+    }
+
+    /**
+     * Gives one player a record in every store {@code /essence resetdata} clears, so a case can tell a completed
+     * wipe from a wipe that only deleted the userdata file. The warp is named after the player, because a warp's
+     * ownership record is what a reset has to clear without deleting the warp itself.
+     *
+     * @param player the player to give data to
+     */
+    private void seed(final PlayerMock player) throws Exception {
+        final User user = this.ess.getUser(player);
+        user.setHome("base", new Location(this.world, 0.5, 64.0, 0.5));
+        user.setMoney(BigDecimal.valueOf(1200L), false);
+        user.setKitTimestamp("daily", 42L);
+        user.setMuted(true);
+        user.setJail("resetJail");
+        this.ess.getWarnings().add(player.getName(), "resetIssuer", "resetReason");
+        this.ess.getBounties().add(player.getName(), BigDecimal.TEN);
+        this.ess.getWarps().setWarp(user, this.warpName(player), new Location(this.world, 1.5, 64.0, 1.5));
+        EssenceConfiguration.flushPendingWrites();
+    }
+
+    /**
+     * Answers every step of the named form of {@code /essence resetdata} as the sender given, so a case can reach the
+     * erase with the sequence the command actually demands.
+     *
+     * @param sender the sender to type the sequence
+     * @param target the player named in it
+     */
+    private void walkNamedSequence(final CommandSender sender, final PlayerMock target) throws Exception {
+        this.dispatchFrom(sender, "resetdata", target.getName());
+        this.dispatchFrom(sender, "resetdata", "reset");
+        this.dispatchFrom(sender, "resetdata", target.getName());
+        this.dispatchFrom(sender, "resetdata", "essence");
+        this.dispatchFrom(sender, "resetdata", target.getUniqueId().toString().substring(0, 8));
+        this.dispatchFrom(sender, "resetdata", "confirm");
+    }
+
+    /** The name of the warp {@link #seed(PlayerMock)} gives a player. */
+    private String warpName(final PlayerMock player) {
+        return player.getName().toLowerCase(Locale.ENGLISH) + "warp";
+    }
+
+    /** The userdata file the plugin writes for one player. */
+    private File dataFile(final PlayerMock player) {
+        return new File(new File(this.ess.getDataFolder(), "userdata"), player.getUniqueId() + ".yml");
+    }
+
+    /** The folder {@code /essence resetdata} writes its pre-wipe backups to. */
+    private File backupFolder() {
+        return new File(this.ess.getDataFolder(), "reset-backups");
+    }
+
+    /** The backups one player has, by the UUID their names start with. */
+    private File[] backupsFor(final PlayerMock player) {
+        final File[] files = this.backupFolder().listFiles();
+        final List<File> owned = new ArrayList<>();
+        if (files != null) {
+            for (final File file : files) {
+                if (file.getName().startsWith(player.getUniqueId().toString())) {
+                    owned.add(file);
+                }
+            }
+        }
+        return owned.toArray(new File[0]);
+    }
+
+    /** Everything one player's userdata file holds, as the bytes the next reader would see. */
+    private String readData(final PlayerMock player) throws IOException {
+        return this.readText(this.dataFile(player));
+    }
+
+    private String readText(final File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     private void dispatchFrom(final CommandSender sender, final String... args) throws Exception {
