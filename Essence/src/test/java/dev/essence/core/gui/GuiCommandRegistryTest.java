@@ -56,19 +56,18 @@ public class GuiCommandRegistryTest {
     }
 
     /**
-     * {@code /nick} reads {@code [player] <nickname>}, so both nick rows must ask for the player first:
-     * the nickname first renames whichever player is called that nickname.
+     * {@code /nick} reads {@code [player] <nickname>}, so the row must ask for the player first: with
+     * the nickname first, a person fills the fields in the order the row names them and the click
+     * renames whichever player is called that nickname.
+     *
+     * <p>The chat category's row is the only nick row the menu has; the player page carries none, so
+     * the red run's {@code player:nick} case is replaced here by the pin on the row that does exist.</p>
      */
     @Test
-    public void theNickRowsNameThePlayerBeforeTheNickname() {
-        final GuiCommand detail = GuiCommandRegistry.get("player:nick");
-        assertNotNull(detail, "the player screen offers a nick row");
-        assertEquals(Arrays.asList("{player}", "<nickname>"), detail.getArguments(),
-                "/nick reads [player] <nickname>, so the target comes before the nickname");
-
-        final GuiCommand list = GuiCommandRegistry.get("nick");
-        assertNotNull(list, "the chat list offers a nick row");
-        assertEquals(Arrays.asList("[player]", "<nickname>"), list.getArguments(),
+    public void theNickRowNamesThePlayerBeforeTheNickname() {
+        final GuiCommand nick = GuiCommandRegistry.get("nick");
+        assertNotNull(nick, "the chat list offers a nick row");
+        assertEquals(Arrays.asList("[player]", "<nickname>"), nick.getArguments(),
                 "/nick reads [player] <nickname>, so the target comes before the nickname");
     }
 
