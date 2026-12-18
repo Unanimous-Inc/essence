@@ -19,13 +19,20 @@ package dev.essence.core.spawn;
 
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
 import dev.essence.core.Essence;
+import dev.essence.core.RandomTeleport;
 import dev.essence.core.User;
 import dev.essence.core.Worlds;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
+import dev.essence.core.ProviderFactory;
+import dev.essence.legacy.provider.Provider;
+import dev.essence.legacy.provider.WorldInfoProvider;
+import dev.essence.legacy.provider.providers.FixedHeightWorldInfoProvider;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.junit.jupiter.api.AfterAll;
@@ -37,6 +44,7 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
+import org.mockito.Mockito;
 
 import java.io.File;
 import java.io.IOException;
@@ -44,6 +52,9 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -72,6 +83,12 @@ public class SpawnLocationsTest {
     /** A second normal world, so a default world other than the room's own can be named. */
     private static final String OTHER_WORLD = "spareWorld";
 
+    /** The random spawn name the respawn setting names in these cases, which a mocked lookup answers for. */
+    private static final String RESPAWN_RANDOM_SPAWN = "respawnRandom";
+
+    /** The random spawn name the first-join setting names in these cases. */
+    private static final String FIRST_JOIN_RANDOM_SPAWN = "firstJoinRandom";
+
     private ServerMock server;
     private Essence ess;
     private World world;
@@ -80,17 +97,23 @@ public class SpawnLocationsTest {
     private SpawnLocations locations;
     private TeleportRecorder recorder;
 
+    /** The random teleport the plugin loaded with, put back between tests so a mocked one cannot answer for the next. */
+    private RandomTeleport realRandomTeleport;
+
     @BeforeAll
     public void loadServerAndPlugin() {
         this.server = MockBukkit.mock();
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
+        this.realRandomTeleport = this.ess.getRandomTeleport();
 
         // A user lookup writes userdata asynchronously; without the folder, that task fails the plugin.
         final File userdata = new File(this.ess.getDataFolder(), "userdata");
         if (!userdata.exists()) {
             userdata.mkdirs();
         }
+
+        this.installWorldInfoProvider();
 
         this.world = this.server.addSimpleWorld("spawnWorld");
         this.recorder = new TeleportRecorder();
@@ -111,6 +134,9 @@ public class SpawnLocationsTest {
     @BeforeEach
     public void resetWarpsAndPlayer() throws Exception {
         Essence.TESTING = true;
+        this.installRandomTeleport(this.realRandomTeleport);
+        this.setProperty("random-respawn-location", "none");
+        this.setProperty("random-spawn-location", "none");
         this.setSpawnOnJoinGroups(Collections.<String>emptyList());
         this.setNewbieSpawn("none");
         this.removeAllWarps();
@@ -119,6 +145,18 @@ public class SpawnLocationsTest {
         this.recorder.clear();
         this.player.teleport(this.at(70.5, 68.0, -20.5));
         this.player.clearTeleported();
+        this.drainMessages();
+    }
+
+    /**
+     * Throws away what the plugin queued to the player before a case ran, so {@code nextMessage} answers for the
+     * event the case fires and not for a join handled in the background.
+     */
+    private void drainMessages() {
+        String message = this.player.nextMessage();
+        while (message != null) {
+            message = this.player.nextMessage();
+        }
     }
 
     @Test
@@ -282,6 +320,90 @@ public class SpawnLocationsTest {
 
         this.assertEveryTeleportTargets(this.at(10.5, 64.0, 20.5),
                 "first join did not send the new player to the warp named spawn: newbies.spawnpoint names a warp that does not exist here, so if SpawnListener#NewPlayerTeleport stopped resolving it through SpawnLocations#getSpawn (which falls back to the spawn warp), a fresh player lands at the world spawn instead");
+    }
+
+    @Test
+    public void respawnFallsBackToTheWarpBackedSpawnWhenTheRandomLookupFails() throws Exception {
+        this.ess.getWarps().setWarp("spawn", this.standableAt(10.5, 64.0, 20.5));
+        this.setProperty("random-respawn-location", RESPAWN_RANDOM_SPAWN);
+        final CompletableFuture<Location> failed = new CompletableFuture<>();
+        failed.completeExceptionally(new IllegalStateException("random spawn world is not loaded"));
+        this.installRandomSpawn(RESPAWN_RANDOM_SPAWN, failed);
+
+        final PlayerRespawnEvent event = new PlayerRespawnEvent(this.player, this.at(-321.0, 65.0, 123.0), false);
+        new SpawnListener(this.ess).onPlayerRespawn(event);
+        this.server.getScheduler().performTicks(3L);
+
+        this.assertEveryTeleportTargets(this.at(10.5, 64.0, 20.5),
+                "a respawning player whose random spawn lookup failed was left where the server put them: the listener "
+                        + "marked the spawn as handled as soon as the lookup started, so nothing applied the configured "
+                        + "spawn when it came back broken - the player has to end up on the warp named spawn, the same "
+                        + "destination they would have reached had no random spawn been configured");
+        this.assertSameBlock(this.at(10.5, 64.0, 20.5), this.player.getLocation(),
+                "the player was told about the fallback but never moved to the spawn it names");
+        this.assertToldOnceTheRandomSpawnDidNotHappen();
+    }
+
+    @Test
+    public void respawnFallsBackToTheWarpBackedSpawnWhenTheRandomTeleportIsRefused() throws Exception {
+        this.ess.getWarps().setWarp("spawn", this.standableAt(10.5, 64.0, 20.5));
+        this.setProperty("random-respawn-location", RESPAWN_RANDOM_SPAWN);
+        final Location random = this.standableAt(-40.5, 64.0, -40.5);
+        this.installRandomSpawn(RESPAWN_RANDOM_SPAWN, CompletableFuture.completedFuture(random));
+
+        final PreTeleportRefuser refuser = new PreTeleportRefuser(random.getBlockX());
+        this.server.getPluginManager().registerEvents(refuser, this.ess);
+        try {
+            final PlayerRespawnEvent event = new PlayerRespawnEvent(this.player, this.at(-321.0, 65.0, 123.0), false);
+            new SpawnListener(this.ess).onPlayerRespawn(event);
+            this.server.getScheduler().performTicks(3L);
+        } finally {
+            HandlerList.unregisterAll(refuser);
+        }
+
+        this.assertSameBlock(this.at(10.5, 64.0, 20.5), this.player.getLocation(),
+                "the server refused the random spawn teleport and the player was left where the server put them: a "
+                        + "refused teleport arrives as a false result rather than as a failure, so the listener has to "
+                        + "read the outcome of the teleport future too and move the player to the warp named spawn");
+        this.assertToldOnceTheRandomSpawnDidNotHappen();
+    }
+
+    @Test
+    public void aWorkingRandomRespawnIsNotAnnounced() throws Exception {
+        this.ess.getWarps().setWarp("spawn", this.standableAt(10.5, 64.0, 20.5));
+        this.setProperty("random-respawn-location", RESPAWN_RANDOM_SPAWN);
+        final Location random = this.standableAt(-40.5, 64.0, -40.5);
+        this.installRandomSpawn(RESPAWN_RANDOM_SPAWN, CompletableFuture.completedFuture(random));
+
+        final PlayerRespawnEvent event = new PlayerRespawnEvent(this.player, this.at(-321.0, 65.0, 123.0), false);
+        new SpawnListener(this.ess).onPlayerRespawn(event);
+        this.server.getScheduler().performTicks(3L);
+
+        this.assertEveryTeleportTargets(random,
+                "a working random respawn no longer teleports: if the fallback was attached to the success path as well "
+                        + "as the failure path, every respawning player is moved twice, or to spawn instead of the "
+                        + "random location");
+        this.assertSameBlock(random, this.player.getLocation(), "the working random spawn did not move the player");
+        this.assertNotToldTheRandomSpawnFailed();
+    }
+
+    @Test
+    public void firstJoinFallsBackToTheNewbieSpawnWhenTheRandomLookupFails() throws Exception {
+        this.ess.getWarps().setWarp("newbies", this.standableAt(-200.5, 71.0, 90.5));
+        this.setNewbieSpawn("newbies");
+        this.setProperty("random-spawn-location", FIRST_JOIN_RANDOM_SPAWN);
+        final CompletableFuture<Location> failed = new CompletableFuture<>();
+        failed.completeExceptionally(new IllegalStateException("random spawn world is not loaded"));
+        this.installRandomSpawn(FIRST_JOIN_RANDOM_SPAWN, failed);
+
+        new SpawnListener(this.ess).onUserDataLoad(new AsyncUserDataLoadEvent(this.user, null, true));
+        this.server.getScheduler().performTicks(5L);
+
+        this.assertEveryTeleportTargets(this.at(-200.5, 71.0, 90.5),
+                "a first join whose random spawn lookup failed left the new player at the world spawn: the listener "
+                        + "counted the started lookup as the spawn, so the configured newbie spawn was skipped and "
+                        + "nothing applied it when the lookup came back broken");
+        this.assertToldOnceTheRandomSpawnDidNotHappen();
     }
 
     @Test
@@ -450,14 +572,121 @@ public class SpawnLocationsTest {
      * @param name the warp name first join resolves, or {@code none}
      */
     private void setNewbieSpawn(final String name) {
+        this.setProperty("newbies.spawnpoint", name);
+    }
+
+    /**
+     * Writes one configuration value the settings read live, which is what an operator editing {@code config.yml}
+     * would have.
+     *
+     * @param path the configuration path
+     * @param value the value to store
+     */
+    private void setProperty(final String path, final String value) {
         try {
             final Field field = this.ess.getSettings().getClass().getDeclaredField("config");
             field.setAccessible(true);
             final EssenceConfiguration config = (EssenceConfiguration) field.get(this.ess.getSettings());
-            config.setProperty("newbies.spawnpoint", name);
+            config.setProperty(path, value);
         } catch (final ReflectiveOperationException ex) {
-            throw new AssertionError("Settings no longer holds its configuration in a config field, so newbies.spawnpoint cannot be set for the test", ex);
+            throw new AssertionError("Settings no longer holds its configuration in a config field, so " + path + " cannot be set for the test", ex);
         }
+    }
+
+    /**
+     * Answers the plugin's random teleport with a lookup that completes as given, for one configured name only, so
+     * a case fails when the path reads a setting other than the one it configured.
+     *
+     * @param name the random spawn name the lookup answers for
+     * @param lookup what the lookup future completes with
+     */
+    private void installRandomSpawn(final String name, final CompletableFuture<Location> lookup) {
+        final RandomTeleport randomTeleport = Mockito.mock(RandomTeleport.class);
+        Mockito.when(randomTeleport.hasLocation(Mockito.anyString())).thenReturn(false);
+        Mockito.when(randomTeleport.hasLocation(name)).thenReturn(true);
+        Mockito.when(randomTeleport.getRandomLocation(name)).thenReturn(lookup);
+        this.installRandomTeleport(randomTeleport);
+    }
+
+    /**
+     * Puts a random teleport behind {@code Essence#getRandomTeleport}, which is how a broken or refusing lookup is
+     * presented to the listener.
+     *
+     * @param randomTeleport the store to serve
+     */
+    private void installRandomTeleport(final RandomTeleport randomTeleport) {
+        try {
+            final Field field = Essence.class.getDeclaredField("randomTeleport");
+            field.setAccessible(true);
+            field.set(this.ess, randomTeleport);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Essence no longer holds its random teleport in a randomTeleport field", ex);
+        }
+    }
+
+    /**
+     * Asserts the player was told, exactly once, that the random spawn they were promised did not happen. Only the
+     * messages naming the random spawn are counted: a first join also announces the new player, and that is not this
+     * failure.
+     */
+    private void assertToldOnceTheRandomSpawnDidNotHappen() {
+        final List<String> told = new ArrayList<>();
+        for (String message = this.player.nextMessage(); message != null; message = this.player.nextMessage()) {
+            if (message.toLowerCase(Locale.ENGLISH).contains("random spawn")) {
+                told.add(message);
+            }
+        }
+        assertEquals(1, told.size(), "the player was not told exactly once that the random spawn did not happen, so "
+                + "the move to their configured spawn either went unannounced or was reported again: " + told);
+        assertTrue(told.get(0).toLowerCase(Locale.ENGLISH).contains("default spawn point"),
+                "the message does not say where the player ended up: " + told.get(0));
+    }
+
+    /**
+     * Asserts the player was told nothing about a random spawn, which is what a working one has to sound like.
+     */
+    private void assertNotToldTheRandomSpawnFailed() {
+        for (String message = this.player.nextMessage(); message != null; message = this.player.nextMessage()) {
+            assertFalse(message.toLowerCase(Locale.ENGLISH).contains("random spawn"),
+                    "a random spawn that worked told the player something went wrong: " + message);
+        }
+    }
+
+    /**
+     * Gives the plugin a {@link WorldInfoProvider}. {@code Essence.TESTING} makes it skip provider registration, so
+     * every async teleport would fail while resolving a safe destination without this.
+     */
+    private void installWorldInfoProvider() {
+        try {
+            final Field selected = ProviderFactory.class.getDeclaredField("providers");
+            selected.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            final Map<Class<? extends Provider>, Provider> providers =
+                    (Map<Class<? extends Provider>, Provider>) selected.get(this.ess.getProviders());
+            providers.put(WorldInfoProvider.class, new FixedHeightWorldInfoProvider());
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("ProviderFactory no longer keeps its selected providers in a providers map, "
+                    + "so the spawn fixture cannot supply the world info provider it needs", ex);
+        }
+    }
+
+    /**
+     * A destination the safe-destination lookup accepts: light blocks to stand in and stone to stand on, because
+     * every position over air reads as unsafe and the lookup then walks off to a hole in the floor.
+     *
+     * @param x the block x coordinate
+     * @param y the block y coordinate the player stands on
+     * @param z the block z coordinate
+     * @return the location, centred on the block
+     */
+    private Location standableAt(final double x, final double y, final double z) {
+        final int blockX = (int) Math.floor(x);
+        final int blockY = (int) y;
+        final int blockZ = (int) Math.floor(z);
+        this.world.getBlockAt(blockX, blockY - 1, blockZ).setType(Material.STONE);
+        this.world.getBlockAt(blockX, blockY, blockZ).setType(Material.LIGHT);
+        this.world.getBlockAt(blockX, blockY + 1, blockZ).setType(Material.LIGHT);
+        return new Location(this.world, blockX + 0.5, y, blockZ + 0.5);
     }
 
     /**
@@ -499,6 +728,25 @@ public class SpawnLocationsTest {
         assertEquals(expected.getBlockX(), actual.getBlockX(), message);
         assertEquals(expected.getBlockY(), actual.getBlockY(), message);
         assertEquals(expected.getBlockZ(), actual.getBlockZ(), message);
+    }
+
+    /**
+     * Refuses a teleport aimed at one block's x coordinate, which is how another plugin cancelling the
+     * {@code PreTeleportEvent} makes the async teleport answer {@code false} instead of moving the player.
+     */
+    public static class PreTeleportRefuser implements Listener {
+        private final int refusedX;
+
+        public PreTeleportRefuser(final int refusedX) {
+            this.refusedX = refusedX;
+        }
+
+        @EventHandler
+        public void onPreTeleport(final PreTeleportEvent event) {
+            if (event.getTarget().getLocation().getBlockX() == this.refusedX) {
+                event.setCancelled(true);
+            }
+        }
     }
 
     /**
