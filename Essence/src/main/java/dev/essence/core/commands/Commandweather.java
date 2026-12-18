@@ -27,7 +27,7 @@ public class Commandweather extends EssenceCommand {
                 throw new NotEnoughArgumentsException();
             }
         } else {
-            isStorm = args[0].equalsIgnoreCase("storm");
+            isStorm = parseWeather(args[0]);
         }
 
         final World world = user.getWorld();
@@ -49,7 +49,7 @@ public class Commandweather extends EssenceCommand {
             throw new NotEnoughArgumentsException(sender.tl("weatherConsoleUsage", commandLabel));
         }
 
-        final boolean isStorm = args[1].equalsIgnoreCase("storm");
+        final boolean isStorm = parseWeather(args[1]);
         final World world = server.getWorld(args[0]);
         if (world == null) {
             throw new TranslatableException("weatherInvalidWorld", args[0]);
@@ -64,6 +64,29 @@ public class Commandweather extends EssenceCommand {
         }
         world.setStorm(isStorm);
         sender.sendTl(isStorm ? "weatherStorm" : "weatherSun", world.getName());
+    }
+
+    /**
+     * The weather a word asks for: {@code storm} and {@code rain} both start the storm, {@code sun} and
+     * {@code clear} both end it.
+     *
+     * <p>Any other word is the sender's mistake, not a request for clear skies: reading it as "not storm" is
+     * what made {@code /weather rain} and every typo clear the weather while the reply announced the change as
+     * though it had been asked for. The refusal is the command's own usage line, the way a missing argument
+     * is.</p>
+     *
+     * @param arg the weather word as it was typed
+     * @return true for a storm, false for clear weather
+     * @throws NotEnoughArgumentsException when the word names no weather this command sets
+     */
+    private static boolean parseWeather(final String arg) throws NotEnoughArgumentsException {
+        if (arg.equalsIgnoreCase("storm") || arg.equalsIgnoreCase("rain")) {
+            return true;
+        }
+        if (arg.equalsIgnoreCase("sun") || arg.equalsIgnoreCase("clear")) {
+            return false;
+        }
+        throw new NotEnoughArgumentsException();
     }
 
     /**
@@ -99,7 +122,7 @@ public class Commandweather extends EssenceCommand {
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return Lists.newArrayList("storm", "sun");
+            return Lists.newArrayList("storm", "rain", "sun", "clear");
         } else if (args.length == 2) {
             return COMMON_DURATIONS;
         } else {
@@ -116,7 +139,7 @@ public class Commandweather extends EssenceCommand {
             }
             return worlds;
         } else if (args.length == 2) {
-            return Lists.newArrayList("storm", "sun");
+            return Lists.newArrayList("storm", "rain", "sun", "clear");
         } else if (args.length == 3) {
             return COMMON_DURATIONS;
         } else {
