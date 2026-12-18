@@ -171,7 +171,7 @@ public class GuiCommandRegistryTest {
 
         final GuiCommand remove = GuiCommandRegistry.get("remove");
         assertNotNull(remove, "the utilities list offers /remove");
-        assertEquals(Arrays.asList("<mob|all>", "[radius]"), remove.getArguments(),
+        assertEquals(Arrays.asList("<mob/all>", "[radius]"), remove.getArguments(),
                 "/remove reads what to remove first; a radius alone removes nothing");
 
         final GuiCommand potion = GuiCommandRegistry.get("potion");
