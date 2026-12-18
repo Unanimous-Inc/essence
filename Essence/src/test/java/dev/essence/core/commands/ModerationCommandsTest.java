@@ -801,6 +801,47 @@ public class ModerationCommandsTest {
     }
 
     /**
+     * {@code /togglejail <player>} without a cell asks the store to pick one, and the store can only pick when it
+     * holds exactly one. Every other count walked out of the command through {@code break mainCommand} in silence:
+     * the sender got no sentence, no refusal and no hint, and the GUI's player-page row — which sends the player and
+     * nothing else — looked broken rather than refused. A refusal has to name what it could not do.
+     */
+    @Test
+    public void jailWithoutACellSaysThereIsNoCellToPick() throws Exception {
+        final PlayerMock target = this.player("jailNoCellsTarget");
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsConsole(this.togglejail, "jailNoCellsTarget"));
+
+        assertEquals("noJailsDefined", thrown.getTlKey(),
+                "/togglejail <player> with no jail defined answered nothing at all: if the unnamed path still leaves the "
+                        + "command without a message, an admin sees a command that does nothing");
+        assertEquals(this.plain(this.expected("noJailsDefined")), this.plain(thrown.getMessage()),
+                "the refusal for a server with no jails read as something other than the fact the sender needs");
+        assertFalse(this.ess.getUser(target).isJailed(),
+                "a player was jailed by a command that could not pick a cell");
+    }
+
+    @Test
+    public void jailWithoutACellNamesThePlayersItCannotChooseBetween() throws Exception {
+        this.ess.getJails().setJail("cell", this.at(10, 64, 10));
+        this.ess.getJails().setJail("yard", this.at(-20, 64, 4));
+        final PlayerMock target = this.player("jailTwoCellsTarget");
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.runAsConsole(this.togglejail, "jailTwoCellsTarget"));
+
+        assertEquals("jailNameRequired", thrown.getTlKey(),
+                "/togglejail <player> on a server holding two jails answered nothing: the sender has to be told that the "
+                        + "cell is missing from their command, or the GUI row that sends only a player looks broken");
+        assertEquals(this.plain(this.expected("jailNameRequired", "jailTwoCellsTarget", 2)),
+                this.plain(thrown.getMessage()),
+                "the refusal did not name the player and the count the sender has to choose among");
+        assertFalse(this.ess.getUser(target).isJailed(),
+                "a player was jailed into a cell the sender never named");
+    }
+
+    /**
      * The number an owner who pays for extra time wants back is the sentence the prisoner now serves, not the slice
      * that was bought. The reply named the extension, so {@code /jail Steve cell 10m} against an hour still to serve
      * answered "Jail time extended to 10 minutes" while the prisoner held seventy — the same lie the broadcast key
