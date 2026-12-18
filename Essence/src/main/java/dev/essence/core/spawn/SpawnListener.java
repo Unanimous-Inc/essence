@@ -24,7 +24,6 @@ import dev.essence.core.textreader.IText;
 import dev.essence.core.textreader.KeywordReplacer;
 import dev.essence.core.utils.VersionUtil;
 import dev.essence.legacy.api.IEssence;
-import dev.essence.legacy.api.TranslatableException;
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -88,7 +87,7 @@ public class SpawnListener implements Listener {
                 return;
             }
         }
-        if (tryRandomTeleport(user, ess.getSettings().getRandomRespawnLocation())) {
+        if (tryRandomTeleport(user, ess.getSettings().getRandomRespawnLocation(), () -> this.respawnAtGroupSpawn(user))) {
             return;
         }
         final Location spawn = spawns.getSpawn(user.getGroup());
@@ -99,6 +98,37 @@ public class SpawnListener implements Listener {
             return;
         }
         event.setRespawnLocation(spawn);
+    }
+
+    /**
+     * Puts a respawning player on the spawn configured for their group after the random spawn they were
+     * promised did not happen.
+     *
+     * <p>The respawn event is answered before the random lookup finishes, so its location cannot be set any
+     * more: the player has already been placed at the server's own respawn point and has to be moved from
+     * there. The one-tick delay keeps that move off the tick the server is placing the player on.</p>
+     *
+     * @param user the player whose random spawn failed
+     */
+    private void respawnAtGroupSpawn(final User user) {
+        ess.scheduleSyncDelayedTask(() -> {
+            if (!user.getBase().isOnline()) {
+                return;
+            }
+
+            final Location spawn = spawns.getSpawn(user.getGroup());
+            if (spawn == null) {
+                // SpawnLocations logged the world it refused; the player keeps the server's own respawn point.
+                return;
+            }
+
+            final CompletableFuture<Boolean> future = new CompletableFuture<>();
+            future.exceptionally(e -> {
+                ess.getLogger().log(Level.WARNING, "The player could not be moved to the spawn their failed random respawn fell back to", e);
+                return false;
+            });
+            user.getAsyncTeleport().now(spawn, false, TeleportCause.PLUGIN, future);
+        }, 1L);
     }
 
     public void onUserDataLoad(final AsyncUserDataLoadEvent event) {
@@ -137,10 +167,10 @@ public class SpawnListener implements Listener {
 
         final User user = ess.getUser(player);
 
-        final boolean spawnRandomly = tryRandomTeleport(user, ess.getSettings().getRandomSpawnLocation());
+        final boolean spawnRandomly = tryRandomTeleport(user, ess.getSettings().getRandomSpawnLocation(), () -> this.teleportNewPlayer(user));
 
-        if (!spawnRandomly && !"none".equalsIgnoreCase(ess.getSettings().getNewbieSpawn())) {
-            ess.scheduleSyncDelayedTask(new NewPlayerTeleport(user), 1L);
+        if (!spawnRandomly) {
+            this.teleportNewPlayer(user);
         }
 
         ess.scheduleSyncDelayedTask(() -> {
@@ -171,6 +201,20 @@ public class SpawnListener implements Listener {
         }, 2L);
     }
 
+    /**
+     * Sends a new player to the spawn configured for first joins, which is what a join would have done had no
+     * random spawn been configured at all.
+     *
+     * @param user the player who has just joined for the first time
+     */
+    private void teleportNewPlayer(final User user) {
+        if ("none".equalsIgnoreCase(ess.getSettings().getNewbieSpawn())) {
+            return;
+        }
+
+        ess.scheduleSyncDelayedTask(new NewPlayerTeleport(user), 1L);
+    }
+
     private class NewPlayerTeleport implements Runnable {
         private final transient User user;
 
@@ -198,26 +242,57 @@ public class SpawnListener implements Listener {
         }
     }
 
-    private boolean tryRandomTeleport(final User user, final String name) {
+    /**
+     * Starts the random spawn configured under {@code name}, and hands the caller the spawn it would have used
+     * instead when that does not happen.
+     *
+     * <p>The lookup is asynchronous, so the callers have answered their event by the time it resolves and cannot
+     * fall back themselves: a spawn they marked as handled has to be delivered or replaced here. {@code configuredSpawn}
+     * is the caller's own no-random-spawn path, run exactly once whether the lookup fails or the teleport is refused,
+     * so a player is either on the random location or on the spawn the configuration names for them, never on the
+     * server's own respawn point or join point with no notice.</p>
+     *
+     * @param user the player being spawned
+     * @param name the random spawn name from the configuration
+     * @param configuredSpawn what to do instead when the random spawn does not happen
+     * @return true when the random spawn was started and the caller must not place the player itself
+     */
+    private boolean tryRandomTeleport(final User user, final String name, final Runnable configuredSpawn) {
         if (!ess.getRandomTeleport().hasLocation(name)) {
             return false;
         }
         ess.getRandomTeleport().getRandomLocation(name).thenAccept(location -> {
             final CompletableFuture<Boolean> future = new CompletableFuture<>();
-            // The teleport is the last step of a join nobody is waiting on, so its failure has to be
-            // reported here: the async teleport hands it to this future and to nothing else.
-            future.exceptionally(e -> {
-                ess.showError(user.getSource(), e, "\\ spawn");
-                return false;
+            // The teleport is the last step of a join nobody is waiting on, so its outcome has to be read here:
+            // the async teleport hands it to this future and to nothing else, and a refusal arrives as a false
+            // result rather than as a failure.
+            future.whenComplete((success, failure) -> {
+                if (failure != null || !Boolean.TRUE.equals(success)) {
+                    this.fallBackFromRandomSpawn(user, "randomSpawnTeleportFailed", failure, configuredSpawn);
+                }
             });
             user.getAsyncTeleport().now(location, false, PlayerTeleportEvent.TeleportCause.PLUGIN, future);
         }).exceptionally(e -> {
             // The lookup is asynchronous, so the callers above have already handed the spawn to this method;
             // the failure is reported here instead of returning false after the spawn decision is made.
-            ess.getLogger().log(Level.WARNING, tlLiteral("randomSpawnFailed"), e);
-            ess.showError(user.getSource(), new TranslatableException(e, "randomSpawnFailed"), "\\ spawn");
+            this.fallBackFromRandomSpawn(user, "randomSpawnFailed", e, configuredSpawn);
             return null;
         });
         return true;
+    }
+
+    /**
+     * Tells the player, and the console once, that the random spawn did not happen, then puts them on the spawn
+     * their caller would have used without it.
+     *
+     * @param user the player being spawned
+     * @param messageKey the message and log wording for the failure that happened
+     * @param failure what stopped the random spawn, or null when the teleport was refused
+     * @param configuredSpawn what to do instead, run once
+     */
+    private void fallBackFromRandomSpawn(final User user, final String messageKey, final Throwable failure, final Runnable configuredSpawn) {
+        ess.getLogger().log(Level.WARNING, tlLiteral(messageKey), failure);
+        user.sendTl(messageKey);
+        configuredSpawn.run();
     }
 }
