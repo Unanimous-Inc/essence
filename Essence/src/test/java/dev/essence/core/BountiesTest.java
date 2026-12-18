@@ -172,7 +172,7 @@ public class BountiesTest {
 
         final File folder = ess.getDataFolder();
         final Set<PosixFilePermission> original = Files.getPosixFilePermissions(folder.toPath());
-        BigDecimal claimed;
+        final BigDecimal claimed;
         try {
             Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
             claimed = ess.getBounties().claim("Steve");
