@@ -23,18 +23,18 @@ public class SignKit extends EssenceSign {
         if (kitName.isEmpty()) {
             sign.setLine(1, "§dKit name!");
             return false;
-        } else {
-            try {
-                ess.getKits().getKit(kitName);
-            } catch (final Exception ex) {
-                throw new SignException(ex, "errorWithMessage", ex.getMessage());
-            }
-            final String group = sign.getLine(2);
-            if ("Everyone".equalsIgnoreCase(group) || "Everybody".equalsIgnoreCase(group)) {
-                sign.setLine(2, "§2Everyone");
-            }
-            return true;
         }
+        // The store answers null for a kit no file declares instead of throwing, so the catch that used to guard this
+        // lookup never fired: a sign for a kit that does not exist was created, and the mistake only surfaced when
+        // somebody clicked it.
+        if (ess.getKits().getKit(kitName) == null) {
+            throw new SignException("kitNotFound");
+        }
+        final String group = sign.getLine(2);
+        if ("Everyone".equalsIgnoreCase(group) || "Everybody".equalsIgnoreCase(group)) {
+            sign.setLine(2, "§2Everyone");
+        }
+        return true;
     }
 
     @Override
