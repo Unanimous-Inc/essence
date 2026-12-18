@@ -359,7 +359,8 @@ public class ConfigReloadTest {
         assertTrue(config.isFile(), "the plugin wrote no config.yml, so nothing here can read the shipped defaults");
         assertTrue(settings().isSentryEnabled(), "the shipped config.yml turns crash reporting off");
         assertTrue(settings().getSentryDsn().startsWith("https://"),
-                "the shipped config.yml carries no DSN, so this case would prove nothing about the real defaults");
+                "the shipped config.yml carries no DSN [" + settings().getSentryDsn() + "], so this case would prove "
+                        + "nothing about the real defaults; the file holds: " + sentrySection(text(config)));
         assertFalse(SentryReporter.isActive(), "a Sentry client was started under test");
         assertFalse(Sentry.isEnabled(), "the Sentry SDK was initialised under test");
         assertFalse(new File(ess.getDataFolder(), "install-id.txt").isFile(),
@@ -465,6 +466,22 @@ public class ConfigReloadTest {
 
     private static void write(final File file, final String content) throws IOException {
         Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String sentrySection(final String config) {
+        final StringBuilder section = new StringBuilder();
+        boolean inside = false;
+        for (final String line : config.split("\n", -1)) {
+            if ("sentry:".equals(line.trim())) {
+                inside = true;
+            } else if (inside && !line.startsWith(" ") && !line.isEmpty()) {
+                break;
+            }
+            if (inside) {
+                section.append(line).append('|');
+            }
+        }
+        return section.length() == 0 ? "<no sentry section>" : section.toString();
     }
 
     private static String text(final File file) throws IOException {
