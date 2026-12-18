@@ -48,12 +48,14 @@ public class CleanupCommand extends EssenceTreeNode {
                     continue;
                 }
 
+                // A record with no login at all reads as the oldest last-seen there is, rather than as something to
+                // write: the scan used to stamp currTime onto it, which skipped the account on this run and on every
+                // run after it, so the one write it made guaranteed the account could never be cleaned. An account
+                // nobody can date is exactly what this command is for, and the money and home thresholds below still
+                // keep anything with something to lose.
                 long lastLog = user.getLastLogout();
                 if (lastLog == 0) {
                     lastLog = user.getLastLogin();
-                }
-                if (lastLog == 0) {
-                    user.setLastLogin(currTime);
                 }
 
                 if (user.isNPC()) {
@@ -65,7 +67,7 @@ public class CleanupCommand extends EssenceTreeNode {
                 final int homeCount = user.getHomes().size();
                 final double moneyCount = user.getMoney().doubleValue();
 
-                if (lastLog == 0 || timeDiff < milliDays || homeCount > homesArg || moneyCount > moneyArg) {
+                if (timeDiff < milliDays || homeCount > homesArg || moneyCount > moneyArg) {
                     continue;
                 }
 
