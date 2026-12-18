@@ -20,12 +20,21 @@ package dev.essence.core;
 import dev.essence.core.config.EssenceConfiguration;
 import org.mockbukkit.mockbukkit.ServerMock;
 
-/** Teardown helpers for MockBukkit test classes. */
+import java.io.File;
+import java.util.function.BooleanSupplier;
+
+import static org.junit.jupiter.api.Assertions.fail;
+
+/** Helpers for the asynchronous work a MockBukkit class has to wait for: teardown, and the state a save produces. */
 public final class TestTeardown {
 
     private static final long SETTLE_TIMEOUT_MS = 10000L;
     private static final long SETTLE_POLL_MS = 10L;
     private static final int IDLE_CHECKS_REQUIRED = 2;
+    /** How long {@link #awaitState} waits before it names what never arrived. */
+    private static final long AWAIT_TIMEOUT_MS = 10000L;
+    /** How long one wait slice is, so the wait rechecks the state instead of sleeping through the bound. */
+    private static final long AWAIT_POLL_MS = 20L;
 
     private TestTeardown() {
     }
@@ -64,5 +73,74 @@ public final class TestTeardown {
             }
         }
         EssenceConfiguration.flushPendingWrites();
+    }
+
+    /**
+     * Waits, bounded, for the state a write produces, and fails naming what it waited for.
+     *
+     * <p>A save does not write: {@link EssenceConfiguration#save()} hands a snapshot to the write queue, and a save
+     * from a thread other than the primary one only schedules that snapshot for a tick the test thread never gives it
+     * unless it ticks by hand. {@code flushPendingWrites()} drains what is already queued, so it says nothing about a
+     * save that was scheduled and not run, or one that was still being made on the async pool. Three things therefore
+     * happen on every pass: the queue is drained, the scheduler is ticked so a queued snapshot runs, and the async
+     * pool is watched for going idle - which is what a join flow's own save needs before it exists at all.
+     *
+     * <p>The wait either finds the state or fails with the description and the pool's own counters. It never returns
+     * quietly on its deadline: a wait that cannot fail is a sleep in a helper's name, and the assertion that follows
+     * it then blames the code under test for a save the test never waited for.
+     *
+     * @param server the mock server whose scheduler holds the work
+     * @param what   what the caller is waiting for, named with the path or value it can check by hand
+     * @param state  the state to wait for, re-read on every pass
+     */
+    public static void awaitState(final ServerMock server, final String what, final BooleanSupplier state) {
+        final long deadline = System.currentTimeMillis() + AWAIT_TIMEOUT_MS;
+        int idleChecks = 0;
+        while (System.currentTimeMillis() < deadline) {
+            EssenceConfiguration.flushPendingWrites();
+            server.getScheduler().performTicks(1L);
+            if (server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
+                    && server.getScheduler().getActiveWorkers().isEmpty()) {
+                idleChecks++;
+            } else {
+                idleChecks = 0;
+            }
+            if (idleChecks >= IDLE_CHECKS_REQUIRED && state.getAsBoolean()) {
+                // The tick above can queue a snapshot of its own; drain it so the caller reads the bytes it seeded.
+                EssenceConfiguration.flushPendingWrites();
+                return;
+            }
+            try {
+                Thread.sleep(AWAIT_POLL_MS);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for " + what);
+            }
+        }
+        fail("waited " + AWAIT_TIMEOUT_MS + " ms for " + what + " and it never arrived: the scheduler holds "
+                + server.getScheduler().getNumberOfQueuedAsyncTasks() + " queued async tasks and "
+                + server.getScheduler().getActiveWorkers().size() + " running, so the save was not still in flight");
+    }
+
+    /**
+     * Waits, bounded, for the write path to have nothing left to run: the queue is drained, no snapshot is scheduled,
+     * and the async pool is idle. A case waits for this before it mutates a record the join flow is still saving.
+     *
+     * @param server the mock server whose scheduler holds the work
+     * @param what   what the caller is waiting for, such as the record's file
+     */
+    public static void awaitSettled(final ServerMock server, final String what) {
+        awaitState(server, what, () -> true);
+    }
+
+    /**
+     * Waits, bounded, for a file a save was supposed to produce.
+     *
+     * @param server the mock server whose scheduler holds the work
+     * @param file   the file to wait for
+     * @param what   what the file is, for the failure to name
+     */
+    public static void awaitFile(final ServerMock server, final File file, final String what) {
+        awaitState(server, what + " at " + file, () -> file.isFile());
     }
 }
