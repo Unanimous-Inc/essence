@@ -145,6 +145,24 @@ public class MenuAliasTest {
     }
 
     /**
+     * A screen name the node does not know opened the top-level menu, so a typo read as the screen the player
+     * meant being there: nothing said what had gone wrong, and the menu they were shown was not the one they
+     * asked for.
+     */
+    @Test
+    public void anUnknownScreenNameIsNamedInsteadOfOpeningTheTopMenu() {
+        final PlayerMock player = this.allowedPlayer("ScreenTypo");
+
+        this.server.dispatchCommand(player, "essence menu homse");
+
+        final List<String> said = this.drain(player);
+        assertFalse(said.isEmpty(), "/essence menu homse answers the player something");
+        final String all = String.join(" ", said);
+        assertTrue(all.contains("homse"), "the answer names the screen that does not exist: " + all);
+        assertFalse(this.isMenuOpen(player), "an unknown screen name opens nothing");
+    }
+
+    /**
      * A player who may run the command and reach the {@code menu} node: {@code essence.essence} is what
      * {@code /essence} asks for before any node is read, and an alias inherits it.
      */
