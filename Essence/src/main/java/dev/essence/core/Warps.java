@@ -197,7 +197,15 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
                 continue;
             }
             conf.setProperty("lastowner", (String) null);
-            conf.save();
+            try {
+                // The count this returns is what `/essence resetdata` reads back to the operator, so a record whose
+                // file refused the write must neither be counted nor dropped from the store.
+                conf.writeNow();
+            } catch (final ConfigurateException refused) {
+                conf.setProperty("lastowner", recorded);
+                throw new IllegalStateException("the owner record in " + conf.getFile().getName()
+                        + " could not be cleared: " + refused.getMessage(), refused);
+            }
             cleared++;
         }
         return cleared;
