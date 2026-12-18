@@ -179,7 +179,7 @@ public final class GuiCommandRegistry {
         "more",
         "repair",
         "enchant|<enchantment> [level]",
-        "potion|<potion> [duration]",
+        "potion|effect:<effect> power:<power> duration:<duration>",
         "firework|<power/fire/clear/effect>",
         "skull|<player>",
         "spawner|<entity>",
