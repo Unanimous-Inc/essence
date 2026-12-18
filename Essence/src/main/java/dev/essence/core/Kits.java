@@ -138,7 +138,7 @@ public class Kits implements IConf {
             return;
         }
         for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : section.childrenMap().entrySet()) {
-            final String name = normaliseKitKey(String.valueOf(entry.getKey()));
+            final String name = String.valueOf(entry.getKey()).toLowerCase(Locale.ENGLISH);
             final CommentedConfigurationNode kit = entry.getValue();
             final String path = "kits." + entry.getKey();
             if (!kit.isMap()) {
@@ -226,7 +226,7 @@ public class Kits implements IConf {
                                  final Map<String, EssenceConfiguration> sources,
                                  final Map<String, Map<String, Object>> kits) {
         if (kitSection.isMap()) {
-            final String effectiveKitName = normaliseKitKey(kitName);
+            final String effectiveKitName = kitName.toLowerCase(Locale.ENGLISH);
             sources.put(effectiveKitName, parentConfig);
             kits.put(effectiveKitName, ConfigurateUtil.getRawMap(kitSection));
         }
@@ -304,24 +304,9 @@ public class Kits implements IConf {
 
     public Map<String, Object> getKit(final String name) {
         if (name != null) {
-            return this.snapshot.kits.get(normaliseKitKey(name));
+            return this.snapshot.kits.get(name.replace('.', '_').replace('/', '_'));
         }
         return null;
-    }
-
-    /**
-     * The key a kit is stored under.
-     *
-     * <p>{@link #addKit} writes a name with its separators replaced by underscores, and the store keys kits the same
-     * way, so a hand-written {@code starter.pvp:} in {@code kits.yml} is listed and claimed as {@code starter_pvp}.
-     * Keying a file's spelling verbatim made that kit visible in {@code /kit}'s list and impossible to claim:
-     * {@code /kit starter.pvp} was looked up as {@code starter_pvp} and found nothing.</p>
-     *
-     * @param name the name as it is spelled on the command line or in the file
-     * @return the name the store holds it under
-     */
-    private static String normaliseKitKey(final String name) {
-        return name.toLowerCase(Locale.ENGLISH).replace('.', '_').replace('/', '_');
     }
 
     // Tries to find an existing kit name that matches the given name, ignoring case. Returns null if no match.
@@ -407,7 +392,7 @@ public class Kits implements IConf {
 
         Object configuredKey = null;
         for (final Object key : kits.childrenMap().keySet()) {
-            if (normaliseKitKey(String.valueOf(key)).equals(kitName)) {
+            if (String.valueOf(key).equalsIgnoreCase(kitName)) {
                 configuredKey = key;
                 break;
             }
