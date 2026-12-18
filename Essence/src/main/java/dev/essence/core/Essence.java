@@ -517,12 +517,12 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             if (!TESTING) {
                 updateChecker = new UpdateChecker(this);
-                runTaskAsynchronously(() -> {
+                runTaskAsynchronously(SentryReporter.guard("async:version-check", () -> {
                     getLogger().log(Level.INFO, getAdventureFacet().miniToLegacy(tlLiteral("versionFetching")));
                     for (final ComponentHolder component : updateChecker.getVersionMessages(false, true, new CommandSource(this, Bukkit.getConsoleSender()))) {
                         getLogger().log(getSettings().isUpdateCheckEnabled() ? Level.WARNING : Level.INFO, getAdventureFacet().adventureToLegacy(component));
                     }
-                });
+                }));
             }
 
             execTimer.mark("Init(External)");
@@ -798,6 +798,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         final PluginManager pm = getServer().getPluginManager();
         registerListeners(pm);
+        // The server swallows a listener's failure after logging it, so the reporting executor is the only place that
+        // sees it. It re-registers the same listeners with the same settings and calls the original executor.
+        SentryReporter.wrapListeners(this);
 
         // The watch list is one of the settings a reload applies, so the watcher is rebuilt from it rather than left
         // as it was: a file added to the list starts being watched, a file taken out stops, and the start replaces the
@@ -986,6 +989,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
         } catch (final Throwable ex) {
             LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandFailed", commandLabel)), ex);
+            SentryReporter.capture(ex, "tabcomplete:" + commandLabel);
             return Collections.emptyList();
         }
     }
@@ -1133,6 +1137,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
         } catch (final Throwable ex) {
             LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("commandFailed", commandLabel)), ex);
+            SentryReporter.capture(ex, "command:" + commandLabel);
             return true;
         }
     }
@@ -1171,6 +1176,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
 
         LOGGER.log(Level.WARNING, getAdventureFacet().miniToLegacy(tlLiteral("errorCallingCommand", commandLabel)), exception);
+        SentryReporter.capture(exception, "command:" + commandLabel);
         final String usage = isArgumentParseFailure(exception) ? getUsageLine(commandLabel) : null;
         if (usage == null) {
             sender.sendTl("internalError");
