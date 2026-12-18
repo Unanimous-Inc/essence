@@ -19,11 +19,17 @@ package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.Settings;
+import dev.essence.core.SpawnMob;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
+import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.EntityType;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -64,6 +70,9 @@ public class CommandAuditBatch12Test {
     /** The four of the ten with no console form. */
     private static final List<String> PLAYER_ONLY = Arrays.asList(
             "showkit", "skull", "smithingtable", "stonecutter");
+
+    /** The mob the spawn cases ask for, spelled the way {@code /spawnmob} takes it. */
+    private static final String CREEPER = "creeper";
 
     private ServerMock server;
     private Essence ess;
@@ -130,6 +139,98 @@ public class CommandAuditBatch12Test {
         assertEquals(this.expected("noPerm", "essence.speed.others"), plain(thrown.getMessage()));
         assertEquals(0.2F, sender.getWalkSpeed(), 0.001F,
                 "a refused /speed changed the sender's own speed anyway");
+    }
+
+    /**
+     * A {@code spawnmob-limit} below one switches the command off, so {@code /spawnmob creeper} has to say
+     * so and leave the world alone. Before the fix, a limit of zero shrank the mob list to nothing and the
+     * command died with an internal error instead of answering.
+     */
+    @Test
+    public void spawnMobLimitOfZeroRefusesAndSpawnsNothing() throws Exception {
+        final PlayerMock player = this.server.addPlayer("zeroLimit");
+        final User user = this.ess.getUser(player);
+        final int entities = this.world.getEntities().size();
+
+        this.spawnMobLimit(0);
+        try {
+            final TranslatableException thrown = assertThrows(TranslatableException.class,
+                    () -> this.spawnCreeper(player, user, new Location(this.world, 0.5, 100, 0.5), 1),
+                    "spawnmob-limit: 0 has to refuse the command, not fail inside it");
+
+            assertEquals(this.expected("spawnMobLimitDisabled"), plain(thrown.getMessage()));
+        } finally {
+            this.spawnMobLimit(10);
+        }
+
+        assertEquals(entities, this.world.getEntities().size(),
+                "a refused /spawnmob with spawnmob-limit: 0 spawned an entity anyway");
+        assertEquals(0, this.creepers(), "a refused /spawnmob with spawnmob-limit: 0 spawned a creeper anyway");
+    }
+
+    /**
+     * The refusal is about the zero rather than the command: the same spawn under a normal limit puts the
+     * creeper in the world, so the case above cannot pass on a fixture that refuses everything.
+     */
+    @Test
+    public void spawnMobLimitOfTenStillSpawnsTheCreeper() throws Exception {
+        final PlayerMock player = this.server.addPlayer("tenLimit");
+        final User user = this.ess.getUser(player);
+        final int entities = this.world.getEntities().size();
+
+        this.spawnMobLimit(10);
+        this.spawnCreeper(player, user, this.spawnPocket(), 1);
+
+        assertEquals(entities + 1, this.world.getEntities().size(),
+                "a /spawnmob creeper within spawnmob-limit: 10 did not add an entity to the world");
+        assertEquals(1, this.creepers(), "a /spawnmob creeper within spawnmob-limit: 10 spawned no creeper");
+    }
+
+    /**
+     * Runs the spawn {@code /spawnmob creeper} performs, at a destination instead of a ray trace: MockBukkit
+     * 4.76.1 leaves {@code LivingEntity#getTargetBlock} unimplemented, so the player-facing overload aborts
+     * the case before it reaches the limit. {@link Essence#TESTING} makes every authorisation answer false,
+     * so the creeper node is granted with the flag cleared for the call and the fixture holds no other node.
+     */
+    private void spawnCreeper(final PlayerMock player, final User user, final Location at, final int count) throws Exception {
+        player.addAttachment(this.ess, "essence.spawnmob." + CREEPER, true);
+        Essence.TESTING = false;
+        try {
+            SpawnMob.spawnmob(this.ess, this.server, user.getSource(), user, at,
+                    SpawnMob.mobParts(CREEPER), SpawnMob.mobData(CREEPER), count);
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    /**
+     * A spot the safe-destination lookup accepts: light blocks to stand in and stone to stand on, because
+     * every position over air reads as unsafe and the lookup then walks off to a hole in the floor.
+     */
+    private Location spawnPocket() {
+        this.world.getBlockAt(0, 99, 0).setType(Material.STONE);
+        this.world.getBlockAt(0, 100, 0).setType(Material.LIGHT);
+        this.world.getBlockAt(0, 101, 0).setType(Material.LIGHT);
+        return new Location(this.world, 0.5, 100, 0.5);
+    }
+
+    /** How many creepers the fixture world holds, counted without relying on a class lookup. */
+    private int creepers() {
+        int found = 0;
+        for (final Entity entity : this.world.getEntities()) {
+            if (entity.getType() == EntityType.CREEPER) {
+                found++;
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Writes {@code spawnmob-limit} into the live configuration {@link Settings} reads, so a case does not
+     * depend on what the shipped {@code config.yml} carries.
+     */
+    private void spawnMobLimit(final int limit) {
+        ((Settings) this.ess.getSettings()).getConfig().setProperty("spawnmob-limit", limit);
     }
 
     /** Dispatches a bare command from a sender, the way the server would. */
