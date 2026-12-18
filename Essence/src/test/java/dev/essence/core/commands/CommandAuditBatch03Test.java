@@ -223,6 +223,30 @@ public class CommandAuditBatch03Test {
     }
 
     @Test
+    public void createkitRefusesToReplaceAKitThatExistsUnderAnotherSpelling() {
+        final PlayerMock sender = this.server.addPlayer("createkitSpelledSender");
+        final User user = this.ess.getUser(sender);
+        this.ess.getKits().addKit("mykit", java.util.Collections.singletonList("stone 1"), 10L);
+        try {
+            final Object before = this.ess.getKits().getKit("mykit").get("items");
+
+            final TranslatableException refused = assertThrows(TranslatableException.class,
+                    () -> this.command("createkit").run(this.server, user, "createkit",
+                            new String[]{"MyKit", "60"}),
+                    "/createkit MyKit over an existing mykit wrote its own items over that kit: Kits#getKit "
+                            + "normalises the separators in the name but does not lowercase it, while Kits#addKit "
+                            + "lowercases before writing, so a collision asked for in the sender's own spelling finds "
+                            + "no kit and the write finds one");
+
+            assertEquals(this.expected("kitAlreadyExists", "MyKit"), plain(refused.getMessage()));
+            assertEquals(before, this.ess.getKits().getKit("mykit").get("items"),
+                    "the refused /createkit rewrote the kit's items anyway");
+        } finally {
+            this.ess.getKits().removeKitIfPresent("mykit");
+        }
+    }
+
+    @Test
     public void createkitRefusesToReplaceAKitThatAlreadyExists() {
         final PlayerMock sender = this.server.addPlayer("createkitTakenSender");
         final User user = this.ess.getUser(sender);
