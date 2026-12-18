@@ -188,6 +188,11 @@ public class EssenceTreePermissionsTest {
         user.setHome("here", new Location(this.world, 1.5, 64.0, 1.5));
         EssenceConfiguration.flushPendingWrites();
         assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        // The player leaves first: the delete runs on its own copy of the user, and a cached online instance would
+        // write its own homes back over the delete when its data is saved again.
+        owner.disconnect();
+        TestTeardown.settleAsyncWork(this.server);
+        EssenceConfiguration.flushPendingWrites();
         this.drainConsole();
 
         this.dispatchFrom(console, "homes", "delete", "homesDeleteGoneWorld");
