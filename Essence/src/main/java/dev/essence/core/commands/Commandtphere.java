@@ -23,7 +23,7 @@ public class Commandtphere extends EssenceCommand {
         if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + user.getWorld().getName())) {
             throw new TranslatableException("noPerm", "essence.worlds." + user.getWorld().getName());
         }
-        user.getAsyncTeleport().teleportPlayer(player, user.getBase(), new Trade(this.getName(), ess), TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        user.getAsyncTeleport().teleportPlayer(player, user.getBase(), new Trade(this.getName(), ess), TeleportCause.COMMAND, getNewTeleportFuture(player, user.getSource(), commandLabel));
         throw new NoChargeException();
     }
 

@@ -163,7 +163,7 @@ public class Commandworld extends EssenceCommand {
 
         final Trade charge = new Trade(this.getName(), ess);
         charge.isAffordableFor(user);
-        user.getAsyncTeleport().teleport(target, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        user.getAsyncTeleport().teleport(target, charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
         throw new NoChargeException();
     }
 
@@ -286,7 +286,7 @@ public class Commandworld extends EssenceCommand {
             location = world.getSpawnLocation();
         }
         target.getAsyncTeleport().teleport(location, new Trade(this.getName(), ess), TeleportCause.COMMAND,
-                getNewExceptionFuture(sender, "world"));
+                getNewTeleportFuture(target, sender, "world"));
         sender.sendTl("worldTpDone", target.getName(), world.getName());
     }
 

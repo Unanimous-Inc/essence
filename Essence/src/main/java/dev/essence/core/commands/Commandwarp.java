@@ -54,7 +54,7 @@ public class Commandwarp extends EssenceCommand {
             throw new NoChargeException();
         }
         final User otherUser = getPlayer(server, args, 1, true, false);
-        otherUser.getAsyncTeleport().warp(otherUser, args[0], null, TeleportCause.COMMAND, getNewExceptionFuture(sender, commandLabel));
+        otherUser.getAsyncTeleport().warp(otherUser, args[0], null, TeleportCause.COMMAND, getNewTeleportFuture(otherUser, sender, commandLabel));
         throw new NoChargeException();
     }
 
@@ -104,7 +104,7 @@ public class Commandwarp extends EssenceCommand {
         if (ess.getSettings().getPerWarpPermission() && !owner.isAuthorized("essence.warps." + name)) {
             throw new TranslatableException("warpUsePermission");
         }
-        owner.getAsyncTeleport().warp(user, name, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        owner.getAsyncTeleport().warp(user, name, charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
         MetricsAccess.increment(ess, MetricsCatalog.KEY_WARPS_USED);
         MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "warp");
     }

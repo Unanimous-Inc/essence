@@ -26,7 +26,7 @@ public class Commandtpohere extends EssenceCommand {
             throw new TranslatableException("noPerm", "essence.worlds." + user.getWorld().getName());
         }
 
-        player.getAsyncTeleport().now(user.getBase(), false, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        player.getAsyncTeleport().now(user.getBase(), false, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
     }
 
     @Override

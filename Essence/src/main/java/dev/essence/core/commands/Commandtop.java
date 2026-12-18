@@ -23,7 +23,7 @@ public class Commandtop extends EssenceCommand {
         final float yaw = user.getLocation().getYaw();
         final Location unsafe = new Location(user.getWorld(), topX, ess.provider(WorldInfoProvider.class).getMaxHeight(user.getWorld()), topZ, yaw, pitch);
         final Location safe = LocationUtil.getSafeDestination(ess, unsafe);
-        final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
         future.thenAccept(success -> {
             if (success) {
                 user.sendTl("teleportTop", safe.getWorld().getName(), safe.getBlockX(), safe.getBlockY(), safe.getBlockZ());

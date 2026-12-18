@@ -44,7 +44,7 @@ public class Commandjump extends EssenceCommand {
 
         final Trade charge = new Trade(this.getName(), ess);
         charge.isAffordableFor(user);
-        user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+        user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
 
         throw new NoChargeException();
     }

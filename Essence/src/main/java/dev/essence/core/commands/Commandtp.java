@@ -22,7 +22,7 @@ public class Commandtp extends EssenceCommand {
 
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
         switch (args.length) {
             case 0:
                 throw new NotEnoughArgumentsException();
@@ -138,7 +138,7 @@ public class Commandtp extends EssenceCommand {
         if (args.length == 2) {
             final User toPlayer = getPlayer(server, args, 1, true, false);
             target.sendTl("teleportAtoB", Console.displayName(), toPlayer.getDisplayName());
-            target.getAsyncTeleport().now(toPlayer.getBase(), false, TeleportCause.COMMAND, getNewExceptionFuture(sender, commandLabel));
+            target.getAsyncTeleport().now(toPlayer.getBase(), false, TeleportCause.COMMAND, getNewTeleportFuture(target, sender, commandLabel));
         } else if (args.length > 3) {
             final double x;
             final double y;
@@ -155,7 +155,7 @@ public class Commandtp extends EssenceCommand {
             }
             final Location loc = new Location(target.getWorld(), x, y, z, target.getLocation().getYaw(), target.getLocation().getPitch());
             sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-            final CompletableFuture<Boolean> future = getNewExceptionFuture(sender, commandLabel);
+            final CompletableFuture<Boolean> future = getNewTeleportFuture(target, sender, commandLabel);
             target.getAsyncTeleport().now(loc, false, TeleportCause.COMMAND, future);
             future.thenAccept(success -> {
                 if (success) {

@@ -25,7 +25,7 @@ public class Commandtpo extends EssenceCommand {
                 if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + player.getWorld().getName())) {
                     throw new TranslatableException("noPerm", "essence.worlds." + player.getWorld().getName());
                 }
-                user.getAsyncTeleport().now(player.getBase(), false, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+                user.getAsyncTeleport().now(player.getBase(), false, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
                 break;
 
             default:
@@ -39,7 +39,7 @@ public class Commandtpo extends EssenceCommand {
                     throw new TranslatableException("noPerm", "essence.worlds." + toPlayer.getWorld().getName());
                 }
 
-                final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
+                final CompletableFuture<Boolean> future = getNewTeleportFuture(target, user.getSource(), commandLabel);
                 target.getAsyncTeleport().now(toPlayer.getBase(), false, TeleportCause.COMMAND, future);
                 future.thenAccept(success -> {
                     if (success) {

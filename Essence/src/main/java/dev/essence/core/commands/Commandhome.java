@@ -52,7 +52,7 @@ public class Commandhome extends EssenceCommand {
                     throw new TranslatableException("bedOffline");
                 }
                 PaperLib.getBedSpawnLocationAsync(player.getBase(), true).thenAccept(location -> {
-                    final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
+                    final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
                     if (location != null) {
                         final UserTeleportHomeEvent event = new UserTeleportHomeEvent(user, "bed", location, UserTeleportHomeEvent.HomeType.BED);
                         server.getPluginManager().callEvent(event);
@@ -71,7 +71,7 @@ public class Commandhome extends EssenceCommand {
                 });
                 throw new NoChargeException();
             }
-            goHome(user, player, homeName.toLowerCase(Locale.ENGLISH), charge, getNewExceptionFuture(user.getSource(), commandLabel));
+            goHome(user, player, homeName.toLowerCase(Locale.ENGLISH), charge, getNewTeleportFuture(user, user.getSource(), commandLabel));
         } catch (final NotEnoughArgumentsException e) {
             final User finalPlayer = player;
             final CompletableFuture<Location> message = new CompletableFuture<>();
@@ -84,9 +84,9 @@ public class Commandhome extends EssenceCommand {
                         server.getPluginManager().callEvent(event);
                         if (!event.isCancelled()) {
                             if (useBed) {
-                                user.getAsyncTeleport().respawn(charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+                                user.getAsyncTeleport().respawn(charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
                             } else {
-                                user.getAsyncTeleport().teleport(finalPlayer.getWorld().getSpawnLocation(), charge, TeleportCause.COMMAND, getNewExceptionFuture(user.getSource(), commandLabel));
+                                user.getAsyncTeleport().teleport(finalPlayer.getWorld().getSpawnLocation(), charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
                             }
                         }
                     } else {

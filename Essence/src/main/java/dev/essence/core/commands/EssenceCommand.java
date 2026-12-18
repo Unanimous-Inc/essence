@@ -370,4 +370,29 @@ public abstract class EssenceCommand implements IEssenceCommand {
         });
         return future;
     }
+
+    /**
+     * A future for a teleport: a failure is reported to the sender the way
+     * {@link #getNewExceptionFuture(CommandSource, String)} reports it, and a refusal tells the teleportee
+     * that the teleport did not happen.
+     *
+     * <p>A refusal is a normal answer rather than an error, so it never reaches the exception handler: a
+     * command that announces the move on success would otherwise leave a player who stayed put with no
+     * word at all. A cooldown already names the wait it refuses for, so its refusal is told twice - the
+     * wait, then the outcome - rather than leaving either out.</p>
+     *
+     * @param teleportee the user the command is teleporting
+     * @param sender the sender to report a failure to
+     * @param commandLabel the command a failure is reported against
+     * @return the future to hand to the teleport
+     */
+    public CompletableFuture<Boolean> getNewTeleportFuture(final User teleportee, final CommandSource sender, final String commandLabel) {
+        final CompletableFuture<Boolean> future = this.getNewExceptionFuture(sender, commandLabel);
+        future.thenAccept(success -> {
+            if (!success) {
+                teleportee.sendTl("teleportRefused");
+            }
+        });
+        return future;
+    }
 }
