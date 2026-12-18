@@ -122,15 +122,15 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
     @Override
     public void setWarp(final IUser user, final String name, final Location loc) throws Exception {
         final String filename = StringUtil.sanitizeFileName(name);
-        EssenceConfiguration conf = warpPoints.get(new StringIgnoreCase(name));
+        final StringIgnoreCase key = new StringIgnoreCase(name);
+        EssenceConfiguration conf = this.warpPoints.get(key);
         if (conf == null) {
-            final File confFile = new File(warpsFolder, filename + ".yml");
+            final File confFile = new File(this.warpsFolder, filename + ".yml");
             if (confFile.exists()) {
                 throw new TranslatableException("similarWarpExist");
             }
             conf = new EssenceConfiguration(confFile);
             conf.load();
-            warpPoints.put(new StringIgnoreCase(name), conf);
         }
         conf.setProperty(null, loc);
         conf.setProperty("name", name);
@@ -138,6 +138,11 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
             conf.setProperty("lastowner", user.getBase().getUniqueId().toString());
         }
         conf.save();
+        // An existing warp keeps the key it was loaded under, which is what getList names it by, and a put of an
+        // equal-but-differently-spelled key would swap only the value: the old entry has to go so the listing and
+        // canonicalName report the spelling this call stored.
+        this.warpPoints.remove(key);
+        this.warpPoints.put(key, conf);
     }
 
     @Override
