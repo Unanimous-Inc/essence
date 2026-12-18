@@ -184,7 +184,7 @@ public final class GuiCommandRegistry {
         "skull|<player>",
         "spawner|<entity>",
         "recipe|<item>",
-        "powertool|[item]",
+        "powertool|[command]",
         "powertoollist",
         "powertooltoggle",
         "unlimited",
