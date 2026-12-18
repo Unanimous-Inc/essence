@@ -183,6 +183,21 @@ public class GuiCommandRegistryTest {
     }
 
     /**
+     * {@code /thunder} refuses with its usage line when it is given no argument at all ({@code
+     * Commandthunder.java:20-22}), so its only prompt cannot be optional: a person who leaves the field blank
+     * clicks through to a command that reads out its usage and does nothing.
+     */
+    @Test
+    public void theThunderRowAsksForTheValueTheCommandRequires() {
+        final GuiCommand thunder = GuiCommandRegistry.get("thunder");
+        assertNotNull(thunder, "the world list offers /thunder");
+        assertEquals(Collections.singletonList("<true/false/duration>"), thunder.getArguments(),
+                "/thunder reads true|false or a duration, and refuses an empty argument list");
+        assertFalse(GuiCommand.isOptional(thunder.getArguments().get(0)),
+                "an optional prompt lets the click send /thunder alone, which the command answers with its usage");
+    }
+
+    /**
      * A prompt names the value the person types. These five rows named the wrong value, so a person read
      * the label, answered in the shape it asked for, and the command read the answer as something else.
      * A click cannot pin them - the answer lands where the row puts it either way - so the rows themselves
