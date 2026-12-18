@@ -6,6 +6,7 @@ import dev.essence.core.User;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.EnumUtil;
 import com.google.common.collect.Iterables;
+import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.JailStatusChangeEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
@@ -35,7 +36,6 @@ public class Commandtogglejail extends EssenceCommand {
 
         final User player = getPlayer(server, args, 0, true, true);
 
-        mainCommand:
         if (!player.isJailed()) {
             if (!player.getBase().isOnline()) {
                 if (sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.togglejail.offline")) {
@@ -49,13 +49,19 @@ public class Commandtogglejail extends EssenceCommand {
                 return;
             }
 
+            // A cell can only be picked for the sender when they named one, or when there is exactly one to pick: the
+            // unnamed forms used to leave this block silently, so /togglejail with no cell on a server holding two of
+            // them did nothing and said nothing, and the menu row that sends only a player looked broken rather than
+            // refused. Both refusals name what the sender has to do about it.
             final String jailName;
             if (args.length > 1) {
                 jailName = args[1];
+            } else if (ess.getJails().getCount() == 0) {
+                throw new TranslatableException("noJailsDefined");
             } else if (ess.getJails().getCount() == 1) {
                 jailName = Iterables.get(ess.getJails().getList(), 0);
             } else {
-                break mainCommand;
+                throw new TranslatableException("jailNameRequired", player.getName(), ess.getJails().getCount());
             }
             // Check if jail exists
             ess.getJails().getJail(jailName);
