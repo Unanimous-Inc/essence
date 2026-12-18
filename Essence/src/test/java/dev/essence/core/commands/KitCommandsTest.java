@@ -307,8 +307,9 @@ public class KitCommandsTest {
      * queued a write that only logs a refusal, then rebuilt the store from the config it had just changed, so
      * `/delkit` dropped the kit from `/kit` while {@code kits.yml} still declared it and the next start brought it back.
      *
-     * <p>The refusal is the disk's, not a stub: the plugin's data folder is made read-only for the command and put
-     * back afterwards.</p>
+     * <p>The refusal is real rather than stubbed: {@code kits.yml} is replaced by a directory, so no writer can put
+     * bytes at that path. A read-only data folder is not enough here - the file already exists, so an in-place write
+     * succeeds however the directory is permissioned.</p>
      */
     @Test
     public void deleteKitRefusesToDropAKitTheFileWouldNotLetGo() throws Exception {
@@ -318,16 +319,20 @@ public class KitCommandsTest {
         assertNotNull(ess.getKits().getKit("refuseddelete"),
                 "the fixture's kit did not reach the store, so the refusal below proves nothing");
 
-        final File folder = ess.getDataFolder();
-        final Set<PosixFilePermission> original = Files.getPosixFilePermissions(folder.toPath());
+        final File kitsYml = new File(ess.getDataFolder(), "kits.yml");
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!kitsYml.exists() || kitsYml.delete(),
+                "kits.yml could not be cleared to stand a directory in for it: " + kitsYml);
+        assertTrue(kitsYml.mkdirs(), "a directory could not be created where kits.yml was: " + kitsYml);
         try {
-            Files.setPosixFilePermissions(folder.toPath(), PosixFilePermissions.fromString("r-xr-xr-x"));
             assertThrows(TranslatableException.class,
                     () -> delkit.run(server, ess.getUser(newPlayer("deleteRefused")), "delkit",
                             new String[]{"refuseddelete"}),
                     "/delkit answered as though it had deleted a kit kits.yml would not let go of");
         } finally {
-            Files.setPosixFilePermissions(folder.toPath(), original);
+            assertTrue(kitsYml.delete(),
+                    "the directory standing in for kits.yml could not be removed, so the rest of the class would run "
+                            + "on a store it cannot write: " + kitsYml);
         }
 
         assertNotNull(ess.getKits().getKit("refuseddelete"),
