@@ -198,9 +198,23 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return money;
     }
 
+    /**
+     * Sets a balance and serves it only once the player's file holds it.
+     *
+     * <p>{@link #getMoney()} answers from this object and {@code stopTransaction()} handed the write to a queue that
+     * only logs a refusal, so a payment, a sale or a fine moved a balance that {@code /bal} printed and the next start
+     * reverted - with the other side of a payment keeping what it was sent.</p>
+     *
+     * @param value the balance to store
+     * @param throwError whether exceeding the maximum is an error rather than a clamp
+     * @throws MaxMoneyException when the value exceeds the maximum and {@code throwError} is set
+     * @throws IllegalStateException when the file would not keep the balance, leaving the store as it was
+     */
     public void setMoney(final BigDecimal value, final boolean throwError) throws MaxMoneyException {
         final BigDecimal maxMoney = ess.getSettings().getMaxMoney();
         final BigDecimal minMoney = ess.getSettings().getMinMoney();
+        final BigDecimal previousMoney = this.money;
+        final BigDecimal previousHeld = holder.money();
         if (value.compareTo(maxMoney) > 0) {
             if (throwError) {
                 throw new MaxMoneyException();
@@ -213,7 +227,30 @@ public abstract class UserData extends PlayerExtension implements IConf {
             money = minMoney;
         }
         holder.money(money);
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            this.money = previousMoney;
+            holder.money(previousHeld);
+            resyncNode(refused);
+            throw new IllegalStateException("the balance of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
         stopTransaction();
+    }
+
+    /**
+     * Puts the restored holder back into the node a refused write left the refused value in, so a queued save that
+     * copies the node later cannot hand it to a disk that has recovered.
+     *
+     * @param refused the refusal the caller is about to throw
+     */
+    private void resyncNode(final Exception refused) {
+        try {
+            config.setRootHolder(UserConfigHolder.class, holder);
+        } catch (final RuntimeException unsyncable) {
+            refused.addSuppressed(unsyncable);
+        }
     }
 
     private String getHomeName(String search) {
@@ -691,11 +728,7 @@ public abstract class UserData extends PlayerExtension implements IConf {
             // restored holder back into it, or a disk that recovers picks the sentence up after the sender was told it
             // had been refused. The node is a copy of the holder and can fail its own serialisation, which the refusal
             // this throw carries then keeps as a suppressed cause rather than losing.
-            try {
-                config.setRootHolder(UserConfigHolder.class, holder);
-            } catch (final RuntimeException unsyncable) {
-                refused.addSuppressed(unsyncable);
-            }
+            resyncNode(refused);
             throw new IllegalStateException("the jail sentence of " + getBase().getName() + " could not be written: "
                     + refused.getMessage(), refused);
         }
