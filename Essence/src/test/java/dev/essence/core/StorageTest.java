@@ -566,9 +566,9 @@ public class StorageTest {
         final Thread rebuild;
         final HeldWriteQueue queue = holdTheWriteQueue();
         try {
-            user.setMoney(new BigDecimal("750.00"));
-            assertFalse(String.valueOf(readFile(file)).contains("750"),
-                    "the balance reached the file before the cache dropped the instance, so this test is not exercising a rebuild that parses bytes a queued write has not replaced: the write queue was held by a task waiting on a latch");
+            user.setNickname("EvictedQueued");
+            assertFalse(String.valueOf(readFile(file)).contains("EvictedQueued"),
+                    "the nickname reached the file before the cache dropped the instance, so this test is not exercising a rebuild that parses bytes a queued write has not replaced: the write queue was held by a task waiting on a latch");
 
             // The removal a soft-value, size or expiry eviction performs, and it does not flush: the instance stays
             // open, so whoever still holds it can keep writing the file it no longer owns alone.
@@ -588,8 +588,8 @@ public class StorageTest {
         rebuild.join(TimeUnit.SECONDS.toMillis(10));
 
         assertNotNull(rebuilt[0], "the user map built no replacement instance, so the eviction path was never exercised");
-        assertEquals(0, new BigDecimal("750.00").compareTo(rebuilt[0].getMoney()),
-                "the instance rebuilt after the cache dropped the old one carried the balance the queued write had not written yet, so a money change is lost the moment the cache evicts a user whose write is still queued");
+        assertEquals("EvictedQueued", rebuilt[0].getNickname(),
+                "the instance rebuilt after the cache dropped the old one carried the value the queued write had not written yet, so a change is lost the moment the cache evicts a user whose write is still queued");
     }
 
     /**
