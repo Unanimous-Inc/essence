@@ -35,6 +35,7 @@ import dev.essence.core.items.CustomItemResolver;
 import dev.essence.core.items.FlatItemDb;
 import dev.essence.core.items.LegacyItemDb;
 import dev.essence.core.metrics.MetricsWrapper;
+import dev.essence.core.monitoring.SentryReporter;
 import dev.essence.core.perm.PermissionsDefaults;
 import dev.essence.core.perm.PermissionsHandler;
 import dev.essence.core.signs.SignBlockListener;
@@ -198,6 +199,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient I18n i18n;
     private transient MetricsWrapper metrics;
     private transient EssenceTimer timer;
+    /** Whether {@link #onEnable} finished, so a reload applies the crash-reporting switches and a start-up one does not. */
+    private transient boolean startupFinished = false;
     private transient ProviderListener recipeBookEventProvider;
     private transient Kits kits;
     private transient RandomTeleport randomTeleport;
@@ -531,6 +534,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             if (metrics != null) {
                 metrics.recordStartupTime(System.currentTimeMillis() - startupStart);
             }
+
+            // Last, with the plugin otherwise ready: crash reporting is on by default, and a client that cannot start
+            // costs one warning line rather than the plugin.
+            this.startupFinished = true;
+            this.applySentrySettings();
         } catch (final NumberFormatException ex) {
             handleCrash(ex);
         } catch (final Error ex) {
@@ -738,6 +746,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         getServer().getScheduler().cancelTasks(this);
 
         HandlerList.unregisterAll(this);
+
+        // Last, so a failure any step above raised while logging still reaches the queue this flushes; a reporter
+        // that was never started closes nothing and throws nothing.
+        SentryReporter.shutdown();
     }
 
     @Override
@@ -812,6 +824,18 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public List<String> getReloadFailures() {
         return this.reloadFailures;
+    }
+
+    /**
+     * Re-reads the two crash-reporting switches and starts, stops or leaves alone the reporter for them.
+     */
+    private void applySentrySettings() {
+        if (this.settings == null) {
+            return;
+        }
+        final Settings settingsStore = (Settings) this.settings;
+        SentryReporter.configure(this, settingsStore.isSentryEnabled(), settingsStore.getSentryDsn(),
+                getDescription().getVersion());
     }
 
     /**
