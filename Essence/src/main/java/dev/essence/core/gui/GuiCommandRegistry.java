@@ -131,7 +131,7 @@ public final class GuiCommandRegistry {
         "msgtoggle",
         "rtoggle",
         "tptoggle",
-        "customtext|<key> <text>",
+        "customtext|<chapter> [page]",
         "warn|<player> [reason]",
         "warn list|list <player>|warn",
         "warn clear|clear <player>|warn||true",
