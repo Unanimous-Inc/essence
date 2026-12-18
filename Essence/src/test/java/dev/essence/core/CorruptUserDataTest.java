@@ -76,7 +76,7 @@ public class CorruptUserDataTest {
         final PlayerMock player = server.addPlayer("corruptPlayer");
         ess.getUser(player);
         final File file = userFile(player);
-        awaitSettled(file);
+        TestTeardown.awaitFile(server, file, "the join flow's save of " + player.getName());
 
         Files.write(file.toPath(), CORRUPT_YAML.getBytes(StandardCharsets.UTF_8));
         records.clear();
@@ -139,36 +139,6 @@ public class CorruptUserDataTest {
             }
         }
         return found;
-    }
-
-    /**
-     * The join flow ends a paused save transaction on an asynchronous scheduler thread, so the file
-     * can still change just after the player is added. Wait until it has stopped changing.
-     */
-    private static void awaitSettled(final File file) {
-        final long deadline = System.currentTimeMillis() + 5000L;
-        String last = null;
-        long stableSince = 0L;
-        while (System.currentTimeMillis() < deadline) {
-            final String current = read(file);
-            if (current != null && current.equals(last)) {
-                if (stableSince == 0L) {
-                    stableSince = System.currentTimeMillis();
-                }
-                if (System.currentTimeMillis() - stableSince >= 100L) {
-                    return;
-                }
-            } else {
-                stableSince = 0L;
-            }
-            last = current;
-            try {
-                Thread.sleep(20L);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
     }
 
     private static String read(final File file) {
