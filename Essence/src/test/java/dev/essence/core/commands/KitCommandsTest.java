@@ -390,7 +390,7 @@ public class KitCommandsTest {
             + "    - stonesword 1\n");
         ess.getKits().reloadConfig();
 
-        final String listed = ess.getKits().listKits(ess, ess.getUser(player)).trim();
+        final String listed = ess.getKits().listKits(ess, null).trim();
         assertFalse(listed.isEmpty(), "a kit declared with a dot is not listed at all: " + listed);
         final String shown = listed.split(" ")[0].toLowerCase(java.util.Locale.ENGLISH);
 
