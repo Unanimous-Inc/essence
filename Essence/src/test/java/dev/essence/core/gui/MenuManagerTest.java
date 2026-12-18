@@ -440,6 +440,23 @@ public class MenuManagerTest {
                 "the entry appears once the command's own node is held");
     }
 
+    /**
+     * A category row is the viewer's own command, so the {@code .others} node its player-page twin needs must
+     * not gate it: {@code essence.kit.others} is what the player page asks for before acting on somebody else,
+     * and demanding it here kept the Kit row out of the items list for every player who may run {@code /kit}.
+     */
+    @Test
+    public void aCategoryRowIsOfferedWithoutTheOthersNodeItsPlayerPageNeeds() {
+        final PlayerMock player = this.player("Kitter");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.kit", true);
+
+        this.menus.open(player, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ITEMS,
+                MenuHolder.Type.CATEGORIES);
+        assertTrue(this.holder(player).getEntries().contains("kit"),
+                "a player who may run /kit sees no Kit row: the row asked for essence.kit.others");
+    }
+
     /** A button that dispatches an addon command is a no-op when that addon is not installed. */
     @Test
     public void addonEntriesAreHiddenWhileTheirAddonIsMissing() {
