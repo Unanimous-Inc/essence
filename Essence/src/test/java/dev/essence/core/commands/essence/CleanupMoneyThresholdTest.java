@@ -21,9 +21,11 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import dev.essence.core.commands.EssenceTreeNode;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
@@ -31,8 +33,11 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -124,6 +129,25 @@ public class CleanupMoneyThresholdTest {
                         + HOLDS + " was to be kept: the threshold reached the run as 50 and took the record with it");
     }
 
+    @Test
+    public void anArgumentThatIsNotANumberIsRefusedBeforeTheRunIsAnnounced() throws Exception {
+        final RecordingSource sender = new RecordingSource(ess, server.getConsoleSender());
+
+        String refusal = "none";
+        try {
+            cleanup.run(sender, "essence", new String[]{"30", "50x"});
+        } catch (final TranslatableException refused) {
+            refusal = refused.getTlKey();
+        }
+
+        assertEquals("invalidNumber", refusal,
+                "the sender typed 50x as the money threshold and the run was not refused: the sweep went ahead with "
+                        + "the digits the argument happened to contain, and the sender was told " + sender.keys);
+        assertFalse(sender.keys.contains("cleaning"),
+                "the sender was told 'cleaning' before the threshold was read, so a refused run still looks like a run "
+                        + "in progress in their chat: they were told " + sender.keys);
+    }
+
     /** The control: at a threshold this account exceeds, the same run does remove it. */
     @Test
     public void aThresholdTheAccountExceedsRemovesIt() throws Exception {
@@ -134,5 +158,28 @@ public class CleanupMoneyThresholdTest {
         assertFalse(ess.getUsers().getAllUserUUIDs().contains(id),
                 "a player holding " + HOLDS + " was not cleaned at a threshold of 50, so this fixture's record is not "
                         + "a cleanup candidate and the case above proves nothing");
+    }
+
+    /**
+     * A sender that keeps the keys it was told rather than the rendered text, so a case can assert what was said and,
+     * as importantly, what was never said.
+     */
+    private static final class RecordingSource extends CommandSource {
+
+        private final List<String> keys = new ArrayList<>();
+
+        private RecordingSource(final Essence ess, final CommandSender base) {
+            super(ess, base);
+        }
+
+        @Override
+        public void sendTl(final String tlKey, final Object... args) {
+            this.keys.add(tlKey);
+        }
+
+        @Override
+        public void sendMessage(final String message) {
+            this.keys.add(message);
+        }
     }
 }
