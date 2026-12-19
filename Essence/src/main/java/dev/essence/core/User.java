@@ -1412,7 +1412,13 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     public boolean isBaltopExempt() {
         if (getBase().isOnline()) {
             final boolean exempt = isAuthorized("essence.balancetop.exclude");
-            setBaltopExemptCache(exempt);
+            try {
+                setBaltopExemptCache(exempt);
+            } catch (final IllegalStateException refused) {
+                // The ranking is a read: it has no sender to answer, and the exemption it just computed from the
+                // player's permissions is the right answer whether or not the cache could be written.
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            }
             return exempt;
         }
         return isBaltopExcludeCache();

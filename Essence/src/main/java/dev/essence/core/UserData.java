@@ -1227,8 +1227,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setBaltopExemptCache(boolean baltopExempt) {
+        final boolean previous = holder.baltopExempt();
         holder.baltopExempt(baltopExempt);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.baltopExempt(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the baltop exemption of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public List<String> getPastUsernames() {
@@ -1250,8 +1258,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setShouting(boolean shouting) {
+        final Boolean previous = holder.shouting();
         holder.shouting(shouting);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.shouting(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the shout setting of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public UUID getConfigUUID() {
