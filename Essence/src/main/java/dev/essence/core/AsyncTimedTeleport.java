@@ -113,7 +113,7 @@ public class AsyncTimedTeleport implements Runnable {
                         }
                     }
                     try {
-                        cancelTimer(false);
+                        stopTimer(false);
                         teleportUser.sendTl("teleportationCommencing");
 
                         if (timer_chargeFor != null) {
@@ -150,6 +150,15 @@ public class AsyncTimedTeleport implements Runnable {
 
     //If we need to cancelTimer a pending teleportPlayer call this method
     void cancelTimer(final boolean notifyUser) {
+        stopTimer(notifyUser);
+        // A cancelled warmup is a refusal, and the caller holding this future has to hear it: a future answered only
+        // by the branch that teleports leaves whoever waits on a cancelled warmup waiting forever.
+        if (!parentFuture.isDone()) {
+            parentFuture.complete(Boolean.FALSE);
+        }
+    }
+
+    private void stopTimer(final boolean notifyUser) {
         if (timer_task == -1) {
             return;
         }
