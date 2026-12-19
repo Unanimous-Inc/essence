@@ -33,13 +33,16 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -79,6 +82,53 @@ public class WebhookLookupAnswerTest {
         verify(channel).createWebhook(DiscordUtil.CONSOLE_RELAY_NAME);
     }
 
+    @Test
+    public void aRefusedLookupIsReportedAsTheRetrieveCall() throws Exception {
+        final TextChannel channel = mockChannel();
+        final RestAction<List<Webhook>> retrieve = mockRestAction();
+        when(channel.retrieveWebhooks()).thenReturn(retrieve);
+        refuse(retrieve);
+        final AtomicReference<String> refusedCall = new AtomicReference<>();
+
+        assertAnswered(DiscordUtil.getOrCreateWebhook(channel, DiscordUtil.ADVANCED_RELAY_NAME, refusedCall::set));
+        assertEquals("retrieveWebhooks()", refusedCall.get(),
+                "the operator has to be told which call Discord refused, not that the bot lacked a permission it holds");
+    }
+
+    @Test
+    public void aRefusedCreationIsReportedAsTheCreateCall() throws Exception {
+        final TextChannel channel = mockChannel();
+        final RestAction<List<Webhook>> retrieve = mockRestAction();
+        when(channel.retrieveWebhooks()).thenReturn(retrieve);
+        findNothing(retrieve);
+        final WebhookAction create = mockWebhookAction();
+        when(channel.createWebhook(DiscordUtil.CONSOLE_RELAY_NAME)).thenReturn(create);
+        refuse(create);
+        final AtomicReference<String> refusedCall = new AtomicReference<>();
+
+        assertAnswered(DiscordUtil.getOrCreateWebhook(channel, DiscordUtil.CONSOLE_RELAY_NAME, refusedCall::set));
+        assertEquals("createWebhook()", refusedCall.get(),
+                "a refused creation and a refused lookup are different work and the operator is told which one failed");
+    }
+
+    @Test
+    public void aChannelTheBotCannotManageIsNotReportedAsARefusal() throws Exception {
+        final TextChannel channel = mockChannelWithoutWebhookPermission();
+        final AtomicReference<String> refusedCall = new AtomicReference<>();
+
+        assertAnswered(DiscordUtil.getOrCreateWebhook(channel, DiscordUtil.CONSOLE_RELAY_NAME, refusedCall::set));
+        assertNull(refusedCall.get(), "Discord was never asked, so no call was refused");
+        verify(channel, never()).retrieveWebhooks();
+    }
+
+    @Test
+    public void aRefusedCallAndAnEmptyAnswerDoNotShareAKey() {
+        assertEquals("discordErrorLoggerWebhookFailed", DiscordUtil.webhookAnswerKey("retrieveWebhooks()"),
+                "a refused call is reported as a call Discord refused, not as a permissions problem");
+        assertEquals("discordErrorLoggerNoPerms", DiscordUtil.webhookAnswerKey(null),
+                "the permissions line stays for the answer that never asked Discord");
+    }
+
     private static void assertAnswered(final CompletableFuture<Webhook> lookup) {
         try {
             assertNull(lookup.get(ANSWER_BOUND_SECONDS, TimeUnit.SECONDS),
@@ -97,13 +147,21 @@ public class WebhookLookupAnswerTest {
     }
 
     private static TextChannel mockChannel() {
+        return mockChannel(true);
+    }
+
+    private static TextChannel mockChannelWithoutWebhookPermission() {
+        return mockChannel(false);
+    }
+
+    private static TextChannel mockChannel(final boolean canManageWebhooks) {
         final TextChannel channel = mock(TextChannel.class);
         final Guild guild = mock(Guild.class);
         final Member self = mock(Member.class);
         when(channel.getGuild()).thenReturn(guild);
         when(channel.getName()).thenReturn("relay");
         when(guild.getSelfMember()).thenReturn(self);
-        when(self.hasPermission(any(GuildChannel.class), any(Permission[].class))).thenReturn(true);
+        when(self.hasPermission(any(GuildChannel.class), any(Permission[].class))).thenReturn(canManageWebhooks);
         return channel;
     }
 
