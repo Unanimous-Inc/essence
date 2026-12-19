@@ -21,6 +21,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.commands.EssenceTreeNode;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -60,7 +62,7 @@ public class CleanupMoneyThresholdTest {
         ess = MockBukkit.load(Essence.class);
         server.addSimpleWorld("cleanupWorld");
         cleanup = new CleanupCommand();
-        cleanup.setEssence(ess);
+        attachEssence();
     }
 
     @AfterAll
@@ -68,6 +70,21 @@ public class CleanupMoneyThresholdTest {
         TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
+    }
+
+    /**
+     * {@code /essence}'s sub-commands take their essence through a protected setter on the tree node, so a test in this
+     * package reaches the field the wiring sets.
+     */
+    private static void attachEssence() {
+        try {
+            final Field field = EssenceTreeNode.class.getDeclaredField("ess");
+            field.setAccessible(true);
+            field.set(cleanup, ess);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("EssenceTreeNode no longer holds its essence in an 'ess' field, so the cleanup "
+                    + "sub-command cannot be driven from a test", ex);
+        }
     }
 
     /** A player who joined once, holds the given balance, and has not been seen for longer than the day threshold. */
