@@ -9,6 +9,16 @@ dependencies {
     compileOnly('net.essentialsx.deps:VaultAPI:1.7') {
         exclude group: "org.bukkit", module: "bukkit"
     }
+    // The Vault economy provider implements Vault's Economy, so a test that names the provider needs the interface to
+    // compile and, because the provider is instantiated in that test, to load as well: testRuntimeOnly covers the
+    // second. Both are test scope only - no implementation, no shadow include - so nothing joins the shaded jar and
+    // the published artifact is byte-identical to what it was without these lines.
+    testCompileOnly('net.essentialsx.deps:VaultAPI:1.7') {
+        exclude group: "org.bukkit", module: "bukkit"
+    }
+    testRuntimeOnly('net.essentialsx.deps:VaultAPI:1.7') {
+        exclude group: "org.bukkit", module: "bukkit"
+    }
     compileOnly 'net.luckperms:api:5.3'
     compileOnly 'me.clip:placeholderapi:2.11.6'
 
