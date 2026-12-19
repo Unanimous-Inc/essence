@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Level;
 
 public class Commanddelhome extends EssenceCommand {
     public Commanddelhome() {
@@ -30,10 +31,18 @@ public class Commanddelhome extends EssenceCommand {
 
         try {
             user.delHome(home);
-            sender.sendTl("deleteHome", home);
-        } catch (Exception e) {
-            sender.sendTl("invalidHome", home);
+        } catch (final TranslatableException absent) {
+            // A name that matches no home is the store's own refusal and already carries the answer.
+            sender.sendTl(absent.getTlKey(), absent.getArgs());
+            return;
+        } catch (final IllegalStateException refused) {
+            // The file refused the removal and UserData#delHome put the home back, so the home is still in the
+            // player's data and still claimable: answering invalidHome told them a home was gone that is still there.
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            sender.sendTl("errorWithMessage", refused.getMessage());
+            return;
         }
+        sender.sendTl("deleteHome", home);
     }
 
     @Override
