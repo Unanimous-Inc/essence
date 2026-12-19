@@ -10,6 +10,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Upgrade notes
+
+- **`payUser` is now atomic:** it restores the payer itself when the receiver's credit is
+  refused, and callers must not compensate on `MaxMoneyException` (#402).
+
 ## [1.0.4] - 2026-12-14
 
 ### Upgrade notes
