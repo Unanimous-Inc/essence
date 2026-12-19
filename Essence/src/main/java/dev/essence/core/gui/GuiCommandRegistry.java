@@ -58,6 +58,7 @@ public final class GuiCommandRegistry {
         "warn clear|essence.warn.clear",
         "player:mail send|essence.mail.send",
         "player:jail|essence.togglejail",
+        "player:unmute|essence.mute",
         "player:exp|essence.exp.give"
     };
 
