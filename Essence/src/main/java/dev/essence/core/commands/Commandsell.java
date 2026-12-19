@@ -116,6 +116,11 @@ public class Commandsell extends EssenceCommand {
             // This should never happen.
             throw new IllegalStateException("Trying to remove more items than are available.");
         }
+        if (user.getMoney().add(result).compareTo(ess.getSettings().getMaxMoney()) > 0) {
+            // The credit after the removal throws MaxMoneyException and leaves the seller paid nothing for items
+            // already gone; refuse before the items are taken.
+            throw new TranslatableException("maxMoney");
+        }
         Inventories.removeItemAmount(user.getBase(), ris, ris.getAmount());
         user.getBase().updateInventory();
         Trade.log("Command", "Sell", "Item", user.getName(), new Trade(ris, ess), user.getName(), new Trade(result, ess), user.getLocation(), user.getMoney(), ess);
