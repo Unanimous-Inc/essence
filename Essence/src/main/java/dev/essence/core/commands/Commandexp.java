@@ -90,6 +90,10 @@ public class Commandexp extends EssenceLoopCommand {
             case SHOW: {
                 if (args.length == 2 && (user == null || user.isAuthorized("essence.exp.others"))) {
                     showExp(sender, getPlayer(server, sender, args[1]));
+                } else if (args.length == 2 && user != null) {
+                    // A named player's experience is not the sender's to read. Falling through printed the sender's
+                    // own figure under the name that was typed, a well-formed answer about somebody else's account.
+                    throw new TranslatableException("noPerm", "essence.exp.others");
                 } else if (user != null) {
                     showExp(sender, user);
                 } else {
