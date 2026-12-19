@@ -5,6 +5,7 @@ import dev.essence.core.Console;
 import dev.essence.core.IUser;
 import dev.essence.core.User;
 import dev.essence.core.utils.FormatUtil;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.BanList;
 import org.bukkit.Server;
 
@@ -39,6 +40,11 @@ public class Commandunbanip extends EssenceCommand {
             throw new PlayerNotFoundException();
         }
 
+        if (!ess.getServer().getBanList(BanList.Type.IP).isBanned(ipAddress)) {
+            // A pardon, a log line and a broadcast for an address the server never banned reads to every moderator
+            // as an unban that happened, which is the same announcement /unban stopped making in b711cfb9.
+            throw new TranslatableException("ipNotBanned", ipAddress);
+        }
         ess.getServer().getBanList(BanList.Type.IP).pardon(ipAddress);
         final String senderDisplayName = sender.isPlayer() ? sender.getPlayer().getDisplayName() : Console.displayName();
         ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("playerUnbanIpAddress", senderDisplayName, ipAddress)));
