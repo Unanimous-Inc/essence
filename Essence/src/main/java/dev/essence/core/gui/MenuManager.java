@@ -242,6 +242,20 @@ public final class MenuManager {
      * @param target the player's name
      * @return the node names, sorted, empty when the account is offline or holds none
      */
+    /**
+     * Whether the server reports the node as held by a player, or null when that account is not loaded to be asked.
+     *
+     * @param target the player's name
+     * @param node the permission node
+     * @return the answer, or null when the server has no such player loaded
+     */
+    private Boolean reportsHeld(final String target, final String node) {
+        if (this.permissionsHolder(target) == null) {
+            return null;
+        }
+        return Boolean.valueOf(heldEssenceNodes(target).contains(node));
+    }
+
     private List<String> heldEssenceNodes(final String target) {
         final Player holder = this.permissionsHolder(target);
         if (holder == null) {
@@ -367,8 +381,14 @@ public final class MenuManager {
                 if (!player.isOnline()) {
                     return;
                 }
-                final boolean heldNow = heldEssenceNodes(target).contains(trimmed);
-                user.sendTl(heldNow ? "permissionsEditHeld" : "permissionsEditAbsent", trimmed, target);
+                final Boolean heldNow = reportsHeld(target, trimmed);
+                if (heldNow == null) {
+                    // The write went through, but only a player the server has loaded can be asked what it holds.
+                    user.sendTl("permissionsEditUnreported", trimmed, target);
+                } else {
+                    user.sendTl(heldNow.booleanValue() ? "permissionsEditHeld" : "permissionsEditAbsent",
+                            trimmed, target);
+                }
                 open(player, MenuHolder.Type.PERMISSIONS, 0, target, null, MenuHolder.Type.PLAYER_DETAIL);
             }
         });
