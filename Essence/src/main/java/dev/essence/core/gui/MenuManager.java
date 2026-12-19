@@ -2028,6 +2028,7 @@ public final class MenuManager {
                 return "essence.jails";
             case JAILED_PLAYERS:
                 return "essence.jailedplayers";
+            case WARNINGS:
             case WARNINGS_DETAIL:
                 return "essence.warn";
             case MUTES:
@@ -2074,6 +2075,9 @@ public final class MenuManager {
         }
         if ("mail".equals(entry)) {
             return "essence.mail";
+        }
+        if ("warnings".equals(entry)) {
+            return "essence.warn";
         }
         if ("worlds".equals(entry)) {
             return "essence.world";
