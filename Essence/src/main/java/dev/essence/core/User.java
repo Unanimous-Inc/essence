@@ -65,8 +65,13 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     private transient final AsyncTeleport teleport;
 
     // User command confirmation strings
+    // The repeat-to-confirm window: long enough to read and answer the prompt, short enough that a forgotten
+    // confirmation cannot be answered by accident later in the session.
+    private static final long CONFIRM_TTL_MILLIS = 60_000L;
     private final Map<User, BigDecimal> confirmingPayments = new WeakHashMap<>();
+    private long confirmingPaymentsTime;
     private String confirmingClearCommand;
+    private long confirmingClearCommandTime;
     private String lastHomeConfirmation;
 
     // User teleport variables
@@ -1349,8 +1354,37 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         return confirmingClearCommand;
     }
 
+    public long getConfirmingClearCommandTime() {
+        return confirmingClearCommandTime;
+    }
+
     public void setConfirmingClearCommand(final String command) {
         this.confirmingClearCommand = command;
+        this.confirmingClearCommandTime = command == null ? 0L : System.currentTimeMillis();
+    }
+
+    /**
+     * Whether a confirmation set at {@code setAt} has aged past the repeat-to-confirm window.
+     *
+     * @param setAt the epoch millis the confirmation was set, or 0 when there is none
+     * @return true when the confirmation is too old to accept
+     */
+    public boolean isConfirmExpired(final long setAt) {
+        return setAt > 0L && System.currentTimeMillis() - setAt > CONFIRM_TTL_MILLIS;
+    }
+
+    public long getConfirmingPaymentsTime() {
+        return confirmingPaymentsTime;
+    }
+
+    public void setConfirmingPayment(final User player, final BigDecimal amount) {
+        this.confirmingPayments.put(player, amount);
+        this.confirmingPaymentsTime = System.currentTimeMillis();
+    }
+
+    public void clearConfirmingPayments() {
+        this.confirmingPayments.clear();
+        this.confirmingPaymentsTime = 0L;
     }
 
     /**

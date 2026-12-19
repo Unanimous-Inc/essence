@@ -43,6 +43,7 @@ public class Commandclearinventory extends EssenceCommand {
         Collection<Player> players = new ArrayList<>();
         final User senderUser = ess.getUser(sender.getPlayer());
         String previousClearCommand = "";
+        long previousClearTime = 0L;
 
         int offset = 0;
 
@@ -50,6 +51,7 @@ public class Commandclearinventory extends EssenceCommand {
             players.add(sender.getPlayer());
             // Clear previous command execution before potential errors to reset confirmation.
             previousClearCommand = senderUser.getConfirmingClearCommand();
+            previousClearTime = senderUser.getConfirmingClearCommandTime();
             senderUser.setConfirmingClearCommand(null);
         }
 
@@ -74,6 +76,12 @@ public class Commandclearinventory extends EssenceCommand {
         // Confirm
         final String formattedCommand = formatCommand(commandLabel, args);
         if (senderUser != null && senderUser.isPromptingClearConfirm()) {
+            if (previousClearCommand != null && !previousClearCommand.isEmpty() && senderUser.isConfirmExpired(previousClearTime)) {
+                // The stored confirmation aged past the window: refuse this repeat and say so, rather than clear on
+                // a repeat the player forgot they made.
+                senderUser.sendTl("confirmationExpired");
+                return;
+            }
             if (!formattedCommand.equals(previousClearCommand)) {
                 senderUser.setConfirmingClearCommand(formattedCommand);
                 senderUser.sendTl("confirmClear", formattedCommand);

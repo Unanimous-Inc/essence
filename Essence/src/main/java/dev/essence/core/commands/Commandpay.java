@@ -81,10 +81,18 @@ public class Commandpay extends EssenceLoopCommand {
                     if (!informToConfirm.get()) {
                         // User hasnt been asked to confirm payment to this player, reset all confirmed payments and ask to confirm again.
                         // Clear previous confirmations to ensure that a new confirmation message is brought up.
-                        user.getConfirmingPayments().clear();
+                        user.clearConfirmingPayments();
                         informToConfirm.set(true);
                     }
-                    user.getConfirmingPayments().put(player, amount);
+                    user.setConfirmingPayment(player, amount);
+                    return;
+                }
+                if (user.isPromptingPayConfirm() && amount.equals(user.getConfirmingPayments().get(player))
+                        && user.isConfirmExpired(user.getConfirmingPaymentsTime())) {
+                    // The confirmation for this exact payment aged past the window: drop it and say so instead of
+                    // paying on a repeat the player forgot they made.
+                    user.clearConfirmingPayments();
+                    user.sendTl("confirmationExpired");
                     return;
                 }
                 user.payUser(player, amount, UserBalanceUpdateEvent.Cause.COMMAND_PAY);
