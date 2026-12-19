@@ -3,6 +3,7 @@ package dev.essence.core.commands.essence;
 import dev.essence.core.CommandSource;
 import dev.essence.core.adventure.ComponentHolder;
 import dev.essence.core.commands.EssenceTreeNode;
+import dev.essence.legacy.api.TranslatableException;
 import dev.essence.core.economy.EconomyLayer;
 import dev.essence.core.economy.EconomyLayers;
 import dev.essence.core.utils.VersionUtil;
@@ -42,7 +43,11 @@ public class VersionCommand extends EssenceTreeNode {
 
     @Override
     protected void run(CommandSource sender, String commandLabel, String[] args) throws Exception {
-        if (sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.version")) return;
+        if (sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.version")) {
+            // Returning here answered nothing at all, so a refused player could not tell a permission problem from a
+            // broken command; every sibling node in this tree names the node it refused on.
+            throw new TranslatableException("noPerm", "essence.version");
+        }
 
         boolean isMismatched = false;
         boolean isVaultInstalled = false;
