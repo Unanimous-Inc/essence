@@ -80,9 +80,16 @@ public class Commandunlimited extends EssenceCommand {
         if (!target.hasUnlimited(stack)) {
             message = "enableUnlimited";
             enableUnlimited = true;
-            if (!Inventories.containsAtLeast(target.getBase(), stack, stack.getAmount())) {
-                Inventories.addItem(target.getBase(), stack);
-            }
+        }
+
+        try {
+            target.setUnlimited(stack, enableUnlimited);
+        } catch (final IllegalStateException refused) {
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
+
+        if (enableUnlimited && !Inventories.containsAtLeast(target.getBase(), stack, stack.getAmount())) {
+            Inventories.addItem(target.getBase(), stack);
         }
 
         if (user != target) {
