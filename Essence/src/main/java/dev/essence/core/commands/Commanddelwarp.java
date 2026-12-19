@@ -23,20 +23,23 @@ public class Commanddelwarp extends EssenceCommand {
         }
         //Check if warp exists before calling the event
         if (ess.getWarps().isWarp(args[0])) {
+            // A warp is named by the spelling the store holds: /warps lists it, the per-warp permission node is built
+            // from it and /setwarp answers with it, so deleting MARKET must not report a warp called MARKET.
+            final String canonical = ess.getWarps().canonicalName(args[0]);
             Location location;
             try {
-                location = ess.getWarps().getWarp(args[0]);
+                location = ess.getWarps().getWarp(canonical);
             } catch (Exception ignored) {
                 // World is unloaded/deleted
                 location = null;
             }
-            final WarpModifyEvent event = new WarpModifyEvent(sender.getUser(), args[0], location, null, WarpModifyEvent.WarpModifyCause.DELETE);
+            final WarpModifyEvent event = new WarpModifyEvent(sender.getUser(), canonical, location, null, WarpModifyEvent.WarpModifyCause.DELETE);
             Bukkit.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) {
                 return;
             }
-            ess.getWarps().removeWarp(args[0]);
-            sender.sendTl("deleteWarp", args[0]);
+            ess.getWarps().removeWarp(canonical);
+            sender.sendTl("deleteWarp", canonical);
         } else {
             throw new TranslatableException("warpNotExist");
         }
