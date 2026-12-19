@@ -80,7 +80,7 @@ public class SignBuyBulkNullSideTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    public void setUp() throws Exception {
         this.ess = mock(IEssence.class);
         when(this.ess.getServer()).thenReturn(server);
         when(this.ess.getLogger()).thenReturn(Logger.getLogger("SignBuyBulkNullSideTest"));
