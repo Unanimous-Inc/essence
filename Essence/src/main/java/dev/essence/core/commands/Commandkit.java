@@ -85,7 +85,15 @@ public class Commandkit extends EssenceCommand {
                 kit.checkAffordable(userFrom);
                 if (!kit.expandItems(userTo))
                     continue;
-                kit.setTime(userFrom);
+                try {
+                    kit.setTime(userFrom);
+                } catch (final IllegalStateException refused) {
+                    // The items are already in the player's inventory, so the claim cannot be undone: say the use
+                    // could not be recorded and charge anyway, because a kit that is free whenever the file refuses
+                    // would turn a disk fault into money.
+                    ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                    userFrom.sendTl("errorWithMessage", refused.getMessage());
+                }
                 kit.chargeUser(userTo);
                 MetricsAccess.increment(ess, MetricsCatalog.KEY_KITS_CLAIMED);
 

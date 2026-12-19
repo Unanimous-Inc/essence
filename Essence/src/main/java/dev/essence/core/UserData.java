@@ -1111,9 +1111,23 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setKitTimestamp(String name, final long time) {
-        name = name.replace('.', '_').replace('/', '_').toLowerCase(Locale.ENGLISH);
-        holder.timestamps().kits().put(name, time);
-        config.save();
+        final String key = name.replace('.', '_').replace('/', '_').toLowerCase(Locale.ENGLISH);
+        final Map<String, Long> kits = holder.timestamps().kits();
+        final boolean hadTime = kits.containsKey(key);
+        final Long previous = kits.get(key);
+        kits.put(key, time);
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            if (hadTime) {
+                kits.put(key, previous);
+            } else {
+                kits.remove(key);
+            }
+            resyncNode(refused);
+            throw new IllegalStateException("the use time of the kit '" + key + "' for " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public List<CommandCooldown> getCooldownsList() {
