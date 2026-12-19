@@ -697,6 +697,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             getBackup().setPendingShutdown(true);
         }
 
+        // Both shutdown cleanups hand back what an open window still holds. Trades first, and before the users are
+        // shut down, because a trade's items are in the window rather than in a player's inventory.
+        if (trades != null) {
+            trades.abortAll();
+        }
         shutdownUsers(stopping);
         if (menus != null) {
             menus.closeAll();
@@ -1177,6 +1182,12 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         return plugin.getDescription().getMain().contains("dev.essence.core") || plugin.getDescription().getMain().contains("dev.essence");
     }
 
+    /**
+     * Closes the three views that hold no property of their own.
+     *
+     * <p>Trade windows are not one of these: their items belong to the players, so
+     * {@link dev.essence.core.trade.TradeManager#abortAll()} hands them back earlier in {@link #onDisable()}.</p>
+     */
     public void cleanupOpenInventories() {
         final InventoryViewProvider provider = provider(InventoryViewProvider.class);
         for (final User user : getOnlineUsers()) {
