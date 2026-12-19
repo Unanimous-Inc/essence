@@ -1,6 +1,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
 public class Commandpayconfirmtoggle extends EssenceCommand {
@@ -17,7 +18,11 @@ public class Commandpayconfirmtoggle extends EssenceCommand {
         } else if (commandLabel.contains("payconfirmoff")) {
             confirmingPay = false;
         }
-        user.setPromptingPayConfirm(confirmingPay);
+        try {
+            user.setPromptingPayConfirm(confirmingPay);
+        } catch (final IllegalStateException refused) {
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
         user.sendTl(confirmingPay ? "payConfirmToggleOn" : "payConfirmToggleOff");
         user.getConfirmingPayments().clear(); // Clear any outstanding confirmations.
     }
