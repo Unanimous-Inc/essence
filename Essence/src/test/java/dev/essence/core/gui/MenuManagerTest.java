@@ -1090,6 +1090,29 @@ public class MenuManagerTest {
         assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
     }
 
+    /**
+     * The requests row is drawn on the teleport screen only for a holder of {@code essence.tpaccept}, and the click
+     * has to agree with the draw: a player who holds {@code essence.tpa} but not {@code essence.tpaccept} sees an
+     * empty slot there, and pressing that slot answers with a permission denial for a row that was never drawn.
+     */
+    @Test
+    public void theRequestsRowActsOnlyWhereItIsDrawn() {
+        final PlayerMock player = this.player("TpaOnly");
+        player.addAttachment(this.ess, "essence.tpa", true);
+
+        this.menus.open(player, MenuHolder.Type.TELEPORT, 0);
+        final MenuHolder teleport = this.holder(player);
+        assertEquals(MenuHolder.Type.TELEPORT, teleport.getType(), "the teleport screen opens on essence.tpa alone");
+        assertTrue(this.isFiller(teleport.getInventory().getItem(MenuHolder.SLOT_ACTION)),
+                "no requests row is drawn for a player without essence.tpaccept");
+
+        this.menus.handleClick(player, teleport, MenuHolder.SLOT_ACTION, ClickType.LEFT);
+
+        assertEquals(Collections.emptyList(), this.drainMessages(player), "an empty slot answers nothing");
+        assertEquals(MenuHolder.Type.TELEPORT, this.holder(player).getType(),
+                "and the click leaves the screen it was made on");
+    }
+
     @Test
     public void aPlayerWithoutTheTpacceptNodeCannotOpenTheRequestsScreen() {
         final PlayerMock player = this.player("NoAccept");
