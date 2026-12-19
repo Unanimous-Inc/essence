@@ -8,8 +8,11 @@ import com.google.common.collect.Lists;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
@@ -68,43 +71,88 @@ public class HomesCommand extends EssenceTreeNode {
                 // ones recorded in a world that is unloaded or deleted, so deciding existence from a live world
                 // lookup refused the case the filter exists for.
                 final boolean filterByWorld = args.length >= 2;
-                if (filterByWorld) {
-                    sender.sendTl("deletingHomesWorld", args[1]);
-                } else {
-                    sender.sendTl("deletingHomes");
-                }
                 ess.runTaskAsynchronously(() -> {
-                    int refused = 0;
+                    // Phase one collects and writes nothing: the prompt is owed the number of players whose homes
+                    // match, and a count that walked the store while removing from it would report a number the run
+                    // had already changed.
+                    final List<PendingHome> removals = new ArrayList<>();
+                    // Counted by UUID, not by name: a set of names collapses every user the store cannot name into
+                    // one null entry, which reports fewer players than the run is about to act on.
+                    final Set<UUID> players = new LinkedHashSet<>();
                     for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                         final User user = ess.getUsers().loadUncachedUser(u);
                         if (user == null) {
                             continue;
                         }
                         for (String homeName : user.getHomes()) {
-                            if ((!filterByWorld || args[1].equals(user.getHomeWorld(homeName)))
-                                    && !this.removeHome(sender, user, homeName)) {
-                                refused++;
+                            // A world name that is not loaded is a valid filter: the homes that strand players are
+                            // exactly the ones recorded in a world that is unloaded or deleted, so the filter compares
+                            // the stored world name and never a live world.
+                            if (filterByWorld && !args[1].equals(user.getHomeWorld(homeName))) {
+                                continue;
                             }
+                            removals.add(new PendingHome(user, homeName));
+                            players.add(u);
                         }
                     }
-
-                    // "All homes deleted" belongs to a run that had nothing to report: every refusal above names the
-                    // home the store kept, so the summary would be the one line contradicting them.
-                    if (refused != 0) {
-                        return;
-                    }
+                    final int counted = players.size();
                     PrimaryThread.run(ess, () -> {
                         if (filterByWorld) {
-                            sender.sendTl("deletedHomesWorld", args[1]);
+                            sender.sendTl("deletingHomesWorldCount", args[1], String.valueOf(counted));
                         } else {
-                            sender.sendTl("deletedHomes");
+                            sender.sendTl("deletingHomesCount", String.valueOf(counted));
                         }
+                        // Phase two is submitted from here, after the prompt is on its way, so the line announces the
+                        // work rather than documenting it. It stays off the tick: this unit is the count, and moving
+                        // the removals onto the primary thread is its own row.
+                        ess.runTaskAsynchronously(() -> this.removeCollected(sender, removals,
+                                filterByWorld ? args[1] : null));
                     });
                 });
                 break;
             default:
                 sender.sendMessage("/" + commandLabel + HOMES_USAGE);
                 break;
+        }
+    }
+
+    /**
+     * Removes the homes phase one collected, then reports the run, answering every refusal as it happens.
+     *
+     * @param sender who ran the command
+     * @param removals the homes the counting pass matched, in the order it matched them
+     * @param world the world the run was filtered to, or null when it was not filtered
+     */
+    private void removeCollected(final CommandSource sender, final List<PendingHome> removals, final String world) {
+        int refused = 0;
+        for (final PendingHome removal : removals) {
+            if (!this.removeHome(sender, removal.user, removal.home)) {
+                refused++;
+            }
+        }
+
+        // "All homes deleted" belongs to a run that had nothing to report: every refusal above names the home the
+        // store kept, so the summary would be the one line contradicting them.
+        if (refused != 0) {
+            return;
+        }
+        PrimaryThread.run(ess, () -> {
+            if (world != null) {
+                sender.sendTl("deletedHomesWorld", world);
+            } else {
+                sender.sendTl("deletedHomes");
+            }
+        });
+    }
+
+    /** One home the counting pass matched, kept with the user the removal writes through. */
+    private static final class PendingHome {
+        private final User user;
+        private final String home;
+
+        private PendingHome(final User user, final String home) {
+            this.user = user;
+            this.home = home;
         }
     }
 
