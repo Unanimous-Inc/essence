@@ -10,6 +10,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.server.ServerCommandEvent;
+import org.bukkit.event.server.TabCompleteEvent;
 import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -583,6 +584,36 @@ public class NativeSelectorsTest {
         assertEquals(Collections.singletonList("§cEssence: that would run the command 2 times; the limit is 1."),
                 this.messages);
         assertTrue(this.dispatched.isEmpty());
+    }
+
+    /**
+     * A selector head is worth nothing if a person cannot see it while typing one. The listener offers
+     * {@code @a}/{@code @r}/{@code @p}/{@code @s} when the line holds a selector, and takes the stale
+     * {@code *} completion away. {@code TabCompleteEvent#getBuffer()} is the whole line, so reading it
+     * as the command label found no plugin command and the heads were never offered at all.
+     */
+    @Test
+    public void typingASelectorOffersTheHeadsTheSenderMayUse() {
+        final CommandSender sender = this.senderWith(USE, ALL);
+        final List<String> completions = new ArrayList<>(Arrays.asList("*", "Steve"));
+        final TabCompleteEvent event = new TabCompleteEvent(sender, "/sudo @", completions);
+
+        this.selectors.onTabComplete(event);
+
+        assertTrue(event.getCompletions().contains("@a"), "the @a head is offered: " + event.getCompletions());
+        assertFalse(event.getCompletions().contains("*"), "the stale * completion is gone beside a selector");
+    }
+
+    /** The same line for a sender without the feature's node, so the case above proves the node was read. */
+    @Test
+    public void aSenderWithoutTheSelectorNodeIsOfferedNoHeads() {
+        final CommandSender sender = this.senderWith();
+        final List<String> completions = new ArrayList<>(Arrays.asList("*", "Steve"));
+        final TabCompleteEvent event = new TabCompleteEvent(sender, "/sudo @", completions);
+
+        this.selectors.onTabComplete(event);
+
+        assertEquals(Arrays.asList("*", "Steve"), event.getCompletions(), "no selector node, no selector heads");
     }
 
     private PlayerMock player(final String name, final String... permissions) {
