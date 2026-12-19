@@ -88,7 +88,7 @@ public class CleanupMoneyThresholdTest {
     }
 
     /** A player who joined once, holds the given balance, and has not been seen for longer than the day threshold. */
-    private static UUID retiredPlayerHolding(final String name, final BigDecimal money) {
+    private static UUID retiredPlayerHolding(final String name, final BigDecimal money) throws Exception {
         final PlayerMock player = server.addPlayer(name);
         final UUID id = player.getUniqueId();
         ess.getUser(player).setMoney(money);
