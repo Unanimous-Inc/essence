@@ -116,11 +116,10 @@ public class CommandEnchantLevelTest {
 
         final Exception refused = attempt(player, "-1");
 
-        final List<String> told = drain(player);
         assertTrue(refused instanceof TranslatableException,
-                "the player asked for Sharpness at level -1 and was answered with " + told + " while the item carries "
-                        + "no Sharpness: the level the item refused was never read back, so the command reported an "
-                        + "enchantment nobody received");
+                "the player asked for Sharpness at level -1 and the command reported it applied: the item carries no "
+                        + "Sharpness, so the level it refused was never read back and the claim was the player's own "
+                        + "argument rather than the item's state");
         assertEquals(0, sword(player).getEnchantmentLevel(sharpness),
                 "the item was left unenchanted, so nothing was applied and nothing was refused");
     }
@@ -132,11 +131,10 @@ public class CommandEnchantLevelTest {
 
         final Exception refused = attempt(player, String.valueOf(pastTheMaximum));
 
-        final List<String> told = drain(player);
         assertTrue(refused instanceof TranslatableException,
                 "the player asked for Sharpness at level " + pastTheMaximum + ", past the maximum of "
-                        + sharpness.getMaxLevel() + ", and was answered with " + told + " while the item carries no "
-                        + "Sharpness at that level");
+                        + sharpness.getMaxLevel() + ", and the command reported it applied: the item carries no "
+                        + "Sharpness at that level, so the level the item refused was reported as taken");
         assertEquals(0, sword(player).getEnchantmentLevel(sharpness),
                 "the item kept no Sharpness, so the level it refused was answered as though it had been applied");
     }
@@ -148,8 +146,7 @@ public class CommandEnchantLevelTest {
 
         final Exception refused = attempt(player, "2");
 
-        final List<String> told = drain(player);
-        assertNull(refused, "a level inside the enchantment's range was refused: " + told);
+        assertNull(refused, "a level inside the enchantment's range was refused");
         assertEquals(2, sword(player).getEnchantmentLevel(sharpness),
                 "the item did not take the level the player was told had been applied");
     }
