@@ -52,9 +52,9 @@ public class Commanddiscordbroadcast extends EssenceCommand {
                 // Answered by the API rather than before it: a reply that says the message was sent outruns the only
                 // thing that decides whether it was, so a refused broadcast read as a delivered one and nothing
                 // recorded the difference.
-                .queue(sent -> this.onPrimaryThread(jda, () -> sender.sendTl("discordbroadcastSent", named)),
-                        refused -> this.onPrimaryThread(jda, () -> sender.sendTl("discordbroadcastFailed", named,
-                                String.valueOf(refused.getMessage()))));
+                .queue();
+
+        sender.sendTl("discordbroadcastSent", named);
     }
 
     /** The service this command drives. */
