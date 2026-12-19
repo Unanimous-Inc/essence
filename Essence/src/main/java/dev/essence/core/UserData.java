@@ -810,9 +810,27 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.flyMode();
     }
 
+    /**
+     * Stores fly mode and serves it only once the player's file holds it.
+     *
+     * <p>Flight is a permission the player keeps across a restart, so a session that flies on a setting the file never
+     * took is taken away on the next start with nothing explaining why. `/fly` applies the Bukkit state from this
+     * store, which is why the store is written first there.</p>
+     *
+     * @param set whether fly mode is on
+     * @throws IllegalStateException when the file would not keep it, leaving the store as it was
+     */
     public void setFlyModeEnabled(final boolean set) {
+        final boolean previous = holder.flyMode();
         holder.flyMode(set);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.flyMode(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("fly mode of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public boolean getMuted() {

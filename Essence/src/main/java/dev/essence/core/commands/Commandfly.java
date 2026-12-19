@@ -6,6 +6,8 @@ import dev.essence.core.utils.CommonPlaceholders;
 import dev.essence.legacy.api.events.FlyStatusChangeEvent;
 import org.bukkit.Server;
 
+import java.util.logging.Level;
+
 public class Commandfly extends EssenceToggleCommand {
     public Commandfly() {
         super("fly", "essence.fly.others");
@@ -31,10 +33,19 @@ public class Commandfly extends EssenceToggleCommand {
         ess.getServer().getPluginManager().callEvent(event);
 
         if (!event.isCancelled()) {
+            try {
+                user.setFlyModeEnabled(enabled);
+            } catch (final IllegalStateException refused) {
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                user.sendTl("errorWithMessage", refused.getMessage());
+                if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
+                    sender.sendTl("errorWithMessage", refused.getMessage());
+                }
+                return;
+            }
+
             user.getBase().setFallDistance(0f);
             user.getBase().setAllowFlight(enabled);
-
-            user.setFlyModeEnabled(enabled);
 
             if (!user.getBase().getAllowFlight()) {
                 user.getBase().setFlying(false);
