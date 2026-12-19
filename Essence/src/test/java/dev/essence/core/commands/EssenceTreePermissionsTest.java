@@ -918,6 +918,11 @@ public class EssenceTreePermissionsTest {
         assertFalse(said.contains(this.expected("invalidWorld")),
             "/essence homes delete refused a world that is not loaded: the live world lookup answers null for "
                 + "exactly the homes an operator has to clear. The console read: " + said);
+        assertTrue(said.contains("homesDeleteGoneWorld") && said.contains("1 player"),
+            "/essence homes delete told the admin which world it would clear and not how many players it is about to "
+                + "strip: an operator who typed /essence homes expecting a listing reads a prompt with no number in it "
+                + "and finds out what it did afterwards. The prompt has to name the world and the count of players "
+                + "whose homes match it. The console read: " + said);
         this.awaitConsole(this.expected("deletedHomesWorld", "homesDeleteGoneWorld"),
             "/essence homes delete to report the world it was asked to clear. The console had read: " + said);
         assertNull(user.getHomeWorld("lost"),
