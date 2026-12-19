@@ -1,11 +1,13 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 
 public class Commandignore extends EssenceCommand {
     public Commandignore() {
@@ -32,13 +34,27 @@ public class Commandignore extends EssenceCommand {
         if (player.isIgnoreExempt()) {
             user.sendTl("ignoreExempt");
         } else if (user.isIgnoredPlayer(player)) {
-            user.setIgnoredPlayer(player, false);
+            storeIgnore(user, player, false);
             user.sendTl("unignorePlayer", player.getName());
         } else if (user.getUUID().equals(player.getUUID())) {
             user.sendTl("ignoreYourself");
         } else {
-            user.setIgnoredPlayer(player, true);
+            storeIgnore(user, player, true);
             user.sendTl("ignorePlayer", player.getName());
+        }
+    }
+
+    /**
+     * Writes the ignore before the command says anything about it, and answers a write the file refused as the refusal
+     * it is: an ignore that exists only in memory silences nobody at the next start, and an un-ignore that exists only
+     * in memory silences the player again.
+     */
+    private void storeIgnore(final User user, final User target, final boolean set) throws TranslatableException {
+        try {
+            user.setIgnoredPlayer(target, set);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
         }
     }
 

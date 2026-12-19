@@ -755,14 +755,29 @@ public abstract class UserData extends PlayerExtension implements IConf {
 
     public void setIgnoredPlayer(final IUser user, final boolean set) {
         final UUID uuid = user.getBase().getUniqueId();
+        final List<UUID> ignored = holder.ignore();
+        final boolean wasIgnored = ignored.contains(uuid);
         if (set) {
-            if (!holder.ignore().contains(uuid)) {
-                holder.ignore().add(uuid);
+            if (!wasIgnored) {
+                ignored.add(uuid);
             }
         } else {
-            holder.ignore().remove(uuid);
+            ignored.remove(uuid);
         }
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            if (wasIgnored) {
+                if (!ignored.contains(uuid)) {
+                    ignored.add(uuid);
+                }
+            } else {
+                ignored.remove(uuid);
+            }
+            resyncNode(refused);
+            throw new IllegalStateException("the ignore list of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public boolean isGodModeEnabled() {
