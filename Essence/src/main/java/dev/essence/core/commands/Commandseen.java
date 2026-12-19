@@ -65,23 +65,24 @@ public class Commandseen extends EssenceCommand {
                 @Override
                 public void run() {
                     final User userFromBukkit = ess.getUsers().getUser(args[0]);
+                    final User found;
                     try {
-                        if (userFromBukkit != null) {
-                            showUserSeen(userFromBukkit);
-                        } else {
-                            try {
-                                showUserSeen(getPlayer(server, sender, args, 0));
-                            } catch (final PlayerNotFoundException e) {
-                                throw new TranslatableException("playerNeverOnServer", args[0]);
-                            }
-                        }
+                        found = userFromBukkit != null ? userFromBukkit : getPlayer(server, sender, args, 0);
+                    } catch (final PlayerNotFoundException e) {
+                        reportRefusal(new TranslatableException("playerNeverOnServer", args[0]));
+                        return;
                     } catch (final Exception e) {
-                        ess.showError(sender, e, commandLabel);
+                        reportRefusal(e);
+                        return;
                     }
+                    // The profile sets the player's display name and sends every row of it to a connection, so it is
+                    // one task on the primary thread: the nick and the reply that names it have to land together.
+                    sendOnPrimaryThread(() -> showSeenMessage(sender, found, searchAccounts, showBan, showIp,
+                            showLocation, showWhitelist));
                 }
 
-                private void showUserSeen(final User user) {
-                    showSeenMessage(sender, user, searchAccounts, showBan, showIp, showLocation, showWhitelist);
+                private void reportRefusal(final Exception failure) {
+                    sendOnPrimaryThread(() -> ess.showError(sender, failure, commandLabel));
                 }
             });
         } else {
