@@ -1027,6 +1027,7 @@ public class EssenceTreePermissionsTest {
             if (read.indexOf(fragment) >= 0) {
                 return read.toString();
             }
+            this.server.getScheduler().performTicks(1L);
             try {
                 Thread.sleep(CONSOLE_POLL_MS);
             } catch (final InterruptedException interrupted) {
