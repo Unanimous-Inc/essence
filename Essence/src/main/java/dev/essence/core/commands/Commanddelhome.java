@@ -19,7 +19,7 @@ public class Commanddelhome extends EssenceCommand {
         super("delhome");
     }
 
-    private void deleteHome(CommandSource sender, User user, String home) {
+    private void deleteHome(CommandSource sender, User user, String home) throws Exception {
         final HomeModifyEvent event = new HomeModifyEvent(sender.getUser(), user, home, user.getHome(home), false);
         Bukkit.getServer().getPluginManager().callEvent(event);
         if (event.isCancelled()) {
