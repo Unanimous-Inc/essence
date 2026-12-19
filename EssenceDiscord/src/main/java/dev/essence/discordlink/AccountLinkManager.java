@@ -126,6 +126,31 @@ public class AccountLinkManager implements IEssenceModule, DiscordLinkService {
     }
 
     public void registerAccount(final UUID uuid, final InteractionMember member, final DiscordLinkStatusChangeEvent.Cause cause) {
+        this.tryRegisterAccount(uuid, member, cause);
+    }
+
+    /**
+     * Links the pair unless either side is already linked to something else, and says whether it did.
+     *
+     * <p>The caller checks whether the player is linked before it asks for this write, and nothing made those two
+     * steps atomic: two redemptions of one code could both pass the check and both write. The check is repeated here,
+     * under the same lock as the write, so the answer the caller got is still true when it lands - and the answer is
+     * returned, because a caller that is not told about the refusal tells the player the link happened.</p>
+     *
+     * @param uuid the player the code was issued for
+     * @param member the Discord account redeeming it
+     * @param cause the cause carried by the status event when the link is made
+     * @return true when the pair is now linked, false when an existing link refused it
+     */
+    public synchronized boolean tryRegisterAccount(final UUID uuid, final InteractionMember member, final DiscordLinkStatusChangeEvent.Cause cause) {
+        final String playerLink = storage.getDiscordId(uuid);
+        if (playerLink != null && !playerLink.equals(member.getId())) {
+            return false;
+        }
+        final UUID memberLink = storage.getUUID(member.getId());
+        if (memberLink != null && !memberLink.equals(uuid)) {
+            return false;
+        }
         storage.add(uuid, member.getId());
         dev.essence.core.metrics.MetricsAccess.increment(ess.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_DISCORD_LINKED);
         ensureAsync(() -> roleSyncManager.sync(uuid, member.getId()));
@@ -133,6 +158,7 @@ public class AccountLinkManager implements IEssenceModule, DiscordLinkService {
             final IUser user = ess.getEss().getUser(uuid);
             ensureSync(() -> ess.getServer().getPluginManager().callEvent(new DiscordLinkStatusChangeEvent(user, member, member.getId(), true, cause)));
         });
+        return true;
     }
 
     private void ensureSync(final Runnable runnable) {
