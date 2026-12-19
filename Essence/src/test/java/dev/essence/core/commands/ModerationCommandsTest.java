@@ -27,6 +27,7 @@ import dev.essence.core.Jails;
 import dev.essence.core.OfflinePlayerStub;
 import dev.essence.core.ProviderFactory;
 import dev.essence.core.User;
+import dev.essence.core.commands.essence.CleanupCommand;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.userstorage.ModernUserMap;
 import dev.essence.legacy.api.IEssence;
@@ -41,6 +42,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.permissions.PermissionAttachment;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -64,6 +66,7 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermission;
@@ -144,6 +147,45 @@ public class ModerationCommandsTest {
     private DamageBlocker damageBlocker;
     private final List<PlayerMock> created = new ArrayList<>();
     private final List<User> createdUsers = new ArrayList<>();
+
+    /**
+     * {@code /essence cleanup} scans every account on a worker thread and answers from there. The report belongs on the
+     * primary thread, like every other reply.
+     */
+    @Test
+    public void aCleanupReportIsSentFromThePrimaryThread() throws Exception {
+        final SeenRecorder recorder = new SeenRecorder();
+        final PlayerMock admin = this.server.addPlayer("cleanupAdmin");
+        final PermissionAttachment attachment = admin.addAttachment(this.ess, "essence.essence.cleanup", true);
+        final CleanupCommand cleanup = new CleanupCommand();
+        final Field essence = CleanupCommand.class.getSuperclass().getDeclaredField("ess");
+        essence.setAccessible(true);
+        essence.set(cleanup, this.ess);
+        final Method run = CleanupCommand.class.getDeclaredMethod("run", CommandSource.class, String.class, String[].class);
+        run.setAccessible(true);
+        final Thread primary = Thread.currentThread();
+        try {
+            Essence.TESTING = false;
+            run.invoke(cleanup, new RecordingSource(this.ess, admin, recorder), "essence", new String[]{"0"});
+        } finally {
+            Essence.TESTING = true;
+            attachment.remove();
+        }
+
+        final long deadline = System.currentTimeMillis() + 5000L;
+        while (recorder.events().isEmpty() && System.currentTimeMillis() < deadline) {
+            this.server.getScheduler().performTicks(1L);
+            Thread.sleep(20L);
+        }
+        final List<String> events = recorder.events();
+        final List<Thread> threads = recorder.threads();
+        assertFalse(events.isEmpty(), "the fixture never reached the report: /essence cleanup answers when it is done");
+        for (int i = 0; i < events.size(); i++) {
+            assertSame(primary, threads.get(i),
+                "/essence cleanup ran its " + events.get(i) + " on " + threads.get(i).getName() + " rather than the "
+                    + "primary thread, where a reply to a connection belongs");
+        }
+    }
 
     /**
      * A lookup whose exact name misses runs on a worker thread, and the nick it sets plus the profile it sends are
