@@ -303,7 +303,9 @@ public class HomeCommandsTest {
         }
 
         public List<PreTeleportEvent> preTeleports() {
-            return new ArrayList<>(this.preTeleports);
+            synchronized (this.preTeleports) {
+                return new ArrayList<>(this.preTeleports);
+            }
         }
     }
 
@@ -334,8 +336,18 @@ public class HomeCommandsTest {
             this.records.add(new ReplyRecord(key, Thread.currentThread()));
         }
 
+        /**
+         * A copy taken under the list's own monitor.
+         *
+         * <p>{@code Collections.synchronizedList} is synchronized on itself, and its own iteration and
+         * {@code toArray} hold that monitor - a bare {@code new ArrayList<>(list)} does not, so it walks the backing
+         * array while a worker appends to it and throws the {@code ConcurrentModificationException} through the copy
+         * that was meant to make the read safe.</p>
+         */
         List<ReplyRecord> records() {
-            return new ArrayList<>(this.records);
+            synchronized (this.records) {
+                return new ArrayList<>(this.records);
+            }
         }
     }
 
@@ -386,12 +398,12 @@ public class HomeCommandsTest {
                 fail("interrupted while waiting for the run to send '" + tlKey + "'");
             }
         }
-        return fail("the run never sent '" + tlKey + "'; it sent " + recordedKeys(recorder));
+        return fail("the run never sent '" + tlKey + "'; it sent " + keysOf(recorder.records()));
     }
 
-    private static String recordedKeys(final ReplyRecorder recorder) {
+    private static String keysOf(final List<ReplyRecord> replies) {
         final List<String> keys = new ArrayList<>();
-        for (final ReplyRecord record : recorder.records()) {
+        for (final ReplyRecord record : replies) {
             keys.add(record.key());
         }
         return keys.toString();
@@ -653,9 +665,13 @@ public class HomeCommandsTest {
                 "the admin has to be told which player's home the file kept: " + refusal);
             assertFalse(remainingMessages(admin).stream().anyMatch(message -> message.contains("All homes deleted")),
                 "the run announced every home deleted while one of them was still in its file");
-            assertFalse(recordedKeys(recorder).contains("deletedHomes"),
-                "the run refused a removal, so its summary was never owed: " + recordedKeys(recorder));
-            for (final ReplyRecord reply : recorder.records()) {
+            // The scan has to be finished before the record is read: the assertions below are about what the run
+            // sent, and a reply recorded mid-flight belongs to a run that has not finished saying it.
+            TestTeardown.settleAsyncWork(server);
+            final List<ReplyRecord> replies = recorder.records();
+            assertFalse(keysOf(replies).contains("deletedHomes"),
+                "the run refused a removal, so its summary was never owed: " + keysOf(replies));
+            for (final ReplyRecord reply : replies) {
                 assertSame(Thread.currentThread(), reply.thread(),
                     "the admin ran /essence homes delete and its '" + reply.key() + "' reply was sent from "
                         + reply.thread().getName() + " rather than the primary thread, where a reply to a "
