@@ -117,9 +117,8 @@ public class CommandEnchantLevelTest {
         final Exception refused = attempt(player, "-1");
 
         assertTrue(refused instanceof TranslatableException,
-                "the player asked for Sharpness at level -1 and the command reported it applied: the item carries no "
-                        + "Sharpness, so the level it refused was never read back and the claim was the player's own "
-                        + "argument rather than the item's state");
+                "the player asked for Sharpness at level -1, which the item cannot take, and the command answered with "
+                        + refused + " instead of refusing the level: the item kept no Sharpness either way");
         assertEquals(0, sword(player).getEnchantmentLevel(sharpness),
                 "the item was left unenchanted, so nothing was applied and nothing was refused");
     }
@@ -133,8 +132,8 @@ public class CommandEnchantLevelTest {
 
         assertTrue(refused instanceof TranslatableException,
                 "the player asked for Sharpness at level " + pastTheMaximum + ", past the maximum of "
-                        + sharpness.getMaxLevel() + ", and the command reported it applied: the item carries no "
-                        + "Sharpness at that level, so the level the item refused was reported as taken");
+                        + sharpness.getMaxLevel() + ", and the command answered with " + refused + " instead of "
+                        + "refusing the level: the item kept no Sharpness either way");
         assertEquals(0, sword(player).getEnchantmentLevel(sharpness),
                 "the item kept no Sharpness, so the level it refused was answered as though it had been applied");
     }
