@@ -834,13 +834,20 @@ public class EssenceConfiguration {
      * the node, so a write that skipped it would put the file back to its load-time contents and lose every field
      * changed since - the opposite of what a store asks for when it refuses to serve a value before the write.</p>
      *
+     * <p>The hook runs <em>inside</em> the file's monitor rather than before it. Run outside, two writes to one file
+     * marshalled into the same node at once - {@code /essence homes delete} walks every user on the async pool while a
+     * join flow rewrites that player's file - and the two met inside {@link CommentedConfigurationNode#copy()}, which
+     * threw a {@code ConcurrentModificationException} at whichever write arrived second. Holding the monitor across the
+     * marshalling and the write makes one call one critical section. It does not merge two writes taken from different
+     * snapshots, so a field another writer changed in between can still be overwritten.</p>
+     *
      * @throws ConfigurateException when the file could not be written, so the caller can refuse the edit
      */
     public void writeNow() throws ConfigurateException {
-        if (this.saveHook != null) {
-            this.saveHook.run();
-        }
         synchronized (this.loader) {
+            if (this.saveHook != null) {
+                this.saveHook.run();
+            }
             if (!this.isWritable()) {
                 throw new ConfigurateException("the configuration of " + this.configFile.getName() + " is closed");
             }
