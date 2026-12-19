@@ -24,7 +24,12 @@ public class Commandunlimited extends EssenceCommand {
         }
 
         User target = user;
-        if (args.length > 1 && user.isAuthorized("essence.unlimited.others")) {
+        if (args.length > 1) {
+            if (!user.isAuthorized("essence.unlimited.others")) {
+                // Falling through flipped the sender: /unlimited stone Somebody made the player who typed it unlimited
+                // in the item they meant to give away, and told them so by their own name.
+                throw new TranslatableException("noPerm", "essence.unlimited.others");
+            }
             target = getPlayer(server, user, args, 1);
         }
 
