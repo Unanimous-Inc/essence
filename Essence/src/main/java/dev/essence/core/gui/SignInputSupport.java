@@ -57,6 +57,9 @@ public final class SignInputSupport {
         if (location == null) {
             return;
         }
+        // One pending block is held per player, and a second prompt can start before the first is answered, so the
+        // block the earlier prompt took is put back here or it never is.
+        restore(player);
         final Block block = location.getBlock();
         ORIGINAL_BLOCKS.put(player.getUniqueId(), new PendingBlock(player, block.getState(), location.clone()));
         block.setType(Material.OAK_SIGN, false);
