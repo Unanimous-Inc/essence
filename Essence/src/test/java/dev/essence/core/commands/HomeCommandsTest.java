@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
@@ -38,6 +39,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -174,6 +176,28 @@ public class HomeCommandsTest {
 
     private static void delhome(final PlayerMock player, final String name) throws Exception {
         delhomeCommand.run(server, new CommandSource(ess, player), "delhome", new String[]{name});
+    }
+
+    private static File userFile(final User user) {
+        return new File(new File(ess.getDataFolder(), "userdata"), user.getConfigUUID() + ".yml");
+    }
+
+    /**
+     * Stands a directory where a player's data file goes, so no writer can put bytes at that path. A read-only folder
+     * does not refuse a write to a file that already exists, so the file itself has to be replaced.
+     */
+    private static void replaceWithDirectory(final File file) {
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(), "the file under test could not be removed: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+    }
+
+    /** Clears the directory that stood in for the data file, so the rest of the class runs on a path writers can use. */
+    private static void restoreFile(final File file) {
+        assertTrue(!file.exists() || file.delete(),
+            "the directory standing in for the data file could not be removed, so the rest of the class would run on a "
+                + "path no writer can use: " + file);
+        EssenceConfiguration.flushPendingWrites();
     }
 
     private static void drainMessages(final PlayerMock player) {
@@ -414,6 +438,40 @@ public class HomeCommandsTest {
             "Commanddelhome catches the TranslatableException from UserData#delHome and sends invalidHome; "
                 + "swallowing it deletes nothing and says nothing: " + message);
         assertTrue(user.hasHome("cave"), "an unknown name must not take another home with it");
+    }
+
+    /**
+     * A removal the file refused is a different event from a home that never existed, and {@code /delhome} answered
+     * both with {@code invalidHome}. {@code UserData#delHome} writes with {@code writeNow()}, puts the home back when
+     * the file refuses it and throws {@code IllegalStateException}; {@code Commanddelhome#deleteHome} catches every
+     * exception from it and says the home does not exist, over a home that is still in the player's file and still
+     * claimable.
+     */
+    @Test
+    public void aRemovalTheFileRefusesIsNotReportedAsAHomeThatNeverExisted() throws Exception {
+        final PlayerMock player = newPlayer("delRefused");
+        final User user = ess.getUser(player);
+        user.setHome("home", newSpot());
+        final File file = userFile(user);
+        drainMessages(player);
+
+        replaceWithDirectory(file);
+        try {
+            delhome(player, "home");
+            final String message = awaitMessageContaining(player, "home");
+
+            assertTrue(user.hasHome("home"),
+                "UserData#delHome puts the home back when the file refuses the write, so after the refusal the home "
+                    + "'home' is still in the player's data and still claimable");
+            assertFalse(message.contains("exist"),
+                "the player was told \"" + message + "\" and the home 'home' is still in their file: "
+                    + "Commanddelhome#deleteHome catches every exception from delHome and answers invalidHome, so a "
+                    + "refused write is reported as a home that never existed");
+            assertTrue(message.contains("Error") && message.contains("could not be removed"),
+                "a removal the file refused has to be answered with the refusal itself, not as absence: " + message);
+        } finally {
+            restoreFile(file);
+        }
     }
 
     @Test
