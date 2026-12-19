@@ -19,7 +19,14 @@ public class Commandburn extends EssenceCommand {
         }
 
         final User user = getPlayer(server, sender, args, 0);
-        final int seconds = Integer.parseInt(args[1]);
+        final int seconds;
+        try {
+            seconds = Integer.parseInt(args[1]);
+        } catch (final NumberFormatException ex) {
+            // A duration that is not a number is the command's own argument refusal: the exception escaping to the
+            // dispatcher logged a WARNING and filed a Sentry event for every typo.
+            throw new NotEnoughArgumentsException(ex);
+        }
 
         final int fireTicks = (int) Math.max(0L, Math.min((long) seconds * 20, Integer.MAX_VALUE));
 
