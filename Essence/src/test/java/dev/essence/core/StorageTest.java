@@ -808,43 +808,42 @@ public class StorageTest {
     }
 
     /**
-     * A cell the file refuses to clear is still the cell the store serves. Clearing it in memory while the file keeps
-     * it is what made a released player wake up back in the cell, and it is the half of a sentence that survives a
-     * restart.
+     * A kit's use time the file refuses is not served: the player would be told the kit is on cooldown from a time
+     * the next start does not know about, or worse, be handed the kit again immediately after a refusal that looked
+     * like it had recorded the use.
      */
     @Test
-    public void aCellTheFileRefusesToClearIsNotServed() {
-        final User user = newUser("jailNameRefused");
-        user.setJail("the-pit");
+    public void aKitTimeTheFileRefusesIsNotServed() {
+        final User user = newUser("kitTimeRefused");
+        user.setKitTimestamp("daily", 1_600_000_000_888L);
         replaceWithDirectory(userFile(user));
         try {
-            assertThrows(IllegalStateException.class, () -> user.setJail(null),
-                    "User#setJail answered as though it had cleared a cell the file would not");
+            assertThrows(IllegalStateException.class, () -> user.setKitTimestamp("daily", 1_700_000_000_000L),
+                    "User#setKitTimestamp answered as though it had stored a use the file would not");
         } finally {
             restoreFile(userFile(user));
         }
-        assertEquals("the-pit", user.getJail(), "a cell the file refused to clear is served by the store as cleared");
+        assertEquals(1_600_000_000_888L, user.getKitTimestamp("daily"),
+                "a kit time the file refused is served by the store");
     }
 
     /**
-     * A release the file refuses does not happen: the player stays in the cell the file still holds rather than
-     * being told they are free while the next start puts them back. The release runs from the jail-timeout check,
-     * so the refusal must not escape it either — a throw there would stop the check for every later player.
+     * The key a refusal must not leave behind: a kit this player has never used has no time at all, and a refused
+     * first use that stayed in the map would start a cooldown the file cannot end.
      */
     @Test
-    public void aReleaseTheFileRefusesLeavesThePlayerInTheCellItCannotClear() {
-        final User user = newUser("jailReleaseRefused");
-        user.setJailState(true, "the-pit", System.currentTimeMillis() - 1_000L, 0L);
+    public void aKitTimeTheFileRefusesLeavesNoRecordOfAFirstUse() {
+        final User user = newUser("kitFirstUseRefused");
+        assertEquals(0L, user.getKitTimestamp("weekly"), "the fixture expects a kit this player has never used");
         replaceWithDirectory(userFile(user));
-        final boolean released;
         try {
-            released = user.checkJailTimeout(System.currentTimeMillis());
+            assertThrows(IllegalStateException.class, () -> user.setKitTimestamp("weekly", 1_700_000_000_000L),
+                    "User#setKitTimestamp answered as though it had stored a first use the file would not");
         } finally {
             restoreFile(userFile(user));
         }
-        assertFalse(released, "the release reported that it finished although the file would not clear the cell");
-        assertTrue(user.isJailed(), "a release the file refused is served by the store as served");
-        assertEquals("the-pit", user.getJail(), "the cell the store serves after a release the file refused");
+        assertEquals(0L, user.getKitTimestamp("weekly"),
+                "a refused first use is served by the store as a used kit");
     }
 
     @Test
