@@ -32,6 +32,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -74,12 +75,15 @@ public class WriteNowMonitorTest {
         final EssenceConfiguration config = new EssenceConfiguration(file);
         config.load();
 
+        final AtomicInteger calls = new AtomicInteger();
         final AtomicInteger marshalling = new AtomicInteger();
-        final CountDownLatch hooksEntered = new CountDownLatch(2);
+        final CountDownLatch firstEntered = new CountDownLatch(1);
+        final CountDownLatch secondEntered = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
         config.setSaveHook(() -> {
+            final boolean firstThrough = calls.incrementAndGet() == 1;
             marshalling.incrementAndGet();
-            hooksEntered.countDown();
+            (firstThrough ? firstEntered : secondEntered).countDown();
             try {
                 release.await(5L, TimeUnit.SECONDS);
             } catch (final InterruptedException interrupted) {
@@ -92,11 +96,11 @@ public class WriteNowMonitorTest {
         final AtomicReference<Exception> secondFailure = new AtomicReference<>();
         final Thread first = new Thread(() -> firstFailure.set(writeNow(config)), "write-now-first");
         first.start();
-        assertTrue(hooksEntered.await(5L, TimeUnit.SECONDS), "the first write never marshalled, so nothing here bites");
+        assertTrue(firstEntered.await(5L, TimeUnit.SECONDS), "the first write never marshalled, so nothing here bites");
         final Thread second = new Thread(() -> secondFailure.set(writeNow(config)), "write-now-second");
         second.start();
 
-        final boolean secondMarshalledAlongside = hooksEntered.await(2L, TimeUnit.SECONDS);
+        final boolean secondMarshalledAlongside = secondEntered.await(2L, TimeUnit.SECONDS);
         release.countDown();
         first.join(10000L);
         second.join(10000L);
@@ -108,7 +112,7 @@ public class WriteNowMonitorTest {
                         + " arrived second");
         assertNull(firstFailure.get(), "the first write was refused: " + firstFailure.get());
         assertNull(secondFailure.get(), "the second write was refused: " + secondFailure.get());
-        assertTrue(marshalling.get() == 0, "both hooks have to be done with the marshalling by the end");
+        assertEquals(0, marshalling.get(), "both hooks have to be done with the marshalling by the end");
     }
 
     private static Exception writeNow(final EssenceConfiguration config) {
