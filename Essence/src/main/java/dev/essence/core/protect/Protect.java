@@ -37,7 +37,7 @@ public class Protect implements IProtect, IConf {
         if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_1_R01)) {
             pm.registerEvents(new EssenceProtectBlockListener_1_16_R1(this), ess);
         }
-        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_21_3_R01)) {
+        if (VersionUtil.getServerBukkitVersion().isHigherThan(VersionUtil.v1_20_4_R01)) {
             pm.registerEvents(new EssenceProtectEntityListener_1_21_3_R1(this), ess);
         }
 
