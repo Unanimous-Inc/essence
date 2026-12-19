@@ -36,7 +36,9 @@ public final class TradeListener implements Listener {
         this.trades = trades;
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    // HIGHEST, and not ignoring cancellations: the handler has to run in order to see a refusal and end the trade,
+    // where a lower priority would have reached the confirmation before another plugin's cancel was recorded.
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onClick(final InventoryClickEvent event) {
         if (!(event.getWhoClicked() instanceof Player)) {
             return;
@@ -49,6 +51,15 @@ public final class TradeListener implements Listener {
 
         final boolean inWindow = event.getClickedInventory() != null
                 && event.getClickedInventory().equals(event.getView().getTopInventory());
+        if (event.isCancelled()) {
+            // Another plugin refused this click. A confirmation the trade cannot trust ends it, with both offers back
+            // and both players told; anything else in the window is that plugin refusing one action, and the trade
+            // stands where it was.
+            if (inWindow && event.getRawSlot() == session.confirmSlot(player)) {
+                trades.abortNeutral(session);
+            }
+            return;
+        }
         if (!inWindow) {
             // A shift-click from the player's own inventory would drop items into the
             // window, and the other side's rows are not theirs to fill.
@@ -77,14 +88,16 @@ public final class TradeListener implements Listener {
         trades.touch(session);
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onDrag(final InventoryDragEvent event) {
         if (!(event.getWhoClicked() instanceof Player)) {
             return;
         }
         final Player player = (Player) event.getWhoClicked();
         final TradeSession session = trades.sessionOf(player);
-        if (session == null || session.isFinished()) {
+        if (session == null || session.isFinished() || event.isCancelled()) {
+            // A refused drag never happened, so the offer it would have changed is still the offer the players
+            // confirmed.
             return;
         }
         for (final int slot : event.getRawSlots()) {
