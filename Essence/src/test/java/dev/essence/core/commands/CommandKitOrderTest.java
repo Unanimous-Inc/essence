@@ -165,7 +165,6 @@ public class CommandKitOrderTest {
         return total;
     }
 
-
     @Test
     public void aChargeRefusedAfterDeliveryLeavesTheItemsAndTheStamp() throws Exception {
         final PlayerMock giver = newPlayer("orderGiver", new BigDecimal("1000"));
