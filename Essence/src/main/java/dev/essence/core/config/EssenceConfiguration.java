@@ -89,6 +89,8 @@ public class EssenceConfiguration {
     /** How many writes {@link #writeNow()} has made to this file. A queued write that was scheduled before one of them
      * is a picture older than what the file already holds, and writing it would put the older picture back. */
     private final AtomicLong writtenThrough = new AtomicLong(0);
+    /** Set while a skipped write still owes the file one, so a burst of skips schedules one write between them. */
+    private final AtomicBoolean skipOwesAWrite = new AtomicBoolean(false);
     private Class<?> resourceClass = EssenceConfiguration.class;
     protected final File configFile;
     private final YamlConfigurationLoader loader;
@@ -857,6 +859,7 @@ public class EssenceConfiguration {
             }
             this.loader.save(this.configurationNode.copy());
             this.writtenThrough.incrementAndGet();
+            this.skipOwesAWrite.set(false);
         }
     }
 
@@ -981,7 +984,16 @@ public class EssenceConfiguration {
             // re-taken, because re-taking it would serialise the holder off the primary thread, which is the thread
             // that mutates it.
             final long writtenThroughAtSchedule = this.writtenThrough.get();
-            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> writtenThroughAtSchedule == this.writtenThrough.get() ? snapshot : null, this::isWritable, this.pendingWrites, writes::end));
+            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> {
+                if (writtenThroughAtSchedule == this.writtenThrough.get()) {
+                    return snapshot;
+                }
+                // The write that superseded this one marshalled the holder before this task ran, so anything a caller
+                // changed since then and left to this task was never written by anybody. Skipping without scheduling
+                // again would lose it, so the skip leaves one write behind it.
+                this.rescheduleAfterSkip();
+                return null;
+            }, this::isWritable, this.pendingWrites, writes::end));
         } catch (RejectedExecutionException rex) {
             try {
                 synchronized (this.loader) {
@@ -995,6 +1007,26 @@ public class EssenceConfiguration {
                 this.pendingWrites.decrementAndGet();
                 writes.end();
             }
+        }
+    }
+
+    /**
+     * Schedules the write a skipped one owes, since the task that superseded it wrote a picture older than whatever the
+     * caller has changed since.
+     *
+     * <p>A flag rather than an unconditional schedule: a skipped task already owes exactly one write, and a burst of
+     * skipped tasks owes one write between them.</p>
+     */
+    private void rescheduleAfterSkip() {
+        if (!this.skipOwesAWrite.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            this.save();
+        } catch (final RuntimeException noScheduler) {
+            this.skipOwesAWrite.set(false);
+            Essence.getWrappedLogger().log(Level.WARNING, "the write of " + this.configFile.getName()
+                    + " that was skipped could not be scheduled again", noScheduler);
         }
     }
 
