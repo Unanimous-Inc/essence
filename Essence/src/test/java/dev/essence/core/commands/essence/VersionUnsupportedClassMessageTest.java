@@ -19,8 +19,9 @@ package dev.essence.core.commands.essence;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
-import dev.essence.core.Settings;
+import dev.essence.core.adventure.ComponentHolder;
 import dev.essence.core.commands.EssenceTreeNode;
+import dev.essence.core.updatecheck.UpdateChecker;
 import dev.essence.core.utils.VersionUtil;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
@@ -33,9 +34,12 @@ import org.mockito.ArgumentCaptor;
 import java.lang.reflect.Field;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Pins that a player on an unsupported server is told which class put them there.
@@ -64,8 +68,13 @@ public class VersionUnsupportedClassMessageTest {
         this.server = MockBukkit.mock();
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
-        // The version command's last step fetches from GitHub; the case is about the line before it.
-        ((Settings) this.ess.getSettings()).getConfig().setProperty("update-check", false);
+        // The command's last step fetches version information from GitHub. Under TESTING the plugin builds no update
+        // checker at all, so the fetch task would throw on a null checker and MockBukkit would blame this case for it.
+        final UpdateChecker checker = mock(UpdateChecker.class);
+        when(checker.getVersionMessages(anyBoolean(), anyBoolean(), any(CommandSource.class))).thenReturn(new ComponentHolder[0]);
+        final Field checkerField = Essence.class.getDeclaredField("updateChecker");
+        checkerField.setAccessible(true);
+        checkerField.set(this.ess, checker);
 
         this.statusClassField = VersionUtil.class.getDeclaredField("supportStatusClass");
         this.statusClassField.setAccessible(true);
