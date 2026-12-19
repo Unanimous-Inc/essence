@@ -102,7 +102,18 @@ public final class Warnings implements dev.essence.core.IConf {
                 }
             }
             if (!entries.isEmpty()) {
-                parsed.put(player, merged(parsed.get(player), entries));
+                final List<Warning> existing = parsed.get(player);
+                final List<Warning> union = merged(existing, entries);
+                if (existing != null) {
+                    // A merge that changes nothing visible still changed the file: say how much it folded, or a
+                    // record an admin expected to see would be gone without a word.
+                    final int folded = existing.size() + entries.size() - union.size();
+                    if (folded > 0) {
+                        Essence.getWrappedLogger().log(Level.INFO, "warn.yml spells " + player + " more than once: "
+                                + folded + " duplicate warning(s) folded into one record");
+                    }
+                }
+                parsed.put(player, union);
             }
         }
         return new Snapshot(Collections.unmodifiableMap(parsed));
