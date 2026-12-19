@@ -211,7 +211,9 @@ public final class Warnings implements dev.essence.core.IConf {
     /** Removes the sections that spell the same player differently, so one of them cannot shadow the other. */
     private static void dropOtherSpellings(final CommentedConfigurationNode section, final String key,
             final Object configuredKey) {
-        if (section == null || !section.isMap()) {
+        if (configuredKey == null || section == null || !section.isMap()) {
+            // No section existed before this write, so the one just written is the only spelling and dropping by
+            // name here would remove the record that was only just put there.
             return;
         }
         for (final Object candidate : new ArrayList<>(section.childrenMap().keySet())) {
