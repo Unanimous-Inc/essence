@@ -99,11 +99,9 @@ public class Commandpay extends EssenceLoopCommand {
                 user.getConfirmingPayments().remove(player);
                 Trade.log("Command", "Pay", "Player", user.getName(), new Trade(amount, ess), player.getName(), new Trade(amount, ess), user.getLocation(), user.getMoney(), ess);
             } catch (final MaxMoneyException ex) {
+                // payUser has already put the payer's debit back when the receiver's credit was refused at the cap,
+                // so only the message is left to send here.
                 user.sendTl("maxMoney");
-                try {
-                    user.setMoney(user.getMoney().add(amount));
-                } catch (final MaxMoneyException ignored) {
-                }
             } catch (final TranslatableException e) {
                 throw e;
             } catch (final Exception e) {

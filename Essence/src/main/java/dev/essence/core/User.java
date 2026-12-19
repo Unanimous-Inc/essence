@@ -341,6 +341,19 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             setMoney(getMoney().subtract(value), cause);
             try {
                 reciever.setMoney(reciever.getMoney().add(value), cause);
+            } catch (final MaxMoneyException refused) {
+                // A payment is two writes. The payer's file took the debit and the receiver's credit was refused for
+                // the balance cap: put the payer's money back through the same write, then rethrow the cap refusal so
+                // the caller can say why the receiver could not be credited.
+                try {
+                    setMoney(getMoney().add(value), cause);
+                } catch (final MaxMoneyException | IllegalStateException alsoRefused) {
+                    refused.addSuppressed(alsoRefused);
+                    throw new IllegalStateException("the payment to " + reciever.getName() + " did not complete and "
+                            + NumberUtil.displayCurrency(value, ess) + " could not be put back: "
+                            + alsoRefused.getMessage(), alsoRefused);
+                }
+                throw refused;
             } catch (final IllegalStateException refused) {
                 // A payment is two writes. The payer's file took the debit and the receiver's did not, so the amount
                 // would leave the economy with nobody holding it: put the payer's money back through the same write and
