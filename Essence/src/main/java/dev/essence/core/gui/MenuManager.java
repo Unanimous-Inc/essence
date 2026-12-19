@@ -495,7 +495,12 @@ public final class MenuManager {
             }
         }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.TELEPORT) {
-            open(player, MenuHolder.Type.REQUESTS, 0, null, null, MenuHolder.Type.TELEPORT);
+            // The row is drawn only for a holder of essence.tpaccept, so this slot is empty for everyone else and
+            // pressing it must not answer for a row that was never on their screen.
+            final User requestsUser = ess.getUser(player);
+            if (requestsUser != null && requestsUser.isAuthorized("essence.tpaccept")) {
+                open(player, MenuHolder.Type.REQUESTS, 0, null, null, MenuHolder.Type.TELEPORT);
+            }
             return;
         }
         if (slot == MenuHolder.SLOT_ACTION && holder.getType() == MenuHolder.Type.KITS) {
