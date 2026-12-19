@@ -42,13 +42,17 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -57,6 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -301,6 +306,48 @@ public class EssenceTreePermissionsTest {
             "the scan rewrote the record of an account it kept: a pass that only reads must leave the file byte for "
                 + "byte as it was, and a last-login written here is what used to stop this account from ever being "
                 + "cleaned: " + data);
+    }
+
+    /**
+     * No two nodes of the {@code /essence} tree answer to the same word.
+     *
+     * <p>{@code EssenceTreeCommand#registerNode} files every label into a {@code TreeMap} keyed case-insensitively, so
+     * a node registered under a word another node already holds overwrites it: no error, no log, and the loser is
+     * unreachable while its word still sits in the tab-completion list. The tree is collision-free today, and this
+     * walks the tree the plugin really builds so it fails on the day that stops being true.</p>
+     */
+    @Test
+    public void noTwoNodesOfTheEssenceTreeAnswerToTheSameWord() throws Exception {
+        final Commandessence root = new Commandessence();
+        final Map<String, EssenceTreeNode> nodes = this.nodesOf(root);
+
+        for (final EssenceTreeNode node : new HashSet<>(nodes.values())) {
+            for (final String name : node.names()) {
+                final EssenceTreeNode answered = nodes.get(name);
+                assertSame(node, answered,
+                    "/essence " + name + " is answered by "
+                        + (answered == null ? "nothing" : answered.getClass().getSimpleName()) + " rather than "
+                        + node.getClass().getSimpleName() + ": two children of the tree claim one word and the tree "
+                        + "keeps only the last, so the other handler is unreachable with no error and no log");
+            }
+        }
+
+        final Field listed = EssenceTreeCommand.class.getDeclaredField("publicNodes");
+        listed.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        final List<String> publicNodes = (List<String>) listed.get(root);
+        final TreeSet<String> distinct = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        distinct.addAll(publicNodes);
+        assertEquals(distinct.size(), publicNodes.size(),
+            "/essence offers a word twice in tab completion, which means two nodes claim it: " + publicNodes);
+    }
+
+    /** The label-to-node map the tree really built, which is private to {@code EssenceTreeCommand}. */
+    @SuppressWarnings("unchecked")
+    private Map<String, EssenceTreeNode> nodesOf(final EssenceTreeCommand root) throws Exception {
+        final Field field = EssenceTreeCommand.class.getDeclaredField("nodes");
+        field.setAccessible(true);
+        return (Map<String, EssenceTreeNode>) field.get(root);
     }
 
     @Test
