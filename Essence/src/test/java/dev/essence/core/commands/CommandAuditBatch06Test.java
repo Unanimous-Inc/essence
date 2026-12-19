@@ -182,6 +182,31 @@ public class CommandAuditBatch06Test {
         assertEquals("", thrown.getMessage());
     }
 
+    /**
+     * `/heal Somebody` without `essence.heal.others` fell through to healing the sender: a player who typed
+     * `/heal SomeoneElse` was healed themselves and told nothing about the target they named. `/ice` has refused this
+     * since the batch that wrote this class; `/heal` kept the older shape.
+     */
+    @Test
+    public void healRefusesATargetTheSenderCannotReach() {
+        final PlayerMock sender = this.server.addPlayer("healSender");
+        final PlayerMock target = this.server.addPlayer("healTarget");
+        final User user = this.ess.getUser(sender);
+        this.ess.getUser(target);
+        sender.setHealth(10.0);
+        target.setHealth(5.0);
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.command("heal").run(this.server, user, "heal", new String[]{"healTarget"}),
+                "/heal <player> from a player without essence.heal.others healed the sender instead of saying the "
+                        + "target is not theirs to heal");
+
+        assertEquals(this.expected("noPerm", "essence.heal.others"), plain(thrown.getMessage()));
+        assertEquals(10.0, sender.getHealth(), 0.001,
+                "a refused /heal healed the sender, which is the player the command was not about");
+        assertEquals(5.0, target.getHealth(), 0.001, "a refused /heal must not have healed the target either");
+    }
+
     @Test
     public void iceRefusesATargetTheSenderCannotReach() {
         final PlayerMock sender = this.server.addPlayer("iceSender");
