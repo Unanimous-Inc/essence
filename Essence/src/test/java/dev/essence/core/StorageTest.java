@@ -713,6 +713,46 @@ public class StorageTest {
         assertEquals(before, user.arePowerToolsEnabled(), "a power-tool toggle the file refused is served by the store");
     }
 
+    /**
+     * A cell the file refuses to clear is still the cell the store serves. Clearing it in memory while the file keeps
+     * it is what made a released player wake up back in the cell, and it is the half of a sentence that survives a
+     * restart.
+     */
+    @Test
+    public void aCellTheFileRefusesToClearIsNotServed() {
+        final User user = newUser("jailNameRefused");
+        user.setJail("the-pit");
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setJail(null),
+                    "User#setJail answered as though it had cleared a cell the file would not");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertEquals("the-pit", user.getJail(), "a cell the file refused to clear is served by the store as cleared");
+    }
+
+    /**
+     * A release the file refuses does not happen: the player stays in the cell the file still holds rather than
+     * being told they are free while the next start puts them back. The release runs from the jail-timeout check,
+     * so the refusal must not escape it either — a throw there would stop the check for every later player.
+     */
+    @Test
+    public void aReleaseTheFileRefusesLeavesThePlayerInTheCellItCannotClear() {
+        final User user = newUser("jailReleaseRefused");
+        user.setJailState(true, "the-pit", System.currentTimeMillis() - 1_000L, 0L);
+        replaceWithDirectory(userFile(user));
+        final boolean released;
+        try {
+            released = user.checkJailTimeout(System.currentTimeMillis());
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertFalse(released, "the release reported that it finished although the file would not clear the cell");
+        assertTrue(user.isJailed(), "a release the file refused is served by the store as served");
+        assertEquals("the-pit", user.getJail(), "the cell the store serves after a release the file refused");
+    }
+
     @Test
     public void timestampsAndCountersRoundTrip() {
         User user = newUser("timestampPlayer");
