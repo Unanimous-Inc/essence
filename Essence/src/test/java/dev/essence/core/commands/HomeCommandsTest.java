@@ -28,6 +28,7 @@ import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
 import org.bukkit.GameMode;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
@@ -52,6 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -191,13 +193,22 @@ public class HomeCommandsTest {
      * @param player who runs the command
      */
     private static void runHomesDelete(final PlayerMock player) throws Exception {
+        runHomesDelete(new CommandSource(ess, player));
+    }
+
+    /**
+     * Runs {@code /essence homes delete} from the given source, so a case can wrap the player in a recording sender.
+     *
+     * @param source who runs the command, and where its replies are recorded
+     */
+    private static void runHomesDelete(final CommandSource source) throws Exception {
         final HomesCommand command = new HomesCommand();
         final Field essence = HomesCommand.class.getSuperclass().getDeclaredField("ess");
         essence.setAccessible(true);
         essence.set(command, ess);
         final Method run = HomesCommand.class.getDeclaredMethod("run", CommandSource.class, String.class, String[].class);
         run.setAccessible(true);
-        run.invoke(command, new CommandSource(ess, player), "essence", new String[]{"delete"});
+        run.invoke(command, source, "essence", new String[]{"delete"});
     }
 
     /** Every message still queued for the player, drained so a line sent after the awaited one can be checked. */
@@ -294,6 +305,96 @@ public class HomeCommandsTest {
         public List<PreTeleportEvent> preTeleports() {
             return new ArrayList<>(this.preTeleports);
         }
+    }
+
+    /** One reply a run sent: the translation key it used and the thread it was sent from. */
+    private static final class ReplyRecord {
+        private final String key;
+        private final Thread thread;
+
+        ReplyRecord(final String key, final Thread thread) {
+            this.key = key;
+            this.thread = thread;
+        }
+
+        String key() {
+            return this.key;
+        }
+
+        Thread thread() {
+            return this.thread;
+        }
+    }
+
+    /** Every reply a run sent, in the order it sent them, with the thread each one ran on. */
+    private static final class ReplyRecorder {
+        private final List<ReplyRecord> records = Collections.synchronizedList(new ArrayList<ReplyRecord>());
+
+        void record(final String key) {
+            this.records.add(new ReplyRecord(key, Thread.currentThread()));
+        }
+
+        List<ReplyRecord> records() {
+            return new ArrayList<>(this.records);
+        }
+    }
+
+    /**
+     * A sender that records each reply, its key and the thread it was sent from.
+     *
+     * <p>{@code CommandSource#sendTl} is the entry point every sender passes through, so the record is taken before
+     * the Adventure facet, which is where a spy on a console sender loses the call.</p>
+     */
+    private static final class RecordingSource extends CommandSource {
+        private final ReplyRecorder recorder;
+
+        RecordingSource(final Essence ess, final CommandSender sender, final ReplyRecorder recorder) {
+            super(ess, sender);
+            this.recorder = recorder;
+        }
+
+        @Override
+        public void sendTl(final String tlKey, final Object... args) {
+            this.recorder.record(tlKey);
+            super.sendTl(tlKey, args);
+        }
+    }
+
+    /**
+     * Waits for the run to send a reply with the given key.
+     *
+     * <p>A reply marshalled onto the primary thread arrives through the scheduler queue, so this polls by ticking as
+     * well as sleeping: a wait that only slept would never see it.</p>
+     *
+     * @param recorder what the run's sender has recorded so far
+     * @param tlKey the translation key the reply uses
+     * @return the record of the reply, so a case can name its thread
+     */
+    private static ReplyRecord awaitReply(final ReplyRecorder recorder, final String tlKey) {
+        final long deadline = System.currentTimeMillis() + 20000L;
+        while (System.currentTimeMillis() < deadline) {
+            for (final ReplyRecord record : recorder.records()) {
+                if (record.key().equals(tlKey)) {
+                    return record;
+                }
+            }
+            server.getScheduler().performTicks(1L);
+            try {
+                Thread.sleep(20L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for the run to send '" + tlKey + "'");
+            }
+        }
+        return fail("the run never sent '" + tlKey + "'; it sent " + recordedKeys(recorder));
+    }
+
+    private static String recordedKeys(final ReplyRecorder recorder) {
+        final List<String> keys = new ArrayList<>();
+        for (final ReplyRecord record : recorder.records()) {
+            keys.add(record.key());
+        }
+        return keys.toString();
     }
 
     @Test
@@ -509,12 +610,17 @@ public class HomeCommandsTest {
 
     /**
      * {@code /essence homes delete} reports the homes its removals could not touch instead of announcing that every
-     * one of them is gone.
+     * one of them is gone, and every reply it sends reaches the admin from the primary thread.
      *
      * <p>The command removes one home at a time, swallows a refused removal into a log line and then sends
      * {@code deletedHomes} for the whole run, so an admin was told "All homes deleted" over a home the store had put
      * back. The refusal is the store's own sentence and names the player and the home, and the run's summary belongs
      * to a run that had nothing to report.</p>
+     *
+     * <p>The sweep runs off the primary thread, so the reply it sends to the admin was sent from that thread: a
+     * source that records the key and the thread of each reply pins where the refused home's report came from. The
+     * summary keys are not reachable from this fixture - a run that refused anything sends no summary - so the
+     * coverage here is the per-home refusal, and the summaries are routed through the same seam.</p>
      */
     @Test
     public void aMassDeletionReportsTheHomesItsFileRefused() throws Exception {
@@ -526,19 +632,35 @@ public class HomeCommandsTest {
         willingUser.setHome("home", newSpot());
         refusedUser.setHome("home", newSpot());
         final File refusedFile = userFile(refusedUser);
+        final ReplyRecorder recorder = new ReplyRecorder();
         drainMessages(admin);
 
         EssenceConfiguration.flushPendingWrites();
         assertTrue(refusedFile.setWritable(false),
             "the file under test could not be made unwritable, so the removal below would go through: " + refusedFile);
         try {
-            asPermitted(admin, () -> runHomesDelete(admin), "essence.essence.homes.delete");
+            asPermitted(admin, () -> runHomesDelete(new RecordingSource(ess, admin, recorder)),
+                "essence.essence.homes.delete");
+
+            final ReplyRecord refusalRecord = awaitReply(recorder, "errorWithMessage");
+            assertSame(Thread.currentThread(), refusalRecord.thread(),
+                "the admin ran /essence homes delete and the report that home 'home' could not be removed for "
+                    + "'homesRefused' was sent from " + refusalRecord.thread().getName() + " rather than the primary "
+                    + "thread, where a reply to a connection belongs");
 
             final String refusal = awaitMessageContaining(admin, "could not be removed");
             assertTrue(refusal.contains("homesRefused"),
                 "the admin has to be told which player's home the file kept: " + refusal);
             assertFalse(remainingMessages(admin).stream().anyMatch(message -> message.contains("All homes deleted")),
                 "the run announced every home deleted while one of them was still in its file");
+            assertFalse(recordedKeys(recorder).contains("deletedHomes"),
+                "the run refused a removal, so its summary was never owed: " + recordedKeys(recorder));
+            for (final ReplyRecord reply : recorder.records()) {
+                assertSame(Thread.currentThread(), reply.thread(),
+                    "the admin ran /essence homes delete and its '" + reply.key() + "' reply was sent from "
+                        + reply.thread().getName() + " rather than the primary thread, where a reply to a "
+                        + "connection belongs");
+            }
         } finally {
             assertTrue(refusedFile.setWritable(true),
                 "the file under test could not be made writable again, so the rest of the class would run against a "
