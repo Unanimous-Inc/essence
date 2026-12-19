@@ -846,6 +846,44 @@ public class StorageTest {
                 "a refused first use is served by the store as a used kit");
     }
 
+    /**
+     * A command cooldown the file refuses is not served: the command was already run, so the cooldown is the only
+     * thing in question, and one that exists only in memory lets the same command be run again until the restart.
+     */
+    @Test
+    public void aCommandCooldownTheFileRefusesIsNotServed() {
+        final User user = newUser("cooldownRefused");
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class,
+                    () -> user.addCommandCooldown(Pattern.compile("heal"),
+                            new Date(System.currentTimeMillis() + 60_000L), true),
+                    "User#addCommandCooldown answered as though it had stored a cooldown the file would not");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertTrue(user.getCommandCooldowns().isEmpty(),
+                "a command cooldown the file refused is served by the store");
+    }
+
+    /**
+     * A cooldown the server deliberately keeps in memory only - {@code command-cooldowns} entries that are not
+     * persistent - must still be recorded, because there is no file for it to agree with.
+     */
+    @Test
+    public void aCommandCooldownThatIsNotPersistedIsServedWithoutTheFile() {
+        final User user = newUser("cooldownMemoryOnly");
+        replaceWithDirectory(userFile(user));
+        try {
+            user.addCommandCooldown(Pattern.compile("heal"),
+                    new Date(System.currentTimeMillis() + 60_000L), false);
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertFalse(user.getCommandCooldowns().isEmpty(),
+                "a cooldown kept in memory only was refused because the file could not take it");
+    }
+
     @Test
     public void timestampsAndCountersRoundTrip() {
         User user = newUser("timestampPlayer");
