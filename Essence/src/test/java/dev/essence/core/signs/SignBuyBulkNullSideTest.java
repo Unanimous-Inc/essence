@@ -42,7 +42,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -95,8 +94,18 @@ public class SignBuyBulkNullSideTest {
 
         final IItemDb itemDb = mock(IItemDb.class);
         when(this.ess.getItemDb()).thenReturn(itemDb);
-        when(itemDb.get(eq("stone"), anyInt())).thenReturn(new ItemStack(Material.STONE, 1));
-        when(itemDb.get(eq("dirt"), anyInt())).thenReturn(new ItemStack(Material.DIRT, 1));
+        // A sign asks the item database for one stack per lookup and sets its amount in place, so each call answers a
+        // fresh stack rather than the same instance every time.
+        when(itemDb.get(anyString())).thenAnswer(invocation -> {
+            final String name = invocation.getArgument(0);
+            if ("stone".equals(name)) {
+                return new ItemStack(Material.STONE, 1);
+            }
+            if ("dirt".equals(name)) {
+                return new ItemStack(Material.DIRT, 1);
+            }
+            throw new Exception("no such item: " + name);
+        });
     }
 
     @Test
