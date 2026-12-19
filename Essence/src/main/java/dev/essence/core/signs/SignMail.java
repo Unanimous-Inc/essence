@@ -34,7 +34,13 @@ public class SignMail extends EssenceSign {
             player.sendTl("noNewMail");
             return false;
         }
-        player.setMailList(mail);
+        try {
+            player.setMailList(mail);
+        } catch (final IllegalStateException refused) {
+            // The sign has no queue to wait on and nobody to charge: say the mailbox would not take the read marks
+            // rather than leave the click on an unhandled error that reads as a broken sign.
+            throw new SignException(refused, "errorWithMessage", refused.getMessage());
+        }
 
         player.sendTl("markMailAsRead");
         return true;

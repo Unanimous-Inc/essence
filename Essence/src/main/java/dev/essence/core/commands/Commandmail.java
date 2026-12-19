@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.function.LongSupplier;
 
 public class Commandmail extends EssenceCommand {
@@ -87,7 +88,7 @@ public class Commandmail extends EssenceCommand {
             }
 
             if (input.getLines().isEmpty()) {
-                user.setMailList(mail);
+                storeMail(() -> user.setMailList(mail));
                 user.sendTl("noMail");
                 throw new NoChargeException();
             }
@@ -96,7 +97,7 @@ public class Commandmail extends EssenceCommand {
             pager.showPage(user.getSource(), args.length > 1 ? args[1] : null, commandLabel + " " + args[0]);
 
             user.sendTl("mailClear");
-            user.setMailList(mail);
+            storeMail(() -> user.setMailList(mail));
             return;
         }
         if (args.length >= 3 && "send".equalsIgnoreCase(args[0])) {
@@ -131,7 +132,7 @@ public class Commandmail extends EssenceCommand {
             if (!permitSend(user.getUUID(), limit)) {
                 throw new TranslatableException("mailDelay", limit);
             }
-            u.sendMail(user, msg);
+            storeMail(() -> u.sendMail(user, msg));
             MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
 
             user.sendTl("mailSentTo", u.getDisplayName(), u.getName());
@@ -170,7 +171,7 @@ public class Commandmail extends EssenceCommand {
             if (!permitSend(user.getUUID(), limit)) {
                 throw new TranslatableException("mailDelay", limit);
             }
-            u.sendMail(user, msg, dateDiff);
+            storeMail(() -> u.sendMail(user, msg, dateDiff));
             MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
 
             user.sendTl("mailSentToExpire", u.getDisplayName(), DateUtil.formatDateDiff(dateDiff), u.getName());
@@ -225,9 +226,9 @@ public class Commandmail extends EssenceCommand {
                     throw new NoChargeException();
                 }
                 mails.remove(toRemove - 1);
-                mailUser.setMailList(mails);
+                storeMail(mailUser, mails);
             } else {
-                mailUser.setMailList(null);
+                storeMail(mailUser, null);
             }
             user.sendTl("mailCleared");
             return;
@@ -265,9 +266,9 @@ public class Commandmail extends EssenceCommand {
                     throw new NoChargeException();
                 }
                 mails.remove(toRemove - 1);
-                mailUser.setMailList(mails);
+                storeMail(mailUser, mails);
             } else {
-                mailUser.setMailList(null);
+                storeMail(mailUser, null);
             }
             sender.sendTl("mailCleared");
             return;
@@ -286,7 +287,7 @@ public class Commandmail extends EssenceCommand {
             if (!permitSend(CONSOLE_SENDER, limit)) {
                 throw new TranslatableException("mailDelay", limit);
             }
-            u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 2)));
+            storeMail(() -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 2))));
             sender.sendTl("mailSent");
             return;
         } else if (args.length >= 4 && "sendtemp".equalsIgnoreCase(args[0])) {
@@ -301,7 +302,7 @@ public class Commandmail extends EssenceCommand {
             if (!permitSend(CONSOLE_SENDER, limit)) {
                 throw new TranslatableException("mailDelay", limit);
             }
-            u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 3)), dateDiff);
+            storeMail(() -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 3)), dateDiff));
             sender.sendTl("mailSent");
             return;
         } else if (args.length >= 2 && "sendall".equalsIgnoreCase(args[0])) {
@@ -325,7 +326,7 @@ public class Commandmail extends EssenceCommand {
             if (!permitSend(CONSOLE_SENDER, limit)) {
                 throw new TranslatableException("mailDelay", limit);
             }
-            u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 1)));
+            storeMail(() -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 1))));
             sender.sendTl("mailSent");
             return;
         }
@@ -397,7 +398,13 @@ public class Commandmail extends EssenceCommand {
             for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                 final User user = ess.getUsers().loadUncachedUser(u);
                 if (user != null) {
-                    user.sendMail(messageRecipient, message, dateDiff);
+                    try {
+                        user.sendMail(messageRecipient, message, dateDiff);
+                    } catch (final IllegalStateException refused) {
+                        // Send-all writes one account at a time with no sender waiting: name the file that refused and
+                        // carry on with the accounts after it.
+                        ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                    }
                 }
             }
         }
@@ -475,13 +482,50 @@ public class Commandmail extends EssenceCommand {
         return Collections.emptyList();
     }
 
+    /**
+     * Runs one mailbox write and answers the sender when the player's file refuses it.
+     *
+     * <p>{@code User#setMailList} writes before it serves, so a refusal here means the recipient's mailbox is what it
+     * was and nothing was delivered - which is the sender's business, not a log line. The send service goes through
+     * this too, because it writes the same setter: without it a refused delivery surfaces as the command framework's
+     * internal error rather than as the reason.</p>
+     *
+     * @param write the mailbox write to run
+     */
+    private void storeMail(final Runnable write) throws TranslatableException {
+        try {
+            write.run();
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
+    }
+
+    /**
+     * The same for a mailbox the caller already holds, so a caller whose target or list is reassigned further up does
+     * not have to copy it into a final local to satisfy a lambda.
+     *
+     * @param target the player whose mailbox is written
+     * @param mailbox the mailbox to store, or {@code null} for an empty one
+     * @throws TranslatableException when the file refused the write, naming the reason
+     */
+    private void storeMail(final User target, final ArrayList<MailMessage> mailbox) throws TranslatableException {
+        storeMail(() -> target.setMailList(mailbox));
+    }
+
     private class ClearAll implements Runnable {
         @Override
         public void run() {
             for (UUID u : ess.getUsers().getAllUserUUIDs()) {
                 final User user = ess.getUsers().loadUncachedUser(u);
                 if (user != null) {
-                    user.setMailList(null);
+                    try {
+                        user.setMailList(null);
+                    } catch (final IllegalStateException refused) {
+                        // This runs off the primary thread with no sender to answer: name the file that refused and
+                        // carry on through the rest of the accounts.
+                        ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                    }
                 }
             }
         }
