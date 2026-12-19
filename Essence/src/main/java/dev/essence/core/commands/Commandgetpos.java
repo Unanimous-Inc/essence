@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Location;
 import org.bukkit.Server;
 
@@ -15,7 +16,12 @@ public class Commandgetpos extends EssenceCommand {
 
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length > 0 && user.isAuthorized("essence.getpos.others")) {
+        if (args.length > 0) {
+            if (!user.isAuthorized("essence.getpos.others")) {
+                // Falling through printed the sender's own coordinates under the name that was typed: a well-formed
+                // answer about somebody else is worse than a refusal, because the moderator believes it.
+                throw new TranslatableException("noPerm", "essence.getpos.others");
+            }
             final User otherUser = getPlayer(server, user, args, 0);
             outputPosition(user.getSource(), otherUser.getLocation(), user.getLocation());
             return;
