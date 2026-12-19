@@ -10,6 +10,13 @@ import org.bukkit.entity.Player;
 import java.util.Collections;
 import java.util.List;
 
+/**
+ * {@code /essence moo} prints the cow to the player or the log.
+ *
+ * <p>Hidden from tab completion and gated by nothing beyond {@code essence.essence}. That is deliberate: its only effect
+ * is a few lines of text, and a permission nobody names is worse than a node whose reachability is written down.
+ * Anything added here that does more than print needs its own node.</p>
+ */
 public class MooCommand extends EssenceTreeNode {
     private static final Sound MOO_SOUND = RegistryUtil.valueOf(Sound.class, "COW_IDLE", "ENTITY_COW_MILK");
     private static final String[] CONSOLE_MOO = new String[] {"         (__)", "         (oo)", "   /------\\/", "  / |    ||", " *  /\\---/\\", "    ~~   ~~", "....\"Have you mooed today?\"..."};
