@@ -257,6 +257,32 @@ public class PermissionEditMenuTest {
                 "the page drops the node the server no longer reports");
     }
 
+    /**
+     * A row says {@code Right-click to revoke} only where a right click can revoke. The page lists every
+     * {@code essence.*} node the account holds, wildcards included, and the write refuses a wildcard
+     * (permissionEditProblem), so the hint on that row promised a click that always answered "Wildcards".
+     */
+    @Test
+    public void aWildcardRowDoesNotInviteARevokeThatCanNeverHappen() {
+        final FakeEditor editor = new FakeEditor(this.ess, true);
+        this.menus.setPermissionEditor(editor);
+        final PlayerMock viewer = this.editor("Honest");
+        final PlayerMock target = this.player("Wildholder");
+        target.addAttachment(this.ess, "essence.*", true);
+        target.addAttachment(this.ess, "essence.fly", true);
+
+        this.menus.openPlayerPermissions(viewer, target.getName());
+        final MenuHolder page = this.holder(viewer);
+        assertTrue(page.getEntries().contains("essence.fly"), "a held node is listed: " + page.getEntries());
+        assertTrue(page.getEntries().contains("essence.*"), "the wildcard the account holds is listed too: "
+                + page.getEntries());
+
+        assertTrue(this.loreAt(page, page.getEntries().indexOf("essence.fly")).contains("Right-click to revoke"),
+                "a node the editor may write says how to take it away");
+        assertFalse(this.loreAt(page, page.getEntries().indexOf("essence.*")).contains("Right-click to revoke"),
+                "a wildcard cannot be written, so its row does not ask for the click that refuses");
+    }
+
     @Test
     public void thePageShowsThePluginsAnswerNotTheRequest() {
         // A plugin that takes the call and writes nothing: the page must not believe the request.
