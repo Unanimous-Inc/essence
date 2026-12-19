@@ -49,10 +49,7 @@ public class DiscordBroadcastReplyTest {
     @Test
     public void aBroadcastDiscordRefusesIsNotReportedAsSent() throws Exception {
         final Server server = mock(Server.class);
-        final JDADiscordService jda = mock(JDADiscordService.class);
         final TextChannel channel = mock(TextChannel.class);
-        when(jda.parseMessageEmotes(anyString())).thenAnswer(invocation -> invocation.getArgument(0));
-        when(jda.getDefinedChannel("staff", false)).thenReturn(channel);
         when(channel.canTalk()).thenReturn(true);
         when(channel.getName()).thenReturn("staff");
 
@@ -77,8 +74,27 @@ public class DiscordBroadcastReplyTest {
             return null;
         }).when(sender).sendTl(anyString());
 
-        final Commanddiscordbroadcast command = new Commanddiscordbroadcast();
-        command.setEssenceModule(jda);
+        final Commanddiscordbroadcast command = new Commanddiscordbroadcast() {
+            @Override
+            protected JDADiscordService service() {
+                return null;
+            }
+
+            @Override
+            protected TextChannel channel(final JDADiscordService jda, final String name) {
+                return channel;
+            }
+
+            @Override
+            protected String render(final JDADiscordService jda, final String message) {
+                return message;
+            }
+
+            @Override
+            protected void onPrimaryThread(final JDADiscordService jda, final Runnable reply) {
+                reply.run();
+            }
+        };
         command.run(server, sender, "discordbroadcast", new String[]{"staff", "the server restarts at eight"});
 
         assertFalse(keys.contains("discordbroadcastSent"),
