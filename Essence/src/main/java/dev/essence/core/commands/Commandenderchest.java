@@ -1,6 +1,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
 import java.util.Collections;
@@ -14,7 +15,12 @@ public class Commandenderchest extends EssenceCommand {
     @Override
     protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
         User target = user;
-        if (args.length > 0 && user.isAuthorized("essence.enderchest.others")) {
+        if (args.length > 0) {
+            if (!user.isAuthorized("essence.enderchest.others")) {
+                // Falling through opened the sender's own chest: /enderchest Somebody put the caller's inventory on
+                // screen looking like the container they named, so the next item they moved landed in their own.
+                throw new TranslatableException("noPerm", "essence.enderchest.others");
+            }
             target = getPlayer(server, user, args, 0);
         }
 
