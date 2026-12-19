@@ -68,7 +68,9 @@ public class UserDataTeleportStampWriteTest {
     public void aTeleportStampTheFileRefusesIsKeptAndWarnedAbout() {
         final User user = newUser("stampRefused");
         final CapturingHandler handler = new CapturingHandler();
-        ess.getLogger().addHandler(handler);
+        // Bukkit's plugin logger forwards its records to the server logger instead of running the handlers put on it,
+        // so the probe hangs off the server's log, which is where `ess.getLogger()...log(...)` ends up.
+        server.getLogger().addHandler(handler);
         final File file = userFile(user);
         final long stamp = System.currentTimeMillis();
         replaceWithDirectory(file);
@@ -76,7 +78,7 @@ public class UserDataTeleportStampWriteTest {
             user.setLastTeleportTimestamp(stamp);
         } finally {
             restoreFile(file);
-            ess.getLogger().removeHandler(handler);
+            server.getLogger().removeHandler(handler);
         }
 
         assertEquals(stamp, user.getLastTeleportTimestamp(),

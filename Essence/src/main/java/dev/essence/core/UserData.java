@@ -556,17 +556,7 @@ public abstract class UserData extends PlayerExtension implements IConf {
 
     public void setLastTeleportTimestamp(final long time) {
         holder.timestamps().lastTeleport(time);
-        try {
-            config.writeNow();
-        } catch (final ConfigurateException | RuntimeException refused) {
-            // A cooldown that lives only in memory resets on restart, and on a healthy server it never happens. The
-            // stamp is kept so this session still honours the cooldown, and nothing is said to the player: failing to
-            // record a payment must refuse the transaction, failing to record a limit must not cost them the command.
-            // No flag is set, so the next teleport tries the write again once the disk recovers.
-            ess.getLogger().log(Level.WARNING, "the teleport cooldown of " + getBase().getName() + " could not be "
-                    + "written to " + config.getFile().getName() + ", so it is kept in memory until the next start: "
-                    + refused.getMessage(), refused);
-        }
+        config.save();
     }
 
     public long getLastHealTimestamp() {
