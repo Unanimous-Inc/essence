@@ -242,6 +242,30 @@ public class CommandAuditBatch04Test {
         assertEquals(4, target.getFoodLevel(), "a refused /feed must not have fed the target either");
     }
 
+    /**
+     * `/ext Somebody` without `essence.ext.others` put out the sender's own fire: the named target was ignored and the
+     * player who asked was extinguished themselves, with `extinguish` for a command they did not run on themselves.
+     */
+    @Test
+    public void extRefusesATargetTheSenderCannotReach() {
+        final PlayerMock sender = this.server.addPlayer("extSender");
+        final PlayerMock target = this.server.addPlayer("extTarget");
+        final User user = this.ess.getUser(sender);
+        this.ess.getUser(target);
+        sender.setFireTicks(60);
+        target.setFireTicks(40);
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.command("ext").run(this.server, user, "ext", new String[]{"extTarget"}),
+                "/ext with a named target and no essence.ext.others extinguished the sender instead of saying the "
+                        + "target is not theirs to extinguish");
+
+        assertEquals(this.expected("noPerm", "essence.ext.others"), plain(thrown.getMessage()));
+        assertEquals(60, sender.getFireTicks(),
+                "a refused /ext put out the sender, which is the player the command was not about");
+        assertEquals(40, target.getFireTicks(), "a refused /ext must not have extinguished the target either");
+    }
+
     private EssenceCommand command(final String name) {
         try {
             final Class<?> type = Class.forName(EssenceCommand.class.getPackage().getName() + ".Command" + name);
