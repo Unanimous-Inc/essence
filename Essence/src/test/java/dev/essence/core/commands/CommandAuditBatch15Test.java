@@ -183,6 +183,41 @@ public class CommandAuditBatch15Test {
         assertFalse(said.contains(this.expected("internalError")), said);
     }
 
+    /**
+     * `/unbanip` announced an unban it never made: the pardon, the log line and the broadcast to
+     * {@code essence.banip.notify} all ran without asking the IP ban list, so an address the server never banned read
+     * to every moderator as unbanned. `/unban` got this check in b711cfb9; its sibling did not.
+     */
+    @Test
+    public void unbanIpOfAnAddressThatIsNotBannedSaysSo() throws Exception {
+        this.server.getBanList(BanList.Type.IP).pardon("10.0.0.7");
+        this.drainConsole();
+
+        this.dispatch(this.server.getConsoleSender(), "unbanip", "10.0.0.7");
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.expected("ipNotBanned", "10.0.0.7")),
+                "/unbanip of an address no ban list holds answered with an unban notice instead of saying the address "
+                        + "is not banned: " + said);
+        assertFalse(said.toLowerCase(java.util.Locale.ENGLISH).contains("unbanned ip"),
+                "/unbanip of an address that was never banned still announced the unban: " + said);
+        assertFalse(said.contains(this.expected("internalError")), said);
+    }
+
+    /** The address that is banned is still unbanned. */
+    @Test
+    public void unbanIpOfABannedAddressAnnouncesIt() throws Exception {
+        this.server.getBanList(BanList.Type.IP).addBan("10.0.0.9", "case", (Date) null, null);
+        this.drainConsole();
+
+        this.dispatch(this.server.getConsoleSender(), "unbanip", "10.0.0.9");
+
+        final String said = this.drainConsole();
+        assertFalse(this.server.getBanList(BanList.Type.IP).isBanned("10.0.0.9"),
+                "/unbanip of a banned address left the ban in place: " + said);
+        assertFalse(said.contains(this.expected("internalError")), said);
+    }
+
     @Test
     public void unbanOfAKnownPlayerWhoIsNotBannedSaysSo() throws Exception {
         final PlayerMock known = this.server.addPlayer("knownNotBanned");
