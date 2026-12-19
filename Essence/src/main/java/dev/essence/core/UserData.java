@@ -446,8 +446,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void clearAllPowertools() {
+        final Map<String, List<String>> previous = new HashMap<>(holder.powertools());
         holder.powertools().clear();
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.powertools().putAll(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the powertools of " + getBase().getName() + " could not be cleared: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public List<String> getPowertool(final ItemStack stack) {

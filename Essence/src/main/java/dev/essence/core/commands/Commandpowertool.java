@@ -42,7 +42,12 @@ public class Commandpowertool extends EssenceCommand {
     protected void powertool(final CommandSource sender, final User user, final ItemStack itemStack, String command) throws Exception {
         // check to see if this is a clear all command
         if (command != null && command.equalsIgnoreCase("d:")) {
-            user.clearAllPowertools();
+            try {
+                user.clearAllPowertools();
+            } catch (final IllegalStateException refused) {
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+            }
             sender.sendTl("powerToolClearAll");
             return;
         }
@@ -53,6 +58,12 @@ public class Commandpowertool extends EssenceCommand {
 
         final String itemName = itemStack.getType().toString().toLowerCase(Locale.ENGLISH).replaceAll("_", " ");
         final List<String> powertools = user.getPowertool(itemStack) != null ? user.getPowertool(itemStack) : Lists.newArrayList();
+
+        // Nothing claiming the new state is said here: every message below is held until the store has taken it, because
+        // a refusal that prints "attached" and then an error is still the phantom -- the player believes the tool is on
+        // until they click.
+        String claimedKey = null;
+        Object[] claimedArgs = null;
 
         if (command != null && !command.isEmpty()) {
             if (command.equalsIgnoreCase("l:")) {
@@ -70,7 +81,8 @@ public class Commandpowertool extends EssenceCommand {
                 }
 
                 powertools.remove(command);
-                sender.sendTl("powerToolRemove", command, itemName);
+                claimedKey = "powerToolRemove";
+                claimedArgs = new Object[]{command, itemName};
             } else {
                 if (command.startsWith("a:")) {
                     if (sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.powertool.append")) {
@@ -86,11 +98,13 @@ public class Commandpowertool extends EssenceCommand {
                 }
 
                 powertools.add(command);
-                sender.sendTl("powerToolAttach", StringUtil.joinList(powertools), itemName);
+                claimedKey = "powerToolAttach";
+                claimedArgs = new Object[]{StringUtil.joinList(powertools), itemName};
             }
         } else {
             powertools.clear();
-            sender.sendTl("powerToolRemoveAll", itemName);
+            claimedKey = "powerToolRemoveAll";
+            claimedArgs = new Object[]{itemName};
         }
 
         if (!user.arePowerToolsEnabled()) {
@@ -107,6 +121,9 @@ public class Commandpowertool extends EssenceCommand {
         } catch (final IllegalStateException refused) {
             ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
             throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
+        if (claimedKey != null) {
+            sender.sendTl(claimedKey, claimedArgs);
         }
     }
 
