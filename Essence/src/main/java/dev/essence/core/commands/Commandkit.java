@@ -74,7 +74,7 @@ public class Commandkit extends EssenceCommand {
             final Kit kit = new Kit(kitName, ess);
             kit.checkPerms(userFrom);
             kit.checkDelay(userFrom);
-            kit.checkAffordable(userFrom);
+            kit.checkAffordable(userTo);
             kits.add(kit);
         }
 
@@ -82,7 +82,7 @@ public class Commandkit extends EssenceCommand {
             try {
 
                 kit.checkDelay(userFrom);
-                kit.checkAffordable(userFrom);
+                kit.checkAffordable(userTo);
                 if (!kit.expandItems(userTo))
                     continue;
                 try {
