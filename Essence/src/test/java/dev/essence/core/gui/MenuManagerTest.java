@@ -29,12 +29,14 @@ import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.MaxMoneyException;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
+import org.bukkit.block.Block;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Firework;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.block.SignChangeEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.player.PlayerChatEvent;
 import org.bukkit.inventory.Inventory;
@@ -2314,6 +2316,32 @@ public class MenuManagerTest {
         final PlayerMock player = this.server.addPlayer(name + this.serial);
         this.created.add(player);
         return player;
+    }
+
+    /**
+     * A prompt owns the one temporary sign it opened. While a prompt was waiting, editing any other sign had
+     * that edit cancelled and its text taken as the answer: the shop sign was never written, and a menu
+     * command ran with its words.
+     */
+    @Test
+    public void aPromptDoesNotTakeTheTextOfAnotherSign() {
+        final PlayerMock player = this.player("Signer");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.exp", true);
+        player.addAttachment(this.ess, "essence.exp.give", true);
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        final MenuHolder exp = this.holder(player);
+        assertTrue(exp.getEntries().contains("give"), "the screen offers the row that asks for an amount");
+        this.menus.handleClick(player, exp, exp.getEntries().indexOf("give"), ClickType.LEFT);
+        assertTrue(this.menus.hasPendingSignInput(player), "the row asks for the amount on the sign editor");
+
+        final Block elsewhere = this.world.getBlockAt(100, 64, 100);
+        final SignChangeEvent sign = new SignChangeEvent(elsewhere, player,
+                new String[]{"my", "shop", "50", ""});
+        this.server.getPluginManager().callEvent(sign);
+
+        assertFalse(sign.isCancelled(), "a sign that is not the prompt's is written as usual");
+        assertTrue(this.menus.hasPendingSignInput(player), "and the prompt is still waiting for its own answer");
     }
 
     private static String titleCase(final String value) {
