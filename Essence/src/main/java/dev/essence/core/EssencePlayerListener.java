@@ -319,7 +319,12 @@ public class EssencePlayerListener implements Listener {
 
         user.updateActivity(false, AfkStatusChangeEvent.Cause.QUIT);
         if (!user.isHidden()) {
-            user.setLastLogout(System.currentTimeMillis());
+            try {
+                user.setLastLogout(System.currentTimeMillis());
+            } catch (final IllegalStateException refused) {
+                // Same shape as the login: the player is leaving either way, and the transaction below has to stop.
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            }
         }
         user.stopTransaction();
 
@@ -419,7 +424,14 @@ public class EssencePlayerListener implements Listener {
             user.setNickname(null);
         }
 
-        user.setLastLogin(currentTime);
+        // A login that the file refuses still has to let the player in: the record it lost is the /seen answer, not the
+        // session. Catching here also keeps stopTransaction at the end of this flow on the path, so one refused write
+        // cannot pause every save the rest of the session makes.
+        try {
+            user.setLastLogin(currentTime);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+        }
         user.setDisplayNick();
         updateCompass(user);
         user.setLeavingHidden(false);

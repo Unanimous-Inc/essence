@@ -863,12 +863,32 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.timestamps().login();
     }
 
+    /**
+     * Records when the player's session started, and serves it only once their file holds it.
+     *
+     * <p>{@code /seen} answers with this value and the inactivity thresholds {@code /essence cleanup} reads are measured
+     * from it, so a queued write that only logs a refusal left both answering about a session the next start
+     * overwrote.</p>
+     *
+     * @param time when the session started
+     * @throws IllegalStateException when the file would not keep the record, leaving the store as it was
+     */
     public void setLastLogin(final long time) {
+        final long previous = holder.timestamps().login();
+        final String previousIp = holder.ipAddress();
         holder.timestamps().login(time);
         if (base.getAddress() != null && base.getAddress().getAddress() != null) {
             holder.ipAddress(base.getAddress().getAddress().getHostAddress());
         }
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.timestamps().login(previous);
+            holder.ipAddress(previousIp);
+            resyncNode(refused);
+            throw new IllegalStateException("the login of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public long getLastLogout() {
@@ -876,8 +896,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setLastLogout(final long time) {
+        final long previous = holder.timestamps().logout();
         holder.timestamps().logout(time);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.timestamps().logout(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the logout of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public String getLastLoginAddress() {
