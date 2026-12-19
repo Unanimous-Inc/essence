@@ -453,7 +453,10 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         teleportRequestQueue.remove(request.getName());
         if (teleportRequestQueue.size() >= ess.getSettings().getTpaMaxRequests()) {
             final List<String> keys = new ArrayList<>(teleportRequestQueue.keySet());
-            teleportRequestQueue.remove(keys.get(keys.size() - 1));
+            // Evict the oldest request (index 0), not the newest: dropping the request that arrived last keeps an
+            // older one the target is less likely to act on and silently loses the freshest, which its sender was
+            // already told had been sent.
+            teleportRequestQueue.remove(keys.get(0));
         }
 
         // Add request to queue
