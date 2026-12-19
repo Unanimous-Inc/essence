@@ -2,6 +2,8 @@ package dev.essence.core.chat.processing;
 
 import dev.essence.core.ChargeException;
 import dev.essence.core.Essence;
+import dev.essence.core.metrics.MetricsAccess;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.core.utils.FormatUtil;
@@ -284,6 +286,9 @@ public abstract class AbstractChatHandler {
         charge(event, cache.getProcessedChat(event.getPlayer()));
 
         cache.clearProcessedChat(event.getPlayer());
+        // Counted here rather than in a listener's own hook, because this stage is the one every chat listener -
+        // Spigot's and Paper's - goes through, and a counter fed by one of them reports zero for the other.
+        MetricsAccess.increment(this.ess, MetricsCatalog.KEY_CHAT_MESSAGES);
     }
 
     boolean isAborted(final AbstractChatEvent event) {
