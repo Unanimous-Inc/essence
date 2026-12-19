@@ -19,7 +19,12 @@ public class Commandback extends EssenceCommand {
     @Override
     protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
         final CommandSource sender = user.getSource();
-        if (args.length > 0 && user.isAuthorized("essence.back.others")) {
+        if (args.length > 0) {
+            if (!user.isAuthorized("essence.back.others")) {
+                // Falling through teleported the sender: the name was discarded and the player who typed it went back
+                // to their own last location, charged for it, or was told they had none.
+                throw new TranslatableException("noPerm", "essence.back.others");
+            }
             parseOthers(server, sender, args, commandLabel);
             return;
         }
