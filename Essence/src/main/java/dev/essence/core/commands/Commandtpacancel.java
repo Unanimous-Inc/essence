@@ -38,9 +38,12 @@ public class Commandtpacancel extends EssenceCommand {
             }
         } else {
             final User targetPlayer = getPlayer(server, user, args, 0);
-            if (cancelTeleportRequest(targetPlayer, user)) {
-                user.sendTl("teleportRequestSpecificCancelled", targetPlayer.getName());
+            if (!cancelTeleportRequest(targetPlayer, user)) {
+                // The named form used to say nothing when there was nothing to cancel, which reads as a request that
+                // was cancelled; the no-argument form refuses for the same situation.
+                throw new TranslatableException("noPendingRequestWith", targetPlayer.getName());
             }
+            user.sendTl("teleportRequestSpecificCancelled", targetPlayer.getName());
         }
     }
 }
