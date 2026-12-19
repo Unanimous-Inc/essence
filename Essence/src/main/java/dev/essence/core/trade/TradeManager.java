@@ -219,16 +219,32 @@ public final class TradeManager {
      * are, so the items land in an inventory that still exists.</p>
      */
     public void abortAll() {
+        // Every live session has both participants online here: TradeListener#onQuit aborts the session on quit and on
+        // kick. If a session could ever outlive a logout, give() would write into a detached inventory and could NPE
+        // on a null world.
         // The map holds each session twice, once per player, and end() removes both entries: iterate a copy, or the
         // next trade is never reached.
         for (final TradeSession session : new ArrayList<>(this.sessions.values())) {
-            if (session.isFinished()) {
-                continue;
-            }
-            this.abort(session, null);
-            this.ess.getUser(session.getFirst()).sendTl("tradeCancelled");
-            this.ess.getUser(session.getSecond()).sendTl("tradeCancelled");
+            this.abortNeutral(session);
         }
+    }
+
+    /**
+     * Ends a trade that nothing completed, telling both sides in the same words.
+     *
+     * <p>The two ways a trade ends with neither player choosing it: the shutdown, and a click another plugin refused.
+     * Neither player cancelled anything, so neither is named - {@code tradeCancelledOther} would put a decision in
+     * someone's hands that they never made.</p>
+     *
+     * @param session the trade to end; a finished one is left alone
+     */
+    public void abortNeutral(final TradeSession session) {
+        if (session.isFinished()) {
+            return;
+        }
+        this.abort(session, null);
+        this.ess.getUser(session.getFirst()).sendTl("tradeCancelled");
+        this.ess.getUser(session.getSecond()).sendTl("tradeCancelled");
     }
 
     /** Drops anything that still refers to a player who left. */
