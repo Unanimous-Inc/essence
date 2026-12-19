@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -149,6 +150,37 @@ public class StorageTest {
         assertEquals(2.0, home.getY(), 0.0);
         assertEquals(3.0, home.getZ(), 0.0);
         assertEquals(0, user.getMoney().compareTo(new BigDecimal("123.45")), "the balance was lost on the way to disk");
+    }
+
+    /**
+     * A home the player's file refuses is not a home. {@code User#setHome} put the location in the holder and handed the
+     * write to a queue that only logs a refusal, so {@code /sethome} answered with the coordinates and the next start
+     * had no home there: the player teleports to a name the file never held.
+     *
+     * <p>The refusal is real rather than stubbed: the player's own data file is replaced by a directory, so no writer
+     * can put bytes at that path.</p>
+     */
+    @Test
+    public void aHomeTheFileRefusesIsNotServed() {
+        final User user = newUser("homeRefused");
+        final File file = userFile(user);
+        final Location home = new Location(world, 11, 65, -4);
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(),
+                "the player's data file could not be cleared to stand a directory in for it: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setHome("base", home),
+                    "User#setHome answered as though it had stored a home the file would not keep");
+        } finally {
+            assertTrue(file.delete(),
+                    "the directory standing in for the player's data file could not be removed, so the rest of the "
+                            + "class would run on a file it cannot write: " + file);
+        }
+
+        assertFalse(user.getHomes().contains("base"),
+                "a home the file refused is served by the store, so /home takes the player to coordinates the next "
+                        + "start does not have");
     }
 
     @Test
@@ -501,9 +533,11 @@ public class StorageTest {
         user.reset();
         assertFalse(file.isFile(), "the reset left the userdata file behind");
 
-        // A command handler or any other holder of this instance can still ask it to save. The reset closed the
-        // configuration, so that write has to be dropped instead of writing the player's old data back.
-        user.setHome("afterReset", new Location(world, 7, 8, 9));
+        // A command handler or any other holder of this instance can still ask it to write. The reset closed the
+        // configuration, so the write is refused where the caller can see it instead of being dropped by the queue -
+        // and either way nothing may put the player's old data back.
+        assertThrows(IllegalStateException.class, () -> user.setHome("afterReset", new Location(world, 7, 8, 9)),
+                "User#setHome answered as though it had stored a home in a file the reset had closed");
         user.save();
         EssenceConfiguration.flushPendingWrites();
 
@@ -531,7 +565,7 @@ public class StorageTest {
         });
         reset.setDaemon(true);
         try {
-            user.setHome("queued", new Location(world, 7, 8, 9));
+            user.setNickname("QueuedNickname");
             reset.start();
             assertFalse(resetDone.await(1, TimeUnit.SECONDS),
                     "the reset deleted the user's file while a write to it was still to come, so that write lands after the delete and puts the player's data back: the delete has to be taken under the monitor the writer holds");
@@ -543,7 +577,7 @@ public class StorageTest {
         EssenceConfiguration.flushPendingWrites();
 
         assertFalse(file.isFile(), "the write that was queued behind the reset recreated the userdata file");
-        assertTrue(reloadFromDisk(user).getHomes().isEmpty(), "the queued home came back from disk after the reset");
+        assertNull(reloadFromDisk(user).getNickname(), "the queued nickname came back from disk after the reset");
     }
 
     /**
