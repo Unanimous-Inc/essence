@@ -6,6 +6,8 @@ import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
+import java.util.concurrent.CompletableFuture;
+
 public class Commandtpoffline extends EssenceCommand {
 
     public Commandtpoffline() {
@@ -29,8 +31,13 @@ public class Commandtpoffline extends EssenceCommand {
                 throw new TranslatableException("noPerm", "essence.worlds." + logout.getWorld().getName());
             }
 
-            user.sendTl("teleporting", logout.getWorld().getName(), logout.getBlockX(), logout.getBlockY(), logout.getBlockZ());
-            user.getAsyncTeleport().now(logout, false, PlayerTeleportEvent.TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), label));
+            final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), label);
+            future.thenAccept(success -> {
+                if (success) {
+                    user.sendTl("teleporting", logout.getWorld().getName(), logout.getBlockX(), logout.getBlockY(), logout.getBlockZ());
+                }
+            });
+            user.getAsyncTeleport().now(logout, false, PlayerTeleportEvent.TeleportCause.COMMAND, future);
         }
     }
 }
