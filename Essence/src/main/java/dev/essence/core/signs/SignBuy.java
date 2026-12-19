@@ -31,7 +31,11 @@ public class SignBuy extends EssenceSign {
         // Check if the player is trying to buy in bulk.
         if (ess.getSettings().isAllowBulkBuySell() && player.getBase().isSneaking()) {
             final ItemStack heldItem = player.getItemInHand();
-            if (items.getItemStack().isSimilar(heldItem)) {
+            // A sign may sell experience, which is a trade with no item stack, and it may be priced in items, which is
+            // a trade with no money: "this many of the item the sign names, at this price" says nothing about either,
+            // so both sides have to be the kind bulk can scale before the branch reads them. Otherwise the click
+            // falls through to the ordinary purchase below.
+            if (items.getItemStack() != null && charge.getMoney() != null && items.getItemStack().isSimilar(heldItem)) {
                 final int initialItemAmount = items.getItemStack().getAmount();
                 final int newItemAmount = heldItem.getAmount();
                 final ItemStack item = items.getItemStack();
