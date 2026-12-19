@@ -76,7 +76,9 @@ public class HomesCommand extends EssenceTreeNode {
                     // match, and a count that walked the store while removing from it would report a number the run
                     // had already changed.
                     final List<PendingHome> removals = new ArrayList<>();
-                    final Set<String> players = new LinkedHashSet<>();
+                    // Counted by UUID, not by name: a set of names collapses every user the store cannot name into
+                    // one null entry, which reports fewer players than the run is about to act on.
+                    final Set<UUID> players = new LinkedHashSet<>();
                     for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                         final User user = ess.getUsers().loadUncachedUser(u);
                         if (user == null) {
@@ -90,7 +92,7 @@ public class HomesCommand extends EssenceTreeNode {
                                 continue;
                             }
                             removals.add(new PendingHome(user, homeName));
-                            players.add(user.getName());
+                            players.add(u);
                         }
                     }
                     final int counted = players.size();
