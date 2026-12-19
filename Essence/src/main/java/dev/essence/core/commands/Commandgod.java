@@ -6,6 +6,8 @@ import dev.essence.core.utils.CommonPlaceholders;
 import dev.essence.legacy.api.events.GodStatusChangeEvent;
 import org.bukkit.Server;
 
+import java.util.logging.Level;
+
 public class Commandgod extends EssenceToggleCommand {
     public Commandgod() {
         super("god", "essence.god.others");
@@ -30,7 +32,16 @@ public class Commandgod extends EssenceToggleCommand {
         final GodStatusChangeEvent godEvent = new GodStatusChangeEvent(user, sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null, enabled);
         ess.getServer().getPluginManager().callEvent(godEvent);
         if (!godEvent.isCancelled()) {
-            user.setGodModeEnabled(enabled);
+            try {
+                user.setGodModeEnabled(enabled);
+            } catch (final IllegalStateException refused) {
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                user.sendTl("errorWithMessage", refused.getMessage());
+                if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
+                    sender.sendTl("errorWithMessage", refused.getMessage());
+                }
+                return;
+            }
 
             if (enabled && user.getBase().getHealth() != 0) {
                 user.getBase().setHealth(user.getBase().getMaxHealth());
