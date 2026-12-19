@@ -85,7 +85,7 @@ public class SignSellTest {
     }
 
     @BeforeEach
-    public void setUp() {
+    public void setUp() throws Exception {
         this.ess = mock(IEssence.class);
         when(this.ess.getLogger()).thenReturn(Logger.getLogger("EssenceSignSellTest"));
 
