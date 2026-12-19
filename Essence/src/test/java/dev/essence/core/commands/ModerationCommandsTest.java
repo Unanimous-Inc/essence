@@ -162,7 +162,7 @@ public class ModerationCommandsTest {
         seen.run(this.server, new RecordingSource(this.ess, admin, recorder), "seen", new String[]{"seenPartial"});
 
         final long deadline = System.currentTimeMillis() + 5000L;
-        while (recorder.events().isEmpty() && System.currentTimeMillis() < deadline) {
+        while (!recorder.events().contains("reply") && System.currentTimeMillis() < deadline) {
             this.server.getScheduler().performTicks(1L);
             Thread.sleep(20L);
         }
