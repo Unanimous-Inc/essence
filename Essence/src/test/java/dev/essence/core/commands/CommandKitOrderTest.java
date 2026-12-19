@@ -121,7 +121,7 @@ public class CommandKitOrderTest {
         }
     }
 
-    private static PlayerMock newPlayer(final String name, final BigDecimal money) {
+    private static PlayerMock newPlayer(final String name, final BigDecimal money) throws Exception {
         final PlayerMock player = server.addPlayer(name);
         ess.getUser(player).setMoney(money);
         drain(player);
