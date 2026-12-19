@@ -4,6 +4,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.EssenceUpgrade;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.userstorage.ModernUserMap;
+import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 
 import java.io.File;
@@ -25,7 +26,9 @@ public class UsermapCommand extends EssenceTreeNode {
     @Override
     protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (!sender.isAuthorized("essence.usermap")) {
-            return;
+            // Silence reads as a broken command: a sender holding essence.essence types /essence usermap, the screen
+            // stays empty, and nothing names the grant to ask for.
+            throw new TranslatableException("noPerm", "essence.usermap");
         }
 
         final ModernUserMap userMap = (ModernUserMap) ess.getUsers();
