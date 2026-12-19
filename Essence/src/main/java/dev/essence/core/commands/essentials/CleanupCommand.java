@@ -1,6 +1,7 @@
 package dev.essence.core.commands.essence;
 
 import dev.essence.core.CommandSource;
+import dev.essence.core.Jails;
 import dev.essence.core.User;
 import dev.essence.core.commands.EssenceCommand;
 import dev.essence.core.commands.EssenceTreeNode;
@@ -88,7 +89,7 @@ public class CleanupCommand extends EssenceTreeNode {
 
                 user.reset();
             }
-            sender.sendTl("cleaned");
+            Jails.runOnPrimaryThread(ess, () -> sender.sendTl("cleaned"));
         });
     }
 
