@@ -23,7 +23,10 @@ import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.Settings;
 import dev.essence.core.User;
+import dev.essence.core.chat.processing.AbstractChatHandler;
+import dev.essence.core.chat.processing.SpigotChatEvent;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.perm.PermissionsHandler;
 import dev.essence.core.perm.impl.SuperpermsHandler;
 import dev.essence.legacy.api.events.LocalChatSpyEvent;
@@ -307,6 +310,38 @@ public class ChatPathTest {
                         + " chat and a player who bought it is still overheard");
     }
 
+    /**
+     * The counter a server reports has to be fed by the stage both chat listeners share. The Spigot listener counts a
+     * delivered line in {@code ChatHighest}, which no Paper server ever runs, and {@code AbstractChatHandler} - the
+     * code the Paper listener's hooks call - counts nothing at all.
+     *
+     * <p>The case drives the shared submit stage through a bare subclass, which is the stage every listener goes
+     * through, and then fires a line through the plugin manager as the control that the Spigot path counts it once
+     * rather than twice.</p>
+     */
+    @Test
+    public void theSharedChatStageCountsEachDeliveredLineOnce() {
+        final PlayerMock speaker = this.player("countedSpeaker");
+        final PlayerMock witness = this.player("countedWitness");
+        final SubmitOnly submit = new SubmitOnly(this.ess);
+
+        final long before = this.chatMessages();
+        final AsyncPlayerChatEvent delivered = submit.line(speaker, "hello on paper", witness);
+
+        assertFalse(delivered.isCancelled(), "the line the case counts was refused by the chat path itself");
+        assertEquals(before + 1L, this.chatMessages(),
+                "a line the shared chat submit stage handled was not counted: if the increment lives only in"
+                        + " ChatHandler#ChatHighest, every Paper server - whose listener is a different class over the"
+                        + " same shared stage - reports zero chat activity while Spigot servers report it");
+
+        final AsyncPlayerChatEvent spigot = this.say(speaker, "hello on spigot", witness);
+        assertFalse(spigot.isCancelled(), "the control line was refused by the chat path itself");
+        assertEquals(before + 2L, this.chatMessages(),
+                "one line delivered through the Spigot listener moved the counter by more than one: if the shared"
+                        + " stage counted a line that ChatHandler#ChatHighest still counts too, the same message is"
+                        + " reported twice");
+    }
+
     // ---------------------------------------------------------------- prefixes
 
     @Test
@@ -365,6 +400,42 @@ public class ChatPathTest {
         this.created.add(player);
         this.createdUsers.add(user);
         return player;
+    }
+
+    /**
+     * A handler over nothing but the shared stage: it adds no hooks of its own, which is what makes it the stage
+     * every chat listener - Spigot's and Paper's - goes through.
+     */
+    private static final class SubmitOnly extends AbstractChatHandler {
+
+        private SubmitOnly(final Essence ess) {
+            super(ess);
+        }
+
+        /**
+         * Runs one line through the shared format and submit stages and returns the event as they left it.
+         *
+         * @param speaker the player speaking
+         * @param message the line typed
+         * @param recipients the other players in the audience
+         * @return the event after the shared stages
+         */
+        private AsyncPlayerChatEvent line(final PlayerMock speaker, final String message,
+                                          final PlayerMock... recipients) {
+            final Set<Player> audience = new HashSet<>();
+            audience.add(speaker);
+            audience.addAll(Arrays.asList(recipients));
+            final AsyncPlayerChatEvent event = new AsyncPlayerChatEvent(false, speaker, message, audience);
+            final SpigotChatEvent wrapper = new SpigotChatEvent(event);
+            this.handleChatFormat(wrapper);
+            this.handleChatSubmit(wrapper);
+            return event;
+        }
+    }
+
+    /** The chat messages the server has counted so far. */
+    private long chatMessages() {
+        return this.ess.getMetrics().getRegistry().counter(MetricsCatalog.KEY_CHAT_MESSAGES);
     }
 
     /**
