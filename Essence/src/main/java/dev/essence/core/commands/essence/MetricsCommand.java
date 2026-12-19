@@ -59,8 +59,18 @@ public final class MetricsCommand extends EssenceTreeNode {
             return;
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
+        // One action is read, plus the --json word preview takes: every other word used to be dropped without a
+        // word, so an operator who typed more saw the action run and no hint that the rest of the line was ignored.
+        int read = 1;
+        if (args.length > 1 && "preview".equals(action) && "--json".equalsIgnoreCase(args[1])) {
+            read = 2;
+        }
+        if (args.length > read) {
+            sender.sendTl("metricsOnlyOneAction", args[read], commandLabel, action);
+            return;
+        }
         if ("preview".equals(action)) {
-            this.preview(sender, metrics, args.length > 1 && "--json".equalsIgnoreCase(args[1]));
+            this.preview(sender, metrics, read == 2);
         } else if ("status".equals(action)) {
             this.status(sender, metrics);
         } else if ("enable".equals(action)) {
