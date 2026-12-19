@@ -32,8 +32,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Level;
 
 /** Persistent storage for player warnings, saved in warn.yml. */
@@ -100,10 +102,52 @@ public final class Warnings implements dev.essence.core.IConf {
                 }
             }
             if (!entries.isEmpty()) {
-                parsed.put(player, Collections.unmodifiableList(entries));
+                parsed.put(player, merged(parsed.get(player), entries));
             }
         }
         return new Snapshot(Collections.unmodifiableMap(parsed));
+    }
+
+    /**
+     * One list from the sections that spell the same player, without counting a record twice.
+     *
+     * <p>A file can hold both {@code Steve:} and {@code steve:} - an admin edited it, or an older {@code /warn} wrote
+     * the lowercased section with the records it had already copied - and both are that player's warnings. The copies
+     * are the same record rather than two, so they are counted once.</p>
+     */
+    private static List<Warning> merged(final List<Warning> first, final List<Warning> second) {
+        final List<Warning> all = new ArrayList<>(second);
+        if (first != null) {
+            all.addAll(0, first);
+        }
+        final List<Warning> merged = new ArrayList<>(all.size());
+        final Set<String> seen = new HashSet<>();
+        for (final Warning warning : all) {
+            if (seen.add(warning.serialize())) {
+                merged.add(warning);
+            }
+        }
+        return Collections.unmodifiableList(merged);
+    }
+
+    /**
+     * The key {@code warn.yml} spells this player under, or null when the file holds no section for them.
+     *
+     * <p>The config path walk is case-sensitive while the store keys every player by lowercased name, so a file that
+     * carries {@code Steve:} would take a write to a lowercased path as a virtual node: the record would land beside
+     * the admin's entry instead of in it. {@code clear} and {@code add} resolve the spelling here, so they cannot
+     * drift apart again.</p>
+     */
+    private static Object configuredKeyFor(final CommentedConfigurationNode section, final String key) {
+        if (section == null || !section.isMap()) {
+            return null;
+        }
+        for (final Object candidate : section.childrenMap().keySet()) {
+            if (String.valueOf(candidate).equalsIgnoreCase(key)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     /** The records at one node, read the way {@link EssenceConfiguration#getList} reads them. */
@@ -125,6 +169,10 @@ public final class Warnings implements dev.essence.core.IConf {
      * refused {@code warn.yml} left `/warn` reporting a warning the file did not hold and a restart dropped it. A
      * refused write puts the section back and throws, so the caller can say the warning was not recorded.</p>
      *
+     * <p>The record lands in the spelling {@code warn.yml} already uses for the player, and a second section for the
+     * same player is dropped: the reader serves both as one list, so leaving a copy behind would let one of them
+     * shadow the other again on a hand-edited file.</p>
+     *
      * @param player the warned player's name
      * @param issuer who issued the warning, as it should read back
      * @param reason what the warning is for
@@ -143,7 +191,9 @@ public final class Warnings implements dev.essence.core.IConf {
 
             final CommentedConfigurationNode section = this.config.getSection("warnings");
             final CommentedConfigurationNode stored = section == null ? null : section.copy();
-            this.config.setProperty("warnings." + key, serialize(updated));
+            final Object configuredKey = configuredKeyFor(section, key);
+            this.config.setProperty("warnings." + (configuredKey == null ? key : configuredKey), serialize(updated));
+            dropOtherSpellings(section, key, configuredKey);
             try {
                 this.config.writeNow();
             } catch (final ConfigurateException refused) {
@@ -155,6 +205,20 @@ public final class Warnings implements dev.essence.core.IConf {
             }
 
             this.snapshot = current.with(key, updated);
+        }
+    }
+
+    /** Removes the sections that spell the same player differently, so one of them cannot shadow the other. */
+    private static void dropOtherSpellings(final CommentedConfigurationNode section, final String key,
+            final Object configuredKey) {
+        if (section == null || !section.isMap()) {
+            return;
+        }
+        for (final Object candidate : new ArrayList<>(section.childrenMap().keySet())) {
+            if (candidate.equals(configuredKey) || !String.valueOf(candidate).equalsIgnoreCase(key)) {
+                continue;
+            }
+            section.removeChild(candidate);
         }
     }
 
@@ -191,13 +255,7 @@ public final class Warnings implements dev.essence.core.IConf {
             if (section == null || !section.isMap()) {
                 return 0;
             }
-            Object configuredKey = null;
-            for (final Object candidate : section.childrenMap().keySet()) {
-                if (String.valueOf(candidate).equalsIgnoreCase(key)) {
-                    configuredKey = candidate;
-                    break;
-                }
-            }
+            final Object configuredKey = configuredKeyFor(section, key);
             if (configuredKey == null) {
                 return 0;
             }
