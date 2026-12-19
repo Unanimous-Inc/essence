@@ -128,11 +128,7 @@ public class Commandmail extends EssenceCommand {
             // Refused before the per-minute allowance is spent and before the sender is told anything was delivered:
             // the ignore check used to wrap only the delivery, so "Mail sent" went out for a mail that was dropped.
             refuseIfIgnoring(u, user);
-            final int limit = ess.getSettings().getMailsPerMinute();
-            if (!permitSend(user.getUUID(), limit)) {
-                throw new TranslatableException("mailDelay", limit);
-            }
-            storeMail(() -> u.sendMail(user, msg));
+            deliver(user.getUUID(), () -> u.sendMail(user, msg));
             MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
 
             user.sendTl("mailSentTo", u.getDisplayName(), u.getName());
@@ -167,11 +163,7 @@ public class Commandmail extends EssenceCommand {
             }
 
             refuseIfIgnoring(u, user);
-            final int limit = ess.getSettings().getMailsPerMinute();
-            if (!permitSend(user.getUUID(), limit)) {
-                throw new TranslatableException("mailDelay", limit);
-            }
-            storeMail(() -> u.sendMail(user, msg, dateDiff));
+            deliver(user.getUUID(), () -> u.sendMail(user, msg, dateDiff));
             MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
 
             user.sendTl("mailSentToExpire", u.getDisplayName(), DateUtil.formatDateDiff(dateDiff), u.getName());
@@ -283,11 +275,7 @@ public class Commandmail extends EssenceCommand {
             } catch (final PlayerNotFoundException e) {
                 throw new TranslatableException("playerNeverOnServer", args[1]);
             }
-            final int limit = ess.getSettings().getMailsPerMinute();
-            if (!permitSend(CONSOLE_SENDER, limit)) {
-                throw new TranslatableException("mailDelay", limit);
-            }
-            storeMail(() -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 2))));
+            deliver(CONSOLE_SENDER, () -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 2))));
             sender.sendTl("mailSent");
             return;
         } else if (args.length >= 4 && "sendtemp".equalsIgnoreCase(args[0])) {
@@ -298,11 +286,7 @@ public class Commandmail extends EssenceCommand {
                 throw new TranslatableException("playerNeverOnServer", args[1]);
             }
             final long dateDiff = DateUtil.parseDateDiff(args[2], true);
-            final int limit = ess.getSettings().getMailsPerMinute();
-            if (!permitSend(CONSOLE_SENDER, limit)) {
-                throw new TranslatableException("mailDelay", limit);
-            }
-            storeMail(() -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 3)), dateDiff));
+            deliver(CONSOLE_SENDER, () -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 3)), dateDiff));
             sender.sendTl("mailSent");
             return;
         } else if (args.length >= 2 && "sendall".equalsIgnoreCase(args[0])) {
@@ -322,11 +306,7 @@ public class Commandmail extends EssenceCommand {
             } catch (final PlayerNotFoundException e) {
                 throw new TranslatableException("playerNeverOnServer", args[0]);
             }
-            final int limit = ess.getSettings().getMailsPerMinute();
-            if (!permitSend(CONSOLE_SENDER, limit)) {
-                throw new TranslatableException("mailDelay", limit);
-            }
-            storeMail(() -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 1))));
+            deliver(CONSOLE_SENDER, () -> u.sendMail(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 1))));
             sender.sendTl("mailSent");
             return;
         }
@@ -349,6 +329,40 @@ public class Commandmail extends EssenceCommand {
     private static void refuseIfIgnoring(final User recipient, final User sender) throws TranslatableException {
         if (recipient.isIgnoredPlayer(sender)) {
             throw new TranslatableException("tradeIgnored");
+        }
+    }
+
+    /**
+     * Spends one of the sender's allowance and runs the delivery, giving the allowance back when the mailbox write is
+     * refused.
+     *
+     * <p>The count follows the delivery: a sender whose only mail of the minute was refused has nothing in a mailbox,
+     * and the retry the refusal itself invites is answered {@code mailDelay} unless the count is handed back.</p>
+     *
+     * @param sender the player's UUID or {@link #CONSOLE_SENDER}
+     * @param delivery the mailbox write
+     * @throws TranslatableException when the allowance is spent or the recipient's file refused the write
+     */
+    private void deliver(final Object sender, final Runnable delivery) throws TranslatableException {
+        final int limit = ess.getSettings().getMailsPerMinute();
+        if (!permitSend(sender, limit)) {
+            throw new TranslatableException("mailDelay", limit);
+        }
+        try {
+            storeMail(delivery);
+        } catch (final TranslatableException refused) {
+            refundSend(sender);
+            throw refused;
+        }
+    }
+
+    /** Gives back the one mail {@link #permitSend} counted for a delivery that did not happen. */
+    private static void refundSend(final Object sender) {
+        synchronized (mailWindows) {
+            final MailWindow window = mailWindows.get(sender);
+            if (window != null && window.sent > 0) {
+                window.sent--;
+            }
         }
     }
 
