@@ -66,6 +66,21 @@ public class CommandAliasCollisionTest {
                         + "reached through it and the other is unreachable by that name: " + collisions);
     }
 
+    @Test
+    public void noCommandListsItsOwnLabelAsAnAlias() throws IOException {
+        final List<String> selfAliases = new ArrayList<>();
+        for (final Map.Entry<String, List<String>> command : readCommands().entrySet()) {
+            final List<String> aliases = command.getValue().subList(1, command.getValue().size());
+            if (aliases.contains(command.getKey())) {
+                selfAliases.add(command.getKey());
+            }
+        }
+
+        assertTrue(selfAliases.isEmpty(),
+                "a command repeats its own label among its aliases, which reads like a second name and registers a "
+                        + "name that is already taken by the command itself: " + selfAliases);
+    }
+
     /**
      * Reads the shipped {@code plugin.yml} the way the server does, from the classpath, and returns each command with
      * the names it answers to - its own label first, then its aliases.

@@ -202,7 +202,7 @@ commands:
   hat:
     description: Get some cool new headgear.
     usage: /<command> [remove]
-    aliases: [ehat,head,ehead]
+    aliases: [ehat]
   heal:
     description: Heals you or the given player.
     usage: /<command> [player]
@@ -346,7 +346,7 @@ commands:
   tpoffline:
     description: Teleport to a player's last known logout location
     usage: /<command> <player>
-    aliases: [otp, offlinetp, tpoff, tpoffline, etpoffline]
+    aliases: [otp, offlinetp, tpoff, etpoffline]
   pay:
     description: Pays another player from your balance.
     usage: /<command> <player> <amount>
