@@ -1022,7 +1022,16 @@ public class EssenceConfiguration {
             return;
         }
         try {
-            this.save();
+            // The re-schedule is marshalled to the primary thread rather than run here: this runs on the write queue,
+            // and save() takes its snapshot on the calling thread, so calling it from here would serialise a holder that
+            // the primary thread is still mutating - the ConcurrentModificationException this store's snapshot rule
+            // exists to prevent, in a recovery path no command would be blamed for.
+            final Plugin owner = primaryThreadOwner;
+            if (owner == null || !owner.isEnabled()) {
+                this.save();
+                return;
+            }
+            Bukkit.getScheduler().runTask(owner, this::save);
         } catch (final RuntimeException noScheduler) {
             this.skipOwesAWrite.set(false);
             Essence.getWrappedLogger().log(Level.WARNING, "the write of " + this.configFile.getName()
