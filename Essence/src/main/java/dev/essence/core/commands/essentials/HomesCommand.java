@@ -3,6 +3,7 @@ package dev.essence.core.commands.essence;
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.commands.EssenceTreeNode;
+import dev.essence.core.utils.PrimaryThread;
 import com.google.common.collect.Lists;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
@@ -53,7 +54,7 @@ public class HomesCommand extends EssenceTreeNode {
                         }
                     }
                     if (refused == 0) {
-                        sender.sendTl("fixedHomes");
+                        PrimaryThread.run(ess, () -> sender.sendTl("fixedHomes"));
                     }
                 });
                 break;
@@ -92,11 +93,13 @@ public class HomesCommand extends EssenceTreeNode {
                     if (refused != 0) {
                         return;
                     }
-                    if (filterByWorld) {
-                        sender.sendTl("deletedHomesWorld", args[1]);
-                    } else {
-                        sender.sendTl("deletedHomes");
-                    }
+                    PrimaryThread.run(ess, () -> {
+                        if (filterByWorld) {
+                            sender.sendTl("deletedHomesWorld", args[1]);
+                        } else {
+                            sender.sendTl("deletedHomes");
+                        }
+                    });
                 });
                 break;
             default:
@@ -123,7 +126,7 @@ public class HomesCommand extends EssenceTreeNode {
             return true;
         } catch (final IllegalStateException refused) {
             ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
-            sender.sendTl("errorWithMessage", refused.getMessage());
+            PrimaryThread.run(ess, () -> sender.sendTl("errorWithMessage", refused.getMessage()));
             return false;
         } catch (final Exception notARefusal) {
             ess.getLogger().info("Unable to delete home " + home + " for " + user.getName());
