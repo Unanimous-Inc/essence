@@ -300,6 +300,27 @@ public class PermissionEditMenuTest {
                 "and the page shows the server's answer, not the request");
     }
 
+    /**
+     * A grant for an account the server has not loaded. LuckPerms writes for an offline user and the write lands, but
+     * the page can only re-read the permissions the server reports for a player it has loaded, so there is nothing to
+     * re-read: the answer has to be that, not the claim that the server reports the node absent.
+     */
+    @Test
+    public void aGrantForAnUnloadedAccountIsNotReportedAsAbsent() {
+        final FakeEditor editor = new FakeEditor(this.ess, true);
+        this.menus.setPermissionEditor(editor);
+        final PlayerMock viewer = this.editor("OfflineGrant");
+
+        this.menus.runPermissionWrite(viewer, "NotLoaded", "essence.fly", true);
+        editor.answer();
+
+        assertEquals("NotLoaded", editor.lastTarget, "the write went to the account the page named");
+        final String said = this.drain(viewer).toString();
+        assertTrue(said.contains("not loaded"), "the answer says the account is not loaded to be asked: " + said);
+        assertFalse(said.contains("does not report"),
+                "and does not claim the server reports the node absent, which it never asked: " + said);
+    }
+
     /** The editing node and the reading node, which an operator would hold together. */
     private PlayerMock editor(final String name) {
         final PlayerMock player = this.player(name);
