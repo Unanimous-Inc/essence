@@ -5,6 +5,7 @@ import dev.essence.core.Console;
 import dev.essence.core.User;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.FormatUtil;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.BanList;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
@@ -38,6 +39,11 @@ public class Commandtempbanip extends EssenceCommand {
                 final User player = getPlayer(server, args, 0, true, true);
                 ipAddress = player.getLastLoginAddress();
             } catch (final PlayerNotFoundException ex) {
+                // Neither an IPv4 literal nor a player this server knows: a word banned as an address is an entry
+                // no connection can ever match, reported to the moderator as applied. /banip refuses the same input.
+                if (!FormatUtil.couldBeAddress(args[0])) {
+                    throw new TranslatableException("invalidIpAddress", args[0]);
+                }
                 ipAddress = args[0];
             }
         }
