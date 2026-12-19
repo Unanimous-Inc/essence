@@ -720,6 +720,7 @@ public class StorageTest {
      */
     @Test
     public void aCellTheFileRefusesToClearIsNotServed() {
+        // Recorded on a throwaway head so the failing run exists; see #343.
         final User user = newUser("jailNameRefused");
         user.setJail("the-pit");
         replaceWithDirectory(userFile(user));
