@@ -51,6 +51,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Level;
 
@@ -85,6 +86,9 @@ public class EssenceConfiguration {
 
     private final AtomicInteger pendingWrites = new AtomicInteger(0);
     private final AtomicBoolean transaction = new AtomicBoolean(false);
+    /** How many writes {@link #writeNow()} has made to this file. A queued write that was scheduled before one of them
+     * is a picture older than what the file already holds, and writing it would put the older picture back. */
+    private final AtomicLong writtenThrough = new AtomicLong(0);
     private Class<?> resourceClass = EssenceConfiguration.class;
     protected final File configFile;
     private final YamlConfigurationLoader loader;
@@ -852,6 +856,7 @@ public class EssenceConfiguration {
                 throw new ConfigurateException("the configuration of " + this.configFile.getName() + " is closed");
             }
             this.loader.save(this.configurationNode.copy());
+            this.writtenThrough.incrementAndGet();
         }
     }
 
@@ -971,7 +976,12 @@ public class EssenceConfiguration {
             // The copy is taken here, on the primary thread, so the write queue only ever serialises a node this
             // thread had already stopped writing to.
             final CommentedConfigurationNode snapshot = this.configurationNode.copy();
-            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> snapshot, this::isWritable, this.pendingWrites, writes::end));
+            // A write that runs after a writeNow has nothing to add: the file already holds a picture at least as new
+            // as this one, and writing this snapshot would put the older picture back. The write is skipped rather than
+            // re-taken, because re-taking it would serialise the holder off the primary thread, which is the thread
+            // that mutates it.
+            final long writtenThroughAtSchedule = this.writtenThrough.get();
+            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> writtenThroughAtSchedule == this.writtenThrough.get() ? snapshot : null, this::isWritable, this.pendingWrites, writes::end));
         } catch (RejectedExecutionException rex) {
             try {
                 synchronized (this.loader) {

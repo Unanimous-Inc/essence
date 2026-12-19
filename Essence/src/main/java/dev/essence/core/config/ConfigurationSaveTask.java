@@ -62,7 +62,11 @@ public class ConfigurationSaveTask implements Runnable {
             }
             try {
                 final CommentedConfigurationNode node = this.nodeSupplier.get();
-                this.loader.save(node);
+                // A null node is a write that has nothing left to add: the file already holds a picture at least as
+                // new as this task's, so writing this one would put the older picture back.
+                if (node != null) {
+                    this.loader.save(node);
+                }
             } catch (ConfigurateException e) {
                 Essence.getWrappedLogger().log(Level.SEVERE, e.getMessage(), e);
             }
