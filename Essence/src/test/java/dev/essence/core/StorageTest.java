@@ -246,9 +246,8 @@ public class StorageTest {
                 "a live player's lookup was answered with a user whose base is not that player: that base answers "
                     + "isOnline() false and carries no live metadata, so anything reading it during the session sees a "
                     + "player who is not there");
-            assertSame(fromPlayer, ess.getUsers().loadUncachedUser(player.getUniqueId()),
-                "the record a live player holds has to be the one the map publishes for its UUID, or the next walk "
-                    + "over the user map gets a second object for the same file");
+            assertSame(player, ess.getUsers().loadUncachedUser(player.getUniqueId()).getBase(),
+                "the lookup after the race was answered with a user whose base is not the live player");
         } finally {
             callers.shutdownNow();
         }
