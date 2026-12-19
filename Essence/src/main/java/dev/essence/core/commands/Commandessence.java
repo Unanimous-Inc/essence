@@ -28,6 +28,7 @@ public class Commandessence extends EssenceTreeCommand {
         registerNode(new DebugCommand());
         registerNode(new CommandMapCommand());
         registerNode(new DumpCommand());
+        registerNode(new DumpCommand());
         registerNode(new ReloadCommand());
         registerNode(new CleanupCommand());
         registerNode(new ResetDataCommand());
