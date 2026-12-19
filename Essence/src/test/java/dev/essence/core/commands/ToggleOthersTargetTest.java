@@ -107,6 +107,33 @@ public class ToggleOthersTargetTest {
         }
     }
 
+    /**
+     * A single word that names an online player is the same target as the two-argument form, so it needs the same node.
+     * Without it the command flipped the <b>sender's</b> own flag and said nothing about the player named, so
+     * {@code /god Steve} made the sender invincible and left Steve alone.
+     */
+    @Test
+    public void everyToggleRefusesASingleNamedPlayerTheSenderCannotToggle() throws Exception {
+        for (final String name : TOGGLES) {
+            final PlayerMock sender = this.server.addPlayer("oneArg" + name);
+            final PlayerMock target = this.server.addPlayer("oneArgTarget" + name);
+            final User user = this.ess.getUser(sender);
+            this.ess.getUser(target);
+            this.drain(sender);
+
+            final TranslatableException thrown = assertThrows(TranslatableException.class,
+                    () -> this.command(name).run(this.server, user, name, new String[]{target.getName()}),
+                    "/" + name + " <player> from a sender without essence." + name
+                            + ".others toggled the sender's own flag and never touched the player named");
+
+            assertEquals("noPerm", thrown.getTlKey(), "/" + name + " refused for the wrong reason");
+            assertEquals("essence." + name + ".others", thrown.getArgs()[0],
+                    "/" + name + " refused without naming the node the named form needs");
+            assertNull(sender.nextMessage(),
+                    "/" + name + " refused but still told the sender something happened: " + this.drain(sender));
+        }
+    }
+
     @Test
     public void everyToggleStillActsOnTheSenderForASingleToggleWord() throws Exception {
         for (final String name : TOGGLES) {
