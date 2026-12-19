@@ -7,7 +7,6 @@ import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.FloatUtil;
 import dev.essence.core.utils.NumberUtil;
-import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 
 import java.util.Collections;
@@ -35,11 +34,11 @@ public class CleanupCommand extends EssenceTreeNode {
             return;
         }
 
-        final long daysArg = Long.parseLong(args[0]);
-        final double moneyArg = args.length >= 2 ? parseMoneyArg(args[1]) : 0;
-        final int homesArg = args.length >= 3 && NumberUtil.isInt(args[2]) ? Integer.parseInt(args[2]) : 0;
-
         sender.sendTl("cleaning");
+
+        final long daysArg = Long.parseLong(args[0]);
+        final double moneyArg = args.length >= 2 ? FloatUtil.parseDouble(args[1].replaceAll("[^0-9.]", "")) : 0;
+        final int homesArg = args.length >= 3 && NumberUtil.isInt(args[2]) ? Integer.parseInt(args[2]) : 0;
 
         ess.runTaskAsynchronously(() -> {
             final long currTime = System.currentTimeMillis();
@@ -90,28 +89,6 @@ public class CleanupCommand extends EssenceTreeNode {
             }
             sender.sendTl("cleaned");
         });
-    }
-
-    /**
-     * The money threshold as the sender typed it.
-     *
-     * <p>The argument used to reach the parser through {@code replaceAll("[^0-9.]", "")}, which strips a sign along
-     * with every other character: {@code /cleanup 30 -50} ran with a threshold of 50 and deleted every inactive
-     * account holding up to 50, the opposite of the filter that was typed, and the run never said so. The currency
-     * symbol and the thousands separators are decoration and are still removed; anything else is the sender's mistake
-     * and is refused rather than silently re-read.</p>
-     *
-     * @param arg the threshold as typed
-     * @return the threshold the sender asked for
-     * @throws TranslatableException when the argument is not a number
-     */
-    private double parseMoneyArg(final String arg) throws TranslatableException {
-        final String undecorated = NumberUtil.sanitizeCurrencyString(arg, ess).replace(",", "");
-        try {
-            return FloatUtil.parseDouble(undecorated);
-        } catch (final NumberFormatException ex) {
-            throw new TranslatableException(ex, "invalidNumber");
-        }
     }
 
     @Override
