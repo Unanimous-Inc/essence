@@ -78,6 +78,9 @@ public class Commandwarp extends EssenceCommand {
 
         final int maxPages = (int) Math.ceil(warpNameList.size() / (double) WARPS_PER_PAGE);
 
+        if (page < 1) {
+            page = 1;
+        }
         if (page > maxPages) {
             page = maxPages;
         }
