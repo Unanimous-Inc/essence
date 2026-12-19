@@ -1127,7 +1127,13 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
                     user.getBase().hidePlayer(getBase());
                 }
             }
-            setHidden(true);
+            try {
+                setHidden(true);
+            } catch (final IllegalStateException refused) {
+                // The vanish is what the moderator asked for; the logout time it records on the way is bookkeeping, and
+                // a file that refuses it must not leave the player half-vanished.
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            }
             lastVanishTime = System.currentTimeMillis();
             ess.getVanishedPlayersNew().add(getName());
             this.getBase().setMetadata("vanished", new FixedMetadataValue(ess, true));
@@ -1142,7 +1148,11 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
                 //noinspection deprecation
                 p.showPlayer(getBase());
             }
-            setHidden(false);
+            try {
+                setHidden(false);
+            } catch (final IllegalStateException refused) {
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            }
             ess.getVanishedPlayersNew().remove(getName());
             this.getBase().setMetadata("vanished", new FixedMetadataValue(ess, false));
             if (isAuthorized("essence.vanish.effect")) {

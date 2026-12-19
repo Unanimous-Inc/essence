@@ -707,9 +707,26 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.godMode();
     }
 
+    /**
+     * Stores god mode and serves it only once the player's file holds it.
+     *
+     * <p>A player who was invulnerable for a session the file says nothing about is the worst of the toggles to keep
+     * in memory only: nothing on the server records that they were ever protected.</p>
+     *
+     * @param set whether god mode is on
+     * @throws IllegalStateException when the file would not keep it, leaving the store as it was
+     */
     public void setGodModeEnabled(final boolean set) {
+        final boolean previous = holder.godMode();
         holder.godMode(set);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.godMode(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("god mode of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public boolean isFlyModeEnabled() {
@@ -969,9 +986,26 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.socialSpy();
     }
 
+    /**
+     * Stores the social-spy setting and serves it only once the player's file holds it.
+     *
+     * <p>The moderator is told the toggle is on and the chat they were promised repeats to their spies, so a queued
+     * write that only logged a refusal left them watching a channel the next start had switched off.</p>
+     *
+     * @param status whether social spy is on
+     * @throws IllegalStateException when the file would not keep it, leaving the store as it was
+     */
     public void setSocialSpyEnabled(final boolean status) {
+        final boolean previous = holder.socialSpy();
         holder.socialSpy(status);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.socialSpy(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the social-spy setting of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public boolean isNPC() {

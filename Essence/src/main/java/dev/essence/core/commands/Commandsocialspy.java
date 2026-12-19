@@ -5,6 +5,8 @@ import dev.essence.core.User;
 import dev.essence.core.utils.CommonPlaceholders;
 import org.bukkit.Server;
 
+import java.util.logging.Level;
+
 public class Commandsocialspy extends EssenceToggleCommand {
     public Commandsocialspy() {
         super("socialspy", "essence.socialspy.others");
@@ -26,7 +28,16 @@ public class Commandsocialspy extends EssenceToggleCommand {
             enabled = !user.isSocialSpyEnabled();
         }
 
-        user.setSocialSpyEnabled(enabled);
+        try {
+            user.setSocialSpyEnabled(enabled);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            user.sendTl("errorWithMessage", refused.getMessage());
+            if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
+                sender.sendTl("errorWithMessage", refused.getMessage());
+            }
+            return;
+        }
 
         user.sendTl("socialSpy", user.getDisplayName(), CommonPlaceholders.enableDisable(user.getSource(), enabled));
         if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
