@@ -1501,6 +1501,34 @@ public class MenuManagerTest {
                 "the confirmed clear ran /warn clear warned");
     }
 
+    /**
+     * The warnings list names every warned player and how many warnings each carries, which is what
+     * {@code /warn list} shows. It was the one screen in its family with no node: {@code essence.gui.use}
+     * defaults to true, so any player on the server could read who staff had warned, while the page's own
+     * detail screen and the moderation tab that opens it both require {@code essence.warn}.
+     */
+    @Test
+    public void aPlayerWithoutTheWarnNodeIsNotShownWhoWasWarned() {
+        final PlayerMock player = this.player("Nosit");
+        this.ess.getWarnings().clear("Warned");
+        this.ess.getWarnings().add("Warned", "Console", "spam");
+
+        this.server.dispatchCommand(player, "warn Warned");
+        final String commandSays = player.nextMessage();
+        assertNotNull(commandSays, "/warn refuses the player who lacks essence.warn");
+
+        this.menus.open(player, MenuHolder.Type.WARNINGS, 0);
+
+        assertEquals(commandSays, player.nextMessage(),
+                "the list refuses with the command's own noPerm line");
+        assertFalse(this.isMenuOpen(player), "a refused screen opens nothing");
+
+        this.menus.openMain(player);
+
+        assertFalse(this.holder(player).getEntries().contains("warnings"),
+                "the main menu offers no way into a list the player may not read");
+    }
+
     @Test
     public void aPlayerWithoutTheMuteNodeCannotOpenTheMutesScreen() {
         final PlayerMock player = this.player("NoMute");
