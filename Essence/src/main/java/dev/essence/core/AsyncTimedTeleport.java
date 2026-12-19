@@ -104,6 +104,7 @@ public class AsyncTimedTeleport implements Runnable {
                 timer_health = teleportUser.getBase().getHealth(); // in case user healed, then later gets injured
                 final long now = System.currentTimeMillis();
                 if (now > timer_started + timer_delay) {
+                    final long cooldownBefore = teleportOwner.getLastTeleportTimestamp();
                     try {
                         teleport.cooldown(false);
                     } catch (final Throwable ex) {
@@ -112,6 +113,7 @@ public class AsyncTimedTeleport implements Runnable {
                             teleportUser.sendTl("cooldownWithMessage", ex.getMessage());
                         }
                     }
+                    final long cooldownStamped = teleportOwner.getLastTeleportTimestamp();
                     try {
                         stopTimer(false);
                         teleportUser.sendTl("teleportationCommencing");
@@ -128,7 +130,14 @@ public class AsyncTimedTeleport implements Runnable {
                         parentFuture.whenComplete((success, throwable) -> {
                             // A failure travels through this future to whoever started the teleport, which
                             // reports it; charging here is for a teleport that actually happened.
-                            if (throwable != null || !Boolean.TRUE.equals(success) || timer_chargeFor == null) {
+                            if (throwable != null || !Boolean.TRUE.equals(success)) {
+                                // The warmup stamped the cooldown at commencement, but the move was refused: put the
+                                // timestamp back (guarded against a newer stamp, and on the primary thread inside
+                                // AsyncTeleport#restoreCooldownIfUnchanged) so a refused teleport spends no cooldown.
+                                teleport.restoreCooldownIfUnchanged(cooldownBefore, cooldownStamped);
+                                return;
+                            }
+                            if (timer_chargeFor == null) {
                                 return;
                             }
                             try {

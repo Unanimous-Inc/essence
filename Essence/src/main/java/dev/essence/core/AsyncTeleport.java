@@ -322,7 +322,21 @@ public class AsyncTeleport implements IAsyncTeleport {
      */
     private boolean cooldownRefused(final boolean check, final CompletableFuture<Boolean> future) {
         final CompletableFuture<Boolean> refusal = new CompletableFuture<>();
+        final long cooldownBefore = this.teleportOwner.getLastTeleportTimestamp();
         if (!this.cooldown(check, refusal)) {
+            // The cooldown passed and, for a real teleport (not a warmup's check), stamped the timestamp. A teleport
+            // the server refuses after this point did not happen, so put the timestamp the stamp replaced back when
+            // this teleport's future reports the move did not happen - the same rule the /back point already follows,
+            // written only once the teleport actually happened. `stamped` guards against a newer teleport's stamp
+            // landing between this one and its refusal: the restore only fires when the current value is still ours.
+            if (!check && future != null) {
+                final long stamped = this.teleportOwner.getLastTeleportTimestamp();
+                future.whenComplete((moved, failure) -> {
+                    if (failure != null || !Boolean.TRUE.equals(moved)) {
+                        restoreCooldownIfUnchanged(cooldownBefore, stamped);
+                    }
+                });
+            }
             return false;
         }
         refusal.handle((allowed, failure) -> {
@@ -336,6 +350,30 @@ public class AsyncTeleport implements IAsyncTeleport {
         });
         future.complete(false);
         return true;
+    }
+
+    /**
+     * Puts the cooldown stamp back to {@code before} when this teleport was refused, but only if the current stamp is
+     * still {@code stamped} - a newer teleport may have stamped in between, and its cooldown must survive. When the
+     * stamp did not move ({@code stamped == before}, a cooldown-disabled server that still ran the check) there is
+     * nothing to restore and the user file is not written. The write touches player state and the user file, so it
+     * runs on the primary thread (in the next tick when the future completed off it), matching how the {@code /back}
+     * point is written only for a move that happened.
+     *
+     * @param before the timestamp the refused teleport's stamp replaced
+     * @param stamped the timestamp the refused teleport stamped, to compare-and-set against
+     */
+    void restoreCooldownIfUnchanged(final long before, final long stamped) {
+        final Runnable restore = () -> {
+            if (stamped != before && this.teleportOwner.getLastTeleportTimestamp() == stamped) {
+                this.teleportOwner.setLastTeleportTimestamp(before);
+            }
+        };
+        if (Bukkit.isPrimaryThread()) {
+            restore.run();
+        } else {
+            this.ess.scheduleSyncDelayedTask(restore);
+        }
     }
 
     /**
