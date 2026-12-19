@@ -172,7 +172,7 @@ public class CommandAuditBatch02Test {
         final User user = this.ess.getUser(player);
 
         final int fireTicksBefore = player.getFireTicks();
-        final NumberFormatException thrown = assertThrows(NumberFormatException.class,
+        final NotEnoughArgumentsException thrown = assertThrows(NotEnoughArgumentsException.class,
                 () -> this.command("burn").run(this.server, user.getSource(), "burn",
                         new String[]{"burnMalformed", "abc"}));
         assertEquals(fireTicksBefore, player.getFireTicks(),
