@@ -642,18 +642,49 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.teleportEnabled();
     }
 
+    /**
+     * Stores the teleport setting and serves it only once the player's file holds it.
+     *
+     * <p>A player who turns teleports off and is told so must not be teleported by the next start's setting, and the
+     * one who turned them on must not be refused because the file never kept the permission.</p>
+     *
+     * @param set whether teleports are allowed for this player
+     * @throws IllegalStateException when the file would not keep it, leaving the store as it was
+     */
     public void setTeleportEnabled(final boolean set) {
+        final boolean previous = holder.teleportEnabled();
         holder.teleportEnabled(set);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.teleportEnabled(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the teleport setting of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public boolean isAutoTeleportEnabled() {
         return holder.teleportAuto();
     }
 
+    /**
+     * Stores auto-teleport and serves it only once the player's file holds it.
+     *
+     * @param set whether the player accepts teleport requests
+     * @throws IllegalStateException when the file would not keep it, leaving the store as it was
+     */
     public void setAutoTeleportEnabled(final boolean set) {
+        final boolean previous = holder.teleportAuto();
         holder.teleportAuto(set);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.teleportAuto(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the auto-teleport setting of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     @Deprecated
@@ -1035,9 +1066,26 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.powerToolsEnabled();
     }
 
+    /**
+     * Stores whether power tools are live and serves it only once the player's file holds it.
+     *
+     * <p>The toggle is what makes a bound tool do anything, so a write the queue dropped leaves a player binding tools
+     * that stop working at the next start with nothing said in between.</p>
+     *
+     * @param set whether power tools are enabled
+     * @throws IllegalStateException when the file would not keep it, leaving the store as it was
+     */
     public void setPowerToolsEnabled(final boolean set) {
+        final boolean previous = holder.powerToolsEnabled();
         holder.powerToolsEnabled(set);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.powerToolsEnabled(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the power-tool setting of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public boolean togglePowerToolsEnabled() {

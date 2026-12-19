@@ -4,6 +4,8 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import org.bukkit.Server;
 
+import java.util.logging.Level;
+
 public class Commandtptoggle extends EssenceToggleCommand {
     public Commandtptoggle() {
         super("tptoggle", "essence.tptoggle.others");
@@ -25,7 +27,16 @@ public class Commandtptoggle extends EssenceToggleCommand {
             enabled = !user.isTeleportEnabled();
         }
 
-        user.setTeleportEnabled(enabled);
+        try {
+            user.setTeleportEnabled(enabled);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            user.sendTl("errorWithMessage", refused.getMessage());
+            if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
+                sender.sendTl("errorWithMessage", refused.getMessage());
+            }
+            return;
+        }
 
         user.sendTl(enabled ? "teleportationEnabled" : "teleportationDisabled");
         if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {

@@ -13,6 +13,7 @@ import org.bukkit.inventory.ItemStack;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Level;
 
 public class Commandpowertool extends EssenceCommand {
     public Commandpowertool() {
@@ -93,7 +94,12 @@ public class Commandpowertool extends EssenceCommand {
         }
 
         if (!user.arePowerToolsEnabled()) {
-            user.setPowerToolsEnabled(true);
+            try {
+                user.setPowerToolsEnabled(true);
+            } catch (final IllegalStateException refused) {
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+            }
             user.sendTl("powerToolsEnabled");
         }
         user.setPowertool(itemStack, powertools);
