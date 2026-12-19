@@ -190,7 +190,9 @@ public abstract class AbstractChatHandler {
                     }
                 }
                 if (abort) {
-                    if (onlineUser.isAuthorized("essence.chat.spy")) {
+                    // The exempt node both socialspy paths ask for is the speaker's, so a bearer's local lines are
+                    // kept out of a spy's ear here too.
+                    if (onlineUser.isAuthorized("essence.chat.spy") && !user.isAuthorized("essence.chat.spy.exempt")) {
                         spyList.add(player);
                     }
                     return true;
