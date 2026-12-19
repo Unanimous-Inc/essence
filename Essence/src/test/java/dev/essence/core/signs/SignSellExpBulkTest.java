@@ -24,6 +24,8 @@ import dev.essence.core.craftbukkit.SetExpFix;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.ISettings;
 import org.bukkit.Material;
+import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -121,6 +123,10 @@ public class SignSellExpBulkTest {
         when(sign.getLine(1)).thenReturn("1");
         when(sign.getLine(2)).thenReturn("exp");
         when(sign.getLine(3)).thenReturn("$100");
+        // The trade log asks the sign for its block, so the sign needs one even when logging is off.
+        final World world = server.getWorld("sellExpBulkWorld");
+        final Block block = world.getBlockAt(0, 64, 0);
+        when(sign.getBlock()).thenReturn(block);
         return sign;
     }
 
