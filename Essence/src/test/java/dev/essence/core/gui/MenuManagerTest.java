@@ -1333,6 +1333,50 @@ public class MenuManagerTest {
         assertSame(exp, this.holder(player), "the refused click leaves the menu open");
     }
 
+    /**
+     * The experience screen's give, take and set rows have to send the sub-command the numbers belong to.
+     * {@code Commandexp} reads {@code args[0]} as give|take|set|reset|show and refuses anything else with
+     * its usage line, so a row that dispatched {@code /exp 30} told the player how the command works and
+     * moved no experience at all.
+     */
+    @Test
+    public void theExperienceScreenActsGiveTheirExperienceRatherThanTheirUsage() {
+        final PlayerMock player = this.player("Expactor");
+        player.addAttachment(this.ess, "essence.gui.use", true);
+        player.addAttachment(this.ess, "essence.exp", true);
+        player.addAttachment(this.ess, "essence.exp.give", true);
+        player.addAttachment(this.ess, "essence.exp.take", true);
+        player.addAttachment(this.ess, "essence.exp.set", true);
+
+        SetExpFix.setTotalExperience(player, 0);
+
+        this.clickExperienceRow(player, "give", "30");
+        assertEquals(30, SetExpFix.getTotalExperience(player), "the give row gave the 30 experience it asked for");
+
+        this.clickExperienceRow(player, "take", "10");
+        assertEquals(20, SetExpFix.getTotalExperience(player), "the take row took the 10 experience it asked for");
+
+        this.clickExperienceRow(player, "set", "100");
+        assertEquals(100, SetExpFix.getTotalExperience(player), "the set row set the experience it asked for");
+    }
+
+    /**
+     * Opens the experience screen, clicks one row, checks it asks for the amount, and dispatches what the answer
+     * produces. The page is opened again for each row because running one row's command closes the menu.
+     */
+    private void clickExperienceRow(final PlayerMock player, final String row, final String amount) {
+        this.menus.open(player, MenuHolder.Type.EXP, 0, player.getName(), null, MenuHolder.Type.MAIN);
+        final MenuHolder exp = this.holder(player);
+        final int slot = exp.getEntries().indexOf(row);
+        assertTrue(slot >= 0, "the screen offers the " + row + " row");
+        this.menus.handleClick(player, exp, slot, ClickType.LEFT);
+        assertTrue(this.menus.hasPendingSignInput(player), "the " + row + " row asks for the amount");
+        assertTrue(this.menus.handleChat(player, amount), "the answer is taken by that prompt");
+        // A finished prompt is dispatched on the next tick, which this class must not run; do what it would.
+        this.menus.runCommand(player, GuiCommandRegistry.get("exp:" + row), player.getName(),
+                Collections.singletonList(amount));
+    }
+
     @Test
     public void aPlayerWithoutTheJailsNodeCannotOpenTheJailsScreen() {
         final PlayerMock player = this.player("NoJail");
