@@ -175,7 +175,11 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
             // the file. A user built from a file or a stub answers isOnline() false and carries no live metadata, so it
             // is never what a session that is happening right now gets handed.
             user = this.oneUserPerUuid(base.getUniqueId(), () -> new User(base, ess));
-        } else if (user.getBase() != base) {
+        }
+        // Whether this call built the user or waited for someone else's construction, the record a live player holds is
+        // built from that player and from nothing else: a plain-UUID caller that won the race built it from the file or
+        // from a stub, and a stub answers isOnline() false and carries no live metadata.
+        if (user != null && user.getBase() != base) {
             // Same UUID, different base: a user built from the file, or from a stub whose equals() matches by UUID,
             // is not the live player's record - a stub answers isOnline() false, so anything reading the base during
             // a session would see a player who is not there.
