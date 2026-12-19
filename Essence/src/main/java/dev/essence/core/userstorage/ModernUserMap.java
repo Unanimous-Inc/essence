@@ -19,6 +19,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 
 public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
@@ -169,16 +170,20 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
         User user = getUser(base.getUniqueId());
         if (user == null) {
             debugLogUncachedNonPlayer(base);
-            user = this.oneUserPerUuid(base.getUniqueId());
-            if (user == null) {
-                user = new User(base, ess);
-                userCache.put(user.getUUID(), user);
-            }
-        } else if (!base.equals(user.getBase())) {
+            // Built from the player this call was handed and published as the one user for the UUID, so a caller that
+            // asks by UUID while this construction is in flight waits for it instead of building a second object from
+            // the file. A user built from a file or a stub answers isOnline() false and carries no live metadata, so it
+            // is never what a session that is happening right now gets handed.
+            user = this.oneUserPerUuid(base.getUniqueId(), () -> new User(base, ess));
+        } else if (user.getBase() != base) {
+            // Same UUID, different base: a user built from the file, or from a stub whose equals() matches by UUID,
+            // is not the live player's record - a stub answers isOnline() false, so anything reading the base during
+            // a session would see a player who is not there.
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().log(Level.INFO, "Essence updated the underlying Player object for " + user.getUUID());
             }
             user.update(base);
+            userCache.put(user.getUUID(), user);
         }
         uuidCache.updateCache(user.getUUID(), user.getName());
 
@@ -216,34 +221,70 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
      * Builds the one user for a UUID, sharing a construction already in flight for it and caching the result.
      *
      * @param uuid the UUID to build for
-     * @return the user, or null when no player and no file exist for the UUID
+     * @return the user, or null only when no file and no player exist for the UUID
      */
     private User oneUserPerUuid(final UUID uuid) {
-        final FutureTask<User> mine = new FutureTask<>(() -> this.build(uuid));
+        return this.oneUserPerUuid(uuid, () -> this.build(uuid));
+    }
+
+    /**
+     * Runs one construction for a UUID, sharing it with any caller already building the same UUID.
+     *
+     * <p>A waiting caller is never told the player is absent: an interruption or a failed construction answers with the
+     * record the file holds, because a caller that is handed null acts on it as "this player does not exist". Null is
+     * reserved for a UUID with no file and no player, which is the only absence this method can honestly report.</p>
+     *
+     * @param uuid the UUID being built
+     * @param construction how to build it when this caller is the one that runs the construction
+     * @return the user, or null only when nothing exists for the UUID
+     */
+    private User oneUserPerUuid(final UUID uuid, final Supplier<User> construction) {
+        final FutureTask<User> mine = new FutureTask<>(() -> construction.get());
         final FutureTask<User> running = this.building.putIfAbsent(uuid, mine);
         try {
+            final User built;
             if (running == null) {
                 mine.run();
-                final User built = mine.get();
-                if (built != null) {
-                    userCache.put(uuid, built);
-                }
+                built = mine.get();
+            } else {
+                built = running.get();
+            }
+            if (built != null) {
+                userCache.put(uuid, built);
                 return built;
             }
-            return running.get();
         } catch (final InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            return null;
         } catch (final ExecutionException failed) {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().log(Level.WARNING, "Exception while building the user for " + uuid, failed);
             }
-            return null;
         } finally {
             if (running == null) {
                 this.building.remove(uuid, mine);
             }
         }
+
+        return this.withoutTheSharedConstruction(uuid);
+    }
+
+    /**
+     * Answers a caller whose shared construction did not finish: the cached user if one has appeared, otherwise a
+     * record built straight from the file.
+     *
+     * @param uuid the UUID the caller wanted
+     * @return the user, or null only when no file exists for the UUID
+     */
+    private User withoutTheSharedConstruction(final UUID uuid) {
+        final User cached = userCache.getIfPresent(uuid);
+        if (cached != null) {
+            return cached;
+        }
+        final User fromFile = this.build(uuid);
+        if (fromFile != null) {
+            userCache.put(uuid, fromFile);
+        }
+        return fromFile;
     }
 
     /**
