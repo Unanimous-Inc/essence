@@ -98,6 +98,13 @@ public class RoleSyncManager implements Listener {
                 return;
             }
             ess.getApi().getMemberById(discordId).thenCompose(member -> {
+                // The lookup is where time passes, and the pair it was asked for can be gone by the time it answers:
+                // a sync that still writes roles here gives them back to an account the store no longer links, and
+                // because the store no longer holds the pair, no later pass takes them away again.
+                if (!isStillLinked(player.getUniqueId(), discordId)) {
+                    return CompletableFuture.completedFuture(null);
+                }
+
                 if (member == null) {
                     if (ess.getSettings().isUnlinkOnLeave()) {
                         ess.getLinkManager().removeAccount(ess.getEss().getUser(player), DiscordLinkStatusChangeEvent.Cause.UNSYNC_LEAVE);
@@ -251,6 +258,17 @@ public class RoleSyncManager implements Listener {
 
             roleIdToGroupMap.put(role.getId(), group);
         }
+    }
+
+    /**
+     * Whether the store still holds exactly this player and this Discord account.
+     *
+     * @param uuid the player the pair was read from
+     * @param discordId the Discord account the pair named
+     * @return true when that is still the stored link
+     */
+    private boolean isStillLinked(final UUID uuid, final String discordId) {
+        return discordId != null && discordId.equals(ess.getAccountStorage().getDiscordId(uuid));
     }
 
     private boolean isExampleRole(final String role) {
