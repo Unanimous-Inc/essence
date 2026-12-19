@@ -36,6 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Pins the player-to-player trade flow: the request lifecycle, the two-sided confirmation state
@@ -570,6 +571,76 @@ public class TradeManagerTest {
         assertEquals(2, held(this.alex, Material.EMERALD));
         assertEquals(0, held(this.alex, Material.DIAMOND));
         assertEquals(0, held(this.steve, Material.EMERALD));
+    }
+
+    /**
+     * A plugin disable returns every open trade's offers, and tells both sides it did.
+     *
+     * <p>A trade's items live in the shared window rather than in a player's inventory, and nothing in the shutdown
+     * path ends a session: a plugin disable closes the windows after its listeners are unregistered, so the close that
+     * follows returns nothing and both offers go with the session object. This is the seam that has to answer that.</p>
+     *
+     * <p>Resolved by name rather than called directly: the seam does not exist at this head, and the case has to
+     * compile to report that the players were told nothing and kept nothing.</p>
+     */
+    @Test
+    public void aPluginDisableReturnsEveryOfferToItsOwner() throws Exception {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
+        // The request and accept flow above queued its own lines; the shutdown's notice has to be the one left.
+        drainMessages(this.steve);
+        drainMessages(this.alex);
+
+        try {
+            TradeManager.class.getMethod("abortAll").invoke(this.trades);
+        } catch (final NoSuchMethodException missing) {
+            fail("the plugin was disabled with a trade open and neither player got their offer back: TradeManager has "
+                + "no seam that ends every open session, so the shutdown closes both windows after unregistering the "
+                + "listener and the diamond and the emerald go with the session");
+        }
+
+        assertNull(this.trades.sessionOf(this.steve),
+            "the session outlived the shutdown, so the next trade between these two is refused as busy");
+        assertNull(this.trades.sessionOf(this.alex),
+            "the session outlived the shutdown for the second side as well");
+        assertEquals(3, held(this.steve, Material.DIAMOND),
+            "the shutdown kept the offer that was in the window: a plugin disable returns every item to its owner");
+        assertEquals(2, held(this.alex, Material.EMERALD),
+            "the shutdown kept the second side's offer that was in the window");
+        assertEquals(0, offered(session, Material.DIAMOND) + offered(session, Material.EMERALD),
+            "the window still holds both offers after the shutdown, and no session owns it any more");
+
+        final List<String> toldSteve = remainingMessages(this.steve);
+        final List<String> toldAlex = remainingMessages(this.alex);
+        assertEquals(1, toldSteve.size(),
+            "a player whose trade the shutdown ended is told once, rather than left looking at a vanished window: "
+                + toldSteve);
+        assertTrue(toldSteve.get(0).contains("Trade cancelled."),
+            "the shutdown's notice is the trade-cancelled line: " + toldSteve);
+        assertEquals(1, toldAlex.size(),
+            "the second player is told the same thing once: " + toldAlex);
+        assertTrue(toldAlex.get(0).contains("Trade cancelled."),
+            "the second player is told the trade ended, not that the other side cancelled it, which would name a "
+                + "decision neither player made: " + toldAlex);
+    }
+
+    private static void drainMessages(final PlayerMock player) {
+        while (player.nextMessage() != null) {
+            // discard what an earlier step queued, so a case reads only what its own step sent
+        }
+    }
+
+    private static List<String> remainingMessages(final PlayerMock player) {
+        final List<String> messages = new ArrayList<>();
+        String next = player.nextMessage();
+        while (next != null) {
+            messages.add(next);
+            next = player.nextMessage();
+        }
+        return messages;
     }
 
     @Test
