@@ -3,6 +3,7 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.IUser;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.ImmutableList;
 import org.bukkit.GameMode;
 import org.bukkit.Server;
@@ -37,7 +38,12 @@ public class Commandgamemode extends EssenceLoopCommand {
         GameMode gameMode;
         if (args.length == 0) {
             gameMode = matchGameMode(commandLabel);
-        } else if (args.length > 1 && args[1].trim().length() > 2 && user.isAuthorized("essence.gamemode.others")) {
+        } else if (args.length > 1 && args[1].trim().length() > 2) {
+            if (!user.isAuthorized("essence.gamemode.others")) {
+                // Falling through applied the mode to the sender: /gamemode creative Somebody made the player who
+                // typed it creative and left the player they named untouched.
+                throw new TranslatableException("noPerm", "essence.gamemode.others");
+            }
             loopOnlinePlayersConsumer(server, user.getSource(), false, true, args[1], player -> setUserGamemode(user.getSource(), matchGameMode(args[0].toLowerCase(Locale.ENGLISH)), player));
             return;
         } else {
