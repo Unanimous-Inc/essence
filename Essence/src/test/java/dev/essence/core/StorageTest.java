@@ -32,12 +32,15 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -156,6 +159,118 @@ public class StorageTest {
                 "the directory standing in for the data file could not be removed, so the rest of the class would run "
                         + "on a path no writer can use: " + file);
         EssenceConfiguration.flushPendingWrites();
+    }
+
+    /**
+     * The map's promise, made executable: one {@code User} per UUID. Two lookups of a record the cache no longer holds
+     * have to be handed the same object.
+     *
+     * <p>While the second lookup built a second user, one record had two holders: every field one wrote was marshalled
+     * from its own holder, so a walk over the user map and a player's own session could each save a picture that put
+     * the other's change back. Two holders cannot be merged by a lock, which is why this belongs to the map and not to
+     * the write path.</p>
+     */
+    @Test
+    public void oneUuidIsOneUserWhicheverWayItIsAskedFor() {
+        final User user = newUser("oneUserPerUuid");
+        final UUID id = user.getConfigUUID();
+        ess.getUsers().invalidate(id);
+
+        final User first = ess.getUsers().loadUncachedUser(id);
+        final User second = ess.getUsers().loadUncachedUser(id);
+
+        assertNotNull(first, "the fixture has no record to look up, so the two lookups below prove nothing");
+        assertSame(first, second,
+            "two lookups of one UUID were handed two User objects, so a walk over the user map and a player's own "
+                + "session can each hold a record for one file: every field one writes is marshalled from its own "
+                + "holder, and the later write puts the other's change back to what it had read");
+    }
+
+    /**
+     * A session that is happening now is never handed a record built from anything but the live player.
+     *
+     * <p>Guard rather than a red: with a live player in the server, both the by-UUID and the by-player lookup already
+     * build from that player. What it pins is the shape JoJo required - the player-built object is the one published
+     * for the UUID - so a later change that lets the file-built path answer first fails here instead of in a session.
+     * </p>
+     */
+    @Test
+    public void aLivePlayerIsHandedTheRecordBuiltFromThatPlayer() {
+        final PlayerMock player = server.addPlayer("liveBaseOwner");
+        final User cached = ess.getUser(player);
+        ess.getUsers().invalidate(cached.getConfigUUID());
+
+        final User byUuid = ess.getUsers().loadUncachedUser(player.getUniqueId());
+        final User byPlayer = ess.getUsers().loadUncachedUser(player);
+
+        assertNotNull(byUuid, "the fixture has no record for " + player.getName() + ", so nothing below proves anything");
+        assertSame(byUuid, byPlayer,
+            "the same player's record was handed out as two objects, so one session can write over the other's copy");
+        assertSame(player, byPlayer.getBase(),
+            "a live player was handed a User whose base is not that player: a stub answers isOnline() false and carries "
+                + "no live metadata, so anything reading the base during the session sees a player who is not there");
+    }
+
+    /**
+     * A live player's lookup takes the object that is the per-UUID winner, and its base is that player - whichever of
+     * the two constructions got there first.
+     *
+     * <p>The window this pins is the one a plain-UUID caller opens: it builds from the file, the player arrives, its own
+     * call waits for that construction instead of making a second one, and the record returned has to be the player's.
+     * In this fixture both callers reach the live player through {@code server.getPlayer}, so the case pins the shape
+     * rather than reproducing the join window, which needs a player the server does not yet answer for.</p>
+     */
+    @Test
+    public void aUuidLookupRacingAPlayerLookupLeavesThePlayerAsTheBase() throws Exception {
+        final PlayerMock player = server.addPlayer("racingBaseOwner");
+        final User cached = ess.getUser(player);
+        ess.getUsers().invalidate(cached.getConfigUUID());
+        final CountDownLatch together = new CountDownLatch(1);
+        final ExecutorService callers = Executors.newFixedThreadPool(2);
+        try {
+            final Future<User> byUuid = callers.submit(() -> {
+                together.await();
+                return ess.getUsers().loadUncachedUser(player.getUniqueId());
+            });
+            final Future<User> byPlayer = callers.submit(() -> {
+                together.await();
+                return ess.getUsers().loadUncachedUser(player);
+            });
+            together.countDown();
+            final User fromUuid = byUuid.get(30, TimeUnit.SECONDS);
+            final User fromPlayer = byPlayer.get(30, TimeUnit.SECONDS);
+
+            assertNotNull(fromUuid, "the UUID lookup found no record for " + player.getName());
+            assertNotNull(fromPlayer, "the player lookup found no record for " + player.getName());
+            assertSame(player, fromPlayer.getBase(),
+                "a live player's lookup was answered with a user whose base is not that player: that base answers "
+                    + "isOnline() false and carries no live metadata, so anything reading it during the session sees a "
+                    + "player who is not there");
+            assertSame(player, ess.getUsers().loadUncachedUser(player.getUniqueId()).getBase(),
+                "the lookup after the race was answered with a user whose base is not the live player");
+        } finally {
+            callers.shutdownNow();
+        }
+    }
+
+    /**
+     * Null from a lookup means one thing only: nothing exists for that UUID. A record on disk with no player online is a
+     * user, not an absence.
+     */
+    @Test
+    public void aRecordOnDiskIsAUserEvenWithNoPlayerOnline() {
+        final PlayerMock player = server.addPlayer("offlineRecordOwner");
+        final User user = ess.getUser(player);
+        final UUID id = user.getConfigUUID();
+        player.disconnect();
+        TestTeardown.settleAsyncWork(server);
+        ess.getUsers().invalidate(id);
+
+        final User fromDisk = ess.getUsers().loadUncachedUser(id);
+
+        assertNotNull(fromDisk, "a record on disk with its player offline was answered with null, which callers read as "
+            + "'this player does not exist' and act on");
+        assertEquals(id, fromDisk.getConfigUUID(), "the record read back has to be the one the UUID names");
     }
 
     private static User reloadFromDisk(final User user) {
