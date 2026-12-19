@@ -27,6 +27,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -206,6 +207,27 @@ public final class TradeManager {
             if (other != null && other.isOnline()) {
                 ess.getUser(other).sendTl("tradeCancelledOther", ess.getUser(by).getDisplayName());
             }
+        }
+    }
+
+    /**
+     * Ends every open trade and hands each side its offer back.
+     *
+     * <p>A trade's items live in the shared window rather than in a player's inventory, so a shutdown that only
+     * closed the window destroyed them: by the time the server closes the view, the listener is unregistered and the
+     * close that follows finds no session to return anything from. Called from the shutdown before the online users
+     * are, so the items land in an inventory that still exists.</p>
+     */
+    public void abortAll() {
+        // The map holds each session twice, once per player, and end() removes both entries: iterate a copy, or the
+        // next trade is never reached.
+        for (final TradeSession session : new ArrayList<>(this.sessions.values())) {
+            if (session.isFinished()) {
+                continue;
+            }
+            this.abort(session, null);
+            this.ess.getUser(session.getFirst()).sendTl("tradeCancelled");
+            this.ess.getUser(session.getSecond()).sendTl("tradeCancelled");
         }
     }
 

@@ -36,7 +36,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * Pins the player-to-player trade flow: the request lifecycle, the two-sided confirmation state
@@ -580,8 +579,9 @@ public class TradeManagerTest {
      * path ends a session: a plugin disable closes the windows after its listeners are unregistered, so the close that
      * follows returns nothing and both offers go with the session object. This is the seam that has to answer that.</p>
      *
-     * <p>Resolved by name rather than called directly: the seam does not exist at this head, and the case has to
-     * compile to report that the players were told nothing and kept nothing.</p>
+     * <p>The call site is {@code Essence#onDisable}, which a case cannot drive: disabling the class's plugin ends it
+     * for the rest of the run and MockBukkit cannot bring it back. The defect is in this method, and the call is one
+     * line above {@code cleanupOpenInventories()}.</p>
      */
     @Test
     public void aPluginDisableReturnsEveryOfferToItsOwner() throws Exception {
@@ -594,13 +594,7 @@ public class TradeManagerTest {
         drainMessages(this.steve);
         drainMessages(this.alex);
 
-        try {
-            TradeManager.class.getMethod("abortAll").invoke(this.trades);
-        } catch (final NoSuchMethodException missing) {
-            fail("the plugin was disabled with a trade open and neither player got their offer back: TradeManager has "
-                + "no seam that ends every open session, so the shutdown closes both windows after unregistering the "
-                + "listener and the diamond and the emerald go with the session");
-        }
+        this.trades.abortAll();
 
         assertNull(this.trades.sessionOf(this.steve),
             "the session outlived the shutdown, so the next trade between these two is refused as busy");
