@@ -86,16 +86,29 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
         // But we would create a loop if the connection to a log-user fails.
         if (msg.getType() != Message.Type.error && msg.getBody().length() > 0) {
             final String message = msg.getBody();
+            // The address is resolved once here and every branch that needs a player uses it, so no branch can be
+            // left building a prefix or a broadcast out of a link that does not exist.
+            final String address = StringUtils.parseBareAddress(chat.getParticipant());
+            final IUser sender = parent.getUserByAddress(address);
             switch (message.charAt(0)) {
                 case '@':
-                    sendPrivateMessage(chat, message);
+                    if (sender == null) {
+                        answerUnlinked(chat, address);
+                        return;
+                    }
+                    sendPrivateMessage(chat, sender, message);
                     break;
                 case '/':
+                    // Commands answer to the op-users list, not to a linked account, so this branch keeps working
+                    // for an address that has not run /setxmpp.
                     sendCommand(chat, message);
                     break;
                 default:
-                    final IUser sender = parent.getUserByAddress(StringUtils.parseBareAddress(chat.getParticipant()));
-                    parent.broadcastMessage(sender, "=" + sender.getBase().getDisplayName() + ": " + message, StringUtils.parseBareAddress(chat.getParticipant()));
+                    if (sender == null) {
+                        answerUnlinked(chat, address);
+                        return;
+                    }
+                    parent.broadcastMessage(sender, "=" + sender.getBase().getDisplayName() + ": " + message, address);
                     break;
             }
             dev.essence.core.metrics.MetricsAccess.increment(parent.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_XMPP_TO_MC);
@@ -308,7 +321,21 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
         }
     }
 
-    private void sendPrivateMessage(final Chat chat, final String message) {
+    /**
+     * Answers an XMPP user whose address no player has linked, with the command that links it.
+     *
+     * @param chat the chat the line arrived on
+     * @param address the bare address that is not linked
+     */
+    private void answerUnlinked(final Chat chat, final String address) {
+        try {
+            chat.sendMessage("That address is not linked to a Minecraft account. Run /setxmpp " + address + " in game to link it.");
+        } catch (final XMPPException ex) {
+            logger.log(Level.WARNING, "Failed to answer the unlinked XMPP address " + address + ".", ex);
+        }
+    }
+
+    private void sendPrivateMessage(final Chat chat, final IUser sender, final String message) {
         final String[] parts = message.split(" ", 2);
         if (parts.length == 2) {
             final List<Player> matches = parent.getServer().matchPlayer(parts[0].substring(1));
@@ -320,7 +347,7 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
                     logger.log(Level.WARNING, "Failed to send xmpp message.", ex);
                 }
             } else {
-                final String from = "[" + parent.getUserByAddress(StringUtils.parseBareAddress(chat.getParticipant())) + ">";
+                final String from = "[" + sender.getBase().getDisplayName() + ">";
                 for (final Player p : matches) {
                     p.sendMessage(from + p.getDisplayName() + "]  " + message);
                 }

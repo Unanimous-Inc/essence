@@ -4,6 +4,9 @@ plugins {
 
 dependencies {
     compileOnly project(':Essence')
+    // The module had no test source set: a case that constructs XMPPManager needs the core classes it compiles
+    // against on the test classpath, which compileOnly does not put there.
+    testImplementation project(':Essence')
     implementation 'org.igniterealtime.smack:smack:3.2.1'
 }
 
