@@ -84,6 +84,8 @@ public class EssenceConfiguration {
             .build();
 
     private final AtomicInteger pendingWrites = new AtomicInteger(0);
+    /** Set while a write of this file is queued: a second schedule folds into it rather than queueing another. */
+    private final AtomicBoolean saveQueued = new AtomicBoolean(false);
     private final AtomicBoolean transaction = new AtomicBoolean(false);
     private Class<?> resourceClass = EssenceConfiguration.class;
     protected final File configFile;
@@ -960,19 +962,33 @@ public class EssenceConfiguration {
         }
     }
 
+    /**
+     * Queues one write of this configuration's file, taking the snapshot when the write runs rather than when it is
+     * scheduled, and folding a second schedule into the write already queued.
+     *
+     * <p>A delayed save exists to move the work off the caller's thread; it does not have to freeze the picture at the
+     * moment it was scheduled. Snapshotting at schedule time meant a write that ran later could put an older copy of a
+     * file over one {@link #writeNow()} had already written: a player who logged in while a save of their record was
+     * queued kept a login nobody recorded, invisible until {@code /seen} answered about it. The rule this keeps is that
+     * <strong>a snapshot must never be older than the moment it is written</strong>.</p>
+     *
+     * <p>At most one write of a file is queued at a time: a second schedule is folded into the pending one, which by
+     * then writes whatever the record holds, so two schedules cannot land out of order. The flag clears at the start of
+     * the write rather than its end, so a change made while the write is marshalling queues the next write instead of
+     * being lost behind it.</p>
+     */
     private void delaySave() {
-        if (this.saveHook != null) {
-            this.saveHook.run();
+        if (!this.saveQueued.compareAndSet(false, true)) {
+            return;
         }
 
         final FileWrites writes = this.registerWrite();
         this.pendingWrites.incrementAndGet();
         try {
-            // The copy is taken here, on the primary thread, so the write queue only ever serialises a node this
-            // thread had already stopped writing to.
-            final CommentedConfigurationNode snapshot = this.configurationNode.copy();
-            getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> snapshot, this::isWritable, this.pendingWrites, writes::end));
+            getExecutor().submit(new ConfigurationSaveTask(this.loader, this::snapshotNow, this::isWritable,
+                    this.pendingWrites, writes::end, () -> this.saveQueued.set(false)));
         } catch (RejectedExecutionException rex) {
+            this.saveQueued.set(false);
             try {
                 synchronized (this.loader) {
                     if (this.isWritable()) {
@@ -986,6 +1002,22 @@ public class EssenceConfiguration {
                 writes.end();
             }
         }
+    }
+
+    /**
+     * The node to write, taken when the write runs so it can never be older than the record it is writing.
+     *
+     * <p>Runs inside the file's own monitor, which a {@code writeNow} and a load take as well, so the marshalling and
+     * the write are one critical section here exactly as they are there. The save hook runs first: for a user file it
+     * is what turns the holder into the node.</p>
+     *
+     * @return the node this write puts in the file
+     */
+    private CommentedConfigurationNode snapshotNow() {
+        if (this.saveHook != null) {
+            this.saveHook.run();
+        }
+        return this.configurationNode.copy();
     }
 
     private boolean isWritable() {

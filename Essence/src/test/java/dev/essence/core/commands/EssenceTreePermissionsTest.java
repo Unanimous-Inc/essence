@@ -1007,6 +1007,38 @@ public class EssenceTreePermissionsTest {
     }
 
     /**
+     * The other half of the same rule: a save queued before a write that runs after it must not put the older picture
+     * back over the newer one. Both fields have to survive, because each of them was written by a different path - the
+     * nickname through {@code writeNow}, the flag through the queue.
+     *
+     * <p>A guard rather than a red: the queue may drain before the later write, which is the benign order and leaves the
+     * newest state in the file on the store as it stands. What it pins is that the file ends holding both changes
+     * whichever order the two writes take.</p>
+     */
+    @Test
+    public void aQueuedSaveKeepsTheFieldWrittenThroughAfterIt() throws Exception {
+        final PlayerMock owner = this.server.addPlayer("queuedSaveThroughOwner");
+        final User user = this.ess.getUser(owner);
+        user.setNickname("alpha");
+        EssenceConfiguration.flushPendingWrites();
+        final File record = new File(new File(this.ess.getDataFolder(), "userdata"),
+            user.getConfigUUID() + ".yml");
+
+        user._setAfk(true);
+        this.server.getScheduler().performTicks(1L);
+        user.setNickname("beta");
+        EssenceConfiguration.flushPendingWrites();
+
+        final String onDisk = new String(Files.readAllBytes(record.toPath()), StandardCharsets.UTF_8);
+        assertTrue(onDisk.contains("beta"),
+            "a nickname written through after a save was queued is not in the file: the queued write put its older "
+                + "picture of the record back over the newer one. The file read: " + onDisk);
+        assertTrue(onDisk.contains("afk: true"),
+            "the flag the queued save was scheduled for is not in the file, so this case writes nothing either way and "
+                + "cannot say whether the queued save landed. The file read: " + onDisk);
+    }
+
+    /**
      * A name the server has never seen has no entry in the user map's cache, and reading one out of it turned a
      * typo into an internal error.
      */
