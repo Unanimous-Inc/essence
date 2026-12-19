@@ -43,6 +43,11 @@ public class Commandwarp extends EssenceCommand {
             warpUser(user, otherUser, args[0], commandLabel);
             throw new NoChargeException();
         }
+        if (args.length == 2) {
+            // A named player is not the sender's to move. Falling through warped the sender to the warp and left the
+            // player they named standing, so the moderator was sent instead of the person the command was about.
+            throw new TranslatableException("noPerm", "essence.warp.others");
+        }
         warpUser(user, user, args[0], commandLabel);
         throw new NoChargeException();
     }
