@@ -412,10 +412,16 @@ public class StorageTest {
         replaceWithDirectory(userFile(user));
         try {
             server.getPluginManager().callEvent(new PlayerJoinEvent(user.getBase(), "joinRefused joined"));
+            // The join listener schedules the flow off the calling thread, so the wait belongs inside the window the
+            // file refuses in: restoring it first would let the flow write to a file that takes the write, and the
+            // case would then be asserting about a refusal that never happened.
+            TestTeardown.awaitSettled(server, "the join flow of " + user.getName() + " to finish");
         } finally {
             restoreFile(userFile(user));
-            TestTeardown.awaitSettled(server, "the join flow of " + user.getName() + " to finish");
         }
+        assertEquals("joinRefused", user.getLastAccountName(),
+                "the join flow never ran: recording the joining name is the first thing it does, so a case firing this "
+                        + "event has to see that name before it can claim anything about the refused login");
         assertFalse(config.isTransaction(),
                 "the join flow left its save transaction open when the login write was refused: every later write of "
                         + "that session would be dropped, and no player was told why");
