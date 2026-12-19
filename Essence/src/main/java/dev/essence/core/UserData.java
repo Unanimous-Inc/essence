@@ -528,12 +528,27 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return lastLocation != null ? lastLocation.location() : null;
     }
 
+    /**
+     * Records where the player was before a teleport, which is the point {@code /back} returns them to.
+     *
+     * <p>A record, not a payment and not a limit: it never throws and never refuses the teleport that produced it. It
+     * writes through the refusing path and, on a refusal, names the player and the failure in the log - the queued
+     * write it replaced reported the refusal as a pool thread's ERROR with an empty subject, which is not a line an
+     * operator can find a person for. The point stays in memory for this session, so {@code /back} answers for the
+     * session it was made in either way.</p>
+     *
+     * <p>The point is set on the calling thread, before the hop to the primary thread, on purpose: a second teleport in
+     * the same tick reads it from {@link #getLastLocation()} and has to see it. The write itself is marshalled on the
+     * primary thread because a holder is serialised by walking its maps and that is the thread which mutates them.</p>
+     *
+     * @param loc the point to return to, ignored when null or in no world
+     */
     public void setLastLocation(final Location loc) {
         if (loc == null || loc.getWorld() == null) {
             return;
         }
         holder.lastLocation(loc);
-        config.save();
+        this.writeBackPoint("last location");
     }
 
     public Location getLogoutLocation() {
@@ -541,12 +556,41 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return logoutLocation != null ? logoutLocation.location() : null;
     }
 
+    /**
+     * Records where the player logged out, the other point {@code /back} can return them to.
+     *
+     * <p>Same shape and same reason as {@link #setLastLocation(Location)}: a record that never throws and never refuses
+     * the teleport or the quit that produced it, written through the refusing path so a refusal names the player.</p>
+     *
+     * @param loc the point to return to, ignored when null or in no world
+     */
     public void setLogoutLocation(final Location loc) {
         if (loc == null || loc.getWorld() == null) {
             return;
         }
         holder.logoutLocation(loc);
-        config.save();
+        this.writeBackPoint("logout location");
+    }
+
+    /**
+     * Writes the {@code /back} point through the refusing path on the primary thread, naming the player if it is refused.
+     *
+     * @param what which of the two points is being written, for the log line
+     */
+    private void writeBackPoint(final String what) {
+        final Runnable write = () -> {
+            try {
+                config.writeNow();
+            } catch (final ConfigurateException | RuntimeException refused) {
+                ess.getLogger().log(Level.WARNING, "the " + what + " of " + getBase().getName()
+                        + " could not be written and is kept for this session only: " + refused.getMessage(), refused);
+            }
+        };
+        if (Bukkit.isPrimaryThread()) {
+            write.run();
+            return;
+        }
+        ess.scheduleSyncDelayedTask(write);
     }
 
     /**
