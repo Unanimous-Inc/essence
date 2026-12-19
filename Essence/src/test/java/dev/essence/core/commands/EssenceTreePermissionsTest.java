@@ -149,6 +149,15 @@ public class EssenceTreePermissionsTest {
         this.assertRefused(this.staff("cleanupDenied"), "essence.essence.cleanup", "cleanup", "30");
     }
 
+    /**
+     * {@code /essence usermap} answers nothing at all to a sender without its node, so the command reads as broken
+     * rather than refused: the sender typed it, the screen stayed empty, and nothing named the grant to ask for.
+     */
+    @Test
+    public void usermapIsRefusedWithoutItsOwnNode() throws Exception {
+        this.assertRefused(this.staff("usermapDenied"), "essence.usermap", "usermap");
+    }
+
     @Test
     public void cleanupRefusedLeavesTheDormantUserdataFileOnDisk() throws Exception {
         final PlayerMock staff = this.staff("cleanupDataDenied");
