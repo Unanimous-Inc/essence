@@ -1,6 +1,7 @@
 package dev.essence.core.commands.essence;
 
 import dev.essence.core.CommandSource;
+import dev.essence.core.Jails;
 import dev.essence.core.User;
 import dev.essence.core.commands.EssenceCommand;
 import dev.essence.core.commands.EssenceTreeNode;
@@ -87,7 +88,10 @@ public class CleanupCommand extends EssenceTreeNode {
 
                 user.reset();
             }
-            sender.sendTl("cleaned");
+            // The scan runs here; the reply is a send to a connection, so it belongs on the primary thread.
+            // Jails#runOnPrimaryThread is the same seam EssenceCommand#sendOnPrimaryThread is, and this node is not
+            // an EssenceCommand; the two should collapse into one helper rather than grow a third copy.
+            Jails.runOnPrimaryThread(ess, () -> sender.sendTl("cleaned"));
         });
     }
 
