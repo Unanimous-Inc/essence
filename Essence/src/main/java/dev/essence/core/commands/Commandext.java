@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 
@@ -24,7 +25,12 @@ public class Commandext extends EssenceLoopCommand {
 
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length > 0 && user.isAuthorized("essence.ext.others")) {
+        if (args.length > 0) {
+            if (!user.isAuthorized("essence.ext.others")) {
+                // Falling through extinguished the sender: a player who typed /ext SomeoneElse put out their own fire
+                // and was told about a command they did not run on themselves.
+                throw new TranslatableException("noPerm", "essence.ext.others");
+            }
             loopOnlinePlayers(server, user.getSource(), true, true, args[0], null);
             return;
         }
