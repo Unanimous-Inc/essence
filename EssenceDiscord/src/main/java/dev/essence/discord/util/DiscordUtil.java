@@ -85,7 +85,11 @@ public final class DiscordUtil {
                 }
             }
             createWebhook(channel, webhookName).thenAccept(future::complete);
-        }, error -> logger.log(Level.WARNING, "Failed to retrieve webhooks from channel " + channel.getName(), error));
+        }, error -> {
+            logger.log(Level.WARNING, "Failed to retrieve webhooks from channel " + channel.getName(), error);
+            // The caller joins this future on the primary thread, so an error that only logs here parks that thread.
+            future.complete(null);
+        });
         return future;
     }
 
@@ -126,7 +130,11 @@ public final class DiscordUtil {
         channel.createWebhook(webhookName).queue(webhook -> {
             future.complete(webhook);
             ACTIVE_WEBHOOKS.addIfAbsent(webhook.getId());
-        }, error -> logger.log(Level.WARNING, "Failed to create webhook " + webhookName + " in channel " + channel.getName(), error));
+        }, error -> {
+            logger.log(Level.WARNING, "Failed to create webhook " + webhookName + " in channel " + channel.getName(), error);
+            // Answering null keeps the same promise the retrieve path makes: no webhook here, fall back.
+            future.complete(null);
+        });
         return future;
     }
 
