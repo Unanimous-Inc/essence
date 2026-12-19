@@ -27,6 +27,7 @@ import dev.essence.core.Jails;
 import dev.essence.core.OfflinePlayerStub;
 import dev.essence.core.ProviderFactory;
 import dev.essence.core.User;
+import dev.essence.core.Warnings;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.userstorage.ModernUserMap;
 import dev.essence.legacy.api.IEssence;
@@ -1490,6 +1491,48 @@ public class ModerationCommandsTest {
      * read back from the file and through a reload as well as from the store: a clear that only drops the map entry is
      * undone by the next load.
      */
+    /**
+     * A hand-edited file that spells one player twice is read as one player's warnings, and a warning added after
+     * that lands in the spelling the file already uses.
+     *
+     * <p>{@code Warnings#clear} resolves the configured key case-insensitively and {@code Warnings#add} writes
+     * {@code "warnings." + key} with the lowercased name, so the two writers disagree about which section is the
+     * player's. A file can come to hold both spellings because the admin edited it, or because an older {@code /warn}
+     * wrote the lowercased section beside the one that was there. Making the writes agree while the reader still
+     * keeps whichever section the map reached last would leave the record half-visible.</p>
+     */
+    @Test
+    public void aWarnYmlWithBothSpellingsIsOnePlayersRecord() throws Exception {
+        this.writeWarnYmlBody("warnings:\n"
+            + "  Steve:\n  - '" + WARN_RECORD + "'\n"
+            + "  steve:\n  - '1700000001000;console;spamming'\n");
+        this.ess.getWarnings().reloadConfig();
+
+        final List<Warnings.Warning> loaded = this.ess.getWarnings().get("Steve");
+        assertEquals(2, loaded.size(),
+            "warn.yml spells one player twice and the store served " + loaded.size() + " of the two warnings: both "
+                + "sections are that player's record, so a reader that keeps whichever the map reached last hides the "
+                + "other from /warn list while the file still holds it");
+
+        this.runAsConsole(this.warn, "Steve", "griefing again");
+
+        final String written = this.readWarnYml();
+        assertTrue(written.contains("Steve:"),
+            "the add dropped the spelling the file used, so an admin who edits 'Steve:' stops being read. warn.yml "
+                + "now reads:\n" + written);
+        assertFalse(written.contains("steve:"),
+            "the add wrote a second section under the lowercased name, so one of the two lists shadows the other on "
+                + "the next load. warn.yml now reads:\n" + written);
+        assertTrue(written.contains(WARN_RECORD),
+            "the record the admin wrote was restamped or reordered by an add that had nothing to say about it. "
+                + "warn.yml now reads:\n" + written);
+
+        this.ess.getWarnings().reloadConfig();
+        assertEquals(3, this.ess.getWarnings().get("steve").size(),
+            "after the add the same player has a different number of warnings once the file is read again, so the "
+                + "record the store served was not the record the file held: " + this.ess.getWarnings().get("steve").size());
+    }
+
     @Test
     public void warnClearRemovesAMixedCaseEntryFromMemoryAndFromDisk() throws Exception {
         this.writeWarnYml("Steve", WARN_RECORD);
@@ -1815,6 +1858,12 @@ public class ModerationCommandsTest {
      * @param key the player name to store the record under, spelled exactly as the file should carry it
      * @param record one serialized warning
      */
+    /** Writes a whole {@code warn.yml}, for a file that already holds more than one section. */
+    private void writeWarnYmlBody(final String yaml) throws IOException {
+        EssenceConfiguration.flushPendingWrites();
+        Files.write(new File(this.ess.getDataFolder(), "warn.yml").toPath(), yaml.getBytes(StandardCharsets.UTF_8));
+    }
+
     private void writeWarnYml(final String key, final String record) throws IOException {
         EssenceConfiguration.flushPendingWrites();
         final File file = new File(this.ess.getDataFolder(), "warn.yml");
