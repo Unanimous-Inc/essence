@@ -976,6 +976,37 @@ public class EssenceTreePermissionsTest {
     }
 
     /**
+     * The store's promise is that it serves nothing the file has not written, and this is the half of it the queue broke:
+     * a login recorded on the calling thread is gone from the record after the scheduler has run the save a join queued
+     * before it.
+     *
+     * <p>The queued save froze its picture when it was scheduled and wrote it when it ran, so any {@code writeNow} in
+     * between was overwritten by an older copy of the same file. A player who joins while another save of their record
+     * is queued therefore keeps a login nobody recorded: {@code /seen} and the inactivity thresholds
+     * {@code /essence cleanup} reads answer about a session that never happened.</p>
+     */
+    @Test
+    public void aLoginBesideOnlyTicksKeepsItsStamp() throws Exception {
+        final PlayerMock owner = this.server.addPlayer("queuedSaveTickOwner");
+        final User user = this.ess.getUser(owner);
+        user.setHome("loginhome0", new Location(this.world, 0.5, 64.0, 0.5));
+        EssenceConfiguration.flushPendingWrites();
+        final File record = new File(new File(this.ess.getDataFolder(), "userdata"),
+            user.getConfigUUID() + ".yml");
+
+        final long login = 1_600_000_000_999L;
+        user.setLastLogin(login);
+        this.server.getScheduler().performTicks(20L);
+        EssenceConfiguration.flushPendingWrites();
+
+        final String onDisk = new String(Files.readAllBytes(record.toPath()), StandardCharsets.UTF_8);
+        assertTrue(onDisk.contains(String.valueOf(login)),
+            "a login recorded with nothing but the scheduler's ticks running beside it is not in the file: a save that "
+                + "was queued before the login was written into the record afterwards, so the file kept the older "
+                + "picture of a record the store had already served a newer one from. The file read: " + onDisk);
+    }
+
+    /**
      * A name the server has never seen has no entry in the user map's cache, and reading one out of it turned a
      * typo into an internal error.
      */
