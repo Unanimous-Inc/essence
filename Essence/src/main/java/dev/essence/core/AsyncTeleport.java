@@ -202,9 +202,8 @@ public class AsyncTeleport implements IAsyncTeleport {
             }
         }
 
-        if (teleportee.isAuthorized("essence.back.onteleport")) {
-            teleportee.setLastLocation();
-        }
+        final Location backPoint = teleportee.isAuthorized("essence.back.onteleport")
+                ? teleportee.getBase().getLocation() : null;
 
         final Location targetLoc;
         try {
@@ -221,7 +220,7 @@ public class AsyncTeleport implements IAsyncTeleport {
             targetLoc.setZ(LocationUtil.getZInsideWorldBorder(targetLoc.getWorld(), targetLoc.getBlockZ()));
         }
         PaperLib.getChunkAtAsync(targetLoc.getWorld(), targetLoc.getBlockX() >> 4, targetLoc.getBlockZ() >> 4, true, true).thenAccept(chunk -> {
-            this.move(teleportee, targetLoc, chunk, cause, future);
+            this.move(teleportee, targetLoc, chunk, cause, future, backPoint);
         }).exceptionally(th -> {
             failTeleport(teleportee, future, th);
             return null;
@@ -239,10 +238,15 @@ public class AsyncTeleport implements IAsyncTeleport {
      * @param teleportee the user being moved
      * @param destination where the player ends up
      * @param chunk the loaded chunk under the destination
+     * <p>The back point this teleport replaces is written only once it happened: a teleport that was
+     * refused leaves the point {@code /back} would have returned the player to untouched.</p>
+     *
      * @param cause the reported teleport cause
      * @param future the future the teleport was started with
+     * @param backPoint where the player stood when the teleport started, or {@code null} when
+     *                  {@code /back} does not record one for them
      */
-    private void move(final IUser teleportee, final Location destination, final Chunk chunk, final TeleportCause cause, final CompletableFuture<Boolean> future) {
+    private void move(final IUser teleportee, final Location destination, final Chunk chunk, final TeleportCause cause, final CompletableFuture<Boolean> future, final Location backPoint) {
         final CompletableFuture<Boolean> teleport;
         if (LocationUtil.isBlockUnsafeForUser(ess, teleportee, chunk.getWorld(), destination.getBlockX(), destination.getBlockY(), destination.getBlockZ())) {
             if (!ess.getSettings().isTeleportSafetyEnabled()) {
@@ -275,6 +279,9 @@ public class AsyncTeleport implements IAsyncTeleport {
             if (failure != null) {
                 failTeleport(teleportee, future, failure);
                 return;
+            }
+            if (Boolean.TRUE.equals(moved) && backPoint != null && teleportee instanceof UserData) {
+                ((UserData) teleportee).setLastLocation(backPoint);
             }
             future.complete(Boolean.TRUE.equals(moved));
         });
