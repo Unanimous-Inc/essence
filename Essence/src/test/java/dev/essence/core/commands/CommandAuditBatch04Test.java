@@ -266,6 +266,26 @@ public class CommandAuditBatch04Test {
         assertEquals(40, target.getFireTicks(), "a refused /ext must not have extinguished the target either");
     }
 
+    /**
+     * `/back Somebody` without `essence.back.others` answered as if the sender had asked to go back themselves: the
+     * name was discarded and the sender's own last location, or its absence, decided the outcome.
+     */
+    @Test
+    public void backRefusesATargetTheSenderCannotReach() {
+        final PlayerMock sender = this.server.addPlayer("backSender");
+        final PlayerMock target = this.server.addPlayer("backTarget");
+        final User user = this.ess.getUser(sender);
+        final User targetUser = this.ess.getUser(target);
+        targetUser.setLastLocation();
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.command("back").run(this.server, user, "back", new String[]{"backTarget"}),
+                "/back with a named player and no essence.back.others answered about the sender's own last location "
+                        + "instead of refusing the name the sender typed");
+
+        assertEquals(this.expected("noPerm", "essence.back.others"), plain(thrown.getMessage()));
+    }
+
     private EssenceCommand command(final String name) {
         try {
             final Class<?> type = Class.forName(EssenceCommand.class.getPackage().getName() + ".Command" + name);
