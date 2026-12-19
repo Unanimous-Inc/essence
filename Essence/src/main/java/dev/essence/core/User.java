@@ -830,11 +830,17 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
                 ess.getServer().getPluginManager().callEvent(event);
 
                 if (!event.isCancelled()) {
-                    setJailTimeout(0);
-                    setOnlineJailedTime(0);
-                    setJailed(false);
+                    try {
+                        setJailState(false, null, 0L, 0L);
+                    } catch (final IllegalStateException refused) {
+                        // The sentence stays recorded because the file kept it: telling a player they are free and
+                        // putting them back on the next start is worse than a release that waits for the timeout
+                        // check to run again, so nothing is announced and the check reports that it did nothing.
+                        ess.getLogger().log(Level.WARNING, refused.getMessage()
+                                + " - " + getName() + " stays jailed until the file accepts the release", refused);
+                        return false;
+                    }
                     sendTl("haveBeenReleased");
-                    setJail(null);
                     if (ess.getSettings().getTeleportWhenFreePolicy() == ISettings.TeleportWhenFreePolicy.BACK) {
                         final CompletableFuture<Boolean> future = new CompletableFuture<>();
                         getAsyncTeleport().back(future);

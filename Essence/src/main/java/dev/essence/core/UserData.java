@@ -550,8 +550,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setJail(final String jail) {
+        final String previous = holder.jail();
         holder.jail(jail);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.jail(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the jail of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     /**

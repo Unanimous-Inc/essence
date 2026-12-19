@@ -290,10 +290,20 @@ public class Jails implements dev.essence.legacy.api.IJails {
                 final Location location = this.getJail(jail);
                 user.getAsyncTeleport().now(location, false, TeleportCause.COMMAND, future);
                 future.thenAccept(success -> runOnPrimaryThread(this.ess, () -> {
-                    if (success) {
-                        user.setJail(jail);
-                    } else {
+                    if (!success) {
                         this.logJailTeleportFailure(user, jail, location);
+                        return;
+                    }
+                    try {
+                        user.setJail(jail);
+                    } catch (final IllegalStateException refused) {
+                        // The teleport finished before this ran, so the caller has already reported the sentence and
+                        // there is no future left to fail: a value that only a log line can carry is still better
+                        // than a cell the file does not hold and nobody hearing about it.
+                        Essence.getWrappedLogger().log(Level.SEVERE, "the jail of " + user.getName()
+                                + " could not be written after the teleport to '" + jail
+                                + "' completed, so the player stands in the cell while the next start reads them out"
+                                + " of it", refused);
                     }
                 }));
                 return;
