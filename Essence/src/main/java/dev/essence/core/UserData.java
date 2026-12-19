@@ -591,6 +591,10 @@ public abstract class UserData extends PlayerExtension implements IConf {
      * <p>The write is marshalled on the server's primary thread even when a teleport charges its cooldown from the
      * async pool: a holder is serialised by walking its maps, and the primary thread is the one that mutates them.</p>
      *
+     * <p>The stamp itself is set on the calling thread, before that hop, on purpose: a second teleport in the same tick
+     * reads it from {@link #getLastTeleportTimestamp()} and has to see it. Moving the assignment onto the scheduled task
+     * would let that read see the previous stamp, and no test would catch it.</p>
+     *
      * @param time the epoch millisecond the teleport happened
      */
     public void setLastTeleportTimestamp(final long time) {
