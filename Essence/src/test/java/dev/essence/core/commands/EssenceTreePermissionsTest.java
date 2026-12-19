@@ -351,9 +351,9 @@ public class EssenceTreePermissionsTest {
         this.asPermitted(staff, () -> this.dispatchFrom(staff, "homes", "fix"), "essence.essence.homes.fix");
         TestTeardown.settleAsyncWork(this.server);
 
-        assertTrue(this.drain(staff).contains(this.expected("fixedHomes")),
-            "/essence homes fix did not run to completion for a sender holding essence.essence.homes.fix: the guard "
-                + "must refuse only a sender without the node, so granting it has to reach the body");
+        this.awaitPlayer(staff, this.expected("fixedHomes"), "/essence homes fix to run to completion for a sender "
+            + "holding essence.essence.homes.fix: the guard must refuse only a sender without the node, so granting it "
+            + "has to reach the body");
     }
 
     @Test
@@ -867,8 +867,8 @@ public class EssenceTreePermissionsTest {
         assertFalse(said.contains(this.expected("invalidWorld")),
             "/essence homes delete refused a world that is not loaded: the live world lookup answers null for "
                 + "exactly the homes an operator has to clear. The console read: " + said);
-        assertTrue(said.contains(this.expected("deletedHomesWorld", "homesDeleteGoneWorld")),
-            "/essence homes delete did not report the world it was asked to clear. The console read: " + said);
+        this.awaitConsole(this.expected("deletedHomesWorld", "homesDeleteGoneWorld"),
+            "/essence homes delete to report the world it was asked to clear. The console had read: " + said);
         assertNull(user.getHomeWorld("lost"),
             "/essence homes delete kept the home recorded in the world it was asked to clear: the filter compares the "
                 + "world name the record holds, which is the only thing a home in an unloaded world still has, so a "
@@ -1040,6 +1040,37 @@ public class EssenceTreePermissionsTest {
             }
         }
         fail("waited " + CONSOLE_TIMEOUT_MS + " ms for " + what + " and the console never read it: it read " + read);
+        return read.toString();
+    }
+
+    /**
+     * Waits, bounded, for a player to read a sentence, ticking the scheduler on every pass.
+     *
+     * <p>The same reason as {@link #awaitConsole(String, String)}: a reply the scan marshals onto the primary thread
+     * sits in a queued task until a tick runs it, so a wait that only sleeps sees nothing however long it waits.</p>
+     *
+     * @param player the player the command answered
+     * @param fragment the sentence the player has to read
+     * @param what what the wait is for, for the failure to name
+     * @return everything the player read while waiting, so a failing assertion can print it
+     */
+    private String awaitPlayer(final PlayerMock player, final String fragment, final String what) {
+        final StringBuilder read = new StringBuilder();
+        final long deadline = System.currentTimeMillis() + CONSOLE_TIMEOUT_MS;
+        while (System.currentTimeMillis() < deadline) {
+            read.append(this.drain(player));
+            if (read.indexOf(fragment) >= 0) {
+                return read.toString();
+            }
+            this.server.getScheduler().performTicks(1L);
+            try {
+                Thread.sleep(CONSOLE_POLL_MS);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                fail("interrupted while waiting for " + what);
+            }
+        }
+        fail("waited " + CONSOLE_TIMEOUT_MS + " ms for " + what + " and the player never read it: it read " + read);
         return read.toString();
     }
 
