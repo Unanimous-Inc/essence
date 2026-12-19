@@ -421,7 +421,13 @@ public class EssencePlayerListener implements Listener {
 
         // If the Minecraft account name changed, reset the nickname so the old one doesn't persist
         if (ess.getSettings().isResetNickOnNameChange() && newUsername && user.getNickname() != null) {
-            user.setNickname(null);
+            try {
+                user.setNickname(null);
+            } catch (final IllegalStateException refused) {
+                // The join has to finish either way: a nickname the file would not clear is a stale name, not a reason
+                // to skip the rest of this flow - which would leave its save transaction open for the whole session.
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            }
         }
 
         // A login that the file refuses still has to let the player in: the record it lost is the /seen answer, not the
