@@ -1861,10 +1861,8 @@ permissions:
   essence.teleport.cooldown.bypass:
     description: Bypasses the teleport cooldown
   essence.teleport.cooldown.bypass.tpa:
-    default: true
     description: If the player does not have this permission, /tpa will have cooldown even with the parent bypass perm
   essence.teleport.cooldown.bypass.back:
-    default: true
     description: If the player does not have this permission, /back will have cooldown even with the parent bypass perm
   essence.exempt:
     default: false
