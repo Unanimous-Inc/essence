@@ -35,6 +35,13 @@ public class LinkInteractionCommand implements InteractionCommand {
             return;
         }
 
+        // The member side is checked above; a player already linked to somebody else is a different answer,
+        // because rebinding them would drop the old link without unsyncing the roles it was granted.
+        if (accounts.isLinked(uuid)) {
+            event.replyTl("discordCommandLinkUuidLinked");
+            return;
+        }
+
         accounts.registerAccount(uuid, event.getMember(), DiscordLinkStatusChangeEvent.Cause.SYNC_PLAYER);
         event.replyTl("discordCommandLinkLinked");
     }
