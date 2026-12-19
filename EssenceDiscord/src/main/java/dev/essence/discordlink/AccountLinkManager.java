@@ -95,18 +95,41 @@ public class AccountLinkManager implements IEssenceModule, DiscordLinkService {
             return false;
         }
 
-        ensureAsync(() -> removeAccount(ess.getEss().getUser(uuid), DiscordLinkStatusChangeEvent.Cause.UNSYNC_API));
-        return true;
+        // Answered by the write rather than before it: storage.remove writes on this thread and throws when the disk
+        // refuses, so a caller that is told true has a removal on disk, and one that is not keeps its link.
+        return removeAccount(uuid, DiscordLinkStatusChangeEvent.Cause.UNSYNC_API);
     }
 
     public boolean removeAccount(final IUser user, final DiscordLinkStatusChangeEvent.Cause cause) {
-        final String id = getDiscordId(user.getBase().getUniqueId());
-        if (storage.remove(user.getBase().getUniqueId())) {
-            dev.essence.core.metrics.MetricsAccess.increment(ess.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_DISCORD_UNLINKED);
-            ess.getApi().getMemberById(id).thenAccept(member -> ensureSync(() ->
-                    ess.getServer().getPluginManager().callEvent(new DiscordLinkStatusChangeEvent(user, member, id, false, cause))));
+        final UUID uuid = user.getBase() != null ? user.getBase().getUniqueId() : user.getUUID();
+        return removeAccount(uuid, cause);
+    }
 
-            ensureAsync(() -> roleSyncManager.unSync(user.getBase().getUniqueId(), id));
+    /**
+     * Removes the link a uuid holds, whether or not that player is connected.
+     *
+     * <p>The link lives in the store, not on the player, so an offline player is the ordinary case here: the removal
+     * writes the store, drops the roles the link was granted and increments the unlink metric either way. The status
+     * event fires when the user object exists and names a member; a removal with no loaded user is silent to that
+     * event and nothing else.</p>
+     *
+     * @param uuid the player whose link is removed
+     * @param cause the cause carried by the status event when the removal is announced
+     * @return true when a link was removed
+     */
+    public boolean removeAccount(final UUID uuid, final DiscordLinkStatusChangeEvent.Cause cause) {
+        final String id = getDiscordId(uuid);
+        if (storage.remove(uuid)) {
+            dev.essence.core.metrics.MetricsAccess.increment(ess.getEss(), dev.essence.core.metrics.MetricsCatalog.KEY_DISCORD_UNLINKED);
+            final IUser user = ess.getEss().getUser(uuid);
+            if (user != null && id != null) {
+                ess.getApi().getMemberById(id).thenAccept(member -> ensureSync(() ->
+                        ess.getServer().getPluginManager().callEvent(new DiscordLinkStatusChangeEvent(user, member, id, false, cause))));
+            }
+
+            if (id != null) {
+                ensureAsync(() -> roleSyncManager.unSync(uuid, id));
+            }
             return true;
         }
         return false;
