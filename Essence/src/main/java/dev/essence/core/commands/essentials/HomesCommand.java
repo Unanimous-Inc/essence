@@ -96,7 +96,7 @@ public class HomesCommand extends EssenceTreeNode {
                     final int counted = players.size();
                     PrimaryThread.run(ess, () -> {
                         if (filterByWorld) {
-                            sender.sendTl("deletingHomesWorld", args[1], String.valueOf(counted));
+                            sender.sendTl("deletingHomesWorldCount", args[1], String.valueOf(counted));
                         } else {
                             sender.sendTl("deletingHomesCount", String.valueOf(counted));
                         }
