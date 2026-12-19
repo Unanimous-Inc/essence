@@ -44,7 +44,12 @@ public class Commandtpr extends EssenceCommand {
                 throw new TranslatableException("tprNoPermission");
             }
 
-            if (args.length > 1 && user.isAuthorized("essence.tpr.others")) {
+            if (args.length > 1) {
+                if (!user.isAuthorized("essence.tpr.others")) {
+                    // Falling through ran the random teleport for the sender: the name was discarded and the caller
+                    // was told tprSuccess about the wrong account.
+                    throw new TranslatableException("noPerm", "essence.tpr.others");
+                }
                 target = getPlayer(server, user, args, 1);
             } else {
                 target = user;
