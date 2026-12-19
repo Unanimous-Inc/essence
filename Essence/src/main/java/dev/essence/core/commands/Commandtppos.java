@@ -26,16 +26,16 @@ public class Commandtppos extends EssenceCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        final double x = args[0].startsWith("~") ? user.getLocation().getX() + (args[0].length() > 1 ? Double.parseDouble(args[0].substring(1)) : 0) : Double.parseDouble(args[0]);
-        final double y = args[1].startsWith("~") ? user.getLocation().getY() + (args[1].length() > 1 ? Double.parseDouble(args[1].substring(1)) : 0) : Double.parseDouble(args[1]);
-        final double z = args[2].startsWith("~") ? user.getLocation().getZ() + (args[2].length() > 1 ? Double.parseDouble(args[2].substring(1)) : 0) : Double.parseDouble(args[2]);
+        final double x = coordinate(args[0], user.getLocation().getX());
+        final double y = coordinate(args[1], user.getLocation().getY());
+        final double z = coordinate(args[2], user.getLocation().getZ());
         final Location loc = new Location(user.getWorld(), x, y, z, user.getLocation().getYaw(), user.getLocation().getPitch());
         if (args.length == 4) {
             loc.setWorld(this.getWorld(user, args[3]));
         }
         if (args.length > 4) {
-            loc.setYaw((FloatUtil.parseFloat(args[3]) + 360) % 360);
-            loc.setPitch(FloatUtil.parseFloat(args[4]));
+            loc.setYaw((angle(args[3]) + 360) % 360);
+            loc.setPitch(angle(args[4]));
         }
         if (args.length > 5) {
             loc.setWorld(this.getWorld(user, args[5]));
@@ -64,16 +64,16 @@ public class Commandtppos extends EssenceCommand {
         }
 
         final User user = getPlayer(server, args, 0, true, false);
-        final double x = args[1].startsWith("~") ? user.getLocation().getX() + (args[1].length() > 1 ? Double.parseDouble(args[1].substring(1)) : 0) : Double.parseDouble(args[1]);
-        final double y = args[2].startsWith("~") ? user.getLocation().getY() + (args[2].length() > 1 ? Double.parseDouble(args[2].substring(1)) : 0) : Double.parseDouble(args[2]);
-        final double z = args[3].startsWith("~") ? user.getLocation().getZ() + (args[3].length() > 1 ? Double.parseDouble(args[3].substring(1)) : 0) : Double.parseDouble(args[3]);
+        final double x = coordinate(args[1], user.getLocation().getX());
+        final double y = coordinate(args[2], user.getLocation().getY());
+        final double z = coordinate(args[3], user.getLocation().getZ());
         final Location loc = new Location(user.getWorld(), x, y, z, user.getLocation().getYaw(), user.getLocation().getPitch());
         if (args.length == 5) {
             loc.setWorld(this.getWorld(args[4]));
         }
         if (args.length > 5) {
-            loc.setYaw((FloatUtil.parseFloat(args[4]) + 360) % 360);
-            loc.setPitch(FloatUtil.parseFloat(args[5]));
+            loc.setYaw((angle(args[4]) + 360) % 360);
+            loc.setPitch(angle(args[5]));
         }
         if (args.length > 6) {
             loc.setWorld(this.getWorld(args[6]));
@@ -92,6 +92,43 @@ public class Commandtppos extends EssenceCommand {
                 });
             }
         });
+    }
+
+    /**
+     * A coordinate as typed, including a leading {@code ~}. A value that is not a number is the command's own argument
+     * refusal: letting {@code Double.parseDouble}'s exception escape made the dispatcher log a WARNING and file a Sentry
+     * event for every mistyped {@code /tppos}.
+     *
+     * @param arg the coordinate as typed
+     * @param origin the sender's coordinate a {@code ~} is relative to
+     * @return the absolute coordinate
+     * @throws NotEnoughArgumentsException when the argument is not a number
+     */
+    private static double coordinate(final String arg, final double origin) throws NotEnoughArgumentsException {
+        try {
+            if (arg.startsWith("~")) {
+                return arg.length() > 1 ? origin + Double.parseDouble(arg.substring(1)) : origin;
+            }
+            return Double.parseDouble(arg);
+        } catch (final NumberFormatException ex) {
+            throw new NotEnoughArgumentsException(ex);
+        }
+    }
+
+    /**
+     * A yaw or pitch as typed. A value that is not a number is the command's own argument refusal, for the same reason
+     * as {@link #coordinate(String, double)}.
+     *
+     * @param arg the angle as typed
+     * @return the angle
+     * @throws NotEnoughArgumentsException when the argument is not a number
+     */
+    private static float angle(final String arg) throws NotEnoughArgumentsException {
+        try {
+            return FloatUtil.parseFloat(arg);
+        } catch (final NumberFormatException ex) {
+            throw new NotEnoughArgumentsException(ex);
+        }
     }
 
     /**
