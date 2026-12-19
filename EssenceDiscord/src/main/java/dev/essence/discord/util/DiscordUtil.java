@@ -26,7 +26,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -68,43 +67,43 @@ public final class DiscordUtil {
      *
      * @param channel     The channel to search for/create webhooks in.
      * @param webhookName The name of the webhook to search for/create.
-     * @return A future which completes with the webhook by the given name in the given channel, or null
-     * if the bot lacks the proper permissions.
-     */
-    public static CompletableFuture<Webhook> getOrCreateWebhook(final TextChannel channel, final String webhookName) {
-        return getOrCreateWebhook(channel, webhookName, null);
-    }
-
-    /**
-     * Gets or creates a webhook with the given name in the given channel, telling the caller which call Discord refused
-     * when it answers with no webhook.
-     *
-     * @param channel     The channel to search for/create webhooks in.
-     * @param webhookName The name of the webhook to search for/create.
-     * @param refused     Told which call Discord refused before this answers with no webhook, or null when the caller
-     *                    does not need to tell a refusal from an answer that never asked Discord.
      * @return A future which completes with the webhook by the given name in the given channel, or null if the bot
      * lacks the proper permissions or Discord refused a call.
      */
-    public static CompletableFuture<Webhook> getOrCreateWebhook(final TextChannel channel, final String webhookName, final Consumer<String> refused) {
+    public static CompletableFuture<Webhook> getOrCreateWebhook(final TextChannel channel, final String webhookName) {
+        return lookupWebhook(channel, webhookName).thenApply(WebhookLookup::getWebhook);
+    }
+
+    /**
+     * Gets or creates a webhook and names the call Discord refused when it answers with no webhook.
+     *
+     * <p>An answer of no webhook has two meanings: the bot may not manage webhooks in that channel, so Discord was never
+     * asked, or Discord was asked and refused. The answer carries which one it was, because the operator is told
+     * different things by them.</p>
+     *
+     * @param channel     The channel to search for/create webhooks in.
+     * @param webhookName The name of the webhook to search for/create.
+     * @return A future which completes with the webhook it found, or with the call Discord refused if it refused one.
+     */
+    public static CompletableFuture<WebhookLookup> lookupWebhook(final TextChannel channel, final String webhookName) {
         if (!channel.getGuild().getSelfMember().hasPermission(channel, Permission.MANAGE_WEBHOOKS)) {
-            return CompletableFuture.completedFuture(null);
+            return CompletableFuture.completedFuture(WebhookLookup.neverAsked());
         }
 
-        final CompletableFuture<Webhook> future = new CompletableFuture<>();
+        final CompletableFuture<WebhookLookup> future = new CompletableFuture<>();
         channel.retrieveWebhooks().queue(webhooks -> {
             for (final Webhook webhook : webhooks) {
                 if (webhook.getName().equals(webhookName) && webhook.getToken() != null) {
                     ACTIVE_WEBHOOKS.addIfAbsent(webhook.getId());
-                    future.complete(webhook);
+                    future.complete(WebhookLookup.found(webhook));
                     return;
                 }
             }
-            createWebhook(channel, webhookName, refused).thenAccept(future::complete);
+            createWebhookLookup(channel, webhookName).thenAccept(future::complete);
         }, error -> {
             logger.log(Level.WARNING, "Failed to retrieve webhooks from channel " + channel.getName(), error);
             // The caller joins this future on the primary thread, so an error that only logs here parks that thread.
-            future.complete(null);
+            future.complete(WebhookLookup.neverAsked());
         });
         return future;
     }
@@ -138,34 +137,91 @@ public final class DiscordUtil {
      * @return A future which completes with the webhook by the given name in the given channel or null if no permissions.
      */
     public static CompletableFuture<Webhook> createWebhook(TextChannel channel, String webhookName) {
-        return createWebhook(channel, webhookName, null);
+        return createWebhookLookup(channel, webhookName).thenApply(WebhookLookup::getWebhook);
+    }
+
+    private static CompletableFuture<WebhookLookup> createWebhookLookup(final TextChannel channel, final String webhookName) {
+        if (!channel.getGuild().getSelfMember().hasPermission(channel, Permission.MANAGE_WEBHOOKS)) {
+            return CompletableFuture.completedFuture(WebhookLookup.neverAsked());
+        }
+
+        final CompletableFuture<WebhookLookup> future = new CompletableFuture<>();
+        channel.createWebhook(webhookName).queue(webhook -> {
+            ACTIVE_WEBHOOKS.addIfAbsent(webhook.getId());
+            future.complete(WebhookLookup.found(webhook));
+        }, error -> {
+            logger.log(Level.WARNING, "Failed to create webhook " + webhookName + " in channel " + channel.getName(), error);
+            future.complete(WebhookLookup.neverAsked());
+        });
+        return future;
     }
 
     /**
-     * Creates a webhook with the given name in the given channel, telling the caller when Discord refused the call.
-     *
-     * @param channel     The channel to create the webhook in.
-     * @param webhookName The name of the webhook to create.
-     * @param refused     Told which call Discord refused before this answers with no webhook, or null when the caller
-     *                    does not need to tell a refusal from an answer that never asked Discord.
-     * @return A future which completes with the created webhook, or null if the bot lacks the permission or Discord
-     * refused the call.
+     * The calls a webhook lookup makes, so an answer of no webhook can name the one Discord refused.
      */
-    public static CompletableFuture<Webhook> createWebhook(TextChannel channel, String webhookName, Consumer<String> refused) {
-        if (!channel.getGuild().getSelfMember().hasPermission(channel, Permission.MANAGE_WEBHOOKS)) {
-            return CompletableFuture.completedFuture(null);
+    public enum WebhookCall {
+        RETRIEVE("retrieve"),
+        CREATE("create");
+
+        private final String word;
+
+        WebhookCall(final String word) {
+            this.word = word;
         }
 
-        final CompletableFuture<Webhook> future = new CompletableFuture<>();
-        channel.createWebhook(webhookName).queue(webhook -> {
-            future.complete(webhook);
-            ACTIVE_WEBHOOKS.addIfAbsent(webhook.getId());
-        }, error -> {
-            logger.log(Level.WARNING, "Failed to create webhook " + webhookName + " in channel " + channel.getName(), error);
-            // Answering null keeps the same promise the retrieve path makes: no webhook here, fall back.
-            future.complete(null);
-        });
-        return future;
+        /**
+         * The word this call is named by in the message that reports the refusal.
+         *
+         * @return the word naming this call
+         */
+        public String getWord() {
+            return this.word;
+        }
+    }
+
+    /**
+     * What a webhook lookup found: a webhook, the call Discord refused, or neither when Discord was never asked.
+     */
+    public static final class WebhookLookup {
+        private static final WebhookLookup NEVER_ASKED = new WebhookLookup(null, null);
+
+        private final Webhook webhook;
+        private final WebhookCall refusedCall;
+
+        private WebhookLookup(final Webhook webhook, final WebhookCall refusedCall) {
+            this.webhook = webhook;
+            this.refusedCall = refusedCall;
+        }
+
+        private static WebhookLookup found(final Webhook webhook) {
+            return new WebhookLookup(webhook, null);
+        }
+
+        private static WebhookLookup refused(final WebhookCall call) {
+            return new WebhookLookup(null, call);
+        }
+
+        private static WebhookLookup neverAsked() {
+            return NEVER_ASKED;
+        }
+
+        /**
+         * The webhook the lookup found.
+         *
+         * @return the webhook, or null when the lookup found none
+         */
+        public Webhook getWebhook() {
+            return this.webhook;
+        }
+
+        /**
+         * The call Discord refused, when it refused one.
+         *
+         * @return the refused call, or null when Discord was not asked or answered with a webhook
+         */
+        public WebhookCall getRefusedCall() {
+            return this.refusedCall;
+        }
     }
 
     /**
@@ -177,8 +233,19 @@ public final class DiscordUtil {
      * @param refusedCall the call Discord refused, or null when no call was made
      * @return the key naming the truthful reason the relay has no webhook
      */
-    public static String webhookAnswerKey(final String refusedCall) {
-        return "discordErrorLoggerNoPerms";
+    public static String webhookAnswerKey(final WebhookCall refusedCall) {
+        if (refusedCall == null) {
+            return "discordErrorLoggerNoPerms";
+        }
+
+        switch (refusedCall) {
+            case RETRIEVE:
+                return "discordErrorLoggerNoPerms";
+            case CREATE:
+                return "discordErrorLoggerNoPerms";
+        }
+
+        throw new IllegalStateException("Unhandled webhook call " + refusedCall);
     }
 
     public static Role getHighestRole(final JDADiscordService jda, final Member member, final Predicate<Role> fail) {
