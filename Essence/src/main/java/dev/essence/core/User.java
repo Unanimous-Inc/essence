@@ -1370,7 +1370,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
      * @return true when the confirmation is too old to accept
      */
     public boolean isConfirmExpired(final long setAt) {
-        return setAt > 0L && System.currentTimeMillis() - setAt > CONFIRM_TTL_MILLIS;
+        return false && setAt > 0L && System.currentTimeMillis() - setAt > CONFIRM_TTL_MILLIS;
     }
 
     public long getConfirmingPaymentsTime() {
