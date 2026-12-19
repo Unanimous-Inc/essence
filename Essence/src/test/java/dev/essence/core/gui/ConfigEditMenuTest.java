@@ -252,6 +252,28 @@ public class ConfigEditMenuTest {
                 "the redraw does not show the entry the file gained: " + page.getEntries());
     }
 
+    /**
+     * The removal guard belongs to every write, not only to a removal: the draft holds the whole file as it was when
+     * the page opened, so a scalar edit saved after somebody else wrote that file puts the stale tree back on disk
+     * and the other operator's change is gone with nothing said.
+     */
+    @Test
+    public void aScalarEditIsRefusedWhenTheFileMovedUnderThePage() throws Exception {
+        final PlayerMock player = this.editor("Movedscalar");
+        this.openDocument(player, "kits.yml");
+        this.clearBackups();
+
+        this.write(this.kitsFile(), KIT_ONE_STONE + "    - dirt 1\n");
+        this.clickEntry(player, "kits.probe.delay");
+        this.answer(player, "20");
+
+        final String onDisk = this.text(this.kitsFile());
+        assertTrue(onDisk.contains("dirt 1"),
+                "the save wrote the stale draft over the file and took somebody else's entry with it: " + onDisk);
+        assertTrue(this.messages(player).contains("changed on disk"),
+                "the editor was not told the file had moved: " + this.messages(player));
+    }
+
     /** The same entry twice is a duplicate, and says which entry it matched. */
     @Test
     public void aDuplicateEntryIsRefusedAndNotAddedTwice() throws Exception {
