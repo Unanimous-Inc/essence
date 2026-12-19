@@ -1167,8 +1167,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setAcceptingPay(final boolean acceptingPay) {
+        final boolean previous = holder.acceptingPay();
         holder.acceptingPay(acceptingPay);
-        save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.acceptingPay(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the pay toggle of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public boolean isPromptingPayConfirm() {
@@ -1176,8 +1184,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setPromptingPayConfirm(final boolean prompt) {
+        final boolean previous = holder.confirmPay();
         holder.confirmPay(prompt);
-        save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.confirmPay(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the pay confirmation of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public boolean isPromptingClearConfirm() {
@@ -1185,8 +1201,16 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setPromptingClearConfirm(final boolean prompt) {
+        final boolean previous = holder.confirmClear();
         holder.confirmClear(prompt);
-        save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.confirmClear(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the clear confirmation of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public boolean isLastMessageReplyRecipient() {

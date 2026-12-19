@@ -1,6 +1,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
 public class Commandclearinventoryconfirmtoggle extends EssenceCommand {
@@ -17,7 +18,11 @@ public class Commandclearinventoryconfirmtoggle extends EssenceCommand {
         } else if (commandLabel.toLowerCase().endsWith("off")) {
             confirmingClear = false;
         }
-        user.setPromptingClearConfirm(confirmingClear);
+        try {
+            user.setPromptingClearConfirm(confirmingClear);
+        } catch (final IllegalStateException refused) {
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
         if (confirmingClear) {
             user.sendTl("clearInventoryConfirmToggleOn");
         } else {
