@@ -1613,6 +1613,31 @@ public class MenuManagerTest {
                 "the click left the player exactly as /mute " + clicked.getName() + " would");
     }
 
+    /**
+     * {@code /unmute} is a Bukkit alias of {@code /mute}, so the command the player page's Unmute row
+     * dispatches is authorized on {@code essence.mute}; plugin.yml declares no {@code essence.unmute} at all.
+     * The row's gate invented that node, so a moderator holding {@code essence.mute} was offered Mute and
+     * never Unmute, and could only lift a mute through the toggle whose label reads as muting.
+     */
+    @Test
+    public void thePlayerPageOffersUnmuteToTheNodeItsCommandReads() {
+        final PlayerMock staff = this.player("Unmuter");
+        final PlayerMock target = this.player("Unmutee");
+        staff.addAttachment(this.ess, "essence.gui.use", true);
+        staff.addAttachment(this.ess, "essence.mute", true);
+        final User muted = this.ess.getUser(target);
+        muted.setMuted(true);
+
+        this.menus.openPlayerDetail(staff, target.getName(), MenuHolder.Type.MAIN);
+        assertTrue(this.holder(staff).getEntries().contains("unmute"),
+                "essence.mute is the node /unmute checks, so its holder is offered the row");
+
+        this.menus.runCommand(staff, GuiCommandRegistry.get("player:unmute"), target.getName(),
+                Collections.<String>emptyList());
+
+        assertFalse(muted.isMuted(), "the click ran /unmute " + target.getName());
+    }
+
     @Test
     public void aPlayerWithoutTheMailNodeCannotOpenTheMailScreen() {
         final PlayerMock player = this.player("NoMail");
