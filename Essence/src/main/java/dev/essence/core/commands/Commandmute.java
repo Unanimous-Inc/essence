@@ -30,6 +30,12 @@ public class Commandmute extends EssenceCommand {
         try {
             user = getPlayer(server, args, 0, true, true);
         } catch (final PlayerNotFoundException e) {
+            // A name the plugin does not know is not an account: the stub was silenced and saved, so the sender read
+            // "has never joined this server" and "muted" together and the store kept a mute against a UUID derived
+            // from a name nobody ever played under. /unban refuses this class the same way.
+            if (!ess.getServer().getOfflinePlayer(args[0]).hasPlayedBefore()) {
+                throw new TranslatableException("playerNeverOnServer", args[0]);
+            }
             nomatch = true;
             user = ess.getUser(new OfflinePlayerStub(args[0], ess.getServer()));
         }
