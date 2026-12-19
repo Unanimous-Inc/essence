@@ -73,7 +73,7 @@ public class Commandkit extends EssenceCommand {
 
             final Kit kit = new Kit(kitName, ess);
             kit.checkPerms(userFrom);
-            kit.checkDelay(userFrom);
+            kit.checkDelay(userTo);
             kit.checkAffordable(userTo);
             kits.add(kit);
         }
@@ -81,12 +81,12 @@ public class Commandkit extends EssenceCommand {
         for (final Kit kit : kits) {
             try {
 
-                kit.checkDelay(userFrom);
+                kit.checkDelay(userTo);
                 kit.checkAffordable(userTo);
                 if (!kit.expandItems(userTo))
                     continue;
                 try {
-                    kit.setTime(userFrom);
+                    kit.setTime(userTo);
                 } catch (final IllegalStateException refused) {
                     // The items are already in the player's inventory, so the claim cannot be undone: say the use
                     // could not be recorded and charge anyway, because a kit that is free whenever the file refuses
