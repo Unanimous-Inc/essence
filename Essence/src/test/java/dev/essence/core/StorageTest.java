@@ -662,6 +662,57 @@ public class StorageTest {
                         + "later write of that session would be dropped");
     }
 
+    /**
+     * A teleport toggle the file refuses has not been stored: the player is told teleports are off, the server still
+     * teleports them, and the next start has the setting back the way it was.
+     */
+    @Test
+    public void aTeleportToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("teleportRefused");
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setTeleportEnabled(false),
+                    "User#setTeleportEnabled answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertTrue(user.isTeleportEnabled(), "a teleport toggle the file refused is served by the store");
+    }
+
+    /**
+     * The same for auto-teleport, which is the setting a player turns on to have requests accepted for them.
+     */
+    @Test
+    public void anAutoTeleportToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("autoTeleportRefused");
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setAutoTeleportEnabled(true),
+                    "User#setAutoTeleportEnabled answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertFalse(user.isAutoTeleportEnabled(), "an auto-teleport toggle the file refused is served by the store");
+    }
+
+    /**
+     * A power-tool toggle the file refuses has not been stored: the player is told their tools are live, the next
+     * start has them off, and every tool they bind in between does nothing after a restart.
+     */
+    @Test
+    public void aPowerToolToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("powerToolRefused");
+        final boolean before = user.arePowerToolsEnabled();
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setPowerToolsEnabled(!before),
+                    "User#setPowerToolsEnabled answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertEquals(before, user.arePowerToolsEnabled(), "a power-tool toggle the file refused is served by the store");
+    }
+
     @Test
     public void timestampsAndCountersRoundTrip() {
         User user = newUser("timestampPlayer");
