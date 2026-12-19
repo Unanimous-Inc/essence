@@ -4,6 +4,8 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import org.bukkit.Server;
 
+import java.util.logging.Level;
+
 public class Commandtpauto extends EssenceToggleCommand {
     public Commandtpauto() {
         super("tpauto", "essence.tpauto.others");
@@ -25,7 +27,16 @@ public class Commandtpauto extends EssenceToggleCommand {
             enabled = !user.isAutoTeleportEnabled();
         }
 
-        user.setAutoTeleportEnabled(enabled);
+        try {
+            user.setAutoTeleportEnabled(enabled);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            user.sendTl("errorWithMessage", refused.getMessage());
+            if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
+                sender.sendTl("errorWithMessage", refused.getMessage());
+            }
+            return;
+        }
 
         user.sendTl(enabled ? "autoTeleportEnabled" : "autoTeleportDisabled");
         if (enabled && !user.isTeleportEnabled()) {
