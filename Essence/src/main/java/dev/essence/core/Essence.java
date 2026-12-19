@@ -1209,8 +1209,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     @Override
     public void showError(final CommandSource sender, final Throwable exception, final String commandLabel) {
         if (exception instanceof TranslatableException) {
-            final String tlMessage = sender.tl(((TranslatableException) exception).getTlKey(), ((TranslatableException) exception).getArgs());
-            sender.sendTl("errorWithMessage", AdventureUtil.parsed(tlMessage));
+            final TranslatableException translatable = (TranslatableException) exception;
+            if ("errorWithMessage".equals(translatable.getTlKey())) {
+                // errorWithMessage is the prefix this method adds for every other key, so a caller that threw with it
+                // had its message rendered into that prefix and then prefixed again: players read "Error: Error: ...".
+                // Answer with the caller's own argument and let the key supply the one prefix.
+                sender.sendTl("errorWithMessage", translatable.getArgs());
+            } else {
+                sender.sendTl("errorWithMessage", AdventureUtil.parsed(sender.tl(translatable.getTlKey(), translatable.getArgs())));
+            }
             if (getSettings().isDebug()) {
                 LOGGER.log(Level.INFO, getAdventureFacet().miniToLegacy(tlLiteral("errorCallingCommand", commandLabel)), exception);
             }
