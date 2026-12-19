@@ -16,6 +16,7 @@ import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.MaxMoneyException;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.api.v2.services.mail.MailMessage;
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -578,9 +579,35 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.timestamps().lastTeleport();
     }
 
+    /**
+     * Records when the player was last teleported, and keeps the stamp in memory when the file will not take it.
+     *
+     * <p>A cooldown is a limit, not a payment: a limit the file refuses must not cost the player the teleport they
+     * asked for, so this never throws. It writes through the refusing path and, on a refusal, names the player and the
+     * failure in the log instead - the queued write it replaced reported the refusal as a pool thread's ERROR with no
+     * name in it, which is what a field run caught. The stamp stays in memory for this session and the next save that
+     * succeeds carries it to the file.</p>
+     *
+     * <p>The write is marshalled on the server's primary thread even when a teleport charges its cooldown from the
+     * async pool: a holder is serialised by walking its maps, and the primary thread is the one that mutates them.</p>
+     *
+     * @param time the epoch millisecond the teleport happened
+     */
     public void setLastTeleportTimestamp(final long time) {
         holder.timestamps().lastTeleport(time);
-        config.save();
+        final Runnable write = () -> {
+            try {
+                config.writeNow();
+            } catch (final ConfigurateException | RuntimeException refused) {
+                ess.getLogger().log(Level.WARNING, "the teleport stamp of " + getBase().getName()
+                        + " could not be written and is kept for this session only: " + refused.getMessage(), refused);
+            }
+        };
+        if (Bukkit.isPrimaryThread()) {
+            write.run();
+            return;
+        }
+        ess.scheduleSyncDelayedTask(write);
     }
 
     public long getLastHealTimestamp() {
