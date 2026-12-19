@@ -102,7 +102,12 @@ public class Commandpowertool extends EssenceCommand {
             }
             user.sendTl("powerToolsEnabled");
         }
-        user.setPowertool(itemStack, powertools);
+        try {
+            user.setPowertool(itemStack, powertools);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
     }
 
     @Override

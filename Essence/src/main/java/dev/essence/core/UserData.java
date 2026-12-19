@@ -459,12 +459,27 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setPowertool(final ItemStack stack, final List<String> commandList) {
+        final String key = stack.getType().name().toLowerCase(Locale.ENGLISH);
+        final Map<String, List<String>> powertools = holder.powertools();
+        final boolean hadCommands = powertools.containsKey(key);
+        final List<String> previous = powertools.get(key);
         if (commandList == null || commandList.isEmpty()) {
-            holder.powertools().remove(stack.getType().name().toLowerCase(Locale.ENGLISH));
+            powertools.remove(key);
         } else {
-            holder.powertools().put(stack.getType().name().toLowerCase(Locale.ENGLISH), commandList);
+            powertools.put(key, commandList);
         }
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            if (hadCommands) {
+                powertools.put(key, previous);
+            } else {
+                powertools.remove(key);
+            }
+            resyncNode(refused);
+            throw new IllegalStateException("the powertool for " + stack.getType().name().toLowerCase(Locale.ENGLISH)
+                    + " of " + getBase().getName() + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public boolean hasPowerTools() {
