@@ -231,6 +231,65 @@ public class ChatPathTest {
                 "the line after the expiry was not broadcast once: if the handler still held the aborted state of the earlier line in ChatProcessingCache, a line that passed the mute gate is dropped before it is delivered");
     }
 
+    // ---------------------------------------------------------------- chat type
+
+    @Test
+    public void aShoutIsRefusedWithoutItsNodeOnAServerWithNoChatRadius() {
+        this.setChatRadius(0);
+        final PlayerMock speaker = this.player("plainShouter");
+        final PlayerMock witness = this.player("shoutWitness");
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "!look over here", witness);
+
+        assertTrue(event.isCancelled(),
+                "a player without essence.chat.shout sent a shout on a server with chat.radius at 0: if"
+                        + " AbstractChatHandler#handleChatRecipients returns at callChatEvent before the"
+                        + " essence.chat.<type> check, the node the server grants to sell shout is only read on a"
+                        + " server that also enabled a radius, and every other server hands the shout format to"
+                        + " everyone");
+        assertTrue(this.messages(speaker).contains(this.expected("notAllowedToShout")),
+                "the ungranted shout was refused with nothing said about it: if the type gate only cancelled the"
+                        + " event without User#sendTl, the player watches their line vanish and has no reason to"
+                        + " read");
+    }
+
+    @Test
+    public void aQuestionIsRefusedWithoutItsNodeOnAServerWithNoChatRadius() {
+        this.setChatRadius(0);
+        final PlayerMock speaker = this.player("plainAsker");
+        final PlayerMock witness = this.player("questionWitness");
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "?how do I get home", witness);
+
+        assertTrue(event.isCancelled(),
+                "a player without essence.chat.question sent a question on a server with chat.radius at 0: if the"
+                        + " essence.chat.<type> check stays below the radius early return, the node is unread on"
+                        + " every server that never set a radius and the question format is free");
+        assertTrue(this.messages(speaker).contains(this.expected("notAllowedToQuestion")),
+                "the ungranted question was refused with nothing said about it: if the type gate only cancelled"
+                        + " the event, the player is answered with silence rather than the message that names the"
+                        + " node they need");
+    }
+
+    @Test
+    public void aPlayerHoldingShoutStillSpeaksOnAServerWithNoChatRadius() {
+        Essence.TESTING = false;
+        this.setChatRadius(0);
+        final PlayerMock speaker = this.player("grantedShouter", "essence.chat.shout");
+        final PlayerMock witness = this.player("grantedWitness");
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "!look over here", witness);
+
+        assertFalse(event.isCancelled(),
+                "a player holding essence.chat.shout had their shout refused on a server with no radius: if the"
+                        + " type gate that closes the free shout also refuses its holders, the node the server"
+                        + " granted buys nothing and a paying player is silenced by the fix");
+        assertTrue(this.broadcasts.lastGlobal().getRecipients().contains(witness),
+                "the granted shout did not reach the other player: if the refusal branch cancelled before"
+                        + " callChatEvent for holders as well, closing the ungranted shout takes shout chat away"
+                        + " from everyone on a server with no radius");
+    }
+
     // ---------------------------------------------------------------- local radius
 
     @Test
