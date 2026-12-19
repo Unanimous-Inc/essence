@@ -10,6 +10,7 @@ import dev.essence.core.utils.StringUtil;
 import com.google.common.base.Charsets;
 import dev.essence.legacy.api.MaxMoneyException;
 import net.milkbowl.vault.economy.Economy;
+import org.spongepowered.configurate.ConfigurateException;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -309,7 +310,16 @@ public class VaultEconomyProvider implements Economy {
             npcConfig.setProperty("npc", true);
             npcConfig.setProperty("last-account-name", player.getName());
             npcConfig.setProperty("money", ess.getSettings().getStartingBalance());
-            npcConfig.blockingSave();
+            try {
+                // The account is served by the user map and the UUID cache two lines down, so the file that outlives the
+                // restart has to hold it first: a refused write that still answered true handed Vault an NPC whose
+                // balance - and whatever was paid into it - was gone at the next start.
+                npcConfig.writeNow();
+            } catch (final ConfigurateException refused) {
+                ess.getLogger().log(Level.WARNING, "Could not create the NPC account file for " + player.getName()
+                        + ", so the account was not created: " + refused.getMessage(), refused);
+                return false;
+            }
             // This will load the NPC into the UserMap + UUID cache
             ess.getUsers().addCachedNpcName(player.getUniqueId(), player.getName());
             ess.getUsers().getUser(player.getUniqueId());
