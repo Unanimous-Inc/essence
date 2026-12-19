@@ -40,6 +40,7 @@ import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -201,6 +202,28 @@ public class CommandAuditBatch15Test {
                         + "is not banned: " + said);
         assertFalse(said.toLowerCase(java.util.Locale.ENGLISH).contains("unbanned ip"),
                 "/unbanip of an address that was never banned still announced the unban: " + said);
+        assertFalse(said.contains(this.expected("internalError")), said);
+    }
+
+    /**
+     * `/tempbanip` took any word the server did not know as an address: `/tempbanip nosuchplayer 1d` added a ban on
+     * the literal string, which no connection can ever match, and reported it as applied. `/banip` refuses exactly
+     * that input (`couldBeAddress`), so the temporary sibling was the one shape still calling a word an address.
+     */
+    @Test
+    public void tempbanIpOfANameTheServerDoesNotKnowIsRefused() throws Exception {
+        final BanList addresses = this.server.getBanList(BanList.Type.IP);
+        final int bannedBefore = addresses.getBanEntries().size();
+        this.drainConsole();
+
+        this.dispatch(this.server.getConsoleSender(), "tempbanip", "nosuchplayer", "1d");
+
+        final String said = this.drainConsole();
+        assertTrue(said.contains(this.expected("invalidIpAddress", "nosuchplayer")),
+                "/tempbanip of a name no account holds did not say the address is invalid: " + said);
+        assertEquals(bannedBefore, addresses.getBanEntries().size(),
+                "/tempbanip added an IP ban entry for the word 'nosuchplayer', which no connection can ever match: "
+                        + said);
         assertFalse(said.contains(this.expected("internalError")), said);
     }
 
