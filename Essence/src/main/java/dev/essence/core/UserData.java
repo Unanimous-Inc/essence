@@ -432,6 +432,17 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.unlimited().contains(stack.getType());
     }
 
+    /**
+     * Stores an unlimited grant and serves it only once the player's file holds it.
+     *
+     * <p>An unlimited grant is the widest thing a setter here hands out: it lets the player spawn the item without
+     * limit, and `/unlimited` gives them a stack of it the moment this returns. A grant the file refused would be
+     * served for the session and lost on the next start, with the item still in their inventory.</p>
+     *
+     * @param stack the item the grant is for
+     * @param state whether the grant is on
+     * @throws IllegalStateException when the file would not keep it, leaving the grant exactly as it was
+     */
     public void setUnlimited(final ItemStack stack, final boolean state) {
         final boolean wasUpdated;
         if (state) {
@@ -440,8 +451,21 @@ public abstract class UserData extends PlayerExtension implements IConf {
             wasUpdated = holder.unlimited().remove(stack.getType());
         }
 
-        if (wasUpdated) {
-            config.save();
+        if (!wasUpdated) {
+            return;
+        }
+
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            if (state) {
+                holder.unlimited().remove(stack.getType());
+            } else {
+                holder.unlimited().add(stack.getType());
+            }
+            resyncNode(refused);
+            throw new IllegalStateException("the unlimited list of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
         }
     }
 
