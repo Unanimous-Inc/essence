@@ -53,10 +53,20 @@ public class Commandenchant extends EssenceCommand {
 
         final MetaItemStack metaStack = new MetaItemStack(stack);
         final Enchantment enchantment = metaStack.getEnchantment(user, args[0]);
-        metaStack.addEnchantment(user.getSource(), ess.getSettings().allowUnsafeEnchantments() && user.isAuthorized("essence.enchantments.allowunsafe"), enchantment, level);
+        final String enchantName = Enchantments.getRealName(enchantment).replace('_', ' ');
+        final boolean allowUnsafe = ess.getSettings().allowUnsafeEnchantments() && user.isAuthorized("essence.enchantments.allowunsafe");
+
+        // The item refuses a level outside the enchantment's range by throwing, and MetaItemStack wraps that in a plain
+        // Exception: the dispatcher logged a WARNING and filed a Sentry event for every level the player got wrong, and
+        // the player was told an internal error had occurred. A level the item will not take is the command's own
+        // refusal, and only an unsafe level may exceed the maximum.
+        if (level < 0 || (level > enchantment.getMaxLevel() && !allowUnsafe)) {
+            throw new TranslatableException("enchantmentLevelNotApplied", enchantName, level);
+        }
+
+        metaStack.addEnchantment(user.getSource(), allowUnsafe, enchantment, level);
         stack.setItemMeta(metaStack.getItemStack().getItemMeta());
         user.getBase().updateInventory();
-        final String enchantName = Enchantments.getRealName(enchantment).replace('_', ' ');
         if (level == 0) {
             user.sendTl("enchantmentRemoved", enchantName);
         } else {
