@@ -1226,6 +1226,10 @@ protect:
       cushion: false
       frostbite: false
 
+  # Show the explosion effect when the ender dragon's block damage is prevented above.
+  # Only does anything while prevent.enderdragon-blockdamage is true.
+  enderdragon-fakeexplosions: false
+
   # The maximum height a creeper can explode. -1 allows them to explode everywhere.
   # Set 'creeper-explosion' above to true if you want to disable creeper explosions completely.
   creeper:
