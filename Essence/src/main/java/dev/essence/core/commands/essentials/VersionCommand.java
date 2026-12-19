@@ -146,7 +146,7 @@ public class VersionCommand extends EssenceTreeNode {
                 break;
         }
         if (VersionUtil.getSupportStatusClass() != null) {
-            sender.sendTl("serverUnsupportedClass");
+            sender.sendTl("serverUnsupportedClass", VersionUtil.getSupportStatusClass());
         }
 
         sender.sendTl("versionFetching");
