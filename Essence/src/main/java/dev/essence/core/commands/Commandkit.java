@@ -83,6 +83,7 @@ public class Commandkit extends EssenceCommand {
 
                 kit.checkDelay(userTo);
                 kit.checkAffordable(userTo);
+                kit.chargeUser(userTo);
                 if (!kit.expandItems(userTo))
                     continue;
                 try {
@@ -94,7 +95,6 @@ public class Commandkit extends EssenceCommand {
                     ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
                     userFrom.sendTl("errorWithMessage", refused.getMessage());
                 }
-                kit.chargeUser(userTo);
                 MetricsAccess.increment(ess, MetricsCatalog.KEY_KITS_CLAIMED);
 
                 if (!userFrom.equals(userTo)) {
