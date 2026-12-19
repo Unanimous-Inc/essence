@@ -42,7 +42,12 @@ public class LinkInteractionCommand implements InteractionCommand {
             return;
         }
 
-        accounts.registerAccount(uuid, event.getMember(), DiscordLinkStatusChangeEvent.Cause.SYNC_PLAYER);
+        if (!accounts.tryRegisterAccount(uuid, event.getMember(), DiscordLinkStatusChangeEvent.Cause.SYNC_PLAYER)) {
+            // The pair was linked between this command asking and its write: the answer has to say so, or the loser
+            // is told it linked an account that belongs to somebody else.
+            event.replyTl("discordCommandLinkUuidLinked");
+            return;
+        }
         event.replyTl("discordCommandLinkLinked");
     }
 
