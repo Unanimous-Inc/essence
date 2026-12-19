@@ -39,6 +39,7 @@ import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -80,6 +81,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -142,6 +144,97 @@ public class ModerationCommandsTest {
     private DamageBlocker damageBlocker;
     private final List<PlayerMock> created = new ArrayList<>();
     private final List<User> createdUsers = new ArrayList<>();
+
+    /**
+     * A lookup whose exact name misses runs on a worker thread, and the nick it sets plus the profile it sends are
+     * Bukkit calls that belong on the primary thread.
+     */
+    @Test
+    public void aSeenLookupAnsweredFromAWorkerThreadIsMarshalled() throws Exception {
+        final SeenRecorder recorder = new SeenRecorder();
+        final PlayerMock admin = this.server.addPlayer("seenAdmin");
+        final NickRecordingPlayer target = new NickRecordingPlayer(this.server, "seenPartialTarget", recorder);
+        this.server.addPlayer(target);
+        this.ess.getUser(target);
+        final Commandseen seen = new Commandseen();
+        seen.setEssence(this.ess);
+
+        seen.run(this.server, new RecordingSource(this.ess, admin, recorder), "seen", new String[]{"seenPartial"});
+
+        final long deadline = System.currentTimeMillis() + 5000L;
+        while (recorder.events().isEmpty() && System.currentTimeMillis() < deadline) {
+            this.server.getScheduler().performTicks(1L);
+            Thread.sleep(20L);
+        }
+
+        final List<String> events = recorder.events();
+        final List<Thread> threads = recorder.threads();
+        assertFalse(events.isEmpty(),
+            "the fixture never reached the lookup: /seen on a partial name has to answer something");
+        for (int i = 0; i < events.size(); i++) {
+            assertSame(Thread.currentThread(), threads.get(i),
+                "/seen ran its " + events.get(i) + " on " + threads.get(i).getName() + " rather than the primary "
+                    + "thread, where a nick and a reply to a connection belong");
+        }
+        assertTrue(events.contains("nick"),
+            "the fixture never reached User#setDisplayNick: change-displayname has to be on for the mutation to run");
+        assertTrue(events.indexOf("nick") < events.indexOf("reply"),
+            "the profile reply carries the nick, so the nick has to be set first: " + events);
+    }
+
+    /** One ordered record of what a /seen run did and which thread it did it on. */
+    private static final class SeenRecorder {
+        private final List<String> events = new ArrayList<>();
+        private final List<Thread> threads = new ArrayList<>();
+
+        synchronized void record(final String event) {
+            this.events.add(event);
+            this.threads.add(Thread.currentThread());
+        }
+
+        synchronized List<String> events() {
+            return new ArrayList<>(this.events);
+        }
+
+        synchronized List<Thread> threads() {
+            return new ArrayList<>(this.threads);
+        }
+    }
+
+    /** Records each reply it sends, and the thread it was sent from. */
+    private static final class RecordingSource extends CommandSource {
+        private final SeenRecorder recorder;
+
+        RecordingSource(final Essence ess, final CommandSender sender, final SeenRecorder recorder) {
+            super(ess, sender);
+            this.recorder = recorder;
+        }
+
+        @Override
+        public void sendTl(final String tlKey, final Object... args) {
+            this.recorder.record("reply");
+            super.sendTl(tlKey, args);
+        }
+    }
+
+    /** Records the display name it is given, and the thread that set it. */
+    private static final class NickRecordingPlayer extends PlayerMock {
+        private final SeenRecorder recorder;
+
+        NickRecordingPlayer(final ServerMock server, final String name, final SeenRecorder recorder) {
+            super(server, name);
+            this.recorder = recorder;
+        }
+
+        @Override
+        public void setDisplayName(final String name) {
+            // PlayerMock's own constructor sets the display name, before this field is assigned.
+            if (this.recorder != null) {
+                this.recorder.record("nick");
+            }
+            super.setDisplayName(name);
+        }
+    }
 
     @BeforeAll
     public void loadServerAndPlugin() {
