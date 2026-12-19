@@ -315,11 +315,34 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return new ArrayList<>(holder.homes().keySet());
     }
 
+    /**
+     * Stores a home and serves it only once the player's file holds it.
+     *
+     * <p>{@code config.save()} hands the write to a queue that only logs a refusal, so {@code /sethome} answered with
+     * the coordinates of a home the next start did not have. A refused write puts the previous entry back and
+     * throws.</p>
+     *
+     * @param name the home's name
+     * @param loc where it is
+     * @throws IllegalStateException when the file would not keep the home, leaving the store as it was
+     */
     public void setHome(String name, final Location loc) {
         //Invalid names will corrupt the yaml
         name = StringUtil.safeString(name);
+        final LazyLocation previous = holder.homes().get(name);
         holder.homes().put(name, LazyLocation.fromLocation(loc));
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            if (previous == null) {
+                holder.homes().remove(name);
+            } else {
+                holder.homes().put(name, previous);
+            }
+            resyncNode(refused);
+            throw new IllegalStateException("the home '" + name + "' of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
+        }
     }
 
     public void delHome(final String name) throws Exception {
@@ -328,8 +351,15 @@ public abstract class UserData extends PlayerExtension implements IConf {
             search = StringUtil.safeString(search);
         }
         if (holder.homes().containsKey(search)) {
-            holder.homes().remove(search);
-            config.save();
+            final LazyLocation removed = holder.homes().remove(search);
+            try {
+                config.writeNow();
+            } catch (final ConfigurateException | RuntimeException refused) {
+                holder.homes().put(search, removed);
+                resyncNode(refused);
+                throw new IllegalStateException("the home '" + search + "' of " + getBase().getName()
+                        + " could not be removed: " + refused.getMessage(), refused);
+            }
         } else {
             throw new TranslatableException("invalidHome", search);
         }
@@ -349,7 +379,15 @@ public abstract class UserData extends PlayerExtension implements IConf {
         }
         holder.homes().remove(name);
         holder.homes().put(target, location);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.homes().remove(target);
+            holder.homes().put(name, location);
+            resyncNode(refused);
+            throw new IllegalStateException("the home '" + name + "' of " + getBase().getName()
+                    + " could not be renamed to '" + target + "': " + refused.getMessage(), refused);
+        }
     }
 
     public boolean hasHome() {
