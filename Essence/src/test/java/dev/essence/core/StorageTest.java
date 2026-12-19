@@ -184,6 +184,51 @@ public class StorageTest {
                 + "holder, and the later write puts the other's change back to what it had read");
     }
 
+    /**
+     * A session that is happening now is never handed a record built from anything but the live player.
+     *
+     * <p>Guard rather than a red: with a live player in the server, both the by-UUID and the by-player lookup already
+     * build from that player. What it pins is the shape JoJo required - the player-built object is the one published
+     * for the UUID - so a later change that lets the file-built path answer first fails here instead of in a session.
+     * </p>
+     */
+    @Test
+    public void aLivePlayerIsHandedTheRecordBuiltFromThatPlayer() {
+        final PlayerMock player = server.addPlayer("liveBaseOwner");
+        final User cached = ess.getUser(player);
+        ess.getUsers().invalidate(cached.getConfigUUID());
+
+        final User byUuid = ess.getUsers().loadUncachedUser(player.getUniqueId());
+        final User byPlayer = ess.getUsers().loadUncachedUser(player);
+
+        assertNotNull(byUuid, "the fixture has no record for " + player.getName() + ", so nothing below proves anything");
+        assertSame(byUuid, byPlayer,
+            "the same player's record was handed out as two objects, so one session can write over the other's copy");
+        assertSame(player, byPlayer.getBase(),
+            "a live player was handed a User whose base is not that player: a stub answers isOnline() false and carries "
+                + "no live metadata, so anything reading the base during the session sees a player who is not there");
+    }
+
+    /**
+     * Null from a lookup means one thing only: nothing exists for that UUID. A record on disk with no player online is a
+     * user, not an absence.
+     */
+    @Test
+    public void aRecordOnDiskIsAUserEvenWithNoPlayerOnline() {
+        final PlayerMock player = server.addPlayer("offlineRecordOwner");
+        final User user = ess.getUser(player);
+        final UUID id = user.getConfigUUID();
+        player.disconnect();
+        TestTeardown.settleAsyncWork(server);
+        ess.getUsers().invalidate(id);
+
+        final User fromDisk = ess.getUsers().loadUncachedUser(id);
+
+        assertNotNull(fromDisk, "a record on disk with its player offline was answered with null, which callers read as "
+            + "'this player does not exist' and act on");
+        assertEquals(id, fromDisk.getConfigUUID(), "the record read back has to be the one the UUID names");
+    }
+
     private static User reloadFromDisk(final User user) {
         final PlayerMock base = (PlayerMock) user.getBase();
         user.cleanup();
