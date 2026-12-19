@@ -89,7 +89,8 @@ public final class NativeSelectors implements Listener {
     @EventHandler
     public void onTabComplete(final TabCompleteEvent event) {
         final String buffer = event.getBuffer();
-        final String label = getLabel(buffer);
+        // The buffer is the whole line being typed, arguments and all, so the command is its first word.
+        final String label = getLabel(buffer.trim().split("\\s+")[0]);
         if (label.isEmpty() || !isSelectorCommand(label) || !event.getSender().hasPermission(PERM_USE)) {
             return;
         }
