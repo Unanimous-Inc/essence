@@ -290,6 +290,54 @@ public class ChatPathTest {
                         + " from everyone on a server with no radius");
     }
 
+    @Test
+    public void aPlayerDeniedReceiveShoutDoesNotReadAShoutOnAServerWithNoChatRadius() {
+        Essence.TESTING = false;
+        this.setChatRadius(0);
+        final PlayerMock speaker = this.player("shoutingSpeaker", "essence.chat.shout");
+        final PlayerMock denied = this.player("deafWitness");
+        // The node is default: true, so a player with no attachment holds it; denying it takes an explicit false.
+        denied.addAttachment(this.ess, "essence.chat.receive.shout", false);
+        final PlayerMock allowed = this.player("hearingWitness", "essence.chat.receive.shout");
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "!over here", denied, allowed);
+
+        assertFalse(event.isCancelled(),
+                "the granted shout was refused, so this case cannot say what the denied witness read");
+        assertFalse(event.getRecipients().contains(denied),
+                "a player denied essence.chat.receive.shout was still a recipient of a shout on a server with"
+                        + " chat.radius at 0: if the receive node is applied only by the radius branch's"
+                        + " removeRecipients, the node a server sells to keep shout off a player's screen is unread"
+                        + " on every server that never set a radius, and the shout reaches them anyway");
+        assertTrue(event.getRecipients().contains(allowed),
+                "the player holding essence.chat.receive.shout lost the shout too: if the receive filter ran with"
+                        + " the node test inverted, closing the gap takes shout away from the players the server"
+                        + " granted it to");
+    }
+
+    @Test
+    public void aPlayerDeniedReceiveQuestionDoesNotReadAQuestionOnAServerWithNoChatRadius() {
+        Essence.TESTING = false;
+        this.setChatRadius(0);
+        final PlayerMock speaker = this.player("askingSpeaker", "essence.chat.question");
+        final PlayerMock denied = this.player("questionDeafWitness");
+        // The node is default: true, so a player with no attachment holds it; denying it takes an explicit false.
+        denied.addAttachment(this.ess, "essence.chat.receive.question", false);
+        final PlayerMock allowed = this.player("questionHearingWitness", "essence.chat.receive.question");
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "?how far is spawn", denied, allowed);
+
+        assertFalse(event.isCancelled(),
+                "the granted question was refused, so this case cannot say what the denied witness read");
+        assertFalse(event.getRecipients().contains(denied),
+                "a player denied essence.chat.receive.question was still a recipient of a question on a server with"
+                        + " chat.radius at 0: if the receive node lives below the radius early return, a server that"
+                        + " never set a radius cannot keep questions off a player's screen");
+        assertTrue(event.getRecipients().contains(allowed),
+                "the player holding essence.chat.receive.question lost the question too: if the filter removed"
+                        + " every recipient rather than only the ungranted ones, the question reaches nobody");
+    }
+
     // ---------------------------------------------------------------- local radius
 
     @Test
