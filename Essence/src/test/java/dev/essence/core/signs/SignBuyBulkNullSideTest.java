@@ -137,8 +137,9 @@ public class SignBuyBulkNullSideTest {
     public void aBulkClickOnABarterBuySignRunsTheOrdinaryPurchase() throws Exception {
         final PlayerMock player = server.addPlayer("buyBarterBulk");
         player.setSneaking(true);
-        // The bulk branch only fires when the player holds what the sign gives, so hold it.
-        player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 5));
+        // The bulk branch only fires when what the player holds matches the stack the sign gives, amount included, so
+        // hold exactly the one the sign sells.
+        player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 1));
         player.getInventory().addItem(new ItemStack(Material.DIRT, 5));
         final User user = userOn(player);
 
@@ -152,7 +153,7 @@ public class SignBuyBulkNullSideTest {
         }
 
         assertTrue(handled, "a bulk click on a barter buy sign reported the interaction as unhandled");
-        assertEquals(6, countOf(player, Material.STONE),
+        assertEquals(2, countOf(player, Material.STONE),
                 "the sneaking player was not given the item the sign sells: the bulk intent ran instead of the "
                         + "ordinary purchase");
         assertEquals(0, countOf(player, Material.DIRT),
