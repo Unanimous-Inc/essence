@@ -33,7 +33,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -88,11 +87,12 @@ public class WebhookLookupAnswerTest {
         final RestAction<List<Webhook>> retrieve = mockRestAction();
         when(channel.retrieveWebhooks()).thenReturn(retrieve);
         refuse(retrieve);
-        final AtomicReference<String> refusedCall = new AtomicReference<>();
 
-        assertAnswered(DiscordUtil.getOrCreateWebhook(channel, DiscordUtil.ADVANCED_RELAY_NAME, refusedCall::set));
-        assertEquals("retrieveWebhooks()", refusedCall.get(),
-                "the operator has to be told which call Discord refused, not that the bot lacked a permission it holds");
+        final DiscordUtil.WebhookLookup answer = DiscordUtil.lookupWebhook(channel, DiscordUtil.ADVANCED_RELAY_NAME)
+                .get(ANSWER_BOUND_SECONDS, TimeUnit.SECONDS);
+        assertNull(answer.getWebhook(), "a refused lookup answers with no webhook, so the caller keeps the old relay");
+        assertEquals(DiscordUtil.WebhookCall.RETRIEVE, answer.getRefusedCall(),
+                "the operator is told which call Discord refused, not that the bot lacked a permission it holds");
     }
 
     @Test
@@ -104,27 +104,31 @@ public class WebhookLookupAnswerTest {
         final WebhookAction create = mockWebhookAction();
         when(channel.createWebhook(DiscordUtil.CONSOLE_RELAY_NAME)).thenReturn(create);
         refuse(create);
-        final AtomicReference<String> refusedCall = new AtomicReference<>();
 
-        assertAnswered(DiscordUtil.getOrCreateWebhook(channel, DiscordUtil.CONSOLE_RELAY_NAME, refusedCall::set));
-        assertEquals("createWebhook()", refusedCall.get(),
+        final DiscordUtil.WebhookLookup answer = DiscordUtil.lookupWebhook(channel, DiscordUtil.CONSOLE_RELAY_NAME)
+                .get(ANSWER_BOUND_SECONDS, TimeUnit.SECONDS);
+        assertNull(answer.getWebhook(), "a refused creation answers with no webhook, so the caller keeps the old relay");
+        assertEquals(DiscordUtil.WebhookCall.CREATE, answer.getRefusedCall(),
                 "a refused creation and a refused lookup are different work and the operator is told which one failed");
     }
 
     @Test
     public void aChannelTheBotCannotManageIsNotReportedAsARefusal() throws Exception {
         final TextChannel channel = mockChannelWithoutWebhookPermission();
-        final AtomicReference<String> refusedCall = new AtomicReference<>();
 
-        assertAnswered(DiscordUtil.getOrCreateWebhook(channel, DiscordUtil.CONSOLE_RELAY_NAME, refusedCall::set));
-        assertNull(refusedCall.get(), "Discord was never asked, so no call was refused");
+        final DiscordUtil.WebhookLookup answer = DiscordUtil.lookupWebhook(channel, DiscordUtil.CONSOLE_RELAY_NAME)
+                .get(ANSWER_BOUND_SECONDS, TimeUnit.SECONDS);
+        assertNull(answer.getWebhook(), "the lookup answers with no webhook when the bot may not manage them");
+        assertNull(answer.getRefusedCall(), "Discord was never asked, so no call was refused");
         verify(channel, never()).retrieveWebhooks();
     }
 
     @Test
     public void aRefusedCallAndAnEmptyAnswerDoNotShareAKey() {
-        assertEquals("discordErrorLoggerWebhookFailed", DiscordUtil.webhookAnswerKey("retrieveWebhooks()"),
-                "a refused call is reported as a call Discord refused, not as a permissions problem");
+        assertEquals("discordErrorLoggerWebhookFailed", DiscordUtil.webhookAnswerKey(DiscordUtil.WebhookCall.RETRIEVE),
+                "a refused lookup is reported as a call Discord refused, not as a permissions problem");
+        assertEquals("discordErrorLoggerWebhookFailed", DiscordUtil.webhookAnswerKey(DiscordUtil.WebhookCall.CREATE),
+                "a refused creation is reported the same way");
         assertEquals("discordErrorLoggerNoPerms", DiscordUtil.webhookAnswerKey(null),
                 "the permissions line stays for the answer that never asked Discord");
     }
