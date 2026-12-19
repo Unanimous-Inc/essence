@@ -22,6 +22,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
@@ -44,6 +45,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -216,6 +218,30 @@ public class CommandAuditBatch04Test {
     }
 
     /** A command instance wired to the loaded plugin, without going through the dispatcher. */
+    /**
+     * `/feed Somebody` without `essence.feed.others` fed the sender: the loop was gated on the node and the fall-through
+     * fed whoever ran the command, so a player who named someone else was fed themselves and told nothing about it.
+     */
+    @Test
+    public void feedRefusesATargetTheSenderCannotReach() {
+        final PlayerMock sender = this.server.addPlayer("feedSender");
+        final PlayerMock target = this.server.addPlayer("feedTarget");
+        final User user = this.ess.getUser(sender);
+        this.ess.getUser(target);
+        sender.setFoodLevel(6);
+        target.setFoodLevel(4);
+
+        final TranslatableException thrown = assertThrows(TranslatableException.class,
+                () -> this.command("feed").run(this.server, user, "feed", new String[]{"feedTarget"}),
+                "/feed with a named target and no essence.feed.others fed the sender instead of saying the target is "
+                        + "not theirs to feed");
+
+        assertEquals(this.expected("noPerm", "essence.feed.others"), plain(thrown.getMessage()));
+        assertEquals(6, sender.getFoodLevel(),
+                "a refused /feed fed the sender, which is the player the command was not about");
+        assertEquals(4, target.getFoodLevel(), "a refused /feed must not have fed the target either");
+    }
+
     private EssenceCommand command(final String name) {
         try {
             final Class<?> type = Class.forName(EssenceCommand.class.getPackage().getName() + ".Command" + name);
