@@ -16,7 +16,6 @@ public class ConfigurationSaveTask implements Runnable {
     private final BooleanSupplier writeAllowed;
     private final AtomicInteger pendingWrites;
     private final Runnable onDone;
-    private final Runnable onStart;
 
     /**
      * Kept for callers built against the jar this class shipped with: a plugin that constructs this task keeps working,
@@ -24,32 +23,20 @@ public class ConfigurationSaveTask implements Runnable {
      */
     public ConfigurationSaveTask(final YamlConfigurationLoader loader, final Supplier<CommentedConfigurationNode> nodeSupplier, final BooleanSupplier writeAllowed, final AtomicInteger pendingWrites) {
         this(loader, nodeSupplier, writeAllowed, pendingWrites, () -> {
-        }, () -> {
         });
     }
 
     public ConfigurationSaveTask(final YamlConfigurationLoader loader, final Supplier<CommentedConfigurationNode> nodeSupplier, final BooleanSupplier writeAllowed, final AtomicInteger pendingWrites, final Runnable onDone) {
-        this(loader, nodeSupplier, writeAllowed, pendingWrites, onDone, () -> {
-        });
-    }
-
-    /**
-     * @param onStart run before the file's monitor is taken, so a scheduler that folds a second save into this one knows
-     *                it may queue again as soon as this write has begun marshalling
-     */
-    public ConfigurationSaveTask(final YamlConfigurationLoader loader, final Supplier<CommentedConfigurationNode> nodeSupplier, final BooleanSupplier writeAllowed, final AtomicInteger pendingWrites, final Runnable onDone, final Runnable onStart) {
         this.loader = loader;
         this.nodeSupplier = nodeSupplier;
         this.writeAllowed = writeAllowed;
         this.pendingWrites = pendingWrites;
         this.onDone = onDone;
-        this.onStart = onStart;
     }
 
     @Override
     public void run() {
         try {
-            this.onStart.run();
             this.runUnderFileMonitor();
         } finally {
             // Runs whether the write happened, was coalesced into a later one, or was dropped by a closed configuration:
