@@ -1184,7 +1184,7 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setPromptingPayConfirm(final boolean prompt) {
-        final boolean previous = holder.confirmPay();
+        final Boolean previous = holder.confirmPay();
         holder.confirmPay(prompt);
         try {
             config.writeNow();
@@ -1201,7 +1201,7 @@ public abstract class UserData extends PlayerExtension implements IConf {
     }
 
     public void setPromptingClearConfirm(final boolean prompt) {
-        final boolean previous = holder.confirmClear();
+        final Boolean previous = holder.confirmClear();
         holder.confirmClear(prompt);
         try {
             config.writeNow();
