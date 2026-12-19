@@ -697,27 +697,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             getBackup().setPendingShutdown(true);
         }
 
-        for (final User user : getOnlineUsers()) {
-            if (user.isVanished()) {
-                user.setVanished(false);
-                user.sendTl("unvanishedReload");
-            }
-            if (stopping) {
-                user.setLogoutLocation();
-                if (!user.isHidden()) {
-                    try {
-                        user.setLastLogout(System.currentTimeMillis());
-                    } catch (final IllegalStateException refused) {
-                        // A shutdown records every online player's logout in turn: one refused file must not skip the
-                        // cleanup of the players after it.
-                        LOGGER.log(Level.WARNING, refused.getMessage(), refused);
-                    }
-                }
-                user.cleanup();
-            } else {
-                user.stopTransaction();
-            }
-        }
+        shutdownUsers(stopping);
         if (menus != null) {
             menus.closeAll();
         }
@@ -756,6 +736,39 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         // Last, so a failure any step above raised while logging still reaches the queue this flushes; a reporter
         // that was never started closes nothing and throws nothing.
         SentryReporter.shutdown();
+    }
+
+    /**
+     * Ends every online player's session, one player at a time.
+     *
+     * <p>A shutdown takes each player's file in turn, so a refusal is logged and the next player is still handled:
+     * throwing out of the loop would leave every player after the failing one in the cache, with their logout
+     * unrecorded.</p>
+     *
+     * @param stopping whether the server is going down, so each session is recorded rather than merely ended
+     */
+    void shutdownUsers(final boolean stopping) {
+        for (final User user : getOnlineUsers()) {
+            if (user.isVanished()) {
+                user.setVanished(false);
+                user.sendTl("unvanishedReload");
+            }
+            if (stopping) {
+                user.setLogoutLocation();
+                if (!user.isHidden()) {
+                    try {
+                        user.setLastLogout(System.currentTimeMillis());
+                    } catch (final IllegalStateException refused) {
+                        // There is no sender to answer during a shutdown, and the players after this one still have to
+                        // be ended: say which file refused and carry on.
+                        LOGGER.log(Level.WARNING, refused.getMessage(), refused);
+                    }
+                }
+                user.cleanup();
+            } else {
+                user.stopTransaction();
+            }
+        }
     }
 
     @Override

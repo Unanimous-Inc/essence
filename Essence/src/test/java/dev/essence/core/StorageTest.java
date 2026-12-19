@@ -7,6 +7,8 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -89,6 +91,51 @@ public class StorageTest {
      */
     private static void awaitJoinSettled(final User user) {
         TestTeardown.awaitSettled(server, "the join flow's save of " + user.getName() + " to land at " + userFile(user));
+    }
+
+    /**
+     * A player whose record is in the user cache: the join and quit flows look the player up from their base, so a
+     * user the cache has dropped would be replaced by a fresh instance and the case would assert against the wrong one.
+     */
+    private static User cachedUser(final String name) {
+        final PlayerMock player = server.addPlayer(name);
+        final User user = ess.getUser(player);
+        awaitJoinSettled(user);
+        return user;
+    }
+
+    private static EssenceConfiguration configOf(final User user) {
+        try {
+            final Field userConfig = UserData.class.getDeclaredField("config");
+            userConfig.setAccessible(true);
+            return (EssenceConfiguration) userConfig.get(user);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("UserData no longer keeps its configuration in a config field, so the save "
+                    + "transaction of a player cannot be read", ex);
+        }
+    }
+
+    /**
+     * Stands a directory where a player's data file goes, so no writer can put bytes at that path.
+     *
+     * @param file the player's data file
+     */
+    private static void replaceWithDirectory(final File file) {
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(), "the file under test could not be removed: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+    }
+
+    /**
+     * Clears the directory that stood in for a data file, so the rest of the class runs on a path its writers can use.
+     *
+     * @param file the player's data file
+     */
+    private static void restoreFile(final File file) {
+        assertTrue(!file.exists() || file.delete(),
+                "the directory standing in for the data file could not be removed, so the rest of the class would run "
+                        + "on a path no writer can use: " + file);
+        EssenceConfiguration.flushPendingWrites();
     }
 
     private static User reloadFromDisk(final User user) {
@@ -297,6 +344,108 @@ public class StorageTest {
 
         assertEquals(before, user.getLastLogin(),
                 "a login the file refused is served by the store, so /seen reports a time the next start does not have");
+    }
+
+    /**
+     * A join whose login the file refuses still lets the player in, and still stops the save transaction.
+     *
+     * <p>{@code User#setLastLogin} throws when the disk refuses, and the join flow runs it inside a transaction that
+     * only ends at the end of that flow. An escaping exception would skip {@code stopTransaction}, so every write the
+     * rest of that player's session made would be dropped. Nobody typed a command on this path, so the flow logs the
+     * refusal instead of answering it - and it still has to reach its {@code stopTransaction}.</p>
+     */
+    @Test
+    public void aLoginTheFileRefusesAtJoinStillEndsTheTransaction() {
+        final User user = cachedUser("joinRefused");
+        final EssenceConfiguration config = configOf(user);
+        replaceWithDirectory(userFile(user));
+        try {
+            server.getPluginManager().callEvent(new PlayerJoinEvent(user.getBase(), "joinRefused joined"));
+        } finally {
+            restoreFile(userFile(user));
+            TestTeardown.awaitSettled(server, "the join flow of " + user.getName() + " to finish");
+        }
+        assertFalse(config.isTransaction(),
+                "the join flow left its save transaction open when the login write was refused: every later write of "
+                        + "that session would be dropped, and no player was told why");
+    }
+
+    /**
+     * The same for the quit flow, which records the logout inside its own transaction before the player is disposed.
+     */
+    @Test
+    public void aLogoutTheFileRefusesAtQuitStillEndsTheTransaction() {
+        final User user = cachedUser("quitRefused");
+        final EssenceConfiguration config = configOf(user);
+        replaceWithDirectory(userFile(user));
+        try {
+            server.getPluginManager().callEvent(new PlayerQuitEvent(user.getBase(), "quitRefused left"));
+        } finally {
+            restoreFile(userFile(user));
+            TestTeardown.awaitSettled(server, "the quit flow of " + user.getName() + " to finish");
+        }
+        assertFalse(config.isTransaction(),
+                "the quit flow left its save transaction open when the logout write was refused, so a player who "
+                        + "leaves on a full disk would silently stop every write made before they are disposed");
+    }
+
+    /**
+     * A vanish records a logout time, and a refusal there must not stop the vanish: the player asked to disappear,
+     * not to keep a timestamp, and there is no sender on this path to answer.
+     */
+    @Test
+    public void aLogoutTheFileRefusesOnVanishIsCaught() {
+        final User user = cachedUser("vanishRefused");
+        final long before = user.getLastLogout();
+        replaceWithDirectory(userFile(user));
+        try {
+            user.setHidden(true);
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertTrue(user.isHidden(),
+                "the player was not vanished because the logout time could not be written: nothing on this path has a "
+                        + "sender to refuse to, so the vanish has to stand");
+        assertEquals(before, user.getLastLogout(), "the refused logout time is served by the store after a vanish");
+    }
+
+    /**
+     * A shutdown ends every online player in turn, so one refused file must not leave the players after it running.
+     *
+     * <p>The loop takes the online players in the order the server hands them back, so the case reads that order
+     * instead of assuming one: the player it makes refuse is the first one the loop will reach, and the player whose
+     * session has to be written afterwards is the last. A first-versus-last assertion is the only version of this
+     * that cannot pass on a lucky ordering.</p>
+     */
+    @Test
+    public void aLogoutTheFileRefusesAtShutdownDoesNotLeaveThePlayersAfterItBehind() {
+        cachedUser("shutdownRefused");
+        cachedUser("shutdownLast");
+        final List<User> online = new ArrayList<>();
+        for (final User user : ess.getOnlineUsers()) {
+            online.add(user);
+        }
+        assertTrue(online.size() >= 2,
+                "the fixture needs a player after the refused one, or the shutdown has nothing left to end: " + online);
+
+        final User refused = online.get(0);
+        final User last = online.get(online.size() - 1);
+        final File lastFile = userFile(last);
+        replaceWithDirectory(userFile(refused));
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!lastFile.exists() || lastFile.delete(),
+                "the last player's data file could not be cleared, so the case could not tell a write from a leftover: "
+                        + lastFile);
+        try {
+            ess.shutdownUsers(true);
+        } finally {
+            restoreFile(userFile(refused));
+            TestTeardown.awaitSettled(server, "the shutdown of " + refused.getName() + " and " + last.getName()
+                    + " to finish");
+        }
+        assertTrue(lastFile.isFile(),
+                "the shutdown stopped at " + refused.getName() + "'s refused file, so the session of "
+                        + last.getName() + ", the last player in the loop, was never written");
     }
 
     @Test
