@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
@@ -24,6 +25,9 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
     private final transient IEssence ess;
     private final transient ModernUUIDCache uuidCache;
     private final transient LoadingCache<UUID, User> userCache;
+    /** The construction of a UUID no cache entry holds yet, so two concurrent misses share one {@code User} rather than
+     * building one each. */
+    private final transient ConcurrentMap<UUID, FutureTask<User>> building = new ConcurrentHashMap<>();
     private final transient ConcurrentMap<UUID, User> onlineUserCache;
 
     private final boolean debugPrintStackWithWarn;
@@ -147,7 +151,7 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
     @SuppressWarnings("NullableProblems")
     @Override
     public User load(final UUID uuid) throws Exception {
-        final User user = loadUncachedUser(uuid);
+        final User user = this.build(uuid);
         if (user != null) {
             debugLogCache(user);
             return user;
@@ -165,7 +169,11 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
         User user = getUser(base.getUniqueId());
         if (user == null) {
             debugLogUncachedNonPlayer(base);
-            user = new User(base, ess);
+            user = this.oneUserPerUuid(base.getUniqueId());
+            if (user == null) {
+                user = new User(base, ess);
+                userCache.put(user.getUUID(), user);
+            }
         } else if (!base.equals(user.getBase())) {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().log(Level.INFO, "Essence updated the underlying Player object for " + user.getUUID());
@@ -177,13 +185,75 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
         return user;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>This map promises <strong>one {@code User} instance per UUID</strong> per file, and this method is where that
+     * promise is kept: a UUID the cache does not hold is built under a per-UUID in-flight future and the result is
+     * cached, so two callers that ask at the same moment share one construction instead of building one {@code User}
+     * each. Both calls used to return a fresh instance, which is why a mass delete walking the user map while a player
+     * logged in lost the login that session recorded: the two writes were serialised, but each was marshalled from its
+     * own holder, so the later one wrote the field the other had already changed back to what it had read. A cache
+     * check alone does not close that window - it is a check-then-act race - which is why the construction is shared
+     * rather than only the lookup. The same window is what every other walker over this door needs
+     * ({@code /baltop}, {@code /seen}, {@code /mail}, {@code /essence cleanup}, the loop command): anything that holds
+     * a {@code User} for a UUID now holds the one instance for it.</p>
+     *
+     * @param uuid the UUID of the user to get
+     * @return the one user this map holds for the UUID, or null when no player and no file exist for it
+     */
     @Override
     public User loadUncachedUser(final UUID uuid) {
-        User user = userCache.getIfPresent(uuid);
-        if (user != null) {
-            return user;
+        final User cached = userCache.getIfPresent(uuid);
+        if (cached != null) {
+            return cached;
         }
 
+        return this.oneUserPerUuid(uuid);
+    }
+
+    /**
+     * Builds the one user for a UUID, sharing a construction already in flight for it and caching the result.
+     *
+     * @param uuid the UUID to build for
+     * @return the user, or null when no player and no file exist for the UUID
+     */
+    private User oneUserPerUuid(final UUID uuid) {
+        final FutureTask<User> mine = new FutureTask<>(() -> this.build(uuid));
+        final FutureTask<User> running = this.building.putIfAbsent(uuid, mine);
+        try {
+            if (running == null) {
+                mine.run();
+                final User built = mine.get();
+                if (built != null) {
+                    userCache.put(uuid, built);
+                }
+                return built;
+            }
+            return running.get();
+        } catch (final InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (final ExecutionException failed) {
+            if (ess.getSettings().isDebug()) {
+                ess.getLogger().log(Level.WARNING, "Exception while building the user for " + uuid, failed);
+            }
+            return null;
+        } finally {
+            if (running == null) {
+                this.building.remove(uuid, mine);
+            }
+        }
+    }
+
+    /**
+     * Constructs a user for a UUID from the online player or from the file, without deciding whether to cache it.
+     *
+     * @param uuid the UUID to build for
+     * @return the user, or null when no player and no file exist for the UUID
+     */
+    private User build(final UUID uuid) {
+        User user;
         Player player = ess.getServer().getPlayer(uuid);
         if (player != null) {
             // This is a real player, cache their UUID.
