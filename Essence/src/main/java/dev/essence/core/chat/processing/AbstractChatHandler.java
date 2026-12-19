@@ -138,6 +138,17 @@ public abstract class AbstractChatHandler {
         }
 
         final ChatProcessingCache.Chat chat = cache.getProcessedChat(event.getPlayer());
+        final User user = chat.getUser();
+
+        // The node that buys a chat type is read whatever the radius is: a shout or a question is typed from the
+        // prefix before the radius is known, so gating it below the radius branch would hand the type to everyone
+        // on the servers that never set chat.radius.
+        if (!event.getMessage().isEmpty() && chat.getType() != ChatType.UNKNOWN && !user.isAuthorized("essence.chat." + chat.getType().key())) {
+            final String chatType = chat.getType().name();
+            user.sendTl("notAllowedTo" + chatType.charAt(0) + chatType.substring(1).toLowerCase(Locale.ENGLISH));
+            event.setCancelled(true);
+            return;
+        }
 
         // If local chat is enabled, handle the recipients here; else we can just fire the chat event and return
         if (chat.getRadius() < 1) {
@@ -145,8 +156,6 @@ public abstract class AbstractChatHandler {
             return;
         }
         final long radiusSquared = chat.getRadius() * chat.getRadius();
-
-        final User user = chat.getUser();
 
         if (!event.getMessage().isEmpty()) {
             if (chat.getType() == ChatType.UNKNOWN) {
@@ -158,17 +167,9 @@ public abstract class AbstractChatHandler {
 
                 event.removeRecipients(player -> !ess.getUser(player).isAuthorized("essence.chat.receive.local"));
             } else {
-                final String permission = "essence.chat." + chat.getType().key();
+                event.removeRecipients(player -> !ess.getUser(player).isAuthorized("essence.chat.receive." + chat.getType().key()));
 
-                if (user.isAuthorized(permission)) {
-                    event.removeRecipients(player -> !ess.getUser(player).isAuthorized("essence.chat.receive." + chat.getType().key()));
-
-                    callChatEvent(event, chat.getType(), null);
-                } else {
-                    final String chatType = chat.getType().name();
-                    user.sendTl("notAllowedTo" + chatType.charAt(0) + chatType.substring(1).toLowerCase(Locale.ENGLISH));
-                    event.setCancelled(true);
-                }
+                callChatEvent(event, chat.getType(), null);
                 return;
             }
         }
