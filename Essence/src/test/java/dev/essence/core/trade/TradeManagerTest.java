@@ -5,6 +5,10 @@ import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -792,5 +796,69 @@ public class TradeManagerTest {
 
         assertFalse(event.isCancelled());
         assertFalse(session.isConfirmed(this.steve));
+    }
+
+    /**
+     * A click another plugin cancels ends the trade instead of confirming it, and both sides get their own offer back.
+     *
+     * <p>The canceller registers at {@code HIGH} after the plugin's own handler, so it is the ordering the trade
+     * asserts that decides this: while the trade acts at {@code HIGH} it reaches the confirmation first and hands the
+     * items over behind a refusal. Honouring the veto means the confirm never runs - the session ends, each offer is
+     * back in the hands of the player who made it, and both players are told the trade is over, because a trade that
+     * silently evaporates under another plugin's veto is the same lie as one that completes behind it.</p>
+     */
+    @Test
+    public void aClickAnotherPluginCancelsEndsTheTradeAndReturnsBothOffers() throws Exception {
+        final TradeSession session = this.openSession();
+        this.steve.getInventory().setItem(0, new ItemStack(Material.DIAMOND, 3));
+        this.alex.getInventory().setItem(0, new ItemStack(Material.EMERALD, 2));
+        offer(session, this.steve, 0, TradeSession.FIRST_OFFER_START);
+        offer(session, this.alex, 0, TradeSession.SECOND_OFFER_START);
+        // One side is already confirmed, so Alex's click is the one that would complete the trade.
+        this.trades.confirm(session, this.steve);
+        drainMessages(this.steve);
+        drainMessages(this.alex);
+
+        final RefusingClicks refusing = new RefusingClicks();
+        this.server.getPluginManager().registerEvents(refusing, this.ess);
+        try {
+            final InventoryClickEvent event =
+                    this.click(this.alex, ClickType.LEFT, InventoryAction.PICKUP_ALL, TradeSession.SECOND_CONFIRM_SLOT);
+
+            assertEquals(3, held(this.steve, Material.DIAMOND),
+                "another plugin refused the click on Alex's confirm button and the trade completed anyway: Steve's "
+                    + "diamond went to Alex behind the refusal. Honouring the cancel means the confirm never runs, both "
+                    + "offers are back with the players who made them, and both are told the trade is over");
+            assertEquals(2, held(this.alex, Material.EMERALD),
+                "Alex's emerald travelled behind the refused click, so the exchange happened under a veto");
+            assertEquals(0, offered(session, Material.DIAMOND) + offered(session, Material.EMERALD),
+                "both offers have to leave the window and go back to their owners: " + event.getResult());
+            assertNull(this.trades.sessionOf(this.steve),
+                "the trade outlived the click another plugin refused, so the next /trade between them is refused busy");
+            assertNull(this.trades.sessionOf(this.alex),
+                "the trade outlived the refused click for the second side as well");
+            final List<String> toldSteve = remainingMessages(this.steve);
+            final List<String> toldAlex = remainingMessages(this.alex);
+            assertEquals(1, toldSteve.size(),
+                "the trade ended under a veto and Steve was not told: a trade that evaporates silently under another "
+                    + "plugin's cancel is the same lie as one that completes behind it: " + toldSteve);
+            assertTrue(toldSteve.get(0).contains("Trade cancelled."),
+                "Steve was told something other than the trade ended: " + toldSteve);
+            assertEquals(1, toldAlex.size(),
+                "Alex was not told the trade ended either, and his click is the one that was refused: " + toldAlex);
+            assertTrue(toldAlex.get(0).contains("Trade cancelled."),
+                "Alex is told the trade ended, not that the other side cancelled it, which would name a decision "
+                    + "neither player made: " + toldAlex);
+        } finally {
+            HandlerList.unregisterAll(refusing);
+        }
+    }
+
+    /** Another plugin that refuses every click, registered after the trade's own handler. */
+    private static final class RefusingClicks implements Listener {
+        @EventHandler(priority = EventPriority.HIGH)
+        public void onClick(final InventoryClickEvent event) {
+            event.setCancelled(true);
+        }
     }
 }
