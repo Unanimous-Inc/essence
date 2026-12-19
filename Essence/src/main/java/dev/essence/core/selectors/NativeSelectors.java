@@ -216,8 +216,10 @@ public final class NativeSelectors implements Listener {
         final String template = buildTemplate(args, indexes);
         int applied = 0;
         for (final List<String> combination : combine(groups)) {
-            dispatch(sender, applyTargets(template, combination));
-            applied++;
+            // A line another plugin cancels never reaches its command, so it is not one of the ones applied.
+            if (dispatch(sender, applyTargets(template, combination))) {
+                applied++;
+            }
         }
         if (applied > 1) {
             sender.sendMessage(selectors.size() > 1
@@ -295,22 +297,29 @@ public final class NativeSelectors implements Listener {
         return total;
     }
 
-    /** Emit the preprocess event before dispatch so other plugins still see the real command. */
-    private static void dispatch(final CommandSender sender, final String command) {
+    /**
+     * Emit the preprocess event before dispatch so other plugins still see the real command.
+     *
+     * @param sender who the rewritten line runs as
+     * @param command the rewritten line, without its leading slash
+     * @return true when the line reached the dispatcher, false when another plugin cancelled it
+     */
+    private static boolean dispatch(final CommandSender sender, final String command) {
         if (sender instanceof Player) {
             final PlayerCommandPreprocessEvent event = new PlayerCommandPreprocessEvent((Player) sender, "/" + command);
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
-                return;
+                return false;
             }
         } else {
             final ServerCommandEvent event = new ServerCommandEvent(sender, command);
             Bukkit.getPluginManager().callEvent(event);
             if (event.isCancelled()) {
-                return;
+                return false;
             }
         }
         Bukkit.dispatchCommand(sender, command);
+        return true;
     }
 
     private List<Player> resolve(final CommandSender sender, final String selector, final String kind) {
