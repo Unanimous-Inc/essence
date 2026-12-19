@@ -28,7 +28,13 @@ public class Commandspawnmob extends EssenceCommand {
 
         int mobCount = 1;
         if (args.length >= 2) {
-            mobCount = Integer.parseInt(args[1]);
+            try {
+                mobCount = Integer.parseInt(args[1]);
+            } catch (final NumberFormatException ex) {
+                // A count that is not a number is the command's own argument refusal: the exception escaping to the
+                // dispatcher logged a WARNING and filed a Sentry event for every typo.
+                throw new NotEnoughArgumentsException(ex);
+            }
         }
 
         if (mobParts.size() > 1 && !user.isAuthorized("essence.spawnmob.stack")) {
@@ -52,7 +58,13 @@ public class Commandspawnmob extends EssenceCommand {
         final List<String> mobParts = SpawnMob.mobParts(args[0]);
         final List<String> mobData = SpawnMob.mobData(args[0]);
 
-        SpawnMob.spawnmob(ess, server, sender, getPlayer(ess.getServer(), args, 2, true, false), mobParts, mobData, Integer.parseInt(args[1]));
+        final int mobCount;
+        try {
+            mobCount = Integer.parseInt(args[1]);
+        } catch (final NumberFormatException ex) {
+            throw new NotEnoughArgumentsException(ex);
+        }
+        SpawnMob.spawnmob(ess, server, sender, getPlayer(ess.getServer(), args, 2, true, false), mobParts, mobData, mobCount);
     }
 
     @Override
