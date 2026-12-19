@@ -47,6 +47,14 @@ public class PluginYmlPermissionsTest {
     private static final String[] SELECTOR_NODES = {"essence.selectors.use", "essence.selectors.all",
         "essence.selectors.random", "essence.selectors.closest", "essence.selectors.self"};
 
+    /**
+     * The two per-command teleport cooldown bypasses. Their siblings
+     * ({@code essence.teleport.cooldown.bypass}, {@code essence.feed.cooldown.bypass},
+     * {@code essence.heal.cooldown.bypass}, {@code essence.commandcooldowns.bypass}) carry no
+     * {@code default:} line, i.e. op; these two are the exception and must match the family.
+     */
+    private static final String[] TELEPORT_COOLDOWN_BYPASS_NODES = {"essence.teleport.cooldown.bypass.back", "essence.teleport.cooldown.bypass.tpa"};
+
     private static final Pattern CHECK = Pattern.compile(
         "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isOfflinePermissionSet|hasPermission)"
             + "\\s*\\(\\s*\"(essence\\.[^\"]*)\"");
@@ -138,6 +146,38 @@ public class PluginYmlPermissionsTest {
         }
 
         assertTrue(free.isEmpty(), "these selector permissions must default to op: " + free);
+    }
+
+    /**
+     * The two per-command teleport cooldown bypasses must read as op by default, the same as the rest of the bypass
+     * family, so a stock server has the teleport cooldown on. A node with no {@code default:} line is op; only an
+     * explicit {@code default: true} (or any non-op value) is a failure. The parent bypass node is the control that
+     * shows the expectation came from the family rather than from this test.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void teleportCooldownBypassIsOpByDefault() throws IOException {
+        final Map<String, Object> permissions = declaredPermissionDeclarations();
+        final Map<String, Object> parent = (Map<String, Object>) permissions.get("essence.teleport.cooldown.bypass");
+        assertNotNull(parent, "essence.teleport.cooldown.bypass is not declared in plugin.yml");
+        assertTrue(parent.get("default") == null || "op".equals(String.valueOf(parent.get("default"))),
+            "the parent bypass must default to op as the family control, but it declares default: "
+                + parent.get("default"));
+
+        final Map<String, String> free = new TreeMap<>();
+        for (final String node : TELEPORT_COOLDOWN_BYPASS_NODES) {
+            final Map<String, Object> declaration = (Map<String, Object>) permissions.get(node);
+            assertNotNull(declaration, node + " is not declared in plugin.yml");
+            final Object declaredDefault = declaration.get("default");
+            // Absent (op) and explicit "op" both pass; a non-null value that is not op is the defect.
+            if (declaredDefault != null && !"op".equals(String.valueOf(declaredDefault))) {
+                free.put(node, String.valueOf(declaredDefault));
+            }
+        }
+
+        assertTrue(free.isEmpty(),
+            "these teleport cooldown bypass nodes still default to a value a stock player holds, so the cooldown is "
+                + "off by default; they must read op like the rest of the bypass family: " + free);
     }
 
     private static void collect(final Pattern pattern, final String code, final Set<String> into) {
