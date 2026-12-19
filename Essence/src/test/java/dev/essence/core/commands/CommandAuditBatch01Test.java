@@ -35,6 +35,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -82,6 +84,71 @@ public class CommandAuditBatch01Test {
     private ServerMock server;
     private Essence ess;
     private World world;
+
+    /**
+     * {@code /balancetop} builds its ranking on a worker thread and then sends the page from wherever that work
+     * finished. The page belongs on the primary thread, like every other reply.
+     */
+    @Test
+    public void aBalancetopPageIsSentFromThePrimaryThread() throws Exception {
+        final ReplyThreadRecorder recorder = new ReplyThreadRecorder();
+        final PlayerMock player = this.server.addPlayer("baltopThreadSender");
+        this.ess.getUser(player);
+        final Commandbalancetop command = new Commandbalancetop();
+        command.setEssence(this.ess);
+        final Thread primary = Thread.currentThread();
+
+        command.run(this.server, new ThreadRecordingSender(this.ess, player, recorder), "balancetop", new String[]{"1"});
+
+        final long deadline = System.currentTimeMillis() + 5000L;
+        while (recorder.events().isEmpty() && System.currentTimeMillis() < deadline) {
+            this.server.getScheduler().performTicks(1L);
+            Thread.sleep(20L);
+        }
+        final List<String> events = recorder.events();
+        final List<Thread> threads = recorder.threads();
+        assertFalse(events.isEmpty(), "the fixture never reached the page: /balancetop answers with its listing");
+        for (int i = 0; i < events.size(); i++) {
+            assertSame(primary, threads.get(i),
+                "/balancetop sent " + events.get(i) + " on " + threads.get(i).getName() + " rather than the primary "
+                    + "thread, where a reply to a connection belongs");
+        }
+    }
+
+    /** One ordered record of what a command sent and which thread it sent it on. */
+    private static final class ReplyThreadRecorder {
+        private final List<String> events = new ArrayList<>();
+        private final List<Thread> threads = new ArrayList<>();
+
+        synchronized void record(final String event) {
+            this.events.add(event);
+            this.threads.add(Thread.currentThread());
+        }
+
+        synchronized List<String> events() {
+            return new ArrayList<>(this.events);
+        }
+
+        synchronized List<Thread> threads() {
+            return new ArrayList<>(this.threads);
+        }
+    }
+
+    /** Records each reply it sends. */
+    private static final class ThreadRecordingSender extends CommandSource {
+        private final ReplyThreadRecorder recorder;
+
+        ThreadRecordingSender(final Essence ess, final PlayerMock sender, final ReplyThreadRecorder recorder) {
+            super(ess, sender);
+            this.recorder = recorder;
+        }
+
+        @Override
+        public void sendTl(final String tlKey, final Object... args) {
+            this.recorder.record("page");
+            super.sendTl(tlKey, args);
+        }
+    }
 
     @BeforeAll
     public void loadServerAndPlugin() {
