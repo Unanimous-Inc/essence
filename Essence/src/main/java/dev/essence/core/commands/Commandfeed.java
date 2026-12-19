@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
@@ -20,7 +21,12 @@ public class Commandfeed extends EssenceLoopCommand {
             user.healCooldown();
         }
 
-        if (args.length > 0 && user.isAuthorized("essence.feed.others")) {
+        if (args.length > 0) {
+            if (!user.isAuthorized("essence.feed.others")) {
+                // Falling through fed the sender: a player who typed /feed SomeoneElse was fed themselves and told
+                // nothing about the target the command was about.
+                throw new TranslatableException("noPerm", "essence.feed.others");
+            }
             loopOnlinePlayers(server, user.getSource(), true, true, args[0], null);
             return;
         }
