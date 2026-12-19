@@ -713,6 +713,61 @@ public class StorageTest {
         assertEquals(before, user.arePowerToolsEnabled(), "a power-tool toggle the file refused is served by the store");
     }
 
+    /**
+     * A pay toggle the file refuses has not been stored: the player is told other players can pay them, and the next
+     * start has `/pay` refusing again.
+     */
+    @Test
+    public void aPayToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("acceptingPayRefused");
+        final boolean before = user.isAcceptingPay();
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setAcceptingPay(!before),
+                    "User#setAcceptingPay answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertEquals(before, user.isAcceptingPay(), "a pay toggle the file refused is served by the store");
+    }
+
+    /**
+     * The same for the confirmation a player turns on so a mistyped `/pay` cannot take money they did not mean to
+     * send: a prompt that is not stored is a payment that goes out on one keystroke after the next start.
+     */
+    @Test
+    public void aPayConfirmToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("payConfirmRefused");
+        final boolean before = user.isPromptingPayConfirm();
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setPromptingPayConfirm(!before),
+                    "User#setPromptingPayConfirm answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertEquals(before, user.isPromptingPayConfirm(),
+                "a pay-confirmation toggle the file refused is served by the store");
+    }
+
+    /**
+     * And the confirmation on `/clear`, where an unstored prompt empties a whole inventory on one command.
+     */
+    @Test
+    public void aClearConfirmToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("clearConfirmRefused");
+        final boolean before = user.isPromptingClearConfirm();
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setPromptingClearConfirm(!before),
+                    "User#setPromptingClearConfirm answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertEquals(before, user.isPromptingClearConfirm(),
+                "a clear-confirmation toggle the file refused is served by the store");
+    }
+
     @Test
     public void timestampsAndCountersRoundTrip() {
         User user = newUser("timestampPlayer");
