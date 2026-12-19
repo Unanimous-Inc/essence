@@ -451,9 +451,15 @@ public class JDADiscordService implements DiscordService, IEssenceModule {
                     return;
                 }
 
-                final Webhook webhook = DiscordUtil.getOrCreateWebhook(channel, DiscordUtil.CONSOLE_RELAY_NAME).join();
+                final DiscordUtil.WebhookLookup answer = DiscordUtil.lookupWebhook(channel, DiscordUtil.CONSOLE_RELAY_NAME).join();
+                final Webhook webhook = answer.getWebhook();
                 if (webhook == null) {
-                    logger.info(tlLiteral("discordErrorLoggerNoPerms"));
+                    final DiscordUtil.WebhookCall refusedCall = answer.getRefusedCall();
+                    if (refusedCall == null) {
+                        logger.info(tlLiteral("discordErrorLoggerNoPerms"));
+                        return;
+                    }
+                    logger.warning(tlLiteral(DiscordUtil.webhookAnswerKey(refusedCall), refusedCall.getWord()));
                     return;
                 }
                 webhookId = webhook.getIdLong();

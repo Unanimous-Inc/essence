@@ -103,7 +103,7 @@ public final class DiscordUtil {
         }, error -> {
             logger.log(Level.WARNING, "Failed to retrieve webhooks from channel " + channel.getName(), error);
             // The caller joins this future on the primary thread, so an error that only logs here parks that thread.
-            future.complete(WebhookLookup.neverAsked());
+            future.complete(WebhookLookup.refused(WebhookCall.RETRIEVE));
         });
         return future;
     }
@@ -151,7 +151,7 @@ public final class DiscordUtil {
             future.complete(WebhookLookup.found(webhook));
         }, error -> {
             logger.log(Level.WARNING, "Failed to create webhook " + webhookName + " in channel " + channel.getName(), error);
-            future.complete(WebhookLookup.neverAsked());
+            future.complete(WebhookLookup.refused(WebhookCall.CREATE));
         });
         return future;
     }
@@ -240,9 +240,9 @@ public final class DiscordUtil {
 
         switch (refusedCall) {
             case RETRIEVE:
-                return "discordErrorLoggerNoPerms";
+                return "discordErrorLoggerWebhookFailed";
             case CREATE:
-                return "discordErrorLoggerNoPerms";
+                return "discordErrorLoggerWebhookFailed";
         }
 
         throw new IllegalStateException("Unhandled webhook call " + refusedCall);
