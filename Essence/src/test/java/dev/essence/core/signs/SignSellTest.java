@@ -96,6 +96,11 @@ public class SignSellTest {
         when(settings.getMultiplier(any())).thenReturn(BigDecimal.ONE);
         // A false here is what keeps Trade#log out of the trade log, so the case touches no file.
         when(settings.isEcoLogEnabled()).thenReturn(false);
+        // The sign's money line is read through the currency symbol; a null one throws inside String#replace
+        // rather than refusing the sign, so the fixture names the symbol the rest of the suite uses.
+        when(settings.getCurrencySymbol()).thenReturn("$");
+        // SignTransactionEvent is called on the server, and a mock IEssence answers null for it.
+        when(this.ess.getServer()).thenReturn(server);
 
         final IItemDb itemDb = mock(IItemDb.class);
         when(this.ess.getItemDb()).thenReturn(itemDb);
@@ -108,6 +113,9 @@ public class SignSellTest {
         this.seller = mock(User.class);
         when(this.seller.getBase()).thenReturn(this.holder);
         when(this.seller.getName()).thenReturn("BulkSeller");
+        // A mock User answers null here, and a null hand makes isSimilar answer false, which skips the bulk branch
+        // and turns the case into a test of the plain one.
+        when(this.seller.getItemInHand()).thenReturn(new ItemStack(Material.STONE, HELD_AMOUNT));
     }
 
     @Test
@@ -143,6 +151,8 @@ public class SignSellTest {
         when(sign.getLine(1)).thenReturn(Integer.toString(SIGN_AMOUNT));
         when(sign.getLine(2)).thenReturn("stone");
         when(sign.getLine(3)).thenReturn("10");
+        // Trade.log's location argument is built at the call site, before log returns on a disabled trade log.
+        when(sign.getBlock()).thenReturn(mock(org.bukkit.block.Block.class));
         return sign;
     }
 }
