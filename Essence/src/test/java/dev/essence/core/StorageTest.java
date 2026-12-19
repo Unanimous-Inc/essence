@@ -574,6 +574,83 @@ public class StorageTest {
                         + "at the next start");
     }
 
+    /**
+     * A social-spy toggle the file refuses has not been stored: the moderator is told it is on, the chat repeats they
+     * were promised never arrive, and the next start has it off again.
+     */
+    @Test
+    public void aSocialSpyToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("socialSpyRefused");
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setSocialSpyEnabled(true),
+                    "User#setSocialSpyEnabled answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertFalse(user.isSocialSpyEnabled(), "a social-spy toggle the file refused is served by the store");
+    }
+
+    /**
+     * The same for god mode, which is the one toggle a server operator can be certain was never written: the player
+     * was invulnerable for a session the file says nothing about.
+     */
+    @Test
+    public void aGodModeToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("godModeRefused");
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setGodModeEnabled(true),
+                    "User#setGodModeEnabled answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertFalse(user.isGodModeEnabled(), "a god-mode toggle the file refused is served by the store");
+    }
+
+    /**
+     * A vanish records its logout time on the way, and a file that refuses that write must not leave the player
+     * half-vanished: the hiding, the metadata and the vanished list are what the moderator asked for, and the
+     * timestamp is bookkeeping.
+     */
+    @Test
+    public void aVanishWhoseLogoutTimeTheFileRefusesStillVanishes() {
+        final User user = cachedUser("vanishRefusedPlayer");
+        replaceWithDirectory(userFile(user));
+        try {
+            user.setVanished(true);
+        } finally {
+            restoreFile(userFile(user));
+            user.setVanished(false);
+        }
+        assertTrue(user.isVanished(), "the player was not vanished because the logout time could not be written, so the "
+                + "one thing the moderator asked for did not happen");
+    }
+
+    /**
+     * The join flow turns off a social-spy setting its player may no longer use, inside the transaction that only
+     * stops at the end of the flow: a refused write there must not skip the rest of the join.
+     */
+    @Test
+    public void aRefusedSocialSpyCleanupAtJoinStillEndsTheTransaction() {
+        final User user = cachedUser("socialSpyJoinRefused");
+        final EssenceConfiguration config = configOf(user);
+        user.setSocialSpyEnabled(true);
+        EssenceConfiguration.flushPendingWrites();
+        replaceWithDirectory(userFile(user));
+        try {
+            server.getPluginManager().callEvent(new PlayerJoinEvent(user.getBase(), "socialSpyJoinRefused joined"));
+            TestTeardown.awaitSettled(server, "the join flow of " + user.getName() + " to finish");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertEquals("socialSpyJoinRefused", user.getLastAccountName(),
+                "the join flow never ran, so this case cannot claim anything about its clean-up");
+        assertFalse(config.isTransaction(),
+                "the join flow left its save transaction open when the social-spy clean-up was refused, so every "
+                        + "later write of that session would be dropped");
+    }
+
     @Test
     public void timestampsAndCountersRoundTrip() {
         User user = newUser("timestampPlayer");
