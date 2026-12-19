@@ -115,14 +115,25 @@ public class Commandexp extends EssenceLoopCommand {
         strAmount = strAmount.toLowerCase(Locale.ENGLISH);
         if (strAmount.contains("l")) {
             strAmount = strAmount.replaceAll("l", "");
-            int neededLevel = Integer.parseInt(strAmount);
+            int neededLevel;
+            try {
+                neededLevel = Integer.parseInt(strAmount);
+            } catch (final NumberFormatException ex) {
+                // A level that is not a number is the command's own argument refusal: the exception escaping to the
+                // dispatcher logged a WARNING and filed a Sentry event for every typo.
+                throw new NotEnoughArgumentsException(ex);
+            }
             if (give) {
                 neededLevel += target.getBase().getLevel();
             }
             amount = SetExpFix.getExpToLevel(neededLevel);
             SetExpFix.setTotalExperience(target.getBase(), 0);
         } else {
-            amount = Long.parseLong(strAmount);
+            try {
+                amount = Long.parseLong(strAmount);
+            } catch (final NumberFormatException ex) {
+                throw new NotEnoughArgumentsException(ex);
+            }
             if (amount > Integer.MAX_VALUE || amount < Integer.MIN_VALUE) {
                 throw new NotEnoughArgumentsException();
             }
