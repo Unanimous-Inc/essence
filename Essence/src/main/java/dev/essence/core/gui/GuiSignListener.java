@@ -68,6 +68,12 @@ public final class GuiSignListener implements Listener {
         if (!menus.hasPendingSignInput(player)) {
             return;
         }
+        // A prompt answers for the block it opened and never for another: the identity of the block is the whole
+        // guard. Without it any sign the player edited while the prompt waited was cancelled and its text taken
+        // as the answer, so the sign they meant to write was lost.
+        if (!SignInputSupport.isPendingSignAt(block)) {
+            return;
+        }
         event.setCancelled(true);
         if (ess.getSettings().isDebug()) {
             ess.getLogger().info("[Essence] Sign lines submitted by " + player.getName()
