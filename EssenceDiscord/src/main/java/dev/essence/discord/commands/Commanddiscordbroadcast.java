@@ -36,8 +36,8 @@ public class Commanddiscordbroadcast extends EssenceCommand {
             message = MessageUtil.sanitizeDiscordMarkdown(message);
         }
 
-        final JDADiscordService jda = (JDADiscordService) module;
-        final TextChannel channel = jda.getDefinedChannel(args[0], false);
+        final JDADiscordService jda = this.service();
+        final TextChannel channel = this.channel(jda, args[0]);
         if (channel == null) {
             throw new TranslatableException("discordbroadcastInvalidChannel", args[0]);
         }
@@ -46,11 +46,53 @@ public class Commanddiscordbroadcast extends EssenceCommand {
             throw new TranslatableException("discordNoSendPermission", channel.getName());
         }
 
-        channel.sendMessage(jda.parseMessageEmotes(message))
+        final String named = "#" + EmojiParser.parseToAliases(channel.getName());
+        channel.sendMessage(this.render(jda, message))
                 .setAllowedMentions(sender.isAuthorized("essence.discordbroadcast.ping") ? null : DiscordUtil.NO_GROUP_MENTIONS)
-                .queue();
+                // Answered by the API rather than before it: a reply that says the message was sent outruns the only
+                // thing that decides whether it was, so a refused broadcast read as a delivered one and nothing
+                // recorded the difference.
+                .queue(sent -> this.onPrimaryThread(jda, () -> sender.sendTl("discordbroadcastSent", named)),
+                        refused -> this.onPrimaryThread(jda, () -> sender.sendTl("discordbroadcastFailed", named,
+                                String.valueOf(refused.getMessage()))));
+    }
 
-        sender.sendTl("discordbroadcastSent", "#" + EmojiParser.parseToAliases(channel.getName()));
+    /** The service this command drives. */
+    protected JDADiscordService service() {
+        return (JDADiscordService) module;
+    }
+
+    /**
+     * The channel a broadcast name stands for, or null when it names none.
+     *
+     * @param jda the service holding the guild
+     * @param name the name the operator typed
+     * @return the channel, or null
+     */
+    protected TextChannel channel(final JDADiscordService jda, final String name) {
+        return jda.getDefinedChannel(name, false);
+    }
+
+    /**
+     * The text Discord receives for what the operator typed, with its emotes parsed.
+     *
+     * @param jda the service holding the emote cache
+     * @param message what the operator typed
+     * @return the text to send
+     */
+    protected String render(final JDADiscordService jda, final String message) {
+        return jda.parseMessageEmotes(message);
+    }
+
+    /**
+     * Runs a reply on the primary thread, which is where a reply to a connection belongs and where the API's callbacks
+     * are not.
+     *
+     * @param jda the service carrying the plugin
+     * @param reply the answer to send
+     */
+    protected void onPrimaryThread(final JDADiscordService jda, final Runnable reply) {
+        jda.getPlugin().getEss().scheduleSyncDelayedTask(reply);
     }
 
     @Override
