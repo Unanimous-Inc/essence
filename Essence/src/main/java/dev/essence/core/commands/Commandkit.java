@@ -83,10 +83,14 @@ public class Commandkit extends EssenceCommand {
 
                 kit.checkDelay(userTo);
                 kit.checkAffordable(userTo);
-                kit.chargeUser(userTo);
                 if (!kit.expandItems(userTo))
                     continue;
                 try {
+                    // The charge comes last on purpose. Items cannot be taken back out of an inventory once they are
+                    // in it, so delivering first means a refused charge can still follow a delivered kit; the stamp
+                    // between the two is what keeps that window from being repeatable, because the next claim by this
+                    // player has to wait out the delay. Charging first would take the money and then have nothing to
+                    // give back when the delivery fails.
                     kit.setTime(userTo);
                 } catch (final IllegalStateException refused) {
                     // The items are already in the player's inventory, so the claim cannot be undone: say the use
@@ -95,6 +99,7 @@ public class Commandkit extends EssenceCommand {
                     ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
                     userFrom.sendTl("errorWithMessage", refused.getMessage());
                 }
+                kit.chargeUser(userTo);
                 MetricsAccess.increment(ess, MetricsCatalog.KEY_KITS_CLAIMED);
 
                 if (!userFrom.equals(userTo)) {
