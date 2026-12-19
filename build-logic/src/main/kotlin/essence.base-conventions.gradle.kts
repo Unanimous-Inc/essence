@@ -114,9 +114,12 @@ tasks {
     javadoc {
         title = "${project.name} API (v${rootProject.ext["FULL_VERSION"]})"
         val options = options as? StandardJavadocDocletOptions ?: return@javadoc
-        options.links(
-            "https://hub.spigotmc.org/javadocs/spigot/"
-        )
+        // No external link: javadoc fails the whole task when it cannot fetch a link's package list, and
+        // https://hub.spigotmc.org/javadocs/spigot/ answered HTTP 522 on 2026-12-19 and took :Essence,
+        // :EssenceDiscord and :EssenceXMPP javadoc down with it — on a tree whose tests were green, whose earlier run
+        // had read three of those tasks from the build cache. Cross-references into Spigot's own classes are not
+        // needed by this suite, so the link is gone rather than wrapped in a check that would need the network at
+        // configuration time. The module's own doc errors still fail the task.
         options.addBooleanOption("Xdoclint:none", true)
     }
     withType<Jar> {
