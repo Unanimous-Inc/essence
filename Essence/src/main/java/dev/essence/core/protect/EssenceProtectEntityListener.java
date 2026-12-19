@@ -107,7 +107,9 @@ public class EssenceProtectEntityListener implements Listener {
                 return;
             }
 
-            if (eAttack instanceof ExplosiveMinecart && prot.getSettingBool(ProtectConfig.prevent_tntminecart_playerdmg) && !(target instanceof Player && shouldBeDamaged(user, "tnt-minecart"))) {
+            // The node plugin.yml publishes for this exemption is essence.protect.damage.tnt-minecraft, so that is
+            // the name the damage is waived by; the config key's spelling (tnt-minecart) is not a node.
+            if (eAttack instanceof ExplosiveMinecart && prot.getSettingBool(ProtectConfig.prevent_tntminecart_playerdmg) && !(target instanceof Player && shouldBeDamaged(user, "tnt-minecraft"))) {
                 event.setCancelled(true);
                 return;
             }
