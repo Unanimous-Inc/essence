@@ -914,7 +914,9 @@ public class EssenceTreePermissionsTest {
         TestTeardown.settleAsyncWork(this.server);
         EssenceConfiguration.flushPendingWrites();
 
-        final String said = this.drainConsole();
+        // The prompt is marshalled onto the primary thread, so it arrives through a queued task: wait for it on the
+        // wait that ticks, and assert over everything the console read while waiting.
+        final String said = this.awaitConsole("homesDeleteGoneWorld", "the /essence homes delete prompt");
         assertFalse(said.contains(this.expected("invalidWorld")),
             "/essence homes delete refused a world that is not loaded: the live world lookup answers null for "
                 + "exactly the homes an operator has to clear. The console read: " + said);
