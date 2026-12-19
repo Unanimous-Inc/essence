@@ -598,9 +598,27 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return new ArrayList<>(holder.mail());
     }
 
-    public void setMailList(ArrayList<MailMessage> messages) {
+    /**
+     * Stores a mailbox and serves it only once the player's file holds it.
+     *
+     * <p>{@code config.save()} hands the write to a queue that only logs a refusal, so {@code /mail send} reported a
+     * delivery the next start had never heard of - and the recipient had already read the message. A refused write
+     * puts the previous mailbox back and throws.</p>
+     *
+     * @param messages the mailbox, or {@code null} for an empty one
+     * @throws IllegalStateException when the file would not keep the mailbox, leaving the store as it was
+     */
+    public void setMailList(final ArrayList<MailMessage> messages) {
+        final ArrayList<MailMessage> previous = holder.mail() == null ? null : new ArrayList<>(holder.mail());
         holder.mail(messages);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.mail(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the mailbox of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public boolean isTeleportEnabled() {

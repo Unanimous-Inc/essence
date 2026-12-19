@@ -185,6 +185,42 @@ public class CommandmailTest {
         });
     }
 
+    /**
+     * A delivery the recipient's file refuses is refused to the sender, with the reason, and nothing is delivered.
+     *
+     * <p>{@code User#setMailList} used to hand the write to a queue that only logged a refusal, so this exact case
+     * answered {@code mailSentTo} for a mail the next start had never heard of. The store case is
+     * {@code MailTest#mailTheFileRefusesIsNotServed}; this one is about what the sender is told.</p>
+     */
+    @Test
+    public void mailTheRecipientsFileRefusesIsAnsweredToTheSender() throws Exception {
+        final User sender = newUser("mailSenderRefusedFile");
+        final User recipient = newUser("mailRecipientRefusedFile");
+        final PlayerMock senderPlayer = (PlayerMock) sender.getBase();
+
+        final File file = userFile(recipient);
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(),
+                "the recipient's data file could not be cleared to stand a directory in for it: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+        try {
+            asPermitted(senderPlayer, "essence.mail.send", () -> {
+                final TranslatableException refused = assertThrows(TranslatableException.class,
+                        () -> runMail(sender, "send", recipient.getName(), "hello"),
+                        "/mail send answered mailSentTo for a mail the recipient's file refused: the sender was told "
+                                + "a message was delivered that does not exist on disk");
+                assertEquals("errorWithMessage", refused.getTlKey(),
+                        "the sender was refused without being told which write failed");
+            });
+        } finally {
+            assertTrue(file.delete(),
+                    "the directory standing in for the recipient's data file could not be removed: " + file);
+        }
+
+        assertTrue(bodies(recipient).isEmpty(),
+                "the refused mail is served by the recipient's mailbox: " + bodies(recipient));
+    }
+
     private static List<String> messages(final PlayerMock player) {
         final List<String> messages = new ArrayList<>();
         String next = player.nextMessage();
