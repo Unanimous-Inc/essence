@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.commands.essence.HomesCommand;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
@@ -40,6 +41,8 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -176,6 +179,36 @@ public class HomeCommandsTest {
 
     private static void delhome(final PlayerMock player, final String name) throws Exception {
         delhomeCommand.run(server, new CommandSource(ess, player), "delhome", new String[]{name});
+    }
+
+    /**
+     * Runs {@code /essence homes delete} as the given player.
+     *
+     * <p>{@link HomesCommand#run} is protected inside the {@code commands.essence} package and this class lives next
+     * door, so it is reached by reflection rather than by a second {@code MockBukkit.load} in a class of its own: a
+     * plugin load is what the suite's heap is spent on.</p>
+     *
+     * @param player who runs the command
+     */
+    private static void runHomesDelete(final PlayerMock player) throws Exception {
+        final HomesCommand command = new HomesCommand();
+        final Field essence = HomesCommand.class.getSuperclass().getDeclaredField("ess");
+        essence.setAccessible(true);
+        essence.set(command, ess);
+        final Method run = HomesCommand.class.getDeclaredMethod("run", CommandSource.class, String.class, String[].class);
+        run.setAccessible(true);
+        run.invoke(command, new CommandSource(ess, player), "essence", new String[]{"delete"});
+    }
+
+    /** Every message still queued for the player, drained so a line sent after the awaited one can be checked. */
+    private static List<String> remainingMessages(final PlayerMock player) {
+        final List<String> messages = new ArrayList<>();
+        String next = player.nextMessage();
+        while (next != null) {
+            messages.add(next);
+            next = player.nextMessage();
+        }
+        return messages;
     }
 
     private static File userFile(final User user) {
@@ -472,6 +505,52 @@ public class HomeCommandsTest {
         } finally {
             restoreFile(file);
         }
+    }
+
+    /**
+     * {@code /essence homes delete} reports the homes its removals could not touch instead of announcing that every
+     * one of them is gone.
+     *
+     * <p>The command removes one home at a time, swallows a refused removal into a log line and then sends
+     * {@code deletedHomes} for the whole run, so an admin was told "All homes deleted" over a home the store had put
+     * back. The refusal is the store's own sentence and names the player and the home, and the run's summary belongs
+     * to a run that had nothing to report.</p>
+     */
+    @Test
+    public void aMassDeletionReportsTheHomesItsFileRefused() throws Exception {
+        final PlayerMock admin = newPlayer("homesAdmin");
+        final PlayerMock willing = newPlayer("homesWilling");
+        final PlayerMock refused = newPlayer("homesRefused");
+        final User willingUser = ess.getUser(willing);
+        final User refusedUser = ess.getUser(refused);
+        willingUser.setHome("home", newSpot());
+        refusedUser.setHome("home", newSpot());
+        final File refusedFile = userFile(refusedUser);
+        drainMessages(admin);
+
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(refusedFile.setWritable(false),
+            "the file under test could not be made unwritable, so the removal below would go through: " + refusedFile);
+        try {
+            asPermitted(admin, () -> runHomesDelete(admin), "essence.essence.homes.delete");
+
+            final String refusal = awaitMessageContaining(admin, "could not be removed");
+            assertTrue(refusal.contains("homesRefused"),
+                "the admin has to be told which player's home the file kept: " + refusal);
+            assertFalse(remainingMessages(admin).stream().anyMatch(message -> message.contains("All homes deleted")),
+                "the run announced every home deleted while one of them was still in its file");
+        } finally {
+            assertTrue(refusedFile.setWritable(true),
+                "the file under test could not be made writable again, so the rest of the class would run against a "
+                    + "path its writers cannot use: " + refusedFile);
+        }
+
+        assertTrue(willingUser.getHomes().isEmpty(),
+            "the run really removed the home it could, which is what makes the missing report the only thing wrong: "
+                + willingUser.getHomes());
+        assertTrue(refusedUser.hasHome("home"),
+            "the home the file refused is still the player's: the store put it back, so a run that said every home "
+                + "was deleted was wrong about this one");
     }
 
     @Test
