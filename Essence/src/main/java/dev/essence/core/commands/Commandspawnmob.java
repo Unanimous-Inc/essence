@@ -37,6 +37,11 @@ public class Commandspawnmob extends EssenceCommand {
             }
         }
 
+        if (mobCount < 1) {
+            // A count below one runs the spawn loop zero times, so the reply named a spawn the world never got.
+            throw new NotEnoughArgumentsException();
+        }
+
         if (mobParts.size() > 1 && !user.isAuthorized("essence.spawnmob.stack")) {
             throw new TranslatableException("cannotStackMob");
         }
@@ -63,6 +68,9 @@ public class Commandspawnmob extends EssenceCommand {
             mobCount = Integer.parseInt(args[1]);
         } catch (final NumberFormatException ex) {
             throw new NotEnoughArgumentsException(ex);
+        }
+        if (mobCount < 1) {
+            throw new NotEnoughArgumentsException();
         }
         SpawnMob.spawnmob(ess, server, sender, getPlayer(ess.getServer(), args, 2, true, false), mobParts, mobData, mobCount);
     }
