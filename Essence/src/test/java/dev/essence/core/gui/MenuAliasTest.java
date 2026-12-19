@@ -18,9 +18,11 @@
 package dev.essence.core.gui;
 
 import dev.essence.core.Essence;
+import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
+import org.bukkit.ChatColor;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.junit.jupiter.api.AfterAll;
@@ -174,10 +176,16 @@ public class MenuAliasTest {
         this.server.dispatchCommand(player, "essence menu homes now");
 
         final List<String> said = this.drain(player);
-        assertFalse(said.isEmpty(), "/essence menu homes now answers the player something");
-        final String all = String.join(" ", said);
-        assertTrue(all.contains("now"), "the answer names the argument it did not read: " + all);
+        assertEquals(1, said.size(), "/essence menu homes now answers the player once: " + said);
+        assertEquals(this.bundleLine("menuOnlyOneScreenName", "now", "essence", "homes"),
+                ChatColor.stripColor(said.get(0)),
+                "the refusal is the bundle's own sentence, naming the argument that was not read");
         assertFalse(this.isMenuOpen(player), "a refused invocation opens nothing");
+    }
+
+    /** The sentence the bundle renders for a key, with its colour codes removed. */
+    private String bundleLine(final String key, final Object... args) {
+        return ChatColor.stripColor(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
     }
 
     /**
