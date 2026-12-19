@@ -4,6 +4,8 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import org.bukkit.Server;
 
+import java.util.logging.Level;
+
 public class Commandtoggleshout extends EssenceToggleCommand {
     public Commandtoggleshout() {
         super("toggleshout", "essence.toggleshout.others");
@@ -25,7 +27,16 @@ public class Commandtoggleshout extends EssenceToggleCommand {
             enabled = !user.isToggleShout();
         }
 
-        user.setToggleShout(enabled);
+        try {
+            user.setToggleShout(enabled);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            user.sendTl("errorWithMessage", refused.getMessage());
+            if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
+                sender.sendTl("errorWithMessage", refused.getMessage());
+            }
+            return;
+        }
 
         user.sendTl(enabled ? "shoutEnabled" : "shoutDisabled");
         if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {

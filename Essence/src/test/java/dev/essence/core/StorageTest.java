@@ -766,7 +766,9 @@ public class StorageTest {
         }
         assertEquals(before, user.isPromptingClearConfirm(),
                 "a clear-confirmation toggle the file refused is served by the store");
+    }
 
+    /**
      * A shout toggle the file refuses is not served: the player is told their chat shouts while the next start has
      * their ordinary chat back, which reads as the server losing a setting they set twice.
      */
