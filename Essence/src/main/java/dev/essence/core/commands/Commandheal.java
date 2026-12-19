@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
@@ -22,7 +23,12 @@ public class Commandheal extends EssenceLoopCommand {
             user.healCooldown();
         }
 
-        if (args.length > 0 && user.isAuthorized("essence.heal.others")) {
+        if (args.length > 0) {
+            if (!user.isAuthorized("essence.heal.others")) {
+                // Falling through healed the sender: a player who typed /heal SomeoneElse was healed themselves
+                // and told nothing about the target the command was about. /ice refuses the same shape.
+                throw new TranslatableException("noPerm", "essence.heal.others");
+            }
             loopOnlinePlayers(server, user.getSource(), true, true, args[0], null);
             return;
         }
