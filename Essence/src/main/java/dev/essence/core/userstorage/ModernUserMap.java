@@ -161,6 +161,17 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
         throw new Exception("User not found!");
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The record a live player is handed is built from that player and from nothing else, whether this call built it
+     * or waited for a plain-UUID construction already in flight, because a user built from a file or a stub answers
+     * {@code isOnline()} false and carries no live metadata. The answer is null only when nothing exists for the UUID -
+     * no live player and no file - which is the same contract the UUID overload carries.</p>
+     *
+     * @param base the player asking for their record
+     * @return the one user this map holds for the player's UUID, or null when nothing exists for it
+     */
     @Override
     public User loadUncachedUser(final Player base) {
         if (base == null) {
@@ -188,6 +199,11 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
             }
             user.update(base);
             userCache.put(user.getUUID(), user);
+        }
+        // Null here means nothing exists for this UUID - no live player and no file - which is the same honest answer
+        // the UUID overload gives. A lookup on a join path that throws instead is a worse failure than the absence.
+        if (user == null) {
+            return null;
         }
         uuidCache.updateCache(user.getUUID(), user.getName());
 
