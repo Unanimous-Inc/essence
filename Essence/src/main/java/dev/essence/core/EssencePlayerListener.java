@@ -908,7 +908,14 @@ public class EssencePlayerListener implements Listener {
                         ess.getLogger().info("Applying " + cooldownEntry.getValue() + "ms cooldown on /" + fullCommand + " for" + user.getName() + ".");
                     }
                     final Date expiry = new Date(System.currentTimeMillis() + cooldownEntry.getValue());
-                    user.addCommandCooldown(cooldownEntry.getKey(), expiry, ess.getSettings().isCommandCooldownPersistent(fullCommand));
+                    try {
+                        user.addCommandCooldown(cooldownEntry.getKey(), expiry, ess.getSettings().isCommandCooldownPersistent(fullCommand));
+                    } catch (final IllegalStateException refused) {
+                        // The command has already run, so the cooldown is the only thing the refusal takes: say so,
+                        // because a cooldown nobody records is a command that can be run again straight away.
+                        ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                        user.sendTl("errorWithMessage", refused.getMessage());
+                    }
                 }
             }
         }
