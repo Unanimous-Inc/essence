@@ -4,6 +4,7 @@ import dev.essence.core.ChargeException;
 import dev.essence.core.Trade;
 import dev.essence.core.Trade.OverflowType;
 import dev.essence.core.User;
+import dev.essence.core.api.Economy;
 import dev.essence.legacy.api.events.SignTransactionEvent;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.MaxMoneyException;
@@ -39,8 +40,10 @@ public class SignSell extends EssenceSign {
                 charge = new Trade(item, ess);
 
                 final BigDecimal chargeAmount = money.getMoney();
-                //noinspection BigDecimalMethodWithoutRoundingCalled
-                BigDecimal pricePerSingleItem = chargeAmount.divide(new BigDecimal(initialItemAmount));
+                // Two thirds of a price is not a terminating decimal, and this divide used to carry no rounding
+                // mode at all: a buyer or seller of an odd number of items threw ArithmeticException out of the
+                // sign instead of being paid. The economy's own division already says how: Economy.MATH_CONTEXT.
+                BigDecimal pricePerSingleItem = chargeAmount.divide(new BigDecimal(initialItemAmount), Economy.MATH_CONTEXT);
                 pricePerSingleItem = pricePerSingleItem.multiply(new BigDecimal(newItemAmount));
                 pricePerSingleItem = pricePerSingleItem.multiply(ess.getSettings().getMultiplier(player));
                 money = new Trade(pricePerSingleItem, ess);
