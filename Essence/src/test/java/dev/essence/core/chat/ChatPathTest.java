@@ -278,6 +278,35 @@ public class ChatPathTest {
                 "the spy read the line once per delivery path rather than once in total: if a spy kept in the recipient set were also messaged by the spy loop, they read every local line twice");
     }
 
+    /**
+     * The exempt node {@code plugin.yml} publishes - "Allows the bearer to be exempt from the local chat spy permission"
+     * - is asked on both socialspy paths before anything is echoed, and the local spy list is the one place that never
+     * asked it: a speaker who holds it is still read by a spy standing outside the radius.
+     */
+    @Test
+    public void aSpyExemptSpeakerIsNotEchoedToALocalSpy() {
+        Essence.TESTING = false;
+        this.setChatRadius(100);
+        final PlayerMock speaker = this.player("exemptSpeaker", "essence.chat.local", "essence.chat.spy.exempt");
+        final PlayerMock near = this.player("exemptNear", "essence.chat.receive.local");
+        final PlayerMock spy = this.player("exemptSpy", "essence.chat.receive.local", "essence.chat.spy");
+        speaker.teleport(this.at(0.0));
+        near.teleport(this.at(10.0));
+        spy.teleport(this.at(400.0));
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "private word", near, spy);
+
+        assertTrue(event.getRecipients().contains(near),
+                "the exempt node stopped the line reaching the player next to the speaker: if the exemption were asked"
+                        + " of the recipients rather than of the speaker, a player who holds it could not be heard by"
+                        + " anyone nearby");
+        assertEquals(0, countOccurrences(this.messages(spy), "private word"),
+                "a spy outside the radius read a line the speaker's essence.chat.spy.exempt node keeps out of a"
+                        + " spy's ear everywhere else: if AbstractChatHandler#handleChatRecipients added the aborted"
+                        + " spy without asking the node the socialspy paths ask, the exemption does nothing for local"
+                        + " chat and a player who bought it is still overheard");
+    }
+
     // ---------------------------------------------------------------- prefixes
 
     @Test
