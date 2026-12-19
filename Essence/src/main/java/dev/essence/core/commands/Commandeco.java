@@ -41,6 +41,11 @@ public class Commandeco extends EssenceLoopCommand {
             if (cmd != EcoCommands.RESET && args[2].endsWith("%")) {
                 throw new TranslatableException("ecoPercentNotSupported");
             }
+            if (cmd != EcoCommands.RESET && args[2].trim().startsWith("-")) {
+                // The strict parser strips the sign and refuses the leftover '-' as an unknown unit, which reads as
+                // "Invalid Modifier." on a money command; name the real problem instead.
+                throw new TranslatableException("ecoAmountNegative");
+            }
             if (cmd == EcoCommands.RESET) {
                 amount = ess.getSettings().getStartingBalance();
             } else if (sender.isPlayer() && ess.getSettings().isPerPlayerLocale()) {
