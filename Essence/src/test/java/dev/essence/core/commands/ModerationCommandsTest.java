@@ -950,6 +950,38 @@ public class ModerationCommandsTest {
     }
 
     /**
+     * `/tpoffline` said "Teleporting to world 10 64 10" and then asked the server to move the player, so a teleport a
+     * protection plugin or a combat tag cancelled left the announcement standing: the player was told where they were
+     * going and never went. `/bottom` announces from the future (`Commandbottom`), and this is the same seam.
+     */
+    @Test
+    public void aRefusedOfflineTeleportNeverSaysItIsTeleporting() throws Exception {
+        final PlayerMock target = this.player("offlineTeleportTarget");
+        final User targetUser = this.ess.getUser(target);
+        targetUser.setLogoutLocation(this.at(10.0, 64.0, 10.0));
+        target.disconnect();
+
+        final PlayerMock sender = this.player("offlineTeleportSender", "essence.tpoffline");
+        this.teleportBlocker.block(sender.getName());
+        this.collectMessages(sender);
+
+        // A permission gate answers false for every node while Essence.TESTING is set, so the command would be
+        // refused before it ever reached the teleport and the case would prove nothing about the announcement.
+        Essence.TESTING = false;
+        try {
+            this.server.dispatchCommand(sender, "tpoffline offlineTeleportTarget");
+        } finally {
+            Essence.TESTING = true;
+        }
+
+        final String said = this.collectMessages(sender);
+        assertFalse(said.contains(this.expected("teleporting", this.world.getName(), 10, 64, 10)),
+                "the player was told where they were going before the server had agreed to move them: " + said);
+        assertTrue(said.contains(this.expected("teleportRefused")),
+                "the refused offline teleport told the player nothing about staying where they are: " + said);
+    }
+
+    /**
      * The join listener hands the jail teleport a future and used to say "you are jailed" from it without reading
      * the answer, so a player the server would not move was told they were serving a sentence in a cell they were
      * not standing in.
