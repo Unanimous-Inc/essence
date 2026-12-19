@@ -4,6 +4,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.utils.NumberUtil;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
 import java.util.Collections;
@@ -29,7 +30,11 @@ public class Commandbalance extends EssenceCommand {
         if (args.length == 1 && user.isAuthorized("essence.balance.others")) {
             final User target = getPlayer(server, args, 0, false, true);
             user.sendTl("balanceOther", target.isHidden() ? target.getName() : target.getDisplayName(), AdventureUtil.parsed(NumberUtil.displayCurrency(target.getMoney(), ess)));
-        } else if (args.length < 2) {
+        } else if (args.length == 1) {
+            // A name the sender may not read is not their own balance: printing the sender's money under the name
+            // they typed is a well-formed answer about somebody else's account.
+            throw new TranslatableException("noPerm", "essence.balance.others");
+        } else if (args.length == 0) {
             user.sendTl("balance", AdventureUtil.parsed(NumberUtil.displayCurrency(user.getMoney(), ess)));
         } else {
             throw new NotEnoughArgumentsException();
