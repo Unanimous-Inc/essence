@@ -117,20 +117,20 @@ public class GeoIPListener implements Listener, IConf {
                 if (region != null) {
                     sb.append(region).append(", ");
                 }
-                sb.append(country);
+                if (country != null) {
+                    sb.append(country);
+                }
             } else {
                 final CountryResponse response = this.mmreader.country(address);
-                sb.append(response.getCountry().getName());
+                final String country = response.getCountry().getName();
+                if (country != null) {
+                    sb.append(country);
+                }
             }
         } catch (final AddressNotFoundException ex) {
 
             if (this.checkIfLocal(address)) {
-                for (final Player online : player.getServer().getOnlinePlayers()) {
-                    final User user = ess.getUser(online);
-                    if (user.isAuthorized("essence.geoip.show")) {
-                        user.sendTl("geoipCantFind", u.getDisplayName());
-                    }
-                }
+                this.announceUnknown(u, player);
                 return;
             }
             // GeoIP2 API forced this when address not found in their DB. jar will not complied without this.
@@ -140,16 +140,38 @@ public class GeoIPListener implements Listener, IConf {
             // GeoIP2 API forced this when address not found in their DB. jar will not complied without this.
             ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")) + " " + ex.getLocalizedMessage());
         }
+        // A lookup that established nothing is not an answer: say unknown rather than announce an empty country and
+        // store it for /whois to print later.
+        final String location = sb.toString();
+        if (location.isEmpty()) {
+            this.announceUnknown(u, player);
+            return;
+        }
         if (this.config.getBoolean("show-on-whois", true)) {
-            u.setGeoLocation(sb.toString());
+            u.setGeoLocation(location);
         }
         if (this.config.getBoolean("show-on-login", true) && !u.isHidden()) {
-            ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoipJoinFormat", u.getDisplayName(), sb.toString())));
+            ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoipJoinFormat", u.getDisplayName(), location)));
             for (final Player onlinePlayer : player.getServer().getOnlinePlayers()) {
                 final User user = ess.getUser(onlinePlayer);
                 if (user.isAuthorized("essence.geoip.show")) {
-                    user.sendTl("geoipJoinFormat", u.getDisplayName(), sb.toString());
+                    user.sendTl("geoipJoinFormat", u.getDisplayName(), location);
                 }
+            }
+        }
+    }
+
+    /**
+     * Tells the players who watch geo announcements that this player's country is not known.
+     *
+     * @param user the player whose location could not be established
+     * @param player the same player, as the source of the online player list
+     */
+    private void announceUnknown(final User user, final Player player) {
+        for (final Player online : player.getServer().getOnlinePlayers()) {
+            final User onlineUser = ess.getUser(online);
+            if (onlineUser.isAuthorized("essence.geoip.show")) {
+                onlineUser.sendTl("geoipCantFind", user.getDisplayName());
             }
         }
     }
