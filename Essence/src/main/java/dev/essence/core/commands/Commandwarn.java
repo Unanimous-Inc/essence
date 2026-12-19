@@ -79,6 +79,12 @@ public class Commandwarn extends EssenceCommand {
         try {
             user = getPlayer(server, args, 1, true, true);
         } catch (final PlayerNotFoundException e) {
+            // A name the plugin does not know is not an account: the stub answered "no warnings" about somebody the
+            // server has never had, which is a different sentence from "that is not a player here". /mute and /unban
+            // refuse this class the same way.
+            if (!ess.getServer().getOfflinePlayer(args[1]).hasPlayedBefore()) {
+                throw new TranslatableException("playerNeverOnServer", args[1]);
+            }
             user = ess.getUser(new OfflinePlayerStub(args[1], ess.getServer()));
         }
 
