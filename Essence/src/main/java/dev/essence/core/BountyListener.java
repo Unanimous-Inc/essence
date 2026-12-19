@@ -53,8 +53,9 @@ public final class BountyListener implements Listener {
         }
 
         final User killerUser = ess.getUser(killer);
+        final BigDecimal before = killerUser.getMoney();
         try {
-            killerUser.setMoney(killerUser.getMoney().add(reward), UserBalanceUpdateEvent.Cause.SPECIAL);
+            killerUser.setMoney(before.add(reward), UserBalanceUpdateEvent.Cause.SPECIAL);
         } catch (final MaxMoneyException e) {
             // The killer is already at the balance cap. Give them what fits and say so in the log.
             try {
@@ -65,8 +66,16 @@ public final class BountyListener implements Listener {
             ess.getLogger().log(Level.WARNING, "Bounty of " + reward + " for " + killer.getName()
                     + " exceeded the maximum balance; part of it was not paid.");
         }
+        final BigDecimal credited = killerUser.getMoney().subtract(before);
 
-        killerUser.sendTl("bountyClaimed", AdventureUtil.parsed(NumberUtil.displayCurrency(reward, ess)), dead.getName());
+        if (credited.compareTo(reward) < 0) {
+            // Gated by the balance cap: name both the posted bounty and what actually reached the balance, so the
+            // number in the reply is one the killer can check against their own balance.
+            killerUser.sendTl("bountyClaimedCapped", AdventureUtil.parsed(NumberUtil.displayCurrency(reward, ess)),
+                    dead.getName(), AdventureUtil.parsed(NumberUtil.displayCurrency(credited, ess)));
+        } else {
+            killerUser.sendTl("bountyClaimed", AdventureUtil.parsed(NumberUtil.displayCurrency(reward, ess)), dead.getName());
+        }
         ess.broadcastTl(null, "essence.bounty.notify", "bountyClaimedBroadcast", new Object[] {killerUser.getDisplayName(),
             AdventureUtil.parsed(NumberUtil.displayCurrency(reward, ess)), dead.getName()});
     }
