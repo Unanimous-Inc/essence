@@ -32,7 +32,9 @@ public class SignSell extends EssenceSign {
         // Check if the player is trying to sell in bulk.
         if (ess.getSettings().isAllowBulkBuySell() && player.getBase().isSneaking()) {
             final ItemStack heldItem = player.getItemInHand();
-            if (charge.getItemStack().isSimilar(heldItem)) {
+            // An exp sign's trade carries no item at all, and "this many of the item the sign names" says nothing about
+            // an experience sale: the click falls through to the ordinary trade below rather than reading a null side.
+            if (charge.getItemStack() != null && charge.getItemStack().isSimilar(heldItem)) {
                 final int initialItemAmount = charge.getItemStack().getAmount();
                 final int newItemAmount = heldItem.getAmount();
                 final ItemStack item = charge.getItemStack();
