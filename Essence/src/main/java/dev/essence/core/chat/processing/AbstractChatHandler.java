@@ -143,11 +143,17 @@ public abstract class AbstractChatHandler {
         // The node that buys a chat type is read whatever the radius is: a shout or a question is typed from the
         // prefix before the radius is known, so gating it below the radius branch would hand the type to everyone
         // on the servers that never set chat.radius.
-        if (!event.getMessage().isEmpty() && chat.getType() != ChatType.UNKNOWN && !user.isAuthorized("essence.chat." + chat.getType().key())) {
-            final String chatType = chat.getType().name();
-            user.sendTl("notAllowedTo" + chatType.charAt(0) + chatType.substring(1).toLowerCase(Locale.ENGLISH));
-            event.setCancelled(true);
-            return;
+        if (!event.getMessage().isEmpty() && chat.getType() != ChatType.UNKNOWN) {
+            if (!user.isAuthorized("essence.chat." + chat.getType().key())) {
+                final String chatType = chat.getType().name();
+                user.sendTl("notAllowedTo" + chatType.charAt(0) + chatType.substring(1).toLowerCase(Locale.ENGLISH));
+                event.setCancelled(true);
+                return;
+            }
+
+            // The node that keeps a shout or a question off a player's screen is read here, beside the node that
+            // sends it, so a server that never set chat.radius still honours it on the global path.
+            event.removeRecipients(player -> !ess.getUser(player).isAuthorized("essence.chat.receive." + chat.getType().key()));
         }
 
         // If local chat is enabled, handle the recipients here; else we can just fire the chat event and return
@@ -167,8 +173,6 @@ public abstract class AbstractChatHandler {
 
                 event.removeRecipients(player -> !ess.getUser(player).isAuthorized("essence.chat.receive.local"));
             } else {
-                event.removeRecipients(player -> !ess.getUser(player).isAuthorized("essence.chat.receive." + chat.getType().key()));
-
                 callChatEvent(event, chat.getType(), null);
                 return;
             }
