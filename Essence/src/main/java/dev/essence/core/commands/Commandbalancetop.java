@@ -46,7 +46,9 @@ public class Commandbalancetop extends EssenceCommand {
         if (sender.getSender() instanceof BlockCommandSender) {
             ess.scheduleSyncDelayedTask(runnable);
         } else {
-            runnable.run();
+            // The page is drawn from the ranking's continuation thread when the cache was just rebuilt, so the send
+            // belongs on the primary thread: a command block keeps its delayed task above, one tick later than this.
+            sendOnPrimaryThread(runnable);
         }
     }
 
