@@ -25,6 +25,10 @@ public class UsermapCommand extends EssenceTreeNode {
     @Override
     protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (!sender.isAuthorized("essence.usermap")) {
+            // Silence reads as a broken command: a sender holding essence.essence types /essence usermap, the screen
+            // stays empty, and nothing names the grant to ask for. Answered the way the rest of this tree answers, with
+            // the node named rather than wrapped in an error line.
+            sender.sendTl("noPerm", "essence.usermap");
             return;
         }
 
