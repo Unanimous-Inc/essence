@@ -47,7 +47,7 @@ import static org.mockito.Mockito.when;
 public class DiscordBroadcastReplyTest {
 
     @Test
-    public void aBroadcastDiscordRefusesIsNotReportedAsSent() {
+    public void aBroadcastDiscordRefusesIsNotReportedAsSent() throws Exception {
         final Server server = mock(Server.class);
         final JDADiscordService jda = mock(JDADiscordService.class);
         final TextChannel channel = mock(TextChannel.class);
