@@ -113,8 +113,9 @@ public class SignBuyBulkNullSideTest {
         final PlayerMock player = server.addPlayer("buyExpBulk");
         SetExpFix.setTotalExperience(player, 0);
         player.setSneaking(true);
-        player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 5));
-        final User user = userOn(player);
+        final ItemStack held = new ItemStack(Material.STONE, 5);
+        player.getInventory().setItemInMainHand(held);
+        final User user = userOn(player, held);
 
         final int before = SetExpFix.getTotalExperience(player);
         boolean handled = false;
@@ -139,9 +140,10 @@ public class SignBuyBulkNullSideTest {
         player.setSneaking(true);
         // The bulk branch only fires when what the player holds matches the stack the sign gives, amount included, so
         // hold exactly the one the sign sells.
-        player.getInventory().setItemInMainHand(new ItemStack(Material.STONE, 1));
+        final ItemStack held = new ItemStack(Material.STONE, 1);
+        player.getInventory().setItemInMainHand(held);
         player.getInventory().addItem(new ItemStack(Material.DIRT, 5));
-        final User user = userOn(player);
+        final User user = userOn(player, held);
 
         boolean handled = false;
         try {
@@ -174,12 +176,14 @@ public class SignBuyBulkNullSideTest {
         return sign;
     }
 
-    private static User userOn(final PlayerMock player) {
+    private static User userOn(final PlayerMock player, final ItemStack held) {
         final User user = mock(User.class);
         when(user.getBase()).thenReturn(player);
         when(user.getSource()).thenReturn(mock(CommandSource.class));
         when(user.getName()).thenReturn(player.getName());
         when(user.getMoney()).thenReturn(BigDecimal.ZERO);
+        // The bulk branch asks the User for the stack in hand, not the player, so the mock answers it.
+        when(user.getItemInHand()).thenReturn(held);
         // Mockito answers false for a boolean, which reads as "cannot afford" and would refuse every price here.
         when(user.canAfford(any(BigDecimal.class))).thenReturn(true);
         return user;
