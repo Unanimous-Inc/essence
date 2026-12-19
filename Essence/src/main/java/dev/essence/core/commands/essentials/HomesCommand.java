@@ -10,6 +10,7 @@ import org.bukkit.World;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class HomesCommand extends EssenceTreeNode {
@@ -39,22 +40,21 @@ public class HomesCommand extends EssenceTreeNode {
 
                 sender.sendTl("fixingHomes");
                 ess.runTaskAsynchronously(() -> {
+                    int refused = 0;
                     for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                         final User user = ess.getUsers().loadUncachedUser(u);
                         if (user == null) {
                             continue;
                         }
                         for (String homeName : user.getHomes()) {
-                            try {
-                                if (user.getHome(homeName) == null) {
-                                    user.delHome(homeName);
-                                }
-                            } catch (Exception e) {
-                                ess.getLogger().info("Unable to delete home " + homeName + " for " + user.getName());
+                            if (user.getHome(homeName) == null && !this.removeHome(sender, user, homeName)) {
+                                refused++;
                             }
                         }
                     }
-                    sender.sendTl("fixedHomes");
+                    if (refused == 0) {
+                        sender.sendTl("fixedHomes");
+                    }
                 });
                 break;
             case "delete":
@@ -73,22 +73,25 @@ public class HomesCommand extends EssenceTreeNode {
                     sender.sendTl("deletingHomes");
                 }
                 ess.runTaskAsynchronously(() -> {
+                    int refused = 0;
                     for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                         final User user = ess.getUsers().loadUncachedUser(u);
                         if (user == null) {
                             continue;
                         }
                         for (String homeName : user.getHomes()) {
-                            try {
-                                if (!filterByWorld || args[1].equals(user.getHomeWorld(homeName))) {
-                                    user.delHome(homeName);
-                                }
-                            } catch (Exception e) {
-                                ess.getLogger().info("Unable to delete home " + homeName + " for " + user.getName());
+                            if ((!filterByWorld || args[1].equals(user.getHomeWorld(homeName)))
+                                    && !this.removeHome(sender, user, homeName)) {
+                                refused++;
                             }
                         }
                     }
 
+                    // "All homes deleted" belongs to a run that had nothing to report: every refusal above names the
+                    // home the store kept, so the summary would be the one line contradicting them.
+                    if (refused != 0) {
+                        return;
+                    }
                     if (filterByWorld) {
                         sender.sendTl("deletedHomesWorld", args[1]);
                     } else {
@@ -99,6 +102,32 @@ public class HomesCommand extends EssenceTreeNode {
             default:
                 sender.sendMessage("/" + commandLabel + HOMES_USAGE);
                 break;
+        }
+    }
+
+    /**
+     * Removes one home, answering the sender with the refusal instead of counting it as deleted.
+     *
+     * <p>{@code User#delHome} writes before it serves and puts the home back when the file refuses the write, so a
+     * refused removal leaves the home in place. Reporting the run as complete over it was the one thing an admin
+     * could not see: the home is still there, still listed, and still claimable.</p>
+     *
+     * @param sender who ran the command
+     * @param user the player whose home is being removed
+     * @param home the home's name
+     * @return true when the removal happened, false when the player's file refused it
+     */
+    private boolean removeHome(final CommandSource sender, final User user, final String home) {
+        try {
+            user.delHome(home);
+            return true;
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            sender.sendTl("errorWithMessage", refused.getMessage());
+            return false;
+        } catch (final Exception notARefusal) {
+            ess.getLogger().info("Unable to delete home " + home + " for " + user.getName());
+            return false;
         }
     }
 
