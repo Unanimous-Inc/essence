@@ -430,14 +430,7 @@ public class EssencePlayerListener implements Listener {
             }
         }
 
-        // A login that the file refuses still has to let the player in: the record it lost is the /seen answer, not the
-        // session. Catching here also keeps stopTransaction at the end of this flow on the path, so one refused write
-        // cannot pause every save the rest of the session makes.
-        try {
-            user.setLastLogin(currentTime);
-        } catch (final IllegalStateException refused) {
-            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
-        }
+        user.setLastLogin(currentTime);
         user.setDisplayNick();
         updateCompass(user);
         user.setLeavingHidden(false);
