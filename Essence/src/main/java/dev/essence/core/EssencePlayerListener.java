@@ -549,13 +549,7 @@ public class EssencePlayerListener implements Listener {
         }
 
         if (user.isSocialSpyEnabled() && !user.isAuthorized("essence.socialspy")) {
-            try {
-                user.setSocialSpyEnabled(false);
-            } catch (final IllegalStateException refused) {
-                // This runs inside joinFlow's transaction, which only stops at the end of the flow: an escaping refusal
-                // would drop every write the session made afterwards.
-                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
-            }
+            user.setSocialSpyEnabled(false);
             ess.getLogger().log(Level.INFO, "Set socialspy to false for {0} because they had it enabled without permission.", user.getName());
         }
 
