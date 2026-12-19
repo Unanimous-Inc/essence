@@ -35,10 +35,9 @@ public class Commandnear extends EssenceCommand {
             try {
                 radius = Long.parseLong(args[0]);
             } catch (final NumberFormatException e) {
-                try {
-                    otherUser = getPlayer(server, user, args, 0);
-                } catch (final Exception ignored) {
-                }
+                // An argument that is not a radius is a name: swallowing the lookup left otherUser null and answered
+                // the sender with their own neighbours, so the name they typed was ignored without a word.
+                otherUser = getPlayer(server, user, args, 0);
             }
             if (args.length > 1 && otherUser != null) {
                 try {
