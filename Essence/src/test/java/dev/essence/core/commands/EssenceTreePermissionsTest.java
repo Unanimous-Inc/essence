@@ -315,6 +315,10 @@ public class EssenceTreePermissionsTest {
      * a node registered under a word another node already holds overwrites it: no error, no log, and the loser is
      * unreachable while its word still sits in the tab-completion list. The tree is collision-free today, and this
      * walks the tree the plugin really builds so it fails on the day that stops being true.</p>
+     *
+     * <p>The overwritten node is gone from the map rather than shadowed inside it, so the per-node check alone cannot
+     * see it: what catches a collision is the listing, where the word appears once per registration. A probe that
+     * registered {@code /essence dump} twice failed here and named the second {@code dump}.</p>
      */
     @Test
     public void noTwoNodesOfTheEssenceTreeAnswerToTheSameWord() throws Exception {
