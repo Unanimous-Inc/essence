@@ -51,6 +51,8 @@ public class NativeSelectorsTest {
     private final List<String> resolvedSelectors = new ArrayList<>();
     private final List<String> dispatched = new ArrayList<>();
     private final List<String> messages = new ArrayList<>();
+    /** Lines another plugin cancelled in a re-dispatched preprocess event, keyed by the command text. */
+    private final List<String> blocked = new ArrayList<>();
     private final List<PlayerMock> created = new ArrayList<>();
     private ServerMock server;
     private Essence ess;
@@ -71,7 +73,25 @@ public class NativeSelectorsTest {
         this.console = this.senderWith(USE, ALL, RANDOM, CLOSEST, SELF);
 
         this.bukkit = Mockito.mockStatic(Bukkit.class, Mockito.CALLS_REAL_METHODS);
-        this.bukkit.when(() -> Bukkit.getPluginManager()).thenReturn(Mockito.mock(PluginManager.class));
+        final PluginManager pluginManager = Mockito.mock(PluginManager.class);
+        Mockito.doAnswer(invocation -> {
+            final Object event = invocation.getArgument(0);
+            // A re-dispatched line arrives as the event its sender's kind produces: a preprocess event for a
+            // player and a server command event for the console.
+            if (event instanceof PlayerCommandPreprocessEvent) {
+                final PlayerCommandPreprocessEvent preprocess = (PlayerCommandPreprocessEvent) event;
+                if (this.blocked.contains(preprocess.getMessage().substring(1))) {
+                    preprocess.setCancelled(true);
+                }
+            } else if (event instanceof ServerCommandEvent) {
+                final ServerCommandEvent server = (ServerCommandEvent) event;
+                if (this.blocked.contains(server.getCommand())) {
+                    server.setCancelled(true);
+                }
+            }
+            return null;
+        }).when(pluginManager).callEvent(Mockito.any());
+        this.bukkit.when(() -> Bukkit.getPluginManager()).thenReturn(pluginManager);
         this.bukkit.when(() -> Bukkit.dispatchCommand(Mockito.<CommandSender>any(), Mockito.anyString()))
                 .thenAnswer(invocation -> {
                     this.dispatched.add(invocation.getArgument(1));
@@ -105,6 +125,7 @@ public class NativeSelectorsTest {
         this.resolvedSelectors.clear();
         this.dispatched.clear();
         this.messages.clear();
+        this.blocked.clear();
     }
 
     @AfterEach
@@ -614,6 +635,27 @@ public class NativeSelectorsTest {
         this.selectors.onTabComplete(event);
 
         assertEquals(Arrays.asList("*", "Steve"), event.getCompletions(), "no selector node, no selector heads");
+    }
+
+    /**
+     * The count a line reports is the commands that ran, not the lines it tried. A line whose
+     * re-dispatched preprocess event another plugin cancelled never reached the command, and the sender was
+     * still told the command had been applied for it.
+     */
+    @Test
+    public void aLineAnotherPluginCancelledIsNotCountedAsApplied() {
+        final PlayerMock steve = this.player("Steve");
+        final PlayerMock alex = this.player("Alex");
+        final PlayerMock guard = this.player("Guard");
+        this.willMatch("@a", steve, alex, guard);
+        this.blocked.add("sudo Alex c:hello");
+
+        assertTrue(this.consoleRuns("sudo @a c:hello"));
+
+        assertEquals(Arrays.asList("sudo Steve c:hello", "sudo Guard c:hello"), this.dispatched,
+                "the blocked line never reached the command");
+        assertEquals(Collections.singletonList("§aEssence: command applied to 2 players."), this.messages,
+                "one of the three never ran, so the count is two");
     }
 
     private PlayerMock player(final String name, final String... permissions) {
