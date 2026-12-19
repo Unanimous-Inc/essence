@@ -766,6 +766,43 @@ public class StorageTest {
         }
         assertEquals(before, user.isPromptingClearConfirm(),
                 "a clear-confirmation toggle the file refused is served by the store");
+
+     * A shout toggle the file refuses is not served: the player is told their chat shouts while the next start has
+     * their ordinary chat back, which reads as the server losing a setting they set twice.
+     */
+    @Test
+    public void aShoutToggleTheFileRefusesIsNotServed() {
+        final User user = newUser("shoutRefused");
+        user.setShouting(true);
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setShouting(false),
+                    "User#setShouting answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertTrue(user.isShouting(),
+                "a shout toggle the file refused is served by the store; the setting it held was true");
+    }
+
+    /**
+     * The baltop exemption cache is written from inside a run of the balance ranking rather than from a command, so
+     * the refusal has no sender to reach; what it does mean is that the cache must not take the value the file
+     * rejected, because the ranking trusts it for every offline player.
+     */
+    @Test
+    public void aBaltopExemptionCacheTheFileRefusesIsNotServed() {
+        final User user = newUser("baltopExemptRefused");
+        user.setBaltopExemptCache(true);
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setBaltopExemptCache(false),
+                    "User#setBaltopExemptCache answered as though it had stored a setting the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertTrue(user.isBaltopExcludeCache(),
+                "a baltop exemption cache the file refused is served by the store");
     }
 
     @Test
