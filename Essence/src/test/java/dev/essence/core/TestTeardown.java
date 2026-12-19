@@ -53,6 +53,12 @@ public final class TestTeardown {
      * live plugin's pending synchronous tasks, and a queued task that re-queues itself every tick keeps it from
      * returning.
      *
+     * <p>A pool that is still busy when the wait runs out fails here, naming what is left. A task that outlives its
+     * own class is still running when the next class tears down, and MockBukkit's {@code unmock()} throws the task's
+     * exception in that class instead - main reddened on {@code ConfigBrowserMenuTest} that way, with a
+     * {@code ConcurrentModificationException} from a class that starts no async work and no stack for the leak. The
+     * class that left the work behind is the class that has to fail for it.</p>
+     *
      * @param server the mock server whose scheduler holds the work
      */
     public static void settleAsyncWork(final ServerMock server) {
@@ -73,6 +79,13 @@ public final class TestTeardown {
             }
         }
         EssenceConfiguration.flushPendingWrites();
+        final int queued = server.getScheduler().getNumberOfQueuedAsyncTasks();
+        final int running = server.getScheduler().getActiveWorkers().size();
+        if (queued != 0 || running != 0) {
+            fail("left " + queued + " async tasks queued and " + running + " running after " + SETTLE_TIMEOUT_MS
+                    + " ms: this class is the one that leaked them, and a task left running here throws from the next"
+                    + " class's unmock instead, which blames a class that did nothing wrong");
+        }
     }
 
     /**
