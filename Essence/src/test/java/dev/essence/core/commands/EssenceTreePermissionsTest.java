@@ -1003,6 +1003,11 @@ public class EssenceTreePermissionsTest {
         final File record = new File(new File(this.ess.getDataFolder(), "userdata"),
             user.getConfigUUID() + ".yml");
 
+        // The join flow records its own login on a tick, so it has to have happened before this case records one: a
+        // stamp recorded first would be overwritten by the join's, which is the fixture and not the queue.
+        this.server.getScheduler().performTicks(5L);
+        EssenceConfiguration.flushPendingWrites();
+
         final long login = 1_600_000_000_999L;
         user.setLastLogin(login);
         this.server.getScheduler().performTicks(20L);
