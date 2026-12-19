@@ -38,6 +38,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -156,6 +157,31 @@ public class StorageTest {
                 "the directory standing in for the data file could not be removed, so the rest of the class would run "
                         + "on a path no writer can use: " + file);
         EssenceConfiguration.flushPendingWrites();
+    }
+
+    /**
+     * The map's promise, made executable: one {@code User} per UUID. Two lookups of a record the cache no longer holds
+     * have to be handed the same object.
+     *
+     * <p>While the second lookup built a second user, one record had two holders: every field one wrote was marshalled
+     * from its own holder, so a walk over the user map and a player's own session could each save a picture that put
+     * the other's change back. Two holders cannot be merged by a lock, which is why this belongs to the map and not to
+     * the write path.</p>
+     */
+    @Test
+    public void oneUuidIsOneUserWhicheverWayItIsAskedFor() {
+        final User user = newUser("oneUserPerUuid");
+        final UUID id = user.getConfigUUID();
+        ess.getUsers().invalidate(id);
+
+        final User first = ess.getUsers().loadUncachedUser(id);
+        final User second = ess.getUsers().loadUncachedUser(id);
+
+        assertNotNull(first, "the fixture has no record to look up, so the two lookups below prove nothing");
+        assertSame(first, second,
+            "two lookups of one UUID were handed two User objects, so a walk over the user map and a player's own "
+                + "session can each hold a record for one file: every field one writes is marshalled from its own "
+                + "holder, and the later write puts the other's change back to what it had read");
     }
 
     private static User reloadFromDisk(final User user) {
