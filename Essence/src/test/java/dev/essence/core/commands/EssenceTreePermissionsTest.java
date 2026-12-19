@@ -53,6 +53,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -976,6 +981,145 @@ public class EssenceTreePermissionsTest {
     }
 
     /**
+     * The map's promise, made executable: one {@code User} per UUID. Two lookups of a UUID the cache does not hold
+     * must be handed the same object, and two that ask at the same moment must share one construction.
+     *
+     * <p>This is the invariant the case below needs, not a decoration. While the second lookup built a second user, a
+     * mass delete and a login held one record each and the later write dropped the other's field, which is a data loss
+     * no amount of serialising writes can prevent: two holders cannot be merged by a lock.</p>
+     */
+    @Test
+    public void oneUuidIsOneUserWhicheverWayItIsAskedFor() throws Exception {
+        final PlayerMock owner = this.server.addPlayer("oneUserPerUuid");
+        this.ess.getUser(owner).setHome("here", new Location(this.world, 0.5, 64.0, 0.5));
+        EssenceConfiguration.flushPendingWrites();
+        final UUID id = owner.getUniqueId();
+
+        this.ess.getUsers().invalidate(id);
+        final User first = this.ess.getUsers().loadUncachedUser(id);
+        final User second = this.ess.getUsers().loadUncachedUser(id);
+        assertNotNull(first, "the fixture has no record for " + owner.getName() + ", so the lookups below prove nothing");
+        assertSame(first, second,
+            "two lookups of one UUID were handed two User objects, so a walk over the user map and a player's own "
+                + "session can each hold a record for one file: every field one writes is marshalled from its own "
+                + "holder, and the later write puts the other's changes back to what it had read");
+
+        this.ess.getUsers().invalidate(id);
+        final CountDownLatch together = new CountDownLatch(1);
+        final ExecutorService callers = Executors.newFixedThreadPool(2);
+        try {
+            final List<Future<User>> asked = new ArrayList<>();
+            for (int caller = 0; caller < 2; caller++) {
+                asked.add(callers.submit(() -> {
+                    together.await();
+                    return this.ess.getUsers().loadUncachedUser(id);
+                }));
+            }
+            together.countDown();
+            final User one = asked.get(0).get(30, TimeUnit.SECONDS);
+            final User other = asked.get(1).get(30, TimeUnit.SECONDS);
+            assertNotNull(one, "one of the two lookups found no record for " + owner.getName());
+            assertSame(one, other,
+                "two callers asking at the same moment for one UUID were handed two User objects: a cache check is a "
+                    + "check-then-act race, so the construction has to be shared as well as the lookup");
+        } finally {
+            callers.shutdownNow();
+        }
+    }
+
+    /**
+     * The map's promise, made executable: one {@code User} per UUID. Two lookups of a UUID the cache does not hold
+     * must be handed the same object, and two that ask at the same moment must share one construction.
+     *
+     * <p>This is the invariant the case below needs, not a decoration. While the second lookup built a second user, a
+     * mass delete and a login held one record each and the later write dropped the other's field, which is a data loss
+     * no amount of serialising writes can prevent: two holders cannot be merged by a lock.</p>
+     */
+    @Test
+    public void oneUuidIsOneUserWhicheverWayItIsAskedFor() throws Exception {
+        final PlayerMock owner = this.server.addPlayer("oneUserPerUuid");
+        this.ess.getUser(owner).setHome("here", new Location(this.world, 0.5, 64.0, 0.5));
+        EssenceConfiguration.flushPendingWrites();
+        final UUID id = owner.getUniqueId();
+
+        this.ess.getUsers().invalidate(id);
+        final User first = this.ess.getUsers().loadUncachedUser(id);
+        final User second = this.ess.getUsers().loadUncachedUser(id);
+        assertNotNull(first, "the fixture has no record for " + owner.getName() + ", so the lookups below prove nothing");
+        assertSame(first, second,
+            "two lookups of one UUID were handed two User objects, so a walk over the user map and a player's own "
+                + "session can each hold a record for one file: every field one writes is marshalled from its own "
+                + "holder, and the later write puts the other's changes back to what it had read");
+
+        this.ess.getUsers().invalidate(id);
+        final CountDownLatch together = new CountDownLatch(1);
+        final ExecutorService callers = Executors.newFixedThreadPool(2);
+        try {
+            final List<Future<User>> asked = new ArrayList<>();
+            for (int caller = 0; caller < 2; caller++) {
+                asked.add(callers.submit(() -> {
+                    together.await();
+                    return this.ess.getUsers().loadUncachedUser(id);
+                }));
+            }
+            together.countDown();
+            final User one = asked.get(0).get(30, TimeUnit.SECONDS);
+            final User other = asked.get(1).get(30, TimeUnit.SECONDS);
+            assertNotNull(one, "one of the two lookups found no record for " + owner.getName());
+            assertSame(one, other,
+                "two callers asking at the same moment for one UUID were handed two User objects: a cache check is a "
+                    + "check-then-act race, so the construction has to be shared as well as the lookup");
+        } finally {
+            callers.shutdownNow();
+        }
+    }
+
+    /**
+     * A mass delete walks every user on the async pool while a player's own session rewrites that player's file, so one
+     * record has two writers. Whatever the run removes and whatever the login records must both be in the file
+     * afterwards: a home the delete took and still on disk, or a login stamp that is not there, is one writer's work
+     * written from a snapshot the other had already moved past.
+     *
+     * <p>The login is driven as {@code User#setLastLogin}, which is the call the join flow makes, because this fixture
+     * cannot issue a second join for a player object that already exists. The walk's own summary is the wait: it is
+     * sent from the primary thread after the last removal, and the wait ticks, so it tells a run that finished from one
+     * whose phase-two task was still going when the file was read. The file is read raw, because rebuilding a user
+     * saves the holder first and would put the in-memory state back over the very loss this case is about.</p>
+     */
+    @Test
+    public void aMassDeleteBesideALoginKeepsOneRecord() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final PlayerMock owner = this.server.addPlayer("homesDeleteLoginOwner");
+        final User user = this.ess.getUser(owner);
+        final WorldMock world = this.server.addSimpleWorld("homesDeleteLoginWorld");
+        for (int home = 0; home < 40; home++) {
+            user.setHome("loginhome" + home, new Location(world, home + 0.5, 64.0, 0.5));
+        }
+        EssenceConfiguration.flushPendingWrites();
+        this.ess.getUsers().loadUncachedUser(owner);
+        final File record = this.userRecord(user);
+        this.drainConsole();
+
+        final long login = 1_600_000_000_777L;
+        this.dispatchFrom(console, "homes", "delete", "homesDeleteLoginWorld");
+        // The join flow's own write, on this thread while the delete walks the store on the async pool.
+        user.setLastLogin(login);
+        final String said = this.awaitConsole(this.expected("deletedHomesWorld", "homesDeleteLoginWorld"),
+            "the /essence homes delete run to report the world it cleared");
+
+        final String onDisk = readText(record);
+        assertFalse(onDisk.contains("loginhome"),
+            "/essence homes delete reported clearing the world and the player's file still holds homes from it: the "
+                + "delete's write and the login's write both landed, and one of them wrote a record it had read before "
+                + "the other ran. The console read: " + said + " The file read: " + onDisk);
+        assertTrue(onDisk.contains(String.valueOf(login)),
+            "the login stamp a session recorded while that player's homes were deleted beside it is not in their file: "
+                + "the run reported clearing them and the record kept the earlier stamp, so one of the two writes went "
+                + "to disk from a snapshot the other had already moved past. The console read: " + said
+                + " The file read: " + onDisk);
+    }
+
+    /**
      * A name the server has never seen has no entry in the user map's cache, and reading one out of it turned a
      * typo into an internal error.
      */
@@ -1347,6 +1491,11 @@ public class EssenceTreePermissionsTest {
     /** The wording an admin reads for a translation key, rendered the way the sender renders it. */
     private String expected(final String key, final Object... args) {
         return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args));
+    }
+
+    /** The userdata file a user's writes land in. */
+    private File userRecord(final User user) {
+        return new File(new File(this.ess.getDataFolder(), "userdata"), user.getConfigUUID() + ".yml");
     }
 
     /** Empties the console's message queue, so a case reads only what its own dispatch produced. */
