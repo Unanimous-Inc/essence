@@ -1015,6 +1015,10 @@ public class EssenceTreePermissionsTest {
      * Waits, bounded, for the console to read a sentence, so a case can tell a scan that finished from one whose
      * async task is still running, and fails naming the sentence it waited for.
      *
+     * <p>Ticks the scheduler on every pass. The report the scan ends with is sent from the primary thread, so it sits
+     * in a queued task until a tick runs it: a wait that only sleeps sees nothing however long it waits, and blames the
+     * command for a reply that is already on its way.</p>
+     *
      * @param fragment the sentence the console has to read
      * @param what what the wait is for, for the failure to name
      * @return everything the console read while waiting, so a failing assertion can print it
