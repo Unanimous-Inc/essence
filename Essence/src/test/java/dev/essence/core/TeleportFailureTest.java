@@ -35,6 +35,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
+import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -235,6 +236,45 @@ public class TeleportFailureTest {
                     "a target the teleport could not resolve completed the future with an outcome: a player who is where they started is a failure, so a caller has to be able to log the cause");
         } finally {
             TestTeardown.settleAsyncWork(this.server);
+        }
+    }
+
+    /**
+     * A refused teleport must not spend the point {@code /back} would have returned the player to:
+     * {@code nowAsync} writes the back point before the destination is resolved, so a teleport
+     * another plugin cancels still replaces it with the place the player never left.
+     */
+    @Test
+    public void aRefusedTeleportKeepsTheBackPointItFound() {
+        final Location backPoint = this.standableAt(0.5, 64.0, 0.5);
+        final Location standingOn = this.standableAt(6.5, 64.0, 6.5);
+        final CancelPlayerTeleport canceller = new CancelPlayerTeleport();
+        final boolean testing = Essence.TESTING;
+        Essence.TESTING = false;
+        final PermissionAttachment granted = this.player.addAttachment(this.ess, "essence.back.onteleport", true);
+        try {
+            this.player.teleport(standingOn);
+            this.user.setLastLocation(backPoint);
+            // Registered after the move above: the same listener would otherwise cancel it and leave the
+            // player standing on their own back point, which is the state this case has to avoid.
+            this.server.getPluginManager().registerEvents(canceller, this.ess);
+
+            final CompletableFuture<Boolean> future = new CompletableFuture<>();
+            this.user.getAsyncTeleport().now(this.destination(), false, TeleportCause.COMMAND, future);
+            this.awaitCompletion(future);
+
+            assertEquals(Boolean.FALSE, future.getNow(Boolean.TRUE),
+                    "the server refused this teleport, so the case never reached the branch it pins");
+            final Location left = this.user.getLastLocation();
+            assertTrue(Math.abs(left.getX() - backPoint.getX()) < 0.5
+                            && Math.abs(left.getY() - backPoint.getY()) < 0.5
+                            && Math.abs(left.getZ() - backPoint.getZ()) < 0.5,
+                    "a refused teleport moved the player's back point from " + backPoint + " to " + left
+                            + ": /back now returns them to where they already stand instead of the place they wanted to return to");
+        } finally {
+            this.player.removeAttachment(granted);
+            Essence.TESTING = testing;
+            HandlerList.unregisterAll(canceller);
         }
     }
 
