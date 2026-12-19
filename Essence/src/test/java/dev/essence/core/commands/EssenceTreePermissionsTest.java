@@ -963,11 +963,24 @@ public class EssenceTreePermissionsTest {
         } catch (final MaxMoneyException tooMuch) {
             fail("the fixture could not set the balance of " + player.getName() + ": " + tooMuch.getMessage());
         }
-        user.setLastLogin(0L);
-        user.setLastLogout(0L);
         final File data = this.dataFile(player);
-        TestTeardown.awaitState(this.server, "the userdata record at " + data + " to carry no login timestamp",
-            () -> !RECORDED_LOGIN.matcher(this.readTextQuietly(data)).find());
+        // setLastLogin writes on the calling thread and puts the previous value back when the disk refuses the write,
+        // so one refused save leaves the record stamped and the wait below can never be satisfied. Three zeroings, each
+        // settled first, turn that into a retry instead of a red run that names a login timestamp no test can remove.
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            user.setLastLogin(0L);
+            user.setLastLogout(0L);
+            if (!RECORDED_LOGIN.matcher(this.readTextQuietly(data)).find()) {
+                return;
+            }
+            TestTeardown.awaitSettled(this.server, "the write of the cleared login of " + player.getName());
+        }
+        fail("the userdata record at " + data + " still carries a login timestamp after three zeroings. The store holds "
+            + user.getLastLogin() + " for the login, so "
+            + (user.getLastLogin() == 0L
+                    ? "the write of the zero was refused and the previous value restored"
+                    : "the store kept the stamp the join wrote")
+            + ". The record reads: " + this.readTextQuietly(data));
     }
 
     /**
