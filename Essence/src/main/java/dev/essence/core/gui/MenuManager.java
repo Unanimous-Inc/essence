@@ -883,14 +883,31 @@ public final class MenuManager {
         }
         final String path = holder.getCategory();
         if (document.changedOnDisk()) {
-            this.say(player, "configEditFileMoved", document.id());
-            this.reopenList(player, document.id(), path);
+            this.refuseMovedDraft(player, document, path);
             return;
         }
         document.removeEntry(path, index);
         if (!this.saveDocument(player, document, path)) {
             this.open(player, MenuHolder.Type.CONFIG_LIST, 0, document.id(), path, MenuHolder.Type.CONFIG_KEYS);
         }
+    }
+
+    /**
+     * Refuses an edit whose file moved under the page, drops the stale draft and draws the file as it is now, so
+     * the operator edits what is on disk rather than a tree that has already been overwritten once.
+     *
+     * @param player who is editing
+     * @param document the stale draft
+     * @param listPath the list the page stood on, or null when the page is the file's keys
+     */
+    private void refuseMovedDraft(final Player player, final ConfigDocument document, final String listPath) {
+        this.say(player, "configEditFileMoved", document.id());
+        if (listPath == null) {
+            this.documents.remove(player.getUniqueId());
+            this.openConfigDocument(player, document.id());
+            return;
+        }
+        this.reopenList(player, document.id(), listPath);
     }
 
     /** Drops one player's draft and draws a list page again from the file as it now is. */
@@ -912,6 +929,12 @@ public final class MenuManager {
             return;
         }
         if (!this.mayEdit(player, document.id())) {
+            return;
+        }
+        // The draft holds the whole file as it was when the page opened, so every write is against that tree,
+        // not only a removal by position: a stale save puts back a file somebody else has changed.
+        if (document.changedOnDisk()) {
+            this.refuseMovedDraft(player, document, index == -1 ? null : path);
             return;
         }
         if (index == ADD_ENTRY) {
