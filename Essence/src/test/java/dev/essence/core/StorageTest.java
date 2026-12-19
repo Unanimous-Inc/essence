@@ -32,6 +32,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -207,6 +209,49 @@ public class StorageTest {
         assertSame(player, byPlayer.getBase(),
             "a live player was handed a User whose base is not that player: a stub answers isOnline() false and carries "
                 + "no live metadata, so anything reading the base during the session sees a player who is not there");
+    }
+
+    /**
+     * A live player's lookup takes the object that is the per-UUID winner, and its base is that player - whichever of
+     * the two constructions got there first.
+     *
+     * <p>The window this pins is the one a plain-UUID caller opens: it builds from the file, the player arrives, its own
+     * call waits for that construction instead of making a second one, and the record returned has to be the player's.
+     * In this fixture both callers reach the live player through {@code server.getPlayer}, so the case pins the shape
+     * rather than reproducing the join window, which needs a player the server does not yet answer for.</p>
+     */
+    @Test
+    public void aUuidLookupRacingAPlayerLookupLeavesThePlayerAsTheBase() throws Exception {
+        final PlayerMock player = server.addPlayer("racingBaseOwner");
+        final User cached = ess.getUser(player);
+        ess.getUsers().invalidate(cached.getConfigUUID());
+        final CountDownLatch together = new CountDownLatch(1);
+        final ExecutorService callers = Executors.newFixedThreadPool(2);
+        try {
+            final Future<User> byUuid = callers.submit(() -> {
+                together.await();
+                return ess.getUsers().loadUncachedUser(player.getUniqueId());
+            });
+            final Future<User> byPlayer = callers.submit(() -> {
+                together.await();
+                return ess.getUsers().loadUncachedUser(player);
+            });
+            together.countDown();
+            final User fromUuid = byUuid.get(30, TimeUnit.SECONDS);
+            final User fromPlayer = byPlayer.get(30, TimeUnit.SECONDS);
+
+            assertNotNull(fromUuid, "the UUID lookup found no record for " + player.getName());
+            assertNotNull(fromPlayer, "the player lookup found no record for " + player.getName());
+            assertSame(player, fromPlayer.getBase(),
+                "a live player's lookup was answered with a user whose base is not that player: that base answers "
+                    + "isOnline() false and carries no live metadata, so anything reading it during the session sees a "
+                    + "player who is not there");
+            assertSame(fromPlayer, ess.getUsers().loadUncachedUser(player.getUniqueId()),
+                "the record a live player holds has to be the one the map publishes for its UUID, or the next walk "
+                    + "over the user map gets a second object for the same file");
+        } finally {
+            callers.shutdownNow();
+        }
     }
 
     /**
