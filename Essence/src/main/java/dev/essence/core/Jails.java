@@ -6,10 +6,10 @@ import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.entities.LazyLocation;
 import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
+import dev.essence.core.utils.PrimaryThread;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.IUser;
 import dev.essence.legacy.api.TranslatableException;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -588,17 +588,16 @@ public class Jails implements dev.essence.legacy.api.IJails {
      * from there writes a player's connection from a worker. Inline when the caller is already on the primary thread
      * keeps every existing ordering, so nothing moves a tick later in practice.
      * <p>
-     * {@code EssenceCommand#sendOnPrimaryThread} (on {@code main} since {@code 428ce840}) is the same seam for a
-     * command's replies; the two should collapse into one helper the next time either is touched.
+     * {@code EssenceCommand#sendOnPrimaryThread} and this method were two copies of the same check; both now run
+     * through {@link PrimaryThread#run(IEssence, Runnable)}, which is where the check lives.
      *
      * @param ess  the plugin to schedule on when the caller is not already on the primary thread
      * @param send the work to run on the primary thread
+     * @deprecated use {@link PrimaryThread#run(IEssence, Runnable)}; this stays so a plugin built against a released
+     *     jar keeps linking, and it runs the same task through that one implementation.
      */
+    @Deprecated
     public static void runOnPrimaryThread(final IEssence ess, final Runnable send) {
-        if (Bukkit.isPrimaryThread()) {
-            send.run();
-        } else {
-            ess.getScheduler().runTask(ess, send);
-        }
+        PrimaryThread.run(ess, send);
     }
 }

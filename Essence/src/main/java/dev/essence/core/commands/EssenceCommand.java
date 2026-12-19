@@ -9,13 +9,13 @@ import dev.essence.core.User;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.FormatUtil;
 import dev.essence.core.utils.MaterialUtil;
+import dev.essence.core.utils.PrimaryThread;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.provider.KnownCommandsProvider;
-import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -376,11 +376,7 @@ public abstract class EssenceCommand implements IEssenceCommand {
      * @param send the message to deliver
      */
     protected void sendOnPrimaryThread(final Runnable send) {
-        if (Bukkit.isPrimaryThread()) {
-            send.run();
-        } else {
-            this.ess.getScheduler().runTask(this.ess, send);
-        }
+        PrimaryThread.run(this.ess, send);
     }
 
     public CompletableFuture<Boolean> getNewExceptionFuture(final CommandSource sender, final String commandLabel) {
