@@ -221,6 +221,47 @@ public class CommandmailTest {
                 "the refused mail is served by the recipient's mailbox: " + bodies(recipient));
     }
 
+    /**
+     * A delivery the recipient's file refused gives the sender's allowance back. The per-minute window is counted
+     * before the mailbox write, so with {@code mails-per-minute} at 1 the refusal spent the one mail the sender had
+     * and the retry the refusal itself invited was answered {@code mailDelay}, over a message that never reached a
+     * mailbox.
+     */
+    @Test
+    public void aDeliveryTheFileRefusesGivesTheSendersAllowanceBack() throws Exception {
+        final User sender = newUser("mailSenderRefund");
+        final User recipient = newUser("mailRecipientRefund");
+        final PlayerMock senderPlayer = (PlayerMock) sender.getBase();
+        final File file = userFile(recipient);
+
+        withMailLimit(1, () -> {
+            EssenceConfiguration.flushPendingWrites();
+            assertTrue(!file.exists() || file.delete(),
+                    "the recipient's data file could not be cleared to stand a directory in for it: " + file);
+            assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+            try {
+                asPermitted(senderPlayer, "essence.mail.send", () -> {
+                    final TranslatableException refused = assertThrows(TranslatableException.class,
+                            () -> runMail(sender, "send", recipient.getName(), "refused"),
+                            "the fixture expects the recipient's file to refuse this delivery");
+                    assertEquals("errorWithMessage", refused.getTlKey(),
+                            "the refused delivery was not answered with the write that failed");
+                });
+            } finally {
+                assertTrue(file.delete(),
+                        "the directory standing in for the recipient's data file could not be removed: " + file);
+                EssenceConfiguration.flushPendingWrites();
+            }
+
+            asPermitted(senderPlayer, "essence.mail.send", () -> runMail(sender, "send", recipient.getName(), "delivered"));
+
+            assertEquals(Arrays.asList("delivered"), bodies(recipient),
+                    "the sender's only mail of the minute was spent on a delivery the file refused, so the retry it "
+                            + "invited was refused with mailDelay and nothing reached the mailbox: a delivery that is "
+                            + "refused has to give the allowance back");
+        });
+    }
+
     private static List<String> messages(final PlayerMock player) {
         final List<String> messages = new ArrayList<>();
         String next = player.nextMessage();
