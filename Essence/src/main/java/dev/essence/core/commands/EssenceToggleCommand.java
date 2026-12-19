@@ -24,6 +24,11 @@ public abstract class EssenceToggleCommand extends EssenceCommand {
             final Boolean toggle = matchToggleArgument(args[0]);
             if (toggle == null && user.isAuthorized(othersPermission)) {
                 toggleOtherPlayers(server, user.getSource(), args);
+            } else if (toggle == null && !server.matchPlayer(args[0]).isEmpty()) {
+                // A word that names an online player is a target, not a toggle value: without the others node the
+                // command flipped the sender's own flag while naming someone else, the one thing the usage promises not
+                // to do. A word that matches nobody stays a toggle value, so a misspelt on/off still toggles the sender.
+                throw new TranslatableException("noPerm", othersPermission);
             } else {
                 togglePlayer(user.getSource(), user, toggle);
             }
