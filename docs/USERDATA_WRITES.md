@@ -53,3 +53,6 @@ either delegate to another row or change only in-memory state; the write belongs
 
 The guard lists the *names*: a rename fails it too, deliberately, because a renamed setter is a new decision about which
 class it belongs to.
+
+This table proves the decision was made; the write path itself is proven only by that setter's own refusal case, so a
+`WRITES` row silently reverted to `config.save()` would keep its row and stay green.
