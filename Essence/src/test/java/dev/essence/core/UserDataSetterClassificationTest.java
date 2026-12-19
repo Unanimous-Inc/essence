@@ -76,6 +76,7 @@ public class UserDataSetterClassificationTest {
         SETTERS.put("setMailList", "WRITES");
         SETTERS.put("setTeleportEnabled", "WRITES");
         SETTERS.put("setAutoTeleportEnabled", "WRITES");
+        SETTERS.put("setGeoLocation", "EXEMPT: written by the GeoIP lookup; no reply mentions it");
         SETTERS.put("setIgnoredPlayers", "NO_FILE_WRITE: delegates to setIgnoredPlayerUUIDs");
         SETTERS.put("setIgnoredPlayerUUIDs", "EXEMPT: no caller outside this class; the list form behind setIgnoredPlayers, kept for the legacy API");
         SETTERS.put("setIgnoredPlayer", "WRITES");
