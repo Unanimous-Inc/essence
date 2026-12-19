@@ -1,5 +1,6 @@
 package dev.essence.core.commands;
 
+import dev.essence.core.ChargeException;
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.utils.FormatUtil;
@@ -10,6 +11,7 @@ import org.bukkit.Server;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Level;
 import java.util.function.Predicate;
 
 public class Commandnick extends EssenceLoopCommand {
@@ -46,7 +48,7 @@ public class Commandnick extends EssenceLoopCommand {
     }
 
     @Override
-    protected void updatePlayer(final Server server, final CommandSource sender, final User target, final String[] args) throws NotEnoughArgumentsException {
+    protected void updatePlayer(final Server server, final CommandSource sender, final User target, final String[] args) throws NotEnoughArgumentsException, ChargeException {
         final String nick = args[0];
         if ("off".equalsIgnoreCase(nick)) {
             setNickname(server, sender, target, null);
@@ -114,13 +116,21 @@ public class Commandnick extends EssenceLoopCommand {
         return fetchedUser != null && fetchedUser != target;
     }
 
-    private void setNickname(final Server server, final CommandSource sender, final User target, final String nickname) {
+    private void setNickname(final Server server, final CommandSource sender, final User target,
+            final String nickname) throws ChargeException {
         // Essence fixes upstream #3043: the affected user is the player whose
         // nickname changes, and the controller is the command sender.
         final NickChangeEvent nickEvent = new NickChangeEvent(target, sender.getUser(), nickname);
         server.getPluginManager().callEvent(nickEvent);
         if (!nickEvent.isCancelled()) {
-            target.setNickname(nickname);
+            try {
+                target.setNickname(nickname);
+            } catch (final IllegalStateException refused) {
+                // ChargeException is the refusal this command family already declares, and it carries the translation:
+                // the rename did not happen and the sender is told which write failed.
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                throw new ChargeException("errorWithMessage", refused.getMessage());
+            }
             target.setDisplayNick();
         }
     }

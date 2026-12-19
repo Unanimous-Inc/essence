@@ -402,9 +402,26 @@ public abstract class UserData extends PlayerExtension implements IConf {
         return holder.nickname();
     }
 
+    /**
+     * Stores the nickname and serves it only once the player's file holds it.
+     *
+     * <p>{@code /nick} answers with the new name, and every chat line and player-list entry uses it, so a write handed
+     * to a queue that only logs a refusal left the server showing a nickname the next start had never had.</p>
+     *
+     * @param nick the nickname, or {@code null} to clear it
+     * @throws IllegalStateException when the file would not keep it, leaving the store as it was
+     */
     public void setNickname(final String nick) {
+        final String previous = holder.nickname();
         holder.nickname(nick);
-        config.save();
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            holder.nickname(previous);
+            resyncNode(refused);
+            throw new IllegalStateException("the nickname of " + getBase().getName() + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public Set<Material> getUnlimited() {
