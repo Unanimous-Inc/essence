@@ -1152,9 +1152,19 @@ public abstract class UserData extends PlayerExtension implements IConf {
         if (cooldown.isIncomplete()) {
             return;
         }
-        holder.timestamps().commandCooldowns().add(cooldown);
-        if (save) {
-            save();
+        final List<CommandCooldown> cooldowns = holder.timestamps().commandCooldowns();
+        cooldowns.add(cooldown);
+        if (!save) {
+            // A cooldown the server keeps in memory only has no file to agree with, so there is nothing to refuse.
+            return;
+        }
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException | RuntimeException refused) {
+            cooldowns.remove(cooldowns.size() - 1);
+            resyncNode(refused);
+            throw new IllegalStateException("the command cooldown of " + getBase().getName()
+                    + " could not be written: " + refused.getMessage(), refused);
         }
     }
 
