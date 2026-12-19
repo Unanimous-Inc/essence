@@ -66,8 +66,8 @@ public class UserDataSetterClassificationTest {
         SETTERS.put("setUnlimited", "WRITES");
         SETTERS.put("clearAllPowertools", "WRITES");
         SETTERS.put("setPowertool", "WRITES");
-        SETTERS.put("setLastLocation", "EXEMPT: bookkeeping for /back, written by a teleport and by the move listener, never the subject of a reply");
-        SETTERS.put("setLogoutLocation", "EXEMPT: bookkeeping for /back, written on quit; no reply mentions it");
+        SETTERS.put("setLastLocation", "EXEMPT: writes through the refusing path but never throws - a /back point is a record, so a refusal is a WARNING naming the player and the point stays in memory");
+        SETTERS.put("setLogoutLocation", "EXEMPT: writes through the refusing path but never throws - the quit point /back returns to, refused writes are a WARNING naming the player");
         SETTERS.put("setLastWorldSeen", "EXEMPT: bookkeeping written by the move listener; no reply mentions it");
         SETTERS.put("setLastTeleportTimestamp", "EXEMPT: writes through the refusing path but never throws: a cooldown is a limit, so the stamp stays in memory and the refusal is a WARNING naming the player (#455)");
         SETTERS.put("setLastHealTimestamp", "EXEMPT: the /heal cooldown; the player is told they were healed, not that a cooldown started, and a refused stamp costs a second heal");

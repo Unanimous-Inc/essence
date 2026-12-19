@@ -21,9 +21,12 @@ a value the file never took, the player would be told it was theirs, and the nex
 
 The setter keeps the queued write on purpose, and the reason is in the test's list. There are two families:
 
-- **Bookkeeping with no reply.** `setLastLocation`, `setLogoutLocation`, `setLastWorldSeen`, `setLastAccountName`,
-  `setGeoLocation`, `setNPC` — recorded by a listener or a join, never the subject of a message, and rewritten the next
-  time the player moves, joins or is looked up. A refused write costs the accuracy of one of those records, not a claim.
+- **Records that warn rather than throw.** `setLastLocation` and `setLogoutLocation` are the two points `/back` returns
+  to. They write through the refusing path and keep the point in memory on a refusal, because a record is neither a
+  payment nor a limit: the teleport or the quit is never refused, and the refusal is a `WARNING` naming the player.
+- **Bookkeeping with no reply.** `setLastWorldSeen`, `setLastAccountName`, `setGeoLocation`, `setNPC` — recorded by a
+  listener or a join, never the subject of a message, and rewritten the next time the player moves, joins or is looked
+  up. A refused write costs the accuracy of one of those records, not a claim.
 - **Delegates and dead ends.** `setIgnoredPlayerUUIDs`, `setJailed`, `setJailTimeout`, `setOnlineJailedTime`,
   `addPastUsername`, `setConfigPropertyRaw` — either have no caller outside this class (the jail fields are written by
   the `setJailState` aggregate, which does write-and-throw) or exist only for the legacy API surface, which has no
