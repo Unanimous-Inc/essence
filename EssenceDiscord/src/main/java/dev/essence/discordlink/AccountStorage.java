@@ -11,6 +11,7 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.util.HashMap;
 import java.util.Map;
@@ -68,24 +69,47 @@ public class AccountStorage {
     }
 
     public void add(final UUID uuid, final String discordId) {
-        uuidToDiscordIdMap.forcePut(uuid.toString(), discordId);
-        queueSave();
+        final String key = uuid.toString();
+        final String previous = uuidToDiscordIdMap.get(key);
+        // forcePut keeps values unique, so it also drops whoever held this Discord id: that row has to come back
+        // too, or a refused write leaves memory missing a player whose link is still on disk.
+        final String evicted = uuidToDiscordIdMap.inverse().get(discordId);
+        uuidToDiscordIdMap.forcePut(key, discordId);
+        persistOrRestore(() -> {
+            if (previous == null) {
+                uuidToDiscordIdMap.remove(key);
+            } else {
+                uuidToDiscordIdMap.forcePut(key, previous);
+            }
+            if (evicted != null && !evicted.equals(key)) {
+                uuidToDiscordIdMap.forcePut(evicted, discordId);
+            }
+        });
     }
 
     public boolean remove(final UUID uuid) {
-        if (uuidToDiscordIdMap.remove(uuid.toString()) != null) {
-            queueSave();
-            return true;
+        final String key = uuid.toString();
+        final String previous = uuidToDiscordIdMap.get(key);
+        if (previous == null) {
+            return false;
         }
-        return false;
+        uuidToDiscordIdMap.remove(key);
+        persistOrRestore(() -> uuidToDiscordIdMap.forcePut(key, previous));
+        return true;
     }
 
     public boolean remove(final String discordId) {
-        if (uuidToDiscordIdMap.values().removeIf(discordId::equals)) {
-            queueSave();
-            return true;
+        final String key = uuidToDiscordIdMap.inverse().get(discordId);
+        if (key == null) {
+            return false;
         }
-        return false;
+        final String previous = uuidToDiscordIdMap.remove(key);
+        persistOrRestore(() -> {
+            if (previous != null) {
+                uuidToDiscordIdMap.forcePut(key, previous);
+            }
+        });
+        return true;
     }
 
     public UUID getUUID(final String discordId) {
@@ -95,6 +119,30 @@ public class AccountStorage {
 
     public String getDiscordId(final UUID uuid) {
         return uuidToDiscordIdMap.get(uuid.toString());
+    }
+
+    /**
+     * Writes the file the store makes a link real in, and undoes the change in memory when the write is refused.
+     *
+     * <p>A caller that announced the link first would leave the player told, the roles synced and no row on disk,
+     * which nothing can reconcile after a restart: the write happens before the caller is answered, and a refused
+     * write is thrown at it rather than logged by a later task.</p>
+     *
+     * @param restore what to undo in memory when the file could not be written
+     */
+    private void persistOrRestore(final Runnable restore) {
+        try {
+            synchronized (this) {
+                final Map<String, String> snapshot = new HashMap<>(uuidToDiscordIdMap);
+                try (final Writer writer = new FileWriter(accountFile)) {
+                    gson.toJson(snapshot, writer);
+                }
+                mapDirty.set(false);
+            }
+        } catch (final IOException e) {
+            restore.run();
+            throw new UncheckedIOException("Unable to save the linked Discord accounts", e);
+        }
     }
 
     public void queueSave() {
