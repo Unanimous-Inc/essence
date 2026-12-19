@@ -792,7 +792,12 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     public void setHidden(final boolean hidden) {
         this.hidden = hidden;
         if (hidden) {
-            setLastLogout(getLastOnlineActivity());
+            try {
+                setLastLogout(getLastOnlineActivity());
+            } catch (final IllegalStateException refused) {
+                // Nothing to refuse: the player asked to vanish, not to keep a logout time. Say so and go on.
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            }
         }
     }
 

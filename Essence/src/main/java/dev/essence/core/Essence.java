@@ -705,7 +705,13 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             if (stopping) {
                 user.setLogoutLocation();
                 if (!user.isHidden()) {
-                    user.setLastLogout(System.currentTimeMillis());
+                    try {
+                        user.setLastLogout(System.currentTimeMillis());
+                    } catch (final IllegalStateException refused) {
+                        // A shutdown records every online player's logout in turn: one refused file must not skip the
+                        // cleanup of the players after it.
+                        LOGGER.log(Level.WARNING, refused.getMessage(), refused);
+                    }
                 }
                 user.cleanup();
             } else {
