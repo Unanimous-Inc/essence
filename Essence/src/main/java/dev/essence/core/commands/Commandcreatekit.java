@@ -39,7 +39,14 @@ public class Commandcreatekit extends EssenceCommand {
         }
 
         // Command handler will auto fail if this fails.
-        final long delay = Long.parseLong(args[1]);
+        final long delay;
+        try {
+            delay = Long.parseLong(args[1]);
+        } catch (final NumberFormatException ex) {
+            // A delay that is not a number is the command's own argument refusal: the exception escaping to the
+            // dispatcher logged a WARNING and filed a Sentry event for every typo.
+            throw new NotEnoughArgumentsException(ex);
+        }
         if (delay < 0) {
             // The delay is the number of seconds before the kit may be claimed again, so a negative one is
             // not a duration; the usage line is the answer to it.
