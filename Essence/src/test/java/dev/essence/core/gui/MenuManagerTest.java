@@ -1892,6 +1892,32 @@ public class MenuManagerTest {
                 "the row appears once the command accepts the click it offers");
     }
 
+    /**
+     * The exp row's guard names the sub-command, not the others grant: {@code /exp give <player> <amount>} reads
+     * {@code essence.exp.give.others} ({@code Commandexp.java}, the {@code hasOtherPermission} check), while the
+     * {@code NODES} table mapped {@code player:exp} to {@code essence.exp.give}. A moderator holding the sub-command
+     * but not the others grant was shown a row whose click the command answers with a refusal.
+     */
+    @Test
+    public void thePlayerPageExpRowNeedsTheOthersGrantItsCommandReads() {
+        final PlayerMock staff = this.player("ExpGiveOnly");
+        final PlayerMock target = this.player("Expsubject");
+        staff.addAttachment(this.ess, "essence.gui.use", true);
+        staff.addAttachment(this.ess, "essence.exp", true);
+        staff.addAttachment(this.ess, "essence.exp.give", true);
+
+        this.menus.openPlayerDetail(staff, target.getName(), MenuHolder.Type.PLAYERS);
+        assertFalse(this.holder(staff).getEntries().contains("exp"),
+                "/exp give <player> <amount> reads essence.exp.give.others, so a viewer holding only .give is offered "
+                        + "a click the command refuses");
+
+        staff.addAttachment(this.ess, "essence.exp.give.others", true);
+        this.menus.openPlayerDetail(staff, target.getName(), MenuHolder.Type.PLAYERS);
+        assertTrue(this.holder(staff).getEntries().contains("exp"),
+                "the row appears once the grant the command reads is held, so the absence above is the guard and not "
+                        + "an empty page: nothing but the others grant changed between the two reads");
+    }
+
     /** {@code /itemlore} reads add|set|clear first. */
     @Test
     public void theItemloreRowAddsTheLineItAsksFor() {
