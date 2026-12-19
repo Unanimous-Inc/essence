@@ -276,6 +276,11 @@ public final class MenuManager {
         if (!this.mayEditPermissions(player) || !this.permissionEditor.isAvailable()) {
             return hint;
         }
+        // A row the screen would refuse - a wildcard, one of its own nodes, the viewer's own account - must not
+        // invite the click: this is the same answer the click gets, in the same spelling it writes.
+        if (target == null || this.permissionEditProblem(player, target, node.trim().toLowerCase(Locale.ENGLISH)) != null) {
+            return hint;
+        }
         final String revoke = colorizeFor(player, message(player, "permission-revoke-hint"));
         return revoke.isEmpty() ? hint : hint + "\n" + revoke;
     }
