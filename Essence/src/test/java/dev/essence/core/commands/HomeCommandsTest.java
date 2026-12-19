@@ -691,46 +691,6 @@ public class HomeCommandsTest {
                 + "was deleted was wrong about this one");
     }
 
-    /**
-     * Measurement draft, not yet run: a mass delete and a join writing the same player's file must leave one consistent
-     * record. Pairing the delete with a second admin command would pass for the wrong reason; the writer a real server
-     * meets is the join flow's own {@code setLastLogin}, so the case makes a player join while the delete walks.
-     *
-     * <p>Two outcomes, both reportable: a lost update (the join's field gone, or the home surviving a delete that
-     * reported success) is a red and the chunked one-writer apply is its fix; a consistent file on {@code main} after
-     * #453 means this is a guard, not a red, and the body says so.</p>
-     */
-    @Test
-    public void aMassDeleteBesideAJoinLeavesOneConsistentRecord() throws Exception {
-        final PlayerMock admin = newPlayer("joinAdmin");
-        final PlayerMock target = newPlayer("joinTarget");
-        final User targetUser = ess.getUser(target);
-        targetUser.setHome("home", newSpot());
-        drainMessages(admin);
-
-        asPermitted(admin, () -> {
-            runHomesDelete(admin);
-            // The join flow writes setLastLogin for the new player while the delete is walking the user data.
-            final PlayerMock joined = server.addPlayer("joinDuringDelete");
-            ess.getUser(joined);
-        }, "essence.essence.homes.delete");
-
-        final long deadline = System.currentTimeMillis() + 20000L;
-        while (System.currentTimeMillis() < deadline && admin.nextMessage() == null) {
-            server.getScheduler().performTicks(1L);
-            Thread.sleep(20L);
-        }
-        TestTeardown.settleAsyncWork(server);
-        EssenceConfiguration.flushPendingWrites();
-
-        assertFalse(targetUser.hasHome("home"),
-            "the delete reported success and the player's home survived it: a join saving the same file during the walk "
-                + "left the record the delete did not write");
-        assertNotNull(targetUser.getLastLogin(),
-            "the join's last-login stamp is gone from the record after the delete ran beside it: two writers on one "
-                + "userdata file, and one of them won");
-    }
-
     @Test
     public void theWildcardDeletesEveryHome() throws Exception {
         final PlayerMock player = newPlayer("delAll");

@@ -937,6 +937,45 @@ public class EssenceTreePermissionsTest {
     }
 
     /**
+     * The prompt counts the players whose homes it is about to strip, not the homes: an operator reading "4 homes" for
+     * two accounts has been told the size of the wrong thing, and a set of home names folds these two players into one
+     * entry because both call the home {@code home} — which is the collapse this case rules out.
+     *
+     * <p>The remaining collapse, a set of player names folding every user the store cannot name into one null entry, is
+     * held by the loop the collection walks rather than by a record here: {@code addPlayer} always names its player and
+     * a UUID only enters the user map's cache through a player, so this fixture cannot build a nameless user to count.
+     * </p>
+     */
+    @Test
+    public void homesDeleteCountsPlayersAndNotTheirHomes() throws Exception {
+        final CommandSender console = this.server.getConsoleSender();
+        final WorldMock gone = this.server.addSimpleWorld("homesDeleteCountedWorld");
+        final PlayerMock[] owners = {this.server.addPlayer("homesDeleteCountedOne"),
+            this.server.addPlayer("homesDeleteCountedTwo")};
+        for (final PlayerMock owner : owners) {
+            final User homeOwner = this.ess.getUser(owner);
+            homeOwner.setHome("home", new Location(gone, 0.5, 64.0, 0.5));
+            homeOwner.setHome("spare", new Location(gone, 1.5, 64.0, 1.5));
+            EssenceConfiguration.flushPendingWrites();
+            this.ess.getUsers().loadUncachedUser(owner);
+            assertTrue(this.ess.getUsers().getAllUserUUIDs().contains(owner.getUniqueId()),
+                "the fixture did not cache " + owner.getName() + "'s UUID, so the delete loop had nobody to walk");
+        }
+        assertTrue(this.server.removeWorld(gone), "the world under test has to be gone for this case to mean anything");
+        this.drainConsole();
+
+        this.dispatchFrom(console, "homes", "delete", "homesDeleteCountedWorld");
+        TestTeardown.settleAsyncWork(this.server);
+        EssenceConfiguration.flushPendingWrites();
+
+        final String said = this.awaitConsole("homesDeleteCountedWorld", "the /essence homes delete prompt");
+        assertTrue(said.contains("2 players"),
+            "/essence homes delete told the admin a number that is not the players whose homes it will strip: two "
+                + "accounts hold four homes between them in the world it was asked for, so the prompt says 2 players — "
+                + "a count of home names reads 1 here, and a count of homes reads 4. The console read: " + said);
+    }
+
+    /**
      * A name the server has never seen has no entry in the user map's cache, and reading one out of it turned a
      * typo into an internal error.
      */
