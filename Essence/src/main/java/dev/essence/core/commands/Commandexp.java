@@ -5,6 +5,7 @@ import dev.essence.core.IUser;
 import dev.essence.core.User;
 import dev.essence.core.craftbukkit.SetExpFix;
 import dev.essence.core.utils.NumberUtil;
+import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 import org.bukkit.Server;
 
@@ -75,6 +76,10 @@ public class Commandexp extends EssenceLoopCommand {
             case RESET: {
                 if (args.length == 2 && cmd.hasOtherPermission(user)) {
                     loopOnlinePlayersConsumer(server, sender, false, true, args[1], player -> setExp(sender, player, "0", false));
+                } else if (args.length == 2 && user != null) {
+                    // A named player is not the sender's to reset. Falling through reset the sender's own
+                    // experience while announcing the name that was typed, so a moderator lost their own levels.
+                    throw new TranslatableException("noPerm", "essence.exp.reset.others");
                 } else if (user != null) {
                     setExp(sender, user, "0", false);
                 } else {
