@@ -20,9 +20,12 @@ package dev.essence.core.commands;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import org.bukkit.BanList;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -32,6 +35,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
@@ -81,6 +85,46 @@ public class CommandAuditBatch15Test {
         TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
+    }
+
+    /**
+     * A /tptoggle the player's file refuses is reported to them, and their teleport setting is unchanged.
+     *
+     * <p>{@code User#setTeleportEnabled} wrote through a queue that only logs a refusal, so this command answered
+     * "teleportation off" while the next start had it on again. The refusal is real: the player's own data file is
+     * replaced by a directory.</p>
+     */
+    @Test
+    public void tptoggleReportsAToggleThePlayersFileRefuses() throws Exception {
+        final PlayerMock player = this.server.addPlayer("tptoggleRefusedFile");
+        final User user = this.ess.getUser(player);
+        TestTeardown.awaitSettled(this.server, "the join's save of " + player.getName());
+        this.drain(player);
+
+        final File file = new File(new File(this.ess.getDataFolder(), "userdata"), user.getConfigUUID() + ".yml");
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(),
+                "the player's data file could not be cleared to stand a directory in for it: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+
+        final PermissionAttachment attachment = player.addAttachment(this.ess, "essence.tptoggle", true);
+        try {
+            Essence.TESTING = false;
+            this.dispatch(player, "tptoggle");
+        } finally {
+            Essence.TESTING = true;
+            attachment.remove();
+            assertTrue(file.delete(), "the directory standing in for the player's data file could not be removed: "
+                    + file);
+        }
+
+        final String said = this.drain(player);
+        assertTrue(said.contains("Error:"),
+                "/tptoggle did not report the refused write, so the player was told their teleports were switched when "
+                        + "the file kept the old setting. It said: " + said);
+        assertTrue(user.isTeleportEnabled(),
+                "/tptoggle served a toggle the file refused: the player is told teleports are off while the next start "
+                        + "has them on");
     }
 
     @Test
