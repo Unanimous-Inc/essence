@@ -21,9 +21,11 @@ import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -33,11 +35,13 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -131,6 +135,49 @@ public class CommandAuditBatch09Test {
 
         assertEquals(this.expected("noPerm", "essence.nick.others"), plain(thrown.getMessage()));
         assertEquals("nickSender", sender.getName(), "a refused /nick must not rename the sender");
+    }
+
+    /**
+     * A rename the target's file refuses is reported to the sender with the reason, and the target keeps their name.
+     *
+     * <p>{@code User#setNickname} wrote through a queue that only logs a refusal, so this command answered as though
+     * the player had been renamed while the next start had the old name back. The refusal is real rather than stubbed:
+     * the target's own data file is replaced by a directory.</p>
+     */
+    @Test
+    public void nickReportsARenameTheTargetsFileRefuses() throws Exception {
+        final PlayerMock sender = this.server.addPlayer("nickWriteSender");
+        final PlayerMock target = this.server.addPlayer("nickWriteTarget");
+        final User senderUser = this.ess.getUser(sender);
+        final User targetUser = this.ess.getUser(target);
+        this.drain(sender);
+
+        final File file = new File(new File(this.ess.getDataFolder(), "userdata"),
+                targetUser.getConfigUUID() + ".yml");
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(),
+                "the target's data file could not be cleared to stand a directory in for it: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+
+        final PermissionAttachment attachment = sender.addAttachment(this.ess, "essence.nick.others", true);
+        try {
+            Essence.TESTING = false;
+            final TranslatableException refused = assertThrows(TranslatableException.class,
+                    () -> this.command("nick").run(this.server, senderUser, "nick",
+                            new String[]{"nickWriteTarget", "renamed"}),
+                    "/nick answered as though it had renamed a player whose file refused the write");
+            assertEquals("errorWithMessage", refused.getTlKey(),
+                    "the sender was refused without being told which write failed: " + plain(refused.getMessage()));
+        } finally {
+            Essence.TESTING = true;
+            attachment.remove();
+            assertTrue(file.delete(),
+                    "the directory standing in for the target's data file could not be removed: " + file);
+        }
+
+        assertNull(targetUser.getNickname(),
+                "the rename the file refused is served by the store: /nick said it failed and the player is wearing "
+                        + "a name the next start will not have");
     }
 
     @Test

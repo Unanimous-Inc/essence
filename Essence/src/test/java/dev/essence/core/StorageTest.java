@@ -104,6 +104,26 @@ public class StorageTest {
         return user;
     }
 
+    /**
+     * Sets {@code reset-nick-on-name-change} on the field {@link dev.essence.core.Settings} caches it in.
+     *
+     * <p>The setting is parsed once when the settings load, and {@code isResetNickOnNameChange} answers from that
+     * field rather than reading the configuration again, so writing the key would leave the join flow on the old
+     * value and this case would pass without ever reaching the reset.</p>
+     *
+     * @param value whether a renamed account loses the nickname its player had set
+     */
+    private static void setResetNickOnNameChange(final boolean value) {
+        try {
+            final Field field = ess.getSettings().getClass().getDeclaredField("resetNickOnNameChange");
+            field.setAccessible(true);
+            field.setBoolean(ess.getSettings(), value);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer caches reset-nick-on-name-change in a resetNickOnNameChange "
+                    + "field, so the join flow's nickname reset cannot be exercised", ex);
+        }
+    }
+
     private static EssenceConfiguration configOf(final User user) {
         try {
             final Field userConfig = UserData.class.getDeclaredField("config");
@@ -477,6 +497,81 @@ public class StorageTest {
         assertTrue(lastFile.isFile(),
                 "the shutdown stopped at " + refused.getName() + "'s refused file, so the session of "
                         + last.getName() + ", the last player in the loop, was never written");
+    }
+
+    /**
+     * A nickname the file refuses has not been stored: {@code /nick} answered with the new name, every chat line used
+     * it, and the next start had the old one back.
+     *
+     * <p>{@code User#setNickname} handed the write to a queue that only logs a refusal, so the store served a name the
+     * file did not keep. The refusal is real rather than stubbed: the player's own data file is replaced by a
+     * directory.</p>
+     */
+    @Test
+    public void aNicknameTheFileRefusesIsNotServed() {
+        final User user = newUser("nickRefused");
+        final String before = user.getNickname();
+        replaceWithDirectory(userFile(user));
+        try {
+            assertThrows(IllegalStateException.class, () -> user.setNickname("RefusedNick"),
+                    "User#setNickname answered as though it had stored a nickname the file would not keep");
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertEquals(before, user.getNickname(),
+                "a nickname the file refused is served by the store, so /nick reports a name the next start does not "
+                        + "have and every chat line carries it");
+    }
+
+    /**
+     * The join flow clears a stale nickname when the account was renamed while its player was away, and it does that
+     * inside the transaction that only stops at the end of the flow: a refusal there has to be caught, or the rest of
+     * the join is skipped and every later write of that session is dropped.
+     */
+    @Test
+    public void aRefusedNicknameResetAtJoinStillEndsTheTransaction() {
+        final User user = cachedUser("nickResetRefused");
+        final EssenceConfiguration config = configOf(user);
+        setResetNickOnNameChange(true);
+        assertTrue(ess.getSettings().isResetNickOnNameChange(),
+                "the fixture could not turn reset-nick-on-name-change on, so the join flow would read the old value "
+                        + "and this case would assert on a branch it never reaches");
+        user.setNickname("StaleNick");
+        user.setLastAccountName("PreviousAccountName");
+        EssenceConfiguration.flushPendingWrites();
+
+        // The branch has to be proved to run at all, or the case below would pass on a join that never reaches it:
+        // one join with a writable file clears the stale name, which is the behaviour the refused one has to keep.
+        // The join listener this fixture registers schedules the flow off the calling thread, so the proof waits for
+        // the flow rather than reading a record it has not written yet.
+        server.getPluginManager().callEvent(new PlayerJoinEvent(user.getBase(), "nickResetRefused joined"));
+        TestTeardown.awaitSettled(server, "the first join of " + user.getName() + " to finish");
+        assertEquals("nickResetRefused", user.getLastAccountName(),
+                "the join flow never ran: recording the joining name is the first thing it does, so a case firing this "
+                        + "event has to see that name before it can claim anything about the reset");
+        assertNull(user.getNickname(),
+                "the fixture never reached the nickname reset: with reset-nick-on-name-change on and the account "
+                        + "renamed since the last join, the join flow has to clear the nickname");
+        user.setNickname("StaleNick");
+        user.setLastAccountName("PreviousAccountName");
+        EssenceConfiguration.flushPendingWrites();
+
+        replaceWithDirectory(userFile(user));
+        try {
+            server.getPluginManager().callEvent(new PlayerJoinEvent(user.getBase(), "nickResetRefused joined"));
+            // The flow runs off the calling thread, so it is waited for here rather than in the finally: restoring the
+            // file or turning the setting off first would leave the flow writing to a file that takes the write.
+            TestTeardown.awaitSettled(server, "the join flow of " + user.getName() + " to finish");
+        } finally {
+            restoreFile(userFile(user));
+            setResetNickOnNameChange(false);
+        }
+        assertFalse(config.isTransaction(),
+                "the join flow left its save transaction open when the nickname reset was refused, so every later "
+                        + "write of that session would be dropped");
+        assertEquals("StaleNick", user.getNickname(),
+                "the nickname reset the file refused is served by the store: the player is shown a name that is gone "
+                        + "at the next start");
     }
 
     @Test
