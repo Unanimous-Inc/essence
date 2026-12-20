@@ -27,6 +27,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -38,6 +40,9 @@ public final class DiscordUtil {
     public final static AllowedMentions ALL_MENTIONS_WEBHOOK = AllowedMentions.all();
     public final static AllowedMentions NO_GROUP_MENTIONS_WEBHOOK = new AllowedMentions().withParseEveryone(false).withParseRoles(false).withParseUsers(true);
     public final static CopyOnWriteArrayList<String> ACTIVE_WEBHOOKS = new CopyOnWriteArrayList<>();
+    /** The webhook id each relay target - one channel and one name - is using, so a replacement can be forgotten. */
+    private static final ConcurrentMap<String, String> ACTIVE_WEBHOOK_TARGETS = new ConcurrentHashMap<>();
+    private static final Object ACTIVE_WEBHOOK_LOCK = new Object();
 
     static {
         final ImmutableList.Builder<Message.MentionType> types = new ImmutableList.Builder<>();
@@ -94,7 +99,7 @@ public final class DiscordUtil {
         channel.retrieveWebhooks().queue(webhooks -> {
             for (final Webhook webhook : webhooks) {
                 if (webhook.getName().equals(webhookName) && webhook.getToken() != null) {
-                    ACTIVE_WEBHOOKS.addIfAbsent(webhook.getId());
+                    exempt(channel, webhookName, webhook.getId());
                     future.complete(WebhookLookup.found(webhook));
                     return;
                 }
@@ -106,6 +111,30 @@ public final class DiscordUtil {
             future.complete(WebhookLookup.refused(WebhookCall.RETRIEVE));
         });
         return future;
+    }
+
+    /**
+     * Records the webhook a relay target is using as one of ours, and forgets the one it replaced.
+     *
+     * <p>{@link #ACTIVE_WEBHOOKS} is the whole of "ours": the command relay exempts these ids from the
+     * bot-command-relay gate and the listener shows their messages. It used to be added to and never pruned, so a relay
+     * webhook the operator deleted and Essence created again left the old id exempt for the life of the process. Only
+     * the id a target replaces is dropped - never a sweep, never a clear - because an id still in use has to stay
+     * exempted or a live relay quietly stops being exempt.</p>
+     *
+     * @param channel     the channel the webhook lives in
+     * @param webhookName the name the relay looks the webhook up by
+     * @param webhookId   the id the target is using now
+     */
+    private static void exempt(final TextChannel channel, final String webhookName, final String webhookId) {
+        final String target = channel.getId() + ":" + webhookName;
+        synchronized (ACTIVE_WEBHOOK_LOCK) {
+            final String replaced = ACTIVE_WEBHOOK_TARGETS.put(target, webhookId);
+            if (replaced != null && !replaced.equals(webhookId)) {
+                ACTIVE_WEBHOOKS.remove(replaced);
+            }
+            ACTIVE_WEBHOOKS.addIfAbsent(webhookId);
+        }
     }
 
     /**
@@ -147,7 +176,7 @@ public final class DiscordUtil {
 
         final CompletableFuture<WebhookLookup> future = new CompletableFuture<>();
         channel.createWebhook(webhookName).queue(webhook -> {
-            ACTIVE_WEBHOOKS.addIfAbsent(webhook.getId());
+            exempt(channel, webhookName, webhook.getId());
             future.complete(WebhookLookup.found(webhook));
         }, error -> {
             logger.log(Level.WARNING, "Failed to create webhook " + webhookName + " in channel " + channel.getName(), error);
