@@ -83,6 +83,8 @@ public class EssenceConfiguration {
             .register(MailMessage.class, new MailMessageSerializer())
             .build();
 
+    /** Serialises this configuration's marshalling - the save hook and the copy it hands the write queue. */
+    private final Object marshalLock = new Object();
     private final AtomicInteger pendingWrites = new AtomicInteger(0);
     private final AtomicBoolean transaction = new AtomicBoolean(false);
     private Class<?> resourceClass = EssenceConfiguration.class;
@@ -845,13 +847,15 @@ public class EssenceConfiguration {
      */
     public void writeNow() throws ConfigurateException {
         synchronized (this.loader) {
-            if (this.saveHook != null) {
-                this.saveHook.run();
+            synchronized (this.marshalLock) {
+                if (this.saveHook != null) {
+                    this.saveHook.run();
+                }
+                if (!this.isWritable()) {
+                    throw new ConfigurateException("the configuration of " + this.configFile.getName() + " is closed");
+                }
+                this.loader.save(this.configurationNode.copy());
             }
-            if (!this.isWritable()) {
-                throw new ConfigurateException("the configuration of " + this.configFile.getName() + " is closed");
-            }
-            this.loader.save(this.configurationNode.copy());
         }
     }
 
@@ -874,6 +878,26 @@ public class EssenceConfiguration {
             Essence.getWrappedLogger().log(Level.WARNING,
                     subject + " could not be written to " + this.configFile.getName() + ": " + ex.getMessage(), ex);
             return false;
+        }
+    }
+
+    /**
+     * Runs the save hook and copies the node, on one thread at a time for this configuration.
+     *
+     * <p>The hook writes the node and the copy walks it, so two marshals of one configuration at once - a queued save
+     * taken off the primary thread by {@link #takeSnapshotOnPrimaryThread}'s fallbacks meeting a write-through - threw
+     * {@code ConcurrentModificationException} inside {@code configurationNode.copy()} and lost whichever write arrived
+     * second. The lock is not the file's monitor: a queued snapshot waits only while another marshal runs, never while
+     * a write to disk does, so {@code save()} on the primary thread cannot stall a tick behind a file write.</p>
+     *
+     * @return the snapshot the caller writes
+     */
+    private CommentedConfigurationNode marshalled() {
+        synchronized (this.marshalLock) {
+            if (this.saveHook != null) {
+                this.saveHook.run();
+            }
+            return this.configurationNode.copy();
         }
     }
 
@@ -983,22 +1007,19 @@ public class EssenceConfiguration {
     }
 
     private void delaySave() {
-        if (this.saveHook != null) {
-            this.saveHook.run();
-        }
+        // The snapshot is taken here, on the primary thread, so the write queue only ever serialises a node this thread
+        // had already stopped writing to.
+        final CommentedConfigurationNode snapshot = this.marshalled();
 
         final FileWrites writes = this.registerWrite();
         this.pendingWrites.incrementAndGet();
         try {
-            // The copy is taken here, on the primary thread, so the write queue only ever serialises a node this
-            // thread had already stopped writing to.
-            final CommentedConfigurationNode snapshot = this.configurationNode.copy();
             getExecutor().submit(new ConfigurationSaveTask(this.loader, () -> snapshot, this::isWritable, this.pendingWrites, writes::end));
         } catch (RejectedExecutionException rex) {
             try {
                 synchronized (this.loader) {
                     if (this.isWritable()) {
-                        this.loader.save(this.configurationNode.copy());
+                        this.loader.save(snapshot);
                     }
                 }
             } catch (ConfigurateException e) {
