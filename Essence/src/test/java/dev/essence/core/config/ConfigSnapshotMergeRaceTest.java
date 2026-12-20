@@ -57,12 +57,20 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class ConfigSnapshotMergeRaceTest {
 
-    /** How many children a merge adds or removes at once, so the copy above has a wide window to lose. */
-    private static final int CELLS = 4000;
+    /**
+     * How many children a merge adds or removes at once, so the copy above has a window to lose.
+     *
+     * <p>4000 children made this case the largest allocator in the suite: every {@code save()} copies the whole live
+     * node and the queued write holds that copy until the next flush, so a run held hundreds of full trees at once and
+     * the build's heap ran out inside {@code copyInto} on a sibling pull request that touches none of these files.
+     * The race needs the merge to restructure a map while a copy walks it, not a big map, so the window is widened
+     * with saves rather than children.</p>
+     */
+    private static final int CELLS = 400;
     /** How many merges run while the snapshot threads work. */
     private static final int MERGES_PER_RUN = 120;
-    /** How many snapshots one thread takes, so the write queue cannot grow without a bound. */
-    private static final int SAVES_PER_RUN = 300;
+    /** How many snapshots one thread takes. Smaller trees copy faster, so the count carries the window instead. */
+    private static final int SAVES_PER_RUN = 800;
     /** How many threads take snapshots at once, so a run that is about to get lucky still loses the race. */
     private static final int SNAPSHOTTERS = 2;
     /** How many times the race is run. JoJo's rule: a race case that fails one run in five proves nothing. */
@@ -92,6 +100,7 @@ public class ConfigSnapshotMergeRaceTest {
 
     @Test
     public void aSnapshotTakenDuringAMergeNeverSeesTheNodeChangeUnderIt(@TempDir final Path folder) throws Exception {
+        final long started = System.nanoTime();
         final EssenceConfiguration config = this.store(folder, "jail.yml");
         final EssenceConfiguration candidates = this.store(folder, "candidate.yml");
 
@@ -129,9 +138,9 @@ public class ConfigSnapshotMergeRaceTest {
             }
             for (int merge = 0; merge < MERGES_PER_RUN; merge++) {
                 config.merge(candidate);
-                if (merge % 10 == 0) {
-                    EssenceConfiguration.flushPendingWrites();
-                }
+                // Drain after every merge: a queued save holds a full copy of the tree until it runs, and the old
+                // every-tenth-merge drain is what let a run keep hundreds of copies alive at once.
+                EssenceConfiguration.flushPendingWrites();
             }
             stop.set(true);
             for (final Thread snapshotter : snapshotters) {
@@ -150,6 +159,12 @@ public class ConfigSnapshotMergeRaceTest {
                 other.add(thrown);
             }
         }
+
+        System.out.println("ConfigSnapshotMergeRaceTest: " + CELLS + " cells, " + races + " runs of " + MERGES_PER_RUN
+                + " merges and " + SAVES_PER_RUN + " saves per thread on " + SNAPSHOTTERS + " threads, "
+                + concurrentModifications + " concurrent modifications, " + other.size() + " other failures, "
+                + (System.nanoTime() - started) / 1000000L + " ms, max heap "
+                + Runtime.getRuntime().maxMemory() / (1024L * 1024L) + " MiB");
 
         final String otherFailure = other.isEmpty() ? "none" : String.valueOf(other.get(0));
         assertTrue(other.isEmpty(),
