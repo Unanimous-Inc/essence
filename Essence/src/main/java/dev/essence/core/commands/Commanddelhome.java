@@ -26,6 +26,9 @@ public class Commanddelhome extends EssenceCommand {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().info("HomeModifyEvent canceled for /delhome execution by " + sender.getDisplayName());
             }
+            // Another plugin refused the deletion. deleteHome is a success claim, and the store's own refusals on this
+            // path both answer, so silence here left the player believing a home was gone that is still claimable.
+            sender.sendTl("cancelledByAPlugin");
             return;
         }
 
