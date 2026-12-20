@@ -4,9 +4,11 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Console;
 import dev.essence.core.User;
 import dev.essence.core.messaging.IMessageRecipient;
+import dev.essence.core.messaging.IMessageRecipient.MessageResponse;
 import dev.essence.core.utils.FormatUtil;
 import org.bukkit.Server;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -34,18 +36,37 @@ public class Commandmsg extends EssenceLoopCommand {
 
         // Sending messages to console
         if (args[0].equalsIgnoreCase(Console.NAME) || args[0].equalsIgnoreCase(Console.displayName())) {
-            final IMessageRecipient messageSender = sender.isPlayer() ? ess.getUser(sender.getPlayer()) : Console.getInstance();
-            messageSender.sendMessage(Console.getInstance(), message);
+            if (!send(sender, Console.getInstance(), message).isSuccess()) {
+                // Nothing reached the console, so the command's own price is not owed: SimpleMessageRecipient
+                // answered the sender with the reason in the same call.
+                throw new NoChargeException();
+            }
             return;
         }
 
-        loopOnlinePlayers(server, sender, false, canWildcard, args[0], new String[] {message});
+        final String delivered = message;
+        final List<MessageResponse> responses = new ArrayList<>();
+        loopOnlinePlayersConsumer(server, sender, false, canWildcard, args[0],
+            user -> responses.add(send(sender, user, delivered)));
+
+        // The charge is taken by the gate after this method returns, so a whisper that reached nobody says so here
+        // rather than billing the sender for a message the recipient's ignore dropped.
+        for (final MessageResponse response : responses) {
+            if (response.isSuccess()) {
+                return;
+            }
+        }
+        throw new NoChargeException();
+    }
+
+    private MessageResponse send(final CommandSource sender, final IMessageRecipient recipient, final String message) {
+        final IMessageRecipient messageSender = sender.isPlayer() ? ess.getUser(sender.getPlayer()) : Console.getInstance();
+        return messageSender.sendMessage(recipient, message);
     }
 
     @Override
     protected void updatePlayer(final Server server, final CommandSource sender, final User messageReceiver, final String[] args) {
-        final IMessageRecipient messageSender = sender.isPlayer() ? ess.getUser(sender.getPlayer()) : Console.getInstance();
-        messageSender.sendMessage(messageReceiver, args[0]); // args[0] is the message.
+        send(sender, messageReceiver, args[0]); // args[0] is the message.
     }
 
     @Override
