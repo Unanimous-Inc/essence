@@ -33,6 +33,10 @@ public class EssenceChatListener implements Listener {
 
         Bukkit.getScheduler().runTask(jda.getPlugin(), () -> {
             final DiscordChatMessageEvent chatEvent = new DiscordChatMessageEvent(event.getPlayer(), event.getMessage(), event.getChatType());
+            // The same scope the Bukkit and Paper listeners apply: a message the server kept to a narrow set of
+            // recipients does not reach a public Discord channel unless show-all-chat says it may.
+            chatEvent.setCancelled(!jda.getSettings().isShowAllChat()
+                    && !event.getRecipients().containsAll(Bukkit.getOnlinePlayers()));
             Bukkit.getPluginManager().callEvent(chatEvent);
 
             if (!chatEvent.isCancelled()) {
