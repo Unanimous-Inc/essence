@@ -164,9 +164,10 @@ public class CommandBalanceTopDisabledTest {
             assertTrue(names(told, "rankingRefused"),
                 "the ranking dropped " + refusedPlayer.getName() + " instead of listing the figure it already had, and a "
                     + "page that silently loses an account is the same defect one layer down: " + told);
-            assertEquals(1, warnings.naming("rankingRefused").size(),
-                "the refused write was carried out of the ranking without exactly one WARNING naming the account, so an "
-                    + "operator has nothing to go on: every WARNING this case saw was " + warnings.all());
+            assertEquals(1, warnings.about(refusedPlayer.getName(), "written back from the economy layer").size(),
+                "the refused write was carried out of the ranking without exactly one WARNING naming the account and the "
+                    + "layer write that failed, so an operator has nothing to go on: every WARNING this case saw was "
+                    + warnings.all());
         } finally {
             logger.removeHandler(warnings);
             EconomyLayers.onPluginDisable(ess);
@@ -298,10 +299,10 @@ public class CommandBalanceTopDisabledTest {
         public void close() {
         }
 
-        private List<String> naming(final String name) {
+        private List<String> about(final String account, final String phrase) {
             final List<String> named = new ArrayList<>();
             for (final String line : this.lines) {
-                if (line.contains(name)) {
+                if (line.contains(account) && line.contains(phrase)) {
                     named.add(line);
                 }
             }
