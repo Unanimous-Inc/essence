@@ -144,6 +144,28 @@ public class ModerationChargeRefusalTest {
                         + " that banned nobody: the balance is " + stafferUser.getMoney());
     }
 
+    @Test
+    public void warnClearWithNothingToClearTakesNothing() throws Exception {
+        final PlayerMock target = this.player("warnClearTarget");
+        final PlayerMock staffer = this.player("warnClearStaffer", "essence.warn", "essence.warn.clear");
+        final User stafferUser = this.ess.getUser(staffer);
+        setCommandCost("warn", BigDecimal.TEN);
+        stafferUser.setMoney(BigDecimal.valueOf(100.0D));
+
+        assertEquals(0, this.ess.getWarnings().get(target.getName()).size(),
+                "the target already carries warnings, so a clear would have something to do");
+
+        this.dispatch(staffer, "warn clear warnClearTarget");
+
+        final String said = ChatColor.stripColor(messages(staffer));
+        assertTrue(said.contains("has no warnings"),
+                "/warn clear never answered that it cleared nothing, so this case cannot say what it cost: ["
+                        + said + "]");
+        assertEquals(0, BigDecimal.valueOf(100.0D).compareTo(stafferUser.getMoney()),
+                "the staffer paid " + BigDecimal.valueOf(100.0D).subtract(stafferUser.getMoney()) + " for a /warn clear"
+                        + " that cleared nothing: the balance is " + stafferUser.getMoney());
+    }
+
     private PlayerMock player(final String name, final String... nodes) {
         final PlayerMock player = this.server.addPlayer(name);
         this.ess.getUser(player);
