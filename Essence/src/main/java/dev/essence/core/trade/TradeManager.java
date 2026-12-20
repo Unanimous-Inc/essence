@@ -83,15 +83,25 @@ public final class TradeManager {
 
         final UUID previous = outgoing.get(from.getUniqueId());
         if (previous != null) {
-            if (previous.equals(to.getUniqueId())) {
-                throw new TranslatableException("tradeAlreadyPending");
-            }
-            // A new request replaces the one that was never answered, and the player it was sent to is told: the
-            // invitation in their chat answers no command once the request behind it is gone.
-            final Request abandoned = incoming.remove(previous);
-            outgoing.remove(from.getUniqueId());
-            if (abandoned != null) {
-                tellWithdrawn(abandoned.target, from.getName());
+            final Request held = incoming.get(previous);
+            final boolean lapsed = held != null && held.expiresAt < System.currentTimeMillis();
+            if (lapsed) {
+                // A request that has run out is not pending: the target can no longer answer it, so asking again is a
+                // new request rather than "already sent", and the dead one is dropped without a notice - the target is
+                // about to be handed a fresh invitation in the same breath.
+                incoming.remove(previous);
+                outgoing.remove(from.getUniqueId());
+            } else {
+                if (previous.equals(to.getUniqueId())) {
+                    throw new TranslatableException("tradeAlreadyPending");
+                }
+                // A new request replaces the one that was never answered, and the player it was sent to is told: the
+                // invitation in their chat answers no command once the request behind it is gone.
+                final Request abandoned = incoming.remove(previous);
+                outgoing.remove(from.getUniqueId());
+                if (abandoned != null) {
+                    tellWithdrawn(abandoned.target, from.getName());
+                }
             }
         }
         // Only one request waits on a player at a time; a newer one replaces the older, and the player whose request
@@ -175,10 +185,19 @@ public final class TradeManager {
 
     /** Withdraws the request the player sent. */
     public void cancel(final Player requester) throws TranslatableException {
-        final UUID targetId = outgoing.remove(requester.getUniqueId());
+        final UUID targetId = outgoing.get(requester.getUniqueId());
         if (targetId == null) {
             throw new TranslatableException("tradeNoRequest");
         }
+        final Request held = incoming.get(targetId);
+        if (held != null && held.expiresAt < System.currentTimeMillis()) {
+            // Nothing to call off: the request ran out before the sender withdrew it, so only the sender is told and
+            // in the words that are true for them. The target was never waiting on a decision to be made.
+            forget(held);
+            ess.getUser(requester).sendTl("tradeRequestExpired", ess.getUser(targetId).getDisplayName());
+            return;
+        }
+        outgoing.remove(requester.getUniqueId());
         incoming.remove(targetId);
 
         ess.getUser(requester).sendTl("tradeCancelled");

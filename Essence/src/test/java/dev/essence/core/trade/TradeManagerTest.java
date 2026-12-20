@@ -854,6 +854,68 @@ public class TradeManagerTest {
                 + "answers that he has no pending trade request");
     }
 
+    /**
+     * A request that ran out is not a request that is still waiting: asking the same player again has to send a new
+     * one, not answer that one is already pending.
+     */
+    @Test
+    public void aLapsedRequestDoesNotBlockAskingAgain() throws Exception {
+        this.trades.request(this.steve, this.alex);
+        this.ageWaitingRequest(this.alex.getUniqueId());
+        drainMessages(this.steve);
+        drainMessages(this.alex);
+
+        TranslatableException refused = null;
+        try {
+            this.trades.request(this.steve, this.alex);
+        } catch (final TranslatableException refusal) {
+            refused = refusal;
+        }
+        assertNull(refused,
+            "the sender is refused with '" + (refused == null ? "" : refused.getTlKey()) + "' - 'You already sent a "
+                + "trade request. Cancel it with /trade cancel first.' - for a request the target can no longer accept");
+
+        final StringBuilder told = new StringBuilder();
+        for (final String message : remainingMessages(this.steve)) {
+            told.append(message).append(' ');
+        }
+        assertTrue(told.toString().contains("Trade request sent to"),
+            "the sender is told the new request went out: '" + told.toString().trim() + "'");
+        assertTrue(this.trades.hasIncomingRequest(this.alex.getUniqueId()),
+            "no request is waiting on the target after the sender asked again");
+    }
+
+    /**
+     * Cancelling a request that already lapsed is not a cancellation: the sender is told it expired, and the target is
+     * not told about a decision nobody made.
+     */
+    @Test
+    public void cancellingALapsedRequestIsNotReportedAsACancellation() throws Exception {
+        this.trades.request(this.steve, this.alex);
+        this.ageWaitingRequest(this.alex.getUniqueId());
+        drainMessages(this.steve);
+        drainMessages(this.alex);
+
+        this.trades.cancel(this.steve);
+
+        final StringBuilder told = new StringBuilder();
+        for (final String message : remainingMessages(this.steve)) {
+            told.append(message).append(' ');
+        }
+        assertTrue(told.toString().contains("expired"),
+            "the sender is told the request expired rather than that a trade was cancelled: '"
+                + told.toString().trim() + "'");
+
+        final StringBuilder toldTarget = new StringBuilder();
+        for (final String message : remainingMessages(this.alex)) {
+            toldTarget.append(message).append(' ');
+        }
+        assertTrue(toldTarget.toString().trim().isEmpty(),
+            "the target is told '" + toldTarget.toString().trim() + "' about a cancellation nobody made");
+        assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+        assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+    }
+
     @Test
     public void loggingOutWithdrawsAnUnansweredRequest() throws TranslatableException {
         this.trades.request(this.steve, this.alex);
