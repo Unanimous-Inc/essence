@@ -19,8 +19,11 @@ package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.utils.MaterialUtil;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -37,7 +40,11 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -143,6 +150,72 @@ public class RepairAllEnchantedSkipTest {
                         + " case guards against is not the setting: [" + said + "]");
         assertFalse(said.contains("You are not allowed to repair enchanted items."),
                 "a server that allows repairing enchanted items told the player they may not: [" + said + "]");
+    }
+
+    /**
+     * A run whose only damaged item was refused repairs nothing, and the {@code repair-all} price is not owed: the
+     * command charges after {@code repairAll} returns and that method answered {@code repairEnchanted} without
+     * repairing anything, so the player pays for work nobody did.
+     */
+    @Test
+    public void aRepairAllWhoseOnlyItemWasRefusedTakesNothing() throws Exception {
+        setRepairEnchanted(false);
+        setCommandCost("repair-all", BigDecimal.TEN);
+        final PlayerMock player = this.player("repairAllNothingCharged", REPAIR_NODE, REPAIR_ALL_NODE);
+        final User user = this.ess.getUser(player);
+        player.getInventory().addItem(damaged(Material.DIAMOND_SWORD, true));
+        user.setMoney(BigDecimal.valueOf(100.0D));
+
+        this.dispatch(player);
+
+        final String said = ChatColor.stripColor(messages(player));
+        assertTrue(said.contains("You are not allowed to repair enchanted items."),
+                "the run never answered the enchanted refusal, so this case cannot say what it cost: [" + said + "]");
+        assertEquals(10, MaterialUtil.getDamage(player.getInventory().getItem(0)),
+                "the refused item was repaired anyway, so this case cannot say what the run cost");
+        assertEquals(0, BigDecimal.valueOf(100.0D).compareTo(user.getMoney()),
+                "the player paid " + BigDecimal.valueOf(100.0D).subtract(user.getMoney()) + " for a /repair all that"
+                        + " repaired nothing: every item in the run was refused as enchanted, and the balance is "
+                        + user.getMoney());
+    }
+
+    /** The control: a run that repaired an item takes the one {@code repair-all} price, exactly once. */
+    @Test
+    public void aRepairAllThatRepairedAnItemTakesTheFeeOnce() throws Exception {
+        setRepairEnchanted(true);
+        setCommandCost("repair-all", BigDecimal.TEN);
+        final PlayerMock player = this.player("repairAllChargedOnce", REPAIR_NODE, REPAIR_ALL_NODE);
+        final User user = this.ess.getUser(player);
+        player.getInventory().addItem(damaged(Material.DIAMOND_SWORD, false));
+        user.setMoney(BigDecimal.valueOf(100.0D));
+
+        this.dispatch(player);
+
+        assertEquals(0, MaterialUtil.getDamage(player.getInventory().getItem(0)),
+                "the item was not repaired, so this control proves nothing about the price");
+        assertEquals(0, BigDecimal.valueOf(90.0D).compareTo(user.getMoney()),
+                "a run that repaired one item was charged "
+                        + BigDecimal.valueOf(100.0D).subtract(user.getMoney()) + " where the repair-all price is one fee"
+                        + " of 10, so the balance should be 90 and is " + user.getMoney());
+    }
+
+    /**
+     * Prices one command the way {@code command-costs} does at startup, and proves the charge gate reads that price -
+     * the shipped config leaves the section empty, so the cache is null until a server prices something.
+     */
+    @SuppressWarnings("unchecked")
+    private void setCommandCost(final String command, final BigDecimal cost) throws Exception {
+        final Field field = Settings.class.getDeclaredField("commandCosts");
+        field.setAccessible(true);
+        Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(this.ess.getSettings());
+        if (costs == null) {
+            costs = new HashMap<>();
+            field.set(this.ess.getSettings(), costs);
+        }
+        costs.put(command, cost);
+        assertEquals(0, cost.compareTo(this.ess.getSettings().getCommandCost(command)),
+                "the gate reads " + this.ess.getSettings().getCommandCost(command) + " for " + command
+                        + ", so this case cannot say what the run cost");
     }
 
     private PlayerMock player(final String name, final String... nodes) {
