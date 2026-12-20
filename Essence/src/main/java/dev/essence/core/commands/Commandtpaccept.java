@@ -106,10 +106,21 @@ public class Commandtpaccept extends EssenceCommand {
         final Trade charge = new Trade(this.getName(), ess);
         requester.sendTl("requestAcceptedFrom", user.getDisplayName());
 
+        // The accept is announced before this point, so the future has to answer for the move as well as for a throw:
+        // a refusal arrives as false and never reaches an exception handler, and the request is spent only once the
+        // teleport it was spent on actually happened.
+        final User teleportee = request.isHere() ? user : requester;
         final CompletableFuture<Boolean> future = getNewExceptionFuture(requester.getSource(), commandLabel);
-        future.exceptionally(e -> {
-            user.sendTl("pendingTeleportCancelled");
-            return false;
+        future.whenComplete((success, failure) -> {
+            if (failure != null) {
+                this.sendOnPrimaryThread(() -> user.sendTl("pendingTeleportCancelled"));
+                return;
+            }
+            if (!Boolean.TRUE.equals(success)) {
+                this.sendOnPrimaryThread(() -> teleportee.sendTl("teleportRefused"));
+                return;
+            }
+            this.sendOnPrimaryThread(() -> user.removeTpaRequest(request.getName()));
         });
         if (request.isHere()) {
             final Location loc = request.getLocation();
@@ -128,6 +139,5 @@ public class Commandtpaccept extends EssenceCommand {
             teleport.setTpType(AsyncTeleport.TeleportType.TPA);
             teleport.teleport(user.getBase(), charge, TeleportCause.COMMAND, future);
         }
-        user.removeTpaRequest(request.getName());
     }
 }
