@@ -40,8 +40,13 @@ public class EssenceProtectBlockListener implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBlockIgnite(final BlockIgniteEvent event) {
         if (event.getBlock().getType() == Material.OBSIDIAN || event.getBlock().getRelative(BlockFace.DOWN).getType() == Material.OBSIDIAN) {
-            event.setCancelled(prot.getSettingBool(ProtectConfig.prevent_portal_creation));
-            return;
+            // Only an ignition that portal creation is being prevented for stops here. Falling through when it is not
+            // keeps each key to its own rule: an obsidian floor is not a portal frame, so a fire on one is governed by
+            // prevent.fire-spread and the two spread keys like any other block.
+            if (prot.getSettingBool(ProtectConfig.prevent_portal_creation)) {
+                event.setCancelled(true);
+                return;
+            }
         }
 
         if (event.getCause().equals(BlockIgniteEvent.IgniteCause.SPREAD)) {
