@@ -18,6 +18,8 @@
 package dev.essence.core;
 
 import dev.essence.core.config.EssenceConfiguration;
+import org.bukkit.scheduler.BukkitTask;
+import org.bukkit.scheduler.BukkitWorker;
 import org.mockbukkit.mockbukkit.ServerMock;
 
 import java.io.File;
@@ -40,6 +42,52 @@ public final class TestTeardown {
     private static final long WRITE_DRAIN_TIMEOUT_MS = 10000L;
 
     private TestTeardown() {
+    }
+
+    /**
+     * Whether a worker the scheduler still lists is actually running.
+     *
+     * <p>MockBukkit removes a worker from {@code getActiveWorkers()} only when {@code ScheduledTask.run()} returns
+     * normally. A repeating async task is submitted once per tick, and a submission still queued when the class
+     * cancels the task throws {@code CancellationException} out of {@code ScheduledTask.run()} instead of running, so
+     * the entry is never removed: the counters then report a worker with no thread running it, and a class that
+     * leaked nothing fails here. A cancelled task whose thread is no longer inside {@code ScheduledTask.run} is
+     * finished; an uncancelled one, and a cancelled one still spinning, are the shapes a real leak has and stay
+     * counted.</p>
+     *
+     * @param worker a worker the scheduler still lists
+     * @return whether the worker is running something
+     */
+    private static boolean stillRunning(final BukkitWorker worker) {
+        if (!(worker instanceof BukkitTask) || !((BukkitTask) worker).isCancelled()) {
+            return true;
+        }
+        final Thread thread = worker.getThread();
+        if (thread == null) {
+            return false;
+        }
+        for (final StackTraceElement frame : thread.getStackTrace()) {
+            if ("run".equals(frame.getMethodName()) && frame.getClassName().endsWith("ScheduledTask")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Counts the workers the scheduler lists that are still running, ignoring the cancelled entries it never removes.
+     *
+     * @param server the mock server whose scheduler holds the work
+     * @return how many listed workers are running
+     */
+    private static int runningWorkers(final ServerMock server) {
+        int running = 0;
+        for (final BukkitWorker worker : server.getScheduler().getActiveWorkers()) {
+            if (stillRunning(worker)) {
+                running++;
+            }
+        }
+        return running;
     }
 
     /**
@@ -73,7 +121,7 @@ public final class TestTeardown {
         int idleChecks = 0;
         while (System.currentTimeMillis() < deadline && idleChecks < IDLE_CHECKS_REQUIRED) {
             if (server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
-                    && server.getScheduler().getActiveWorkers().isEmpty()) {
+                    && runningWorkers(server) == 0) {
                 idleChecks++;
             } else {
                 idleChecks = 0;
@@ -87,7 +135,7 @@ public final class TestTeardown {
         }
         awaitWriteQueue();
         final int queued = server.getScheduler().getNumberOfQueuedAsyncTasks();
-        final int running = server.getScheduler().getActiveWorkers().size();
+        final int running = runningWorkers(server);
         if (queued != 0 || running != 0) {
             fail("left " + queued + " async tasks queued and " + running + " running after " + SETTLE_TIMEOUT_MS
                     + " ms: this class is the one that leaked them, and a task left running here throws from the next"
@@ -179,7 +227,7 @@ public final class TestTeardown {
             EssenceConfiguration.flushPendingWrites();
             server.getScheduler().performTicks(1L);
             if (server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
-                    && server.getScheduler().getActiveWorkers().isEmpty()) {
+                    && runningWorkers(server) == 0) {
                 idleChecks++;
             } else {
                 idleChecks = 0;
@@ -198,7 +246,7 @@ public final class TestTeardown {
         }
         fail("waited " + AWAIT_TIMEOUT_MS + " ms for " + what + " and it never arrived: the scheduler holds "
                 + server.getScheduler().getNumberOfQueuedAsyncTasks() + " queued async tasks and "
-                + server.getScheduler().getActiveWorkers().size() + " running, so the save was not still in flight");
+                + runningWorkers(server) + " running, so the save was not still in flight");
     }
 
     /**
