@@ -22,7 +22,7 @@ public class Commandtoggleshout extends EssenceToggleCommand {
     }
 
     @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    protected boolean togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.isToggleShout();
         }
@@ -35,7 +35,7 @@ public class Commandtoggleshout extends EssenceToggleCommand {
             if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
                 sender.sendTl("notAllowedToShout");
             }
-            return;
+            return false;
         }
 
         try {
@@ -46,12 +46,13 @@ public class Commandtoggleshout extends EssenceToggleCommand {
             if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
                 sender.sendTl("errorWithMessage", refused.getMessage());
             }
-            return;
+            return false;
         }
 
         user.sendTl(enabled ? "shoutEnabled" : "shoutDisabled");
         if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
             sender.sendTl(enabled ? "shoutEnabledFor" : "shoutDisabledFor", user.getDisplayName());
         }
+        return true;
     }
 }

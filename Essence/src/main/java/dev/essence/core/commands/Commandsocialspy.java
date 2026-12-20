@@ -23,7 +23,7 @@ public class Commandsocialspy extends EssenceToggleCommand {
     }
 
     @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    protected boolean togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.isSocialSpyEnabled();
         }
@@ -36,12 +36,13 @@ public class Commandsocialspy extends EssenceToggleCommand {
             if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
                 sender.sendTl("errorWithMessage", refused.getMessage());
             }
-            return;
+            return false;
         }
 
         user.sendTl("socialSpy", user.getDisplayName(), CommonPlaceholders.enableDisable(user.getSource(), enabled));
         if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
             sender.sendTl("socialSpy", user.getDisplayName(), CommonPlaceholders.enableDisable(user.getSource(), enabled));
         }
+        return true;
     }
 }

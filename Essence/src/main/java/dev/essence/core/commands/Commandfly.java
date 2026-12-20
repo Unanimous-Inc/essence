@@ -24,7 +24,7 @@ public class Commandfly extends EssenceToggleCommand {
     }
 
     @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    protected boolean togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.getBase().getAllowFlight();
         }
@@ -32,29 +32,39 @@ public class Commandfly extends EssenceToggleCommand {
         final FlyStatusChangeEvent event = new FlyStatusChangeEvent(user, sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null, enabled);
         ess.getServer().getPluginManager().callEvent(event);
 
-        if (!event.isCancelled()) {
-            try {
-                user.setFlyModeEnabled(enabled);
-            } catch (final IllegalStateException refused) {
-                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
-                user.sendTl("errorWithMessage", refused.getMessage());
-                if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
-                    sender.sendTl("errorWithMessage", refused.getMessage());
-                }
-                return;
-            }
-
-            user.getBase().setFallDistance(0f);
-            user.getBase().setAllowFlight(enabled);
-
-            if (!user.getBase().getAllowFlight()) {
-                user.getBase().setFlying(false);
-            }
-
-            user.sendTl("flyMode", CommonPlaceholders.enableDisable(user.getSource(), enabled), user.getDisplayName());
+        if (event.isCancelled()) {
+            // The change was refused, so the sender is told the state that holds instead of a toggle that did not
+            // happen.
+            final boolean flying = user.getBase().getAllowFlight();
+            user.sendTl("flyMode", CommonPlaceholders.enableDisable(user.getSource(), flying), user.getDisplayName());
             if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
-                sender.sendTl("flyMode", CommonPlaceholders.enableDisable(user.getSource(), enabled), user.getDisplayName());
+                sender.sendTl("flyMode", CommonPlaceholders.enableDisable(user.getSource(), flying), user.getDisplayName());
             }
+            return false;
         }
+
+        try {
+            user.setFlyModeEnabled(enabled);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            user.sendTl("errorWithMessage", refused.getMessage());
+            if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
+                sender.sendTl("errorWithMessage", refused.getMessage());
+            }
+            return false;
+        }
+
+        user.getBase().setFallDistance(0f);
+        user.getBase().setAllowFlight(enabled);
+
+        if (!user.getBase().getAllowFlight()) {
+            user.getBase().setFlying(false);
+        }
+
+        user.sendTl("flyMode", CommonPlaceholders.enableDisable(user.getSource(), enabled), user.getDisplayName());
+        if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
+            sender.sendTl("flyMode", CommonPlaceholders.enableDisable(user.getSource(), enabled), user.getDisplayName());
+        }
+        return true;
     }
 }

@@ -20,7 +20,7 @@ public class Commandrtoggle extends EssenceToggleCommand {
     }
 
     @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    protected boolean togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.isLastMessageReplyRecipient();
         }
@@ -31,5 +31,6 @@ public class Commandrtoggle extends EssenceToggleCommand {
         if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
             sender.sendTl(!enabled ? "replyLastRecipientDisabledFor" : "replyLastRecipientEnabledFor", user.getDisplayName());
         }
+        return true;
     }
 }
