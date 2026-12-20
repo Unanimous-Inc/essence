@@ -23,6 +23,7 @@ import com.maxmind.geoip2.model.CountryResponse;
 import com.maxmind.geoip2.record.Country;
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.I18n;
 import dev.essence.core.User;
 import org.junit.jupiter.api.AfterAll;
@@ -85,6 +86,7 @@ public class GeoIpUnknownAnswerTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

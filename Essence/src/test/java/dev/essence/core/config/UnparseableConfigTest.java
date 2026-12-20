@@ -18,6 +18,7 @@
 package dev.essence.core.config;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.I18n;
 import dev.essence.core.IConf;
 import dev.essence.core.adventure.AdventureUtil;
@@ -118,6 +119,7 @@ public class UnparseableConfigTest {
 
     @AfterAll
     public static void tearDownServer() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

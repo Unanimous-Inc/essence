@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.EssencePlayerListener;
 import dev.essence.core.EssenceTimer;
 import dev.essence.core.I18n;
@@ -294,6 +295,7 @@ public class ModerationCommandsTest {
     public void unloadServerAndPlugin() throws Exception {
         Essence.TESTING = true;
         this.removeAllJails();
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
