@@ -340,8 +340,17 @@ public class Jails implements dev.essence.legacy.api.IJails {
         final String jail = canonicalName(jailName);
         final LazyLocation cell = LazyLocation.fromLocation(loc);
         synchronized (this.writeLock) {
+            // The node the file holds before this cell is written, so a write it refuses can put it back: the cell
+            // would otherwise stay in the node the next write marshals, and the admin told jailSetFailed would find
+            // the cell in jail.yml after the next jail that succeeds. The same restore removeJailIfPresent makes.
+            final CommentedConfigurationNode held = this.config.getRootNode().copy();
             this.config.setProperty("jails." + jail, loc);
-            this.config.writeNow();
+            try {
+                this.config.writeNow();
+            } catch (final ConfigurateException refused) {
+                this.config.swap(held);
+                throw refused;
+            }
             this.snapshot = this.snapshot.with(jail, cell);
         }
     }
