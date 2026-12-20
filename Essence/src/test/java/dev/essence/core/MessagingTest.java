@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -102,6 +103,43 @@ public class MessagingTest {
         while (player.nextMessage() != null) {
             continue;
         }
+    }
+
+    /**
+     * A whisper the console receives is a private message like any other, and no SocialSpy has ever seen one:
+     * {@code SimpleMessageRecipient#sendSocialSpy} bails out on a recipient that resolves to no user, which is how the
+     * console is represented, so a spy's view of a conversation stops at the party it cannot resolve.
+     */
+    @Test
+    public void aWhisperToTheConsoleIsSeenByASocialSpy() throws Exception {
+        final User sender = ess.getUser(base1);
+        final PlayerMock spyPlayer = server.addPlayer("theSpy");
+        ess.getUser(spyPlayer).setSocialSpyEnabled(true);
+        final MessageTarget console = (MessageTarget) server.getConsoleSender();
+        drain(base1);
+        drain(spyPlayer);
+        drainSaid(console);
+
+        runCommand("msg", sender, "Console hello there");
+
+        final String consoleHeard = drainSaid(console);
+        assertTrue(consoleHeard.contains("hello there"),
+            "the console never received the whisper, so this case cannot say what the spy was shown");
+        final String spyHeard = drainSaid(spyPlayer);
+        assertTrue(spyHeard.contains("hello there"),
+            "the spy was shown nothing of a whisper the console received: the socialspy line stops at a recipient "
+                + "that holds no user, so a conversation with the console is invisible to every spy");
+    }
+
+    /** Everything the target has been told since the last read, as one string. */
+    private static String drainSaid(final MessageTarget target) {
+        final StringBuilder said = new StringBuilder();
+        String next = target.nextMessage();
+        while (next != null) {
+            said.append(next).append('\n');
+            next = target.nextMessage();
+        }
+        return said.toString();
     }
 
     @Test
