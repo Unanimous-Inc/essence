@@ -1,0 +1,178 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.commands;
+
+import dev.essence.core.Essence;
+import dev.essence.core.I18n;
+import dev.essence.core.config.EssenceConfiguration;
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.io.File;
+import java.lang.reflect.Field;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pins what {@code /repair all} tells a player when part of the inventory is refused.
+ *
+ * <p>{@code /repair hand} refuses an enchanted item by throwing {@code repairEnchanted}, so the player is told why.
+ * {@code /repair all} walks the inventory instead and {@code Commandrepair#repairItems} silently skips every enchanted
+ * item when {@code repair-enchanted} is off and the player lacks {@code essence.repair.enchanted}, so the reply lists
+ * the items it repaired and never mentions the ones it would not — a player with one plain and one enchanted damaged
+ * sword is told about half of what happened, and the half it says nothing about is the half that was refused.</p>
+ *
+ * <p>The setting is written into the configuration {@code Settings#getRepairEnchanted} reads, the same way
+ * {@code ChatPathTest} writes the chat format, because the command reads it per call. {@code Essence.TESTING} is
+ * cleared around each dispatch, because the TESTING override makes every authorization fail.</p>
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+public class RepairAllEnchantedSkipTest {
+
+    private static final String REPAIR_NODE = "essence.repair";
+    private static final String REPAIR_ALL_NODE = "essence.repair.all";
+    private static final String ENCHANTED_EXEMPT_NODE = "essence.repair.enchanted";
+
+    private Essence ess;
+    private ServerMock server;
+
+    @BeforeAll
+    public void loadServerAndPlugin() {
+        this.server = MockBukkit.mock();
+        this.server.addSimpleWorld("repairWorld");
+        Essence.TESTING = true;
+        this.ess = MockBukkit.load(Essence.class);
+
+        // A user lookup writes userdata asynchronously; without the folder, that task fails the plugin.
+        final File userdata = new File(this.ess.getDataFolder(), "userdata");
+        if (!userdata.exists()) {
+            userdata.mkdirs();
+        }
+    }
+
+    @AfterAll
+    public void unloadServerAndPlugin() {
+        Essence.TESTING = true;
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
+
+    @Test
+    public void aPlayerWhoMayNotRepairEnchantedItemsIsToldTheyWereSkipped() {
+        setRepairEnchanted(false);
+        final PlayerMock player = this.player("repairEnchantedRefused", REPAIR_NODE, REPAIR_ALL_NODE);
+        player.getInventory().addItem(damaged(Material.DIAMOND_SWORD, false));
+        player.getInventory().addItem(damaged(Material.IRON_SWORD, true));
+
+        this.dispatch(player);
+
+        final String said = ChatColor.stripColor(messages(player));
+        assertFalse(said.contains(ChatColor.stripColor(I18n.tlLiteral("internalError"))),
+                "/repair all threw instead of walking the inventory, so nothing was proved about what the player is"
+                        + " told: [" + said + "]");
+        assertTrue(said.contains("You are not allowed to repair enchanted items."),
+                "/repair all skipped an enchanted item without saying so: a player with one plain and one enchanted"
+                        + " damaged sword is told the plain one was repaired and never learns the enchanted one was"
+                        + " refused, while /repair hand refuses the same item with an explanation. The player was"
+                        + " told: [" + said + "]");
+        assertTrue(said.contains("diamond sword"),
+                "the plain item was not reported as repaired, so the case proves nothing about a partial run: ["
+                        + said + "]");
+    }
+
+    @Test
+    public void aServerThatAllowsRepairingEnchantedItemsRepairsThem() {
+        setRepairEnchanted(true);
+        final PlayerMock player = this.player("repairEnchantedAllowed", REPAIR_NODE, REPAIR_ALL_NODE,
+                ENCHANTED_EXEMPT_NODE);
+        player.getInventory().addItem(damaged(Material.DIAMOND_SWORD, false));
+
+        this.dispatch(player);
+
+        final String said = ChatColor.stripColor(messages(player));
+        assertTrue(said.contains("diamond sword"),
+                "a server that allows repairing enchanted items did not repair the enchanted sword, so the skip this"
+                        + " case guards against is not the setting: [" + said + "]");
+        assertFalse(said.contains("You are not allowed to repair enchanted items."),
+                "a server that allows repairing enchanted items told the player they may not: [" + said + "]");
+    }
+
+    private PlayerMock player(final String name, final String... nodes) {
+        final PlayerMock player = this.server.addPlayer(name);
+        this.ess.getUser(player);
+        for (final String node : nodes) {
+            player.addAttachment(this.ess, node, true);
+        }
+        return player;
+    }
+
+    private void dispatch(final PlayerMock player) {
+        final boolean testing = Essence.TESTING;
+        Essence.TESTING = false;
+        try {
+            this.server.dispatchCommand(player, "repair all");
+        } finally {
+            Essence.TESTING = testing;
+        }
+    }
+
+    private static ItemStack damaged(final Material material, final boolean enchanted) {
+        final ItemStack item = new ItemStack(material);
+        final ItemMeta meta = item.getItemMeta();
+        ((Damageable) meta).setDamage(10);
+        if (enchanted) {
+            meta.addEnchant(Enchantment.SHARPNESS, 1, true);
+        }
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static String messages(final PlayerMock player) {
+        final StringBuilder said = new StringBuilder();
+        String next = player.nextMessage();
+        while (next != null) {
+            said.append(next).append('\n');
+            next = player.nextMessage();
+        }
+        return said.toString();
+    }
+
+    private void setRepairEnchanted(final boolean allowed) {
+        try {
+            final Field configField = dev.essence.core.Settings.class.getDeclaredField("config");
+            configField.setAccessible(true);
+            final EssenceConfiguration config = (EssenceConfiguration) configField.get(this.ess.getSettings());
+            config.setProperty("repair-enchanted", allowed);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer keeps its configuration in a config field, so the"
+                    + " repair-enchanted setting cannot be written for this test", ex);
+        }
+    }
+}
