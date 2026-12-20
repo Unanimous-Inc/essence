@@ -1,6 +1,7 @@
 package dev.essence.core.protect;
 
 import dev.essence.core.User;
+import dev.essence.core.utils.VersionUtil;
 import dev.essence.legacy.api.IEssence;
 import org.bukkit.Material;
 import org.bukkit.entity.Creeper;
@@ -181,7 +182,16 @@ public class EssenceProtectEntityListener implements Listener {
             event.getLocation().getWorld().createExplosion(event.getLocation(), 0F);
         } else if (entity instanceof TNTPrimed && prot.getSettingBool(ProtectConfig.prevent_tnt_explosion)) {
             event.setCancelled(true);
-
+            // PrimedTnt#getSource arrived in 1.11, and 1.8 and 1.12 servers are supported by their own providers: on
+            // those the refusal stays silent rather than throwing NoSuchMethodError inside the explosion handler. The
+            // block was consumed when it was primed and nothing explodes, so the player who lit it is the only reader
+            // this refusal has, and getSource is the only handle the API gives on them.
+            if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_11_R01)) {
+                final Entity lighter = ((TNTPrimed) entity).getSource();
+                if (lighter instanceof Player) {
+                    ess.getUser((Player) lighter).sendTl("protectPreventTnt", "TNT");
+                }
+            }
         } else if (entity instanceof Fireball && !entity.getClass().getSimpleName().equals("CraftWindCharge") && prot.getSettingBool(ProtectConfig.prevent_fireball_explosion)) {
             event.setCancelled(true);
 
