@@ -108,6 +108,25 @@ public class RepairAllEnchantedSkipTest {
     }
 
     @Test
+    public void anInventoryOfOnlyEnchantedItemsIsRefusedRatherThanReportedEmpty() {
+        setRepairEnchanted(false);
+        final PlayerMock player = this.player("repairEnchantedOnly", REPAIR_NODE, REPAIR_ALL_NODE);
+        player.getInventory().addItem(damaged(Material.DIAMOND_SWORD, true));
+
+        this.dispatch(player);
+
+        final String said = ChatColor.stripColor(messages(player));
+        assertTrue(said.contains("You are not allowed to repair enchanted items."),
+                "/repair all answered \"nothing to repair\" for an inventory whose only damaged item was refused for"
+                        + " being enchanted: the reason the player carries away is the wrong one, and it invites them to"
+                        + " look for a fault in their own gear. The player was told: [" + said + "]");
+        assertFalse(said.contains("There were no items that needed repairing"),
+                "/repair all told the player their gear needed no repair when the truth is that the item it found was"
+                        + " refused: the item was damaged and it was skipped, which is not the same thing. The player"
+                        + " was told: [" + said + "]");
+    }
+
+    @Test
     public void aServerThatAllowsRepairingEnchantedItemsRepairsThem() {
         setRepairEnchanted(true);
         final PlayerMock player = this.player("repairEnchantedAllowed", REPAIR_NODE, REPAIR_ALL_NODE,
