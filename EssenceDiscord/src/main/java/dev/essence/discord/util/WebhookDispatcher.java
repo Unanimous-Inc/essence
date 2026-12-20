@@ -8,6 +8,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -60,7 +61,7 @@ public class WebhookDispatcher {
 
     public CompletableFuture<ReadonlyMessage> send(WebhookMessage message) {
         if (shutdown) {
-            return CompletableFuture.completedFuture(null);
+            return refuse("the dispatcher has already shut down");
         }
 
         final CompletableFuture<ReadonlyMessage> future = new CompletableFuture<>();
@@ -69,17 +70,34 @@ public class WebhookDispatcher {
         if (!queue.offer(pending)) {
             final PendingMessage dropped = queue.poll();
             if (dropped != null) {
-                dropped.future.complete(null);
-                totalDropped.incrementAndGet();
+                drop(dropped.future, "the queue is full and the oldest pending message was discarded");
             }
 
             if (!queue.offer(pending)) {
-                future.complete(null);
-                totalDropped.incrementAndGet();
+                drop(future, "the queue is full and no slot was freed");
             }
         }
 
         return future;
+    }
+
+    /**
+     * Answers a message this dispatcher will never send, saying so rather than completing it as if Discord took it.
+     *
+     * <p>A future completed normally here is a relayed chat line that reads as delivered to a caller that never sees it
+     * leave, and the counter alone leaves an operator no way to learn that chat is being lost.</p>
+     */
+    private CompletableFuture<ReadonlyMessage> refuse(final String reason) {
+        final CompletableFuture<ReadonlyMessage> future = new CompletableFuture<>();
+        drop(future, reason);
+        return future;
+    }
+
+    private void drop(final CompletableFuture<ReadonlyMessage> future, final String reason) {
+        final int dropCount = totalDropped.incrementAndGet();
+        logger.warning("Webhook message not sent for webhook " + client.getId() + ": " + reason
+                + " (dropped so far: " + dropCount + ")");
+        future.completeExceptionally(new RejectedExecutionException("Webhook " + client.getId() + ": " + reason));
     }
 
     private void drain() {
