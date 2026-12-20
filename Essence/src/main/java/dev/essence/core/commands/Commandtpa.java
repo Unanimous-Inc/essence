@@ -55,11 +55,17 @@ public class Commandtpa extends EssenceCommand {
             teleport.setTpType(AsyncTeleport.TeleportType.TPA);
             final CompletableFuture<Boolean> future = getNewExceptionFuture(user.getSource(), commandLabel);
             teleport.teleport(player.getBase(), charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
-            future.thenAccept(success -> {
-                if (success) {
+            // The teleport already told the sender it was teleporting, so a refusal owes them the other half: it
+            // arrives as false rather than as a throw, which is why the future's failure handler never saw it.
+            future.whenComplete((success, failure) -> {
+                if (failure != null || !Boolean.TRUE.equals(success)) {
+                    this.sendOnPrimaryThread(() -> user.sendTl("teleportRefused"));
+                    return;
+                }
+                this.sendOnPrimaryThread(() -> {
                     player.sendTl("requestAcceptedAuto", user.getDisplayName());
                     user.sendTl("requestAcceptedFromAuto", player.getDisplayName());
-                }
+                });
             });
             throw new NoChargeException();
         }
