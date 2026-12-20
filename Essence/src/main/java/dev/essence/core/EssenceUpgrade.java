@@ -249,8 +249,13 @@ public class EssenceUpgrade {
         if (!userdataFolder.exists() || !userdataFolder.isDirectory()) {
             return;
         }
-        final File[] userFiles = listOrEmpty(userdataFolder);
-        for (File file : userFiles) {
+        final String[] names = listNamesOrNull(userdataFolder, ess);
+        if (names == null) {
+            return;
+        }
+        boolean written = true;
+        for (final String fileName : names) {
+            final File file = new File(userdataFolder, fileName);
             if (!file.isFile() || !file.getName().endsWith(".yml")) {
                 continue;
             }
@@ -268,12 +273,21 @@ public class EssenceUpgrade {
 
                     config.removeProperty("mail");
                     config.setExplicitList("mail", messages, new TypeToken<List<MailMessage>>() {}.getType());
-                    config.blockingSave();
+                    // The marker below claims every user file now holds the converted list, so the write has to answer
+                    // before it is stamped: blockingSave() only logs a refusal. A file left in the old format reads as
+                    // an empty inbox, and an unstamped marker is safe because a second run finds no string list to
+                    // convert in the files that did take and writes them back unchanged.
+                    if (!config.writeNow("the converted mail list of " + file.getName())) {
+                        written = false;
+                    }
                 }
             } catch (RuntimeException ex) {
                 ess.getLogger().log(Level.INFO, "File: " + file);
                 throw ex;
             }
+        }
+        if (!written) {
+            return;
         }
         doneFile.setProperty("updateUsersMailList", true);
         doneFile.save();
@@ -291,9 +305,14 @@ public class EssenceUpgrade {
         if (!userdataFolder.exists() || !userdataFolder.isDirectory()) {
             return;
         }
-        final File[] userFiles = listOrEmpty(userdataFolder);
+        final String[] names = listNamesOrNull(userdataFolder, ess);
+        if (names == null) {
+            return;
+        }
 
-        for (final File file : userFiles) {
+        boolean written = true;
+        for (final String fileName : names) {
+            final File file = new File(userdataFolder, fileName);
             if (!file.isFile() || !file.getName().endsWith(".yml")) {
                 continue;
             }
@@ -301,34 +320,47 @@ public class EssenceUpgrade {
             try {
                 config.load();
 
+                boolean changed = false;
                 if (config.hasProperty("muteReason")) {
                     final String reason = config.getString("muteReason", null);
                     config.removeProperty("muteReason");
                     config.setProperty("mute-reason", reason);
+                    changed = true;
                 }
 
                 if (config.hasProperty("ipAddress")) {
                     final String ip = config.getString("ipAddress", null);
                     config.removeProperty("ipAddress");
                     config.setProperty("ip-address", ip);
+                    changed = true;
                 }
 
                 if (config.hasProperty("lastAccountName")) {
-                    final String name = config.getString("lastAccountName", null);
+                    final String lastAccountName = config.getString("lastAccountName", null);
                     config.removeProperty("lastAccountName");
-                    config.setProperty("last-account-name", name);
+                    config.setProperty("last-account-name", lastAccountName);
+                    changed = true;
                 }
 
                 if (config.hasProperty("acceptingPay")) {
                     final boolean isPay = config.getBoolean("acceptingPay", true);
                     config.removeProperty("acceptingPay");
                     config.setProperty("accepting-pay", isPay);
+                    changed = true;
                 }
-                config.blockingSave();
+                // as in convertMailList: the marker says every file now holds the converted keys, so the write has to
+                // answer first. A file that needed nothing is not rewritten at all, which is what makes the second run
+                // after a refusal leave it exactly as it was.
+                if (changed && !config.writeNow("the converted user file " + file.getName())) {
+                    written = false;
+                }
             } catch (final RuntimeException ex) {
                 ess.getLogger().log(Level.INFO, "File: " + file);
                 throw ex;
             }
+        }
+        if (!written) {
+            return;
         }
         doneFile.setProperty("updateUsersStupidLegacyPathNames", true);
         doneFile.save();
