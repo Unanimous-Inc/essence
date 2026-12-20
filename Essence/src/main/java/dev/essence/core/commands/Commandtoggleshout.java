@@ -27,6 +27,17 @@ public class Commandtoggleshout extends EssenceToggleCommand {
             enabled = !user.isToggleShout();
         }
 
+        // Shout mode is served by essence.chat.shout, which the chat gate reads on every line, so a mode enabled
+        // without it is announced here and then refused there - the player is told the mode is on and answered
+        // "You don't have permission to shout" for everything they type. Turning it off is never gated.
+        if (enabled && !user.isAuthorized("essence.chat.shout")) {
+            user.sendTl("notAllowedToShout");
+            if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
+                sender.sendTl("notAllowedToShout");
+            }
+            return;
+        }
+
         try {
             user.setToggleShout(enabled);
         } catch (final IllegalStateException refused) {
