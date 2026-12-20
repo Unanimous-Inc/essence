@@ -164,7 +164,11 @@ commands as the console**. It is suggested that you stick to the regular `/execu
 restricted to the console channel.
 > ![Command Relay](https://i.imgur.com/w3cfVUw.gif)
 
-7. That's all the options for the command relay!
+7. By default the command relay only accepts commands from users. Setting `console.bot-command-relay` to `true`
+lets bots and webhooks send them too, which means **anyone who can create a webhook in your console channel can run
+commands as the console**. It is off by default, and the note above about `/execute` applies to it as well.
+
+8. That's all the options for the command relay!
 
 ---
 
