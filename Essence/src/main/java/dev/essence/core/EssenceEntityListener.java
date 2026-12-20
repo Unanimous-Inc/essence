@@ -253,7 +253,14 @@ public class EssenceEntityListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    /**
+     * Clears the away flag of a player who just loosed a bow.
+     *
+     * <p>Not an {@code ignoreCancelled} handler: whether another plugin refused the shot says nothing about whether the
+     * player is at the keyboard, and on a server with a claims or arena plugin every shot inside a protected area is
+     * refused — which used to leave a practising player counted as away until the auto-afk kick took them.</p>
+     */
+    @EventHandler(priority = EventPriority.LOW)
     public void onEntityShootBow(final EntityShootBowEvent event) {
         if (event.getEntity() instanceof Player) {
             final User user = ess.getUser((Player) event.getEntity());
