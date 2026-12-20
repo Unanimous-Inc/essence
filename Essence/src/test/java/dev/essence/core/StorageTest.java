@@ -4,6 +4,7 @@ import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.MaxMoneyException;
 import org.bukkit.Location;
+import org.bukkit.entity.Player;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
@@ -35,6 +36,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -154,6 +156,102 @@ public class StorageTest {
      *
      * @param file the player's data file
      */
+    /**
+     * Nothing exists for this UUID, and every door has to say so rather than build a record in order to have an answer:
+     * a cache that builds on a miss creates a file for a player who does not exist.
+     */
+    @Test
+    public void anUnknownUuidAnswersNullThroughEveryDoorAndWritesNothing() {
+        final UUID unknown = UUID.randomUUID();
+        final File file = new File(new File(ess.getDataFolder(), "userdata"), unknown + ".yml");
+        final long cachedBefore = ess.getUsers().getCachedCount();
+        final Player none = null;
+
+        assertNull(ess.getUsers().getUser(unknown),
+            "a UUID with no player and no file answered a user through the cache door");
+        assertNull(ess.getUsers().loadUncachedUser(unknown),
+            "a UUID with no player and no file answered a user through the building door");
+        assertNull(ess.getUsers().loadUncachedUser(none),
+            "the player door built a record for a null base instead of answering null");
+        assertEquals(cachedBefore, ess.getUsers().getCachedCount(),
+            "the cache grew for a UUID that has no player and no file behind it");
+        assertFalse(file.isFile(),
+            "a user file was created for a UUID that has no player and no file: " + file);
+    }
+
+    /**
+     * The map's promise across its doors, not only inside one: a lookup through the cache and a lookup that builds have
+     * to be handed the same object when they miss at the same instant.
+     *
+     * <p>The two doors dedupe differently - the cache door runs Guava's per-key lock and the building door runs its own
+     * per-UUID future - so before this was pinned each could build its own {@code User} for one file and each put its
+     * own into the cache, leaving the caller that lost the put holding a holder the cache no longer answers with. Two
+     * holders cannot be merged by a lock on the write path, which is why it belongs to the map.</p>
+     */
+    @Test
+    public void aCacheLookupAndABuildForOneUuidAreHandedOneUser() throws Exception {
+        final User fixture = newUser("oneUserPerDoor");
+        final UUID id = fixture.getConfigUUID();
+        EssenceConfiguration.flushPendingWrites();
+
+        int twoHolders = 0;
+        User lastCached = null;
+        User lastBuilt = null;
+        for (int attempt = 0; attempt < 20; attempt++) {
+            ess.getUsers().invalidate(id);
+
+            final CountDownLatch ready = new CountDownLatch(2);
+            final CountDownLatch go = new CountDownLatch(1);
+            final AtomicReference<User> cached = new AtomicReference<>();
+            final AtomicReference<User> built = new AtomicReference<>();
+            final Thread throughCache = new Thread(() -> {
+                ready.countDown();
+                awaitLatch(go);
+                cached.set(ess.getUsers().getUser(id));
+            });
+            final Thread throughBuild = new Thread(() -> {
+                ready.countDown();
+                awaitLatch(go);
+                built.set(ess.getUsers().loadUncachedUser(id));
+            });
+            throughCache.start();
+            throughBuild.start();
+            assertTrue(ready.await(10, TimeUnit.SECONDS),
+                "the two lookups never reached the starting line, so nothing below proves anything");
+            go.countDown();
+            throughCache.join(TimeUnit.SECONDS.toMillis(10));
+            throughBuild.join(TimeUnit.SECONDS.toMillis(10));
+
+            assertNotNull(cached.get(), "the cache door answered null for a UUID that has a file");
+            assertNotNull(built.get(), "the building door answered null for a UUID that has a file");
+            lastCached = cached.get();
+            lastBuilt = built.get();
+            if (lastCached != lastBuilt) {
+                twoHolders++;
+            }
+        }
+
+        System.out.println("StorageTest oneUserPerDoor: " + twoHolders + " of 20 races handed the two doors two User "
+                + "objects for one UUID");
+        assertEquals(0, twoHolders,
+            "the two doors built a user each in " + twoHolders + " of 20 races: one file had two holders, and the "
+                + "caller whose user lost the cache put keeps a record the cache will never hand out again");
+        assertSame(lastCached, lastBuilt,
+            "two callers for one UUID were handed two User objects, so one record has two holders and every field one "
+                + "of them writes is marshalled from its own copy");
+        assertSame(lastCached, ess.getUsers().getUser(id),
+            "the user the cache answers with is not one of the two the race was handed");
+    }
+
+    /** Waits on a latch without letting the interrupt escape as a checked exception. */
+    private static void awaitLatch(final CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (final InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private static void restoreFile(final File file) {
         assertTrue(!file.exists() || file.delete(),
                 "the directory standing in for the data file could not be removed, so the rest of the class would run "
