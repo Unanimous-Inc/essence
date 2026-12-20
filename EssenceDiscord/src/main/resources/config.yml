@@ -94,6 +94,8 @@ console:
   # Note 2: This option requires a channel ID and is not supported if you specify a webhook URL above. You'll need to use /execute in Discord if you use a webhook URL.
   command-relay: false
   # Set to true if bots/webhooks should be able to send commands through the command relay.
+  # Note: Enabling this means anyone who can create a webhook in the console channel can run console commands as the
+  # console. Leave it false unless you trust everyone who can manage webhooks in that channel.
   bot-command-relay: false
   # The maximum log level of messages to send to the console relay.
   # The following is a list of available log levels in order of highest to lowest.
