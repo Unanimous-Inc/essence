@@ -17,6 +17,7 @@
  */
 package dev.essence.core.utils;
 
+import dev.essence.core.TestTeardown;
 import dev.essence.core.IEssence;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +52,7 @@ class PrimaryThreadTest {
 
     @AfterEach
     void tearDown() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

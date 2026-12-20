@@ -1,6 +1,7 @@
 package dev.essence.core.bossbar;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import org.bukkit.ChatColor;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
@@ -53,6 +54,7 @@ public class BossBarPlayersTest {
 
     @AfterAll
     public static void unloadPlugin() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

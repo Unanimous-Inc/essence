@@ -18,6 +18,7 @@
 package dev.essence.core.config;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.I18n;
 import dev.essence.core.Kit;
 import dev.essence.core.Settings;
@@ -107,6 +108,7 @@ public class ConfigReloadTest {
     public static void tearDown() {
         Essence.TESTING = true;
         EssenceConfiguration.flushPendingWrites();
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
