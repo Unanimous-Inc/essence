@@ -23,6 +23,10 @@ import dev.essence.core.commands.NotEnoughArgumentsException;
 import dev.essence.core.commands.PlayerNotFoundException;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
+import dev.essence.legacy.api.events.UserBalanceUpdateEvent;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -32,8 +36,16 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -296,5 +308,146 @@ public class PayCommandTest {
                 "a name that matches no online user or stored file raises PlayerNotFoundException before payUser, so a "
                         + "mistyped name cannot move money");
         assertEquals(0, sender.getMoney().compareTo(new BigDecimal("100")), "the sender keeps the hundred");
+    }
+
+    /**
+     * A payment both files keep is in both files, not only in the two objects the command touched.
+     *
+     * <p>This is the sibling that makes the loss case below readable: without it, "the payer's balance moved" could be
+     * true of a suite where no write ever lands, and the loss case would pass on a balance that never left memory.</p>
+     */
+    @Test
+    public void aCompletedPaymentIsInBothFiles() throws Exception {
+        final User sender = newUser("payerDurable");
+        final User receiver = newUser("payeeDurable");
+        sender.setMoney(new BigDecimal("100"));
+        receiver.setMoney(new BigDecimal("50"));
+
+        pay(sender, receiver.getName(), "5");
+
+        assertNotNull(((PlayerMock) sender.getBase()).nextMessage(), "the sender is told the payment went out");
+        assertNotNull(((PlayerMock) receiver.getBase()).nextMessage(), "the receiver is told the payment arrived");
+        final User senderAfterRestart = reloaded(sender);
+        final User receiverAfterRestart = reloaded(receiver);
+        assertEquals(0, senderAfterRestart.getMoney().compareTo(new BigDecimal("95")),
+                "the payer was told the money went out, so their own file has to hold the debit: " + senderAfterRestart.getMoney());
+        assertEquals(0, receiverAfterRestart.getMoney().compareTo(new BigDecimal("55")),
+                "the receiver was told the money arrived, so their own file has to hold the credit: " + receiverAfterRestart.getMoney());
+    }
+
+    /**
+     * A payment the payer's debit landed for, whose credit and whose reversal are both refused, is money gone: the
+     * payer's file holds the debit, nobody holds the credit, and the payer has to be told that rather than promised
+     * the money is safe.
+     *
+     * <p>Both refusals are real. The receiver's file is a directory from the start, so the credit cannot be written;
+     * the payer's file is turned into a directory at the moment the credit is raised for the receiver, which is the
+     * only point between the debit having landed and the reversal being attempted. {@link UserBalanceUpdateEvent} is
+     * a supported hook for exactly that - a plugin reacting to a balance change - so the second refusal is driven the
+     * way a real one would be, not stubbed.</p>
+     */
+    @Test
+    public void aPaymentNeitherFileKeepsIsReportedAsMoneyLost() throws Exception {
+        final User sender = newUser("payerLost");
+        final User receiver = newUser("payeeLost");
+        sender.setMoney(new BigDecimal("100"));
+        receiver.setMoney(new BigDecimal("50"));
+
+        final File payerFile = userDataFile(sender);
+        final File payeeFile = userDataFile(receiver);
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!payeeFile.exists() || payeeFile.delete(),
+                "the receiver's data file could not be cleared to stand a directory in for it: " + payeeFile);
+        assertTrue(payeeFile.mkdirs(), "a directory could not be created where the receiver's file was: " + payeeFile);
+
+        final List<LogRecord> records = new ArrayList<>();
+        final Logger logger = Logger.getLogger(ess.getName());
+        final Handler handler = new Handler() {
+            @Override
+            public void publish(final LogRecord record) {
+                records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        final Listener breakPayerFile = new PayerFileBreaksOnCredit(receiver.getConfigUUID(), payerFile);
+
+        final TranslatableException refused;
+        logger.addHandler(handler);
+        server.getPluginManager().registerEvents(breakPayerFile, ess);
+        try {
+            refused = assertThrows(TranslatableException.class, () -> pay(sender, receiver.getName(), "5"),
+                    "/pay answered as though it had completed a payment neither file can hold");
+        } finally {
+            HandlerList.unregisterAll(breakPayerFile);
+            logger.removeHandler(handler);
+            assertTrue(!payerFile.exists() || payerFile.delete(),
+                    "the directory standing in for the payer's file could not be removed: " + payerFile);
+            assertTrue(!payeeFile.exists() || payeeFile.delete(),
+                    "the directory standing in for the receiver's file could not be removed: " + payeeFile);
+        }
+        EssenceConfiguration.flushPendingWrites();
+
+        assertEquals(0, sender.getMoney().compareTo(new BigDecimal("95")),
+                "the payer's file took the debit and the reversal was refused, so the money left the payer and nobody "
+                        + "holds it: " + sender.getMoney());
+        assertEquals(0, receiver.getMoney().compareTo(new BigDecimal("50")),
+                "the receiver's file never took the credit: " + receiver.getMoney());
+
+        assertTrue(refused.getMessage().contains("could not be given back"),
+                "the payer has to be told that the money left their balance and did not arrive, not handed an internal "
+                        + "error about a write: " + refused.getMessage());
+        assertTrue(refused.getMessage().contains("administrator"),
+                "a loss of a named amount needs somewhere for the player to go with it: " + refused.getMessage());
+        assertFalse(refused.getMessage().contains("could not be put back"),
+                "the store's own refusal sentence for a reversal is not the answer to a player who has lost money: "
+                        + refused.getMessage());
+
+        final List<LogRecord> losses = new ArrayList<>();
+        for (final LogRecord record : records) {
+            if (record.getLevel().intValue() >= Level.WARNING.intValue()
+                    && record.getMessage() != null && record.getMessage().contains("payerLost")) {
+                losses.add(record);
+            }
+        }
+        assertEquals(1, losses.size(),
+                "a payment that left the payer's file and never arrived has to reach the console once, naming who lost "
+                        + "what: " + records.size() + " records were logged and none of them named the payer");
+        final String loss = losses.get(0).getMessage();
+        assertTrue(loss.contains("payeeLost"),
+                "the warning names the payment's receiver as well as its payer: " + loss);
+        assertTrue(loss.contains("5"),
+                "the warning names the amount that is gone: " + loss);
+    }
+
+    /** Stands a directory in for the payer's data file when the credit for the receiver is raised. */
+    private static final class PayerFileBreaksOnCredit implements Listener {
+
+        private final UUID receiverId;
+        private final File payerFile;
+        private boolean broken;
+
+        private PayerFileBreaksOnCredit(final UUID receiverId, final File payerFile) {
+            this.receiverId = receiverId;
+            this.payerFile = payerFile;
+        }
+
+        @EventHandler
+        public void onBalanceUpdate(final UserBalanceUpdateEvent event) {
+            if (this.broken || !event.getPlayer().getUniqueId().equals(this.receiverId)) {
+                return;
+            }
+            this.broken = true;
+            if (this.payerFile.exists()) {
+                this.payerFile.delete();
+            }
+            this.payerFile.mkdirs();
+        }
     }
 }
