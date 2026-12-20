@@ -67,6 +67,7 @@ class AsyncLeakGuardTest {
     @Test
     @DisplayName("a class that leaves an async task behind fails through the guard, naming itself and the work left")
     void guardFailsTheClassThatLeaked() {
+        LeaksOneAsyncTask.rearm();
         try {
             final TestExecutionSummary summary = this.run(LeaksOneAsyncTask.class);
             assertEquals(1, summary.getTestsFailedCount(), this.describe(summary,
@@ -80,7 +81,8 @@ class AsyncLeakGuardTest {
             assertTrue(message.contains("async"),
                     "the failure has to name the work it found: " + message);
         } finally {
-            this.clearWhateverTheRunLeft();
+            LeaksOneAsyncTask.release();
+            this.unmockWhateverTheRunLeft();
         }
     }
 
@@ -97,7 +99,7 @@ class AsyncLeakGuardTest {
                     "the guard never inspected the clean fixture: the pass came from autodetection not reaching it,"
                             + " not from it finding nothing to settle");
         } finally {
-            this.clearWhateverTheRunLeft();
+            this.unmockWhateverTheRunLeft();
         }
     }
 
@@ -106,6 +108,7 @@ class AsyncLeakGuardTest {
     void guardReachesAClassThatOptsIntoNothing() {
         try {
             final List<String> hooks = this.lifecycleHooksOf(OptsIntoNothing.class);
+            OptsIntoNothing.rearm();
             assertTrue(hooks.isEmpty(), hooks.isEmpty() ? ""
                     : "the fixture opts into the lifecycle, so it cannot show the guard reaches a class that does"
                     + " not: " + hooks);
@@ -117,17 +120,16 @@ class AsyncLeakGuardTest {
             assertTrue(message.contains(OptsIntoNothing.class.getName()),
                     "the failure has to name the class that opted into nothing: " + message);
         } finally {
-            this.clearWhateverTheRunLeft();
+            OptsIntoNothing.release();
+            this.unmockWhateverTheRunLeft();
         }
     }
 
     /**
-     * Releases whatever a fixture left running and unmocks, from a {@code finally} so a failed assertion cannot leave
-     * the mock standing for the next case - an "Already mocking" there would read as a broken guard.
+     * Unmocks whatever a fixture left standing, from a {@code finally} so a failed assertion cannot carry the mock
+     * into the next case - an "Already mocking" there would read as a broken guard.
      */
-    private void clearWhateverTheRunLeft() {
-        LeaksOneAsyncTask.release();
-        OptsIntoNothing.release();
+    private void unmockWhateverTheRunLeft() {
         if (MockBukkit.isMocked()) {
             final ServerMock left = MockBukkit.getMock();
             TestTeardown.settleAsyncWork(left);
@@ -199,13 +201,18 @@ class AsyncLeakGuardTest {
     @Disabled("run by AsyncLeakGuardTest, which deactivates the disabled condition")
     static final class LeaksOneAsyncTask {
 
-        private static final CountDownLatch GATE = new CountDownLatch(1);
+        private static volatile CountDownLatch gate = new CountDownLatch(1);
         private static ServerMock server;
         private static PluginMock plugin;
 
+        /** Gives the fixture a closed gate again, so a case that runs after another still leaks a running task. */
+        static void rearm() {
+            gate = new CountDownLatch(1);
+        }
+
         /** Lets the leaked task finish, so the mock can be unmocked after the case has read the failure. */
         static void release() {
-            GATE.countDown();
+            gate.countDown();
         }
 
         @BeforeAll
@@ -218,7 +225,7 @@ class AsyncLeakGuardTest {
         void leavesTheTaskRunning() {
             server.getScheduler().runTaskAsynchronously(plugin, () -> {
                 try {
-                    GATE.await(60L, TimeUnit.SECONDS);
+                    gate.await(60L, TimeUnit.SECONDS);
                 } catch (final InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                 }
@@ -260,11 +267,16 @@ class AsyncLeakGuardTest {
     @Disabled("run by AsyncLeakGuardTest, which deactivates the disabled condition")
     static final class OptsIntoNothing {
 
-        private static final CountDownLatch GATE = new CountDownLatch(1);
+        private static volatile CountDownLatch gate = new CountDownLatch(1);
+
+        /** Gives the fixture a closed gate again, so a case that runs after another still leaks a running task. */
+        static void rearm() {
+            gate = new CountDownLatch(1);
+        }
 
         /** Lets the leaked task finish, so the mock can be unmocked after the case has read the failure. */
         static void release() {
-            GATE.countDown();
+            gate.countDown();
         }
 
         @Test
@@ -273,7 +285,7 @@ class AsyncLeakGuardTest {
             final PluginMock plugin = MockBukkit.createMockPlugin();
             server.getScheduler().runTaskAsynchronously(plugin, () -> {
                 try {
-                    GATE.await(60L, TimeUnit.SECONDS);
+                    gate.await(60L, TimeUnit.SECONDS);
                 } catch (final InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                 }
