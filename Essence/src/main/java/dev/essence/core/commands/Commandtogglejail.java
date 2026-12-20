@@ -121,6 +121,8 @@ public class Commandtogglejail extends EssenceCommand {
                 } else {
                     future.complete(true);
                 }
+            } else {
+                sender.sendTl("cancelledByAPlugin");
             }
             return;
         }
@@ -225,6 +227,8 @@ public class Commandtogglejail extends EssenceCommand {
                     return;
                 }
                 sender.sendTl("jailReleased", player.getName());
+            } else {
+                sender.sendTl("cancelledByAPlugin");
             }
         }
     }
