@@ -108,11 +108,7 @@ public class RoleSyncManager implements Listener {
         final List<String> groups = primaryOnly ?
                 Collections.singletonList(ess.getEss().getPermissionsHandler().getGroup(player)) : ess.getEss().getPermissionsHandler().getGroups(player);
         ess.getEss().runTaskAsynchronously(() -> {
-            try {
-                if (!syncSemaphore.tryAcquire(5, TimeUnit.SECONDS)) {
-                    return;
-                }
-            } catch (final InterruptedException e) {
+            if (!this.acquireSyncPermit("sync", player.getUniqueId(), discordId)) {
                 return;
             }
             ess.getApi().getMemberById(discordId).thenCompose(member -> {
@@ -168,6 +164,34 @@ public class RoleSyncManager implements Listener {
         });
     }
 
+    /**
+     * Takes one of the five permits a Discord lookup needs, and says so when it cannot.
+     *
+     * <p>A refusal used to return without a line: the grant or the removal then waits for the resync walk, which visits
+     * fifty pairs per pass, so the member whose roles were skipped has nothing anywhere naming them.</p>
+     *
+     * @param what the operation that was skipped, for the warning
+     * @param uuid the player whose roles were not synced
+     * @param discordId the Discord account they are linked to
+     * @return true when the caller may go ahead and touch Discord
+     */
+    private boolean acquireSyncPermit(final String what, final UUID uuid, final String discordId) {
+        final boolean acquired;
+        try {
+            acquired = this.syncSemaphore.tryAcquire(5, TimeUnit.SECONDS);
+        } catch (final InterruptedException e) {
+            Thread.currentThread().interrupt();
+            this.ess.getLogger().log(Level.WARNING, "The Discord role " + what + " for " + uuid + " / " + discordId
+                    + " was interrupted before it started; the resync walk retries it", e);
+            return false;
+        }
+        if (!acquired) {
+            this.ess.getLogger().warning("The Discord role " + what + " for " + uuid + " / " + discordId
+                    + " was skipped because five lookups were already in flight; the resync walk retries it");
+        }
+        return acquired;
+    }
+
     public void unSync(final UUID uuid, final String discordId) {
         final boolean removeGroups = ess.getSettings().isRoleSyncRemoveGroups();
         final boolean removeRoles = ess.getSettings().isRoleSyncRemoveRoles();
@@ -191,11 +215,7 @@ public class RoleSyncManager implements Listener {
         }
 
         ess.getEss().runTaskAsynchronously(() -> {
-            try {
-                if (!syncSemaphore.tryAcquire(5, TimeUnit.SECONDS)) {
-                    return;
-                }
-            } catch (final InterruptedException e) {
+            if (!this.acquireSyncPermit("unsync", uuid, discordId)) {
                 return;
             }
             ess.getApi().getMemberById(discordId).thenCompose(member -> {
