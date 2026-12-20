@@ -22,6 +22,15 @@ public interface IEssenceXMPP extends Plugin {
 
     void setAddress(final Player user, final String address);
 
+    /**
+     * Links an address and answers whether the file holds it.
+     *
+     * @param user the player the address belongs to
+     * @param address the bare XMPP address
+     * @return true when the store holds the address after the call
+     */
+    boolean linkAddress(final Player user, final String address);
+
     boolean toggleSpy(final Player user);
 
     void broadcastMessage(final IUser sender, final String message, final String xmppAddress);

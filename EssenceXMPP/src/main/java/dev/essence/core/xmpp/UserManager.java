@@ -47,21 +47,30 @@ public class UserManager implements IConf {
         return null;
     }
 
+    boolean linkAddress(final String username, final String address) {
+        return setUser(username.toLowerCase(Locale.ENGLISH), address, isSpy(username));
+    }
+
     void setAddress(final String username, final String address) {
-        setUser(username.toLowerCase(Locale.ENGLISH), address, isSpy(username));
+        linkAddress(username, address);
     }
 
     List<String> getSpyUsers() {
         return spyusers;
     }
 
-    private void setUser(final String username, final String address, final boolean spy) {
+    private boolean setUser(final String username, final String address, final boolean spy) {
         final Map<String, Object> userdata = new HashMap<>();
         userdata.put(ADDRESS, address);
         userdata.put(SPY, spy);
         users.setRaw(username, userdata);
-        users.save();
+        // writeNow, not save(): save() hands the bytes to a queue that only logs a refusal, and the reload below would
+        // then put this file's previous contents back in memory - so a caller that announced the address would be
+        // announcing something no restart would find.
+        final boolean written = users.writeNow("The XMPP address of " + username);
+        // Either way the file is the truth: on a refusal this drops the value just set above rather than serving it.
         reloadConfig();
+        return written;
     }
 
     @Override

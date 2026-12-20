@@ -98,8 +98,13 @@ public class EssenceXMPP extends JavaPlugin implements IEssenceXMPP {
 
     @Override
     public void setAddress(final Player user, final String address) {
+        linkAddress(user, address);
+    }
+
+    @Override
+    public boolean linkAddress(final Player user, final String address) {
         final String username = user.getName().toLowerCase(Locale.ENGLISH);
-        instance.users.setAddress(username, address);
+        return instance.users.linkAddress(username, address);
     }
 
     @Override

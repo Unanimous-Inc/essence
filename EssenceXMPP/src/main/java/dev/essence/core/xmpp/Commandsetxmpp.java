@@ -16,7 +16,13 @@ public class Commandsetxmpp extends EssenceCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        EssenceXMPP.getInstance().setAddress(user.getBase(), args[0]);
-        user.sendMessage("XMPP address set to " + args[0]);
+        if (EssenceXMPP.getInstance().linkAddress(user.getBase(), args[0])) {
+            user.sendMessage("XMPP address set to " + args[0]);
+        } else {
+            // The store answered nothing to serve: the file refused the write, so saying "set" would be a link the
+            // player believes in and the server does not have.
+            user.sendMessage("Your XMPP address was not saved, so it is not set. Check the server console for the file"
+                    + " error.");
+        }
     }
 }
