@@ -337,6 +337,17 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
                 return;
             }
             value = preTransactionEvent.getAmount();
+            if (value.compareTo(BigDecimal.ZERO) < 1) {
+                // The event may lower the amount after this method refused a non-positive one, and it may zero it:
+                // the pair of writes below then pays nothing and still tells both players a payment happened.
+                throw new Exception(tlLocale(playerLocale, "payMustBePositive"));
+            }
+            if (!canAfford(value)) {
+                // PreTransactionEvent#setAmount documents that it does not check affordability, and this method checked
+                // the figure the caller passed before the event fired: the $value both halves below share has to be the
+                // one that was checked, or a listener mints the difference.
+                throw new ChargeException("notEnoughMoney", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)));
+            }
 
             setMoney(getMoney().subtract(value), cause);
             final IllegalStateException creditRefused;
