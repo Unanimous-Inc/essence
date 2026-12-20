@@ -54,6 +54,12 @@ public class Commandeco extends EssenceLoopCommand {
             } else {
                 amount = NumberUtil.parseStringToBDecimalStrict(args[2]);
             }
+            if ((cmd == EcoCommands.GIVE || cmd == EcoCommands.TAKE) && amount.signum() == 0) {
+                // Both stores return on a zero amount before any state changes, and nothing on this path said so: the
+                // sender read no line at all, which is what a command that never ran looks like. A set or a reset to
+                // zero is a real write and answers for itself, so only the two movements are refused here.
+                throw new TranslatableException("ecoAmountZero");
+            }
         } catch (final TranslatableException ex) {
             throw ex;
         } catch (final Exception ex) {
