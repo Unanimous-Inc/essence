@@ -35,9 +35,8 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
-import java.io.IOException;
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -103,6 +102,13 @@ public class PayCommandTest {
 
     private static File userDataFile(final User user) {
         return new File(new File(ess.getDataFolder(), "userdata"), user.getConfigUUID() + ".yml");
+    }
+
+    /** The configuration a user writes through, so a case can refuse one of its writes without a file system race. */
+    private static EssenceConfiguration configOf(final User user) throws ReflectiveOperationException {
+        final Field config = UserData.class.getDeclaredField("config");
+        config.setAccessible(true);
+        return (EssenceConfiguration) config.get(user);
     }
 
     private static User reloaded(final User user) {
@@ -342,11 +348,13 @@ public class PayCommandTest {
      * payer's file holds the debit, nobody holds the credit, and the payer has to be told that rather than promised
      * the money is safe.
      *
-     * <p>Both refusals are real. The receiver's file is a directory from the start, so the credit cannot be written;
-     * the payer's file is turned into a directory at the moment the credit is raised for the receiver, which is the
-     * only point between the debit having landed and the reversal being attempted. {@link UserBalanceUpdateEvent} is
-     * a supported hook for exactly that - a plugin reacting to a balance change - so the second refusal is driven the
-     * way a real one would be, not stubbed.</p>
+     * <p>Both refusals are real, and neither is a race. The receiver's file is a directory before the payment starts,
+     * so the credit cannot be written. The payer's reversal is refused by a save hook installed on the payer's own
+     * configuration at the moment the credit is raised for the receiver - the only point between the debit having
+     * landed and the reversal being attempted - and a hook runs inside the file's monitor before the node is copied,
+     * so it refuses that write on the calling thread exactly where a refused disk would. Turning the payer's file
+     * into a directory instead made the refusal a race against the code under test: the conversion could land after
+     * the reversal had already opened the file, the reversal went through, and the case read as a product defect.</p>
      */
     @Test
     public void aPaymentNeitherFileKeepsIsReportedAsMoneyLost() throws Exception {
@@ -355,7 +363,6 @@ public class PayCommandTest {
         sender.setMoney(new BigDecimal("100"));
         receiver.setMoney(new BigDecimal("50"));
 
-        final File payerFile = userDataFile(sender);
         final File payeeFile = userDataFile(receiver);
         EssenceConfiguration.flushPendingWrites();
         assertTrue(!payeeFile.exists() || payeeFile.delete(),
@@ -378,19 +385,19 @@ public class PayCommandTest {
             public void close() {
             }
         };
-        final Listener breakPayerFile = new PayerFileBreaksOnCredit(receiver.getConfigUUID(), payerFile);
+        final PayerWriteRefusedOnCredit refusePayerWrite =
+                new PayerWriteRefusedOnCredit(receiver.getConfigUUID(), configOf(sender));
 
         final TranslatableException refused;
         logger.addHandler(handler);
-        server.getPluginManager().registerEvents(breakPayerFile, ess);
+        server.getPluginManager().registerEvents(refusePayerWrite, ess);
         try {
             refused = assertThrows(TranslatableException.class, () -> pay(sender, receiver.getName(), "5"),
                     "/pay answered as though it had completed a payment neither file can hold");
         } finally {
-            HandlerList.unregisterAll(breakPayerFile);
+            HandlerList.unregisterAll(refusePayerWrite);
+            refusePayerWrite.restore();
             logger.removeHandler(handler);
-            assertTrue(!payerFile.exists() || payerFile.delete(),
-                    "the directory standing in for the payer's file could not be removed: " + payerFile);
             assertTrue(!payeeFile.exists() || payeeFile.delete(),
                     "the directory standing in for the receiver's file could not be removed: " + payeeFile);
         }
@@ -428,34 +435,44 @@ public class PayCommandTest {
                 "the warning names the amount that is gone: " + loss);
     }
 
-    /** Stands a directory in for the payer's data file when the credit for the receiver is raised. */
-    private static final class PayerFileBreaksOnCredit implements Listener {
+    /**
+     * Refuses the payer's next write from the moment the credit for the receiver is raised, by installing a save hook
+     * that throws.
+     *
+     * <p>The hook runs inside the file's monitor, before the node is copied, so the write is refused on the calling
+     * thread before it can reach a disk: the same {@code IllegalStateException} a refused file gives, and no race
+     * against the reversal it has to refuse.</p>
+     */
+    private static final class PayerWriteRefusedOnCredit implements Listener {
 
         private final UUID receiverId;
-        private final File payerFile;
-        private boolean broken;
+        private final EssenceConfiguration payerConfig;
+        private final Runnable originalHook;
+        private boolean refused;
 
-        private PayerFileBreaksOnCredit(final UUID receiverId, final File payerFile) {
+        private PayerWriteRefusedOnCredit(final UUID receiverId, final EssenceConfiguration payerConfig)
+                throws ReflectiveOperationException {
             this.receiverId = receiverId;
-            this.payerFile = payerFile;
+            this.payerConfig = payerConfig;
+            final Field hook = EssenceConfiguration.class.getDeclaredField("saveHook");
+            hook.setAccessible(true);
+            this.originalHook = (Runnable) hook.get(payerConfig);
         }
 
         @EventHandler
         public void onBalanceUpdate(final UserBalanceUpdateEvent event) {
-            if (this.broken || !event.getPlayer().getUniqueId().equals(this.receiverId)) {
+            if (this.refused || !event.getPlayer().getUniqueId().equals(this.receiverId)) {
                 return;
             }
-            this.broken = true;
-            // Checked, because an unchecked delete that fails leaves the file writable: the reversal then goes
-            // through and the case reads as "the payer still has their money", which is the opposite of what it
-            // means to prove and looks like a product defect rather than a fixture that did not take.
-            try {
-                Files.deleteIfExists(this.payerFile.toPath());
-                Files.createDirectories(this.payerFile.toPath());
-            } catch (final IOException refused) {
-                throw new AssertionError("the payer's file could not be turned into a directory, so the reversal this "
-                        + "case is about would be written normally: " + this.payerFile, refused);
-            }
+            this.refused = true;
+            this.payerConfig.setSaveHook(() -> {
+                throw new IllegalStateException("the fixture refused the payer's write");
+            });
+        }
+
+        /** Puts the payer's own marshalling hook back, so the rest of the class writes normally. */
+        private void restore() {
+            this.payerConfig.setSaveHook(this.originalHook);
         }
     }
 }
