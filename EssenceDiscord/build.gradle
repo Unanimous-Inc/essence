@@ -13,6 +13,10 @@ dependencies {
         exclude(module: 'okhttp')
     }
     compileOnly 'org.apache.logging.log4j:log4j-core:2.17.1'
+    // ConsoleInjector extends log4j's AbstractAppender, which compileOnly keeps out of the test JVM; pinned to the
+    // log4j-api line :EssenceDiscord:testRuntimeClasspath already resolves (2.24.1) rather than the 2.17.1 above, so
+    // core and api come from one line at test time.
+    testImplementation 'org.apache.logging.log4j:log4j-core:2.24.1'
     compileOnly 'me.clip:placeholderapi:2.11.6'
 }
 

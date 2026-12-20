@@ -16,6 +16,7 @@ import org.bukkit.Bukkit;
 import java.time.Instant;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.regex.Pattern;
 
 import static dev.essence.core.I18n.tlLiteral;
@@ -59,10 +60,25 @@ public class ConsoleInjector extends AbstractAppender {
             return;
         }
         webhook.send(jda.getWebhookMessage(content)).exceptionally(e -> {
+            // A full queue is backpressure, not a broken webhook. Removing the injector here would take console relay
+            // down for the rest of the session because one line arrived while the queue was busy, and the dispatcher
+            // has already logged the drop and its running count.
+            if (isQueueDrop(e)) {
+                logger.warning("Console relay line dropped: the webhook queue is full, so the line never reached "
+                        + "Discord. The console relay stays up.");
+                return null;
+            }
             logger.severe(tlLiteral("discordErrorWebhook"));
             remove();
             return null;
         });
+    }
+
+    private static boolean isQueueDrop(final Throwable error) {
+        if (error instanceof RejectedExecutionException) {
+            return true;
+        }
+        return error != null && error.getCause() instanceof RejectedExecutionException;
     }
 
     @Override
