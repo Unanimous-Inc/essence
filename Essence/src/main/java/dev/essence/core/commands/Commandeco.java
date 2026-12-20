@@ -99,9 +99,17 @@ public class Commandeco extends EssenceLoopCommand {
                     final BigDecimal maxBal = ess.getSettings().getMaxMoney();
                     final boolean underMin = amount.compareTo(minBal) < 0;
                     final boolean aboveMax = amount.compareTo(maxBal) > 0;
-                    player.setMoney(underMin ? minBal : aboveMax ? maxBal : amount, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
-                    player.sendTl("setBal", AdventureUtil.parsed(NumberUtil.displayCurrency(player.getMoney(), ess)));
-                    sender.sendTl("setBalOthers", player.getDisplayName(), AdventureUtil.parsed(NumberUtil.displayCurrency(player.getMoney(), ess)));
+                    try {
+                        player.setMoney(underMin ? minBal : aboveMax ? maxBal : amount, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                        player.sendTl("setBal", AdventureUtil.parsed(NumberUtil.displayCurrency(player.getMoney(), ess)));
+                        sender.sendTl("setBalOthers", player.getDisplayName(), AdventureUtil.parsed(NumberUtil.displayCurrency(player.getMoney(), ess)));
+                    } catch (final IllegalStateException refused) {
+                        // The store puts back the balance it could not write, so this account is where it was and the
+                        // rest of the selector still has to be written: one refused file used to end the whole command,
+                        // and the sender read the dispatcher's "that command failed" instead of a name it could act on.
+                        ess.showError(sender, new TranslatableException("setBalRefused", player.getDisplayName()),
+                                commandLabel);
+                    }
                     break;
                 }
             }
