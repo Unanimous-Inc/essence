@@ -18,6 +18,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.events.teleport.TeleportWarmupEvent;
 import org.bukkit.Location;
@@ -77,6 +78,7 @@ public class TpaAutoRefusedTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

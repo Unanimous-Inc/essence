@@ -17,6 +17,7 @@
  */
 package dev.essence.core.protect;
 
+import dev.essence.core.TestTeardown;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -58,6 +59,7 @@ public class ProtectBucketFlowTest {
 
     @AfterEach
     public void unmockServer() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

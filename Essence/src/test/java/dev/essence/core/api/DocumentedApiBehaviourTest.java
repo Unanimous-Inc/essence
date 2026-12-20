@@ -25,6 +25,7 @@ import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.core.BalanceTopImpl;
 import dev.essence.core.Essence;
 import dev.essence.core.MailServiceImpl;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -73,6 +74,7 @@ public class DocumentedApiBehaviourTest {
     static void tearDown() {
         // Essence.TESTING has to stay set across the unmock: onDisable skips its provider lookups while
         // it is, and a provider is null once MockBukkit has torn the server down.
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -63,6 +64,7 @@ public class CommandpweatherTest {
 
     @AfterAll
     public static void tearDown() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

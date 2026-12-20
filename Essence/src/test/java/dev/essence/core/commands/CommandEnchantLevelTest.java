@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.Enchantments;
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -68,6 +69,7 @@ public class CommandEnchantLevelTest {
 
     @AfterAll
     public static void tearDown() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
 import org.junit.jupiter.api.AfterAll;
@@ -53,6 +54,7 @@ public class CommandEcoNegativeMessageTest {
 
     @AfterAll
     public static void tearDown() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

@@ -68,6 +68,7 @@ public class CorruptUserDataTest {
     @AfterAll
     public static void tearDown() {
         logger.removeHandler(handler);
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

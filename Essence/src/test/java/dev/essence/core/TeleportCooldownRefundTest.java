@@ -59,6 +59,7 @@ public class TeleportCooldownRefundTest {
 
     @AfterAll
     public static void tearDown() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

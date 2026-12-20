@@ -17,6 +17,7 @@
  */
 package dev.essence.core.protect;
 
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.Essence;
 import org.bukkit.entity.Entity;
@@ -69,6 +70,7 @@ public class ProtectProjectileDamageTest {
 
     @AfterEach
     public void unmockServer() {
+        TestTeardown.settleAsyncWork(MockBukkit.getMock());
         MockBukkit.unmock();
     }
 

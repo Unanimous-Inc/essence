@@ -19,6 +19,7 @@ package dev.essence.core.signs;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Kits;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.api.IItemDb;
 import dev.essence.legacy.api.IEssence;
@@ -88,6 +89,7 @@ public class SignKitTest {
 
     @AfterAll
     public static void unmockServer() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

@@ -63,6 +63,7 @@ public class EssenceConfigurationWriteRefusalTest {
 
     @AfterAll
     public static void tearDown() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

@@ -34,6 +34,7 @@ public class BountiesTest {
 
     @AfterEach
     public void tearDown() {
+        TestTeardown.settleAsyncWork(MockBukkit.getMock());
         MockBukkit.unmock();
     }
 

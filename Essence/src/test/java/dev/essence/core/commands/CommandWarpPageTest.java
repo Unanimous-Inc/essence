@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.junit.jupiter.api.AfterAll;
@@ -54,6 +55,7 @@ public class CommandWarpPageTest {
 
     @AfterAll
     public static void tearDown() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

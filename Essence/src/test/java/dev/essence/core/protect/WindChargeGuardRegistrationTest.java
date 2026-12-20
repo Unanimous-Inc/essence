@@ -18,6 +18,7 @@
 package dev.essence.core.protect;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.utils.VersionUtil;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.entity.EntityExplodeEvent;
@@ -78,6 +79,7 @@ public class WindChargeGuardRegistrationTest {
     public void unloadServerAndPlugin() {
         this.pinVersion(this.realVersion);
         this.unregisterWindChargeGuards();
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
