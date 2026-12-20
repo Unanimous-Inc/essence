@@ -45,6 +45,7 @@ public class Commandkick extends EssenceCommand {
         ess.getServer().getPluginManager().callEvent(event);
 
         if (event.isCancelled()) {
+            sender.sendTl("cancelledByAPlugin");
             return;
         }
 
