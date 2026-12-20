@@ -23,7 +23,14 @@ import org.bukkit.scheduler.BukkitWorker;
 import org.mockbukkit.mockbukkit.ServerMock;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.fail;
@@ -38,8 +45,8 @@ public final class TestTeardown {
     private static final long AWAIT_TIMEOUT_MS = 10000L;
     /** How long one wait slice is, so the wait rechecks the state instead of sleeping through the bound. */
     private static final long AWAIT_POLL_MS = 20L;
-    /** How long the write-queue barrier waits before it fails, so a stuck writer reddens instead of hanging CI. */
-    private static final long WRITE_DRAIN_TIMEOUT_MS = 10000L;
+    /** How long one static queue's barrier waits before it fails, so a stuck writer reddens instead of hanging CI. */
+    private static final long QUEUE_DRAIN_TIMEOUT_MS = 10000L;
 
     private TestTeardown() {
     }
@@ -110,9 +117,9 @@ public final class TestTeardown {
      * {@code ConcurrentModificationException} from a class that starts no async work and no stack for the leak. The
      * class that left the work behind is the class that has to fail for it.</p>
      *
-     * <p>The scheduler is only one of the two queues a class can leave work on: {@link #awaitWriteQueue} follows
-     * this wait with a bounded barrier on the static configuration write executor, because a save already inside it
-     * is invisible to the counters below.</p>
+     * <p>The scheduler is only one of the queues a class can leave work on: {@link #awaitStaticQueues} follows this
+     * wait with a bounded barrier on every executor the plugin keeps statically, because a task already inside one of
+     * those is invisible to the counters below - and outlives the class that queued it.</p>
      *
      * @param server the mock server whose scheduler holds the work
      */
@@ -133,7 +140,7 @@ public final class TestTeardown {
                 break;
             }
         }
-        awaitWriteQueue();
+        awaitStaticQueues();
         final int queued = server.getScheduler().getNumberOfQueuedAsyncTasks();
         final int running = runningWorkers(server);
         if (queued != 0 || running != 0) {
@@ -144,41 +151,74 @@ public final class TestTeardown {
     }
 
     /**
-     * Waits, bounded, for the static configuration write queue to drain, and fails when it does not.
+     * Waits, bounded, for every static queue the plugin hands work to, and fails when one of them does not drain.
      *
-     * <p>This is a second queue, not the same one: {@link #settleAsyncWork} watches the mock server's scheduler, while
-     * {@link EssenceConfiguration#save()} hands a snapshot to an executor that is <b>static</b>
-     * ({@code EssenceConfiguration}'s {@code EXECUTOR_SERVICE}, one thread for the whole test JVM). A save already
-     * inside that executor is invisible to the scheduler counters - it is not queued there and it is not a worker
-     * there - so a class can settle, unmock, and still be marshalling its user data while the next class tears down,
-     * and the exception lands in the class that never asked for it. {@link EssenceConfiguration#flushPendingWrites()}
-     * is that barrier, but it waits without a bound: running it here behind a bounded join keeps a hung writer from
-     * turning a flake into a CI job that never ends, while the failure still names what was left.
+     * <p>These are second queues, not the same one: {@link #settleAsyncWork} watches the mock server's scheduler, while
+     * the plugin keeps its own executors in static fields - one thread for the whole test JVM each. A task already
+     * inside one of them is invisible to the scheduler counters (it is not queued there and it is not a worker there),
+     * so a class can settle, unmock, and still be marshalling while the next class tears down, and the exception lands
+     * in the class that never asked for it. Each barrier is a no-op submitted behind everything queued before it, and
+     * each is bounded: a queue that does not drain fails the class that was settling rather than hanging CI.</p>
      *
-     * <p>What it does not cover: a task the barrier itself cannot see because it is submitted <i>by</i> a queued task
-     * after the barrier was placed (the barrier drains only what is queued before it), and an executor a class builds
-     * for itself rather than the static ones - {@code ModernUUIDCache}'s per-instance scheduled executor is that
-     * shape.
+     * <p>What it does not cover: a task a queued task submits after the barrier was placed (the barrier drains only
+     * what is queued before it), and an executor a class builds for itself rather than the static ones -
+     * {@code ModernUUIDCache}'s per-instance scheduled executor is that shape, and cannot be barred from here.</p>
      */
-    private static void awaitWriteQueue() {
-        final Thread drain = new Thread(EssenceConfiguration::flushPendingWrites, "essence-test-write-barrier");
-        drain.setDaemon(true);
-        drain.start();
+    private static void awaitStaticQueues() {
+        awaitStaticExecutor("dev.essence.core.config.EssenceConfiguration", "EXECUTOR_SERVICE",
+                "the configuration write queue");
+        awaitStaticExecutor("dev.essence.core.I18n", "BUNDLE_LOADER_EXECUTOR", "the message bundle loader");
+        awaitStaticExecutor("dev.essence.core.utils.PasteUtil", "PASTE_EXECUTOR_SERVICE", "the paste queue");
+    }
+
+    /**
+     * Submits a no-op behind everything queued on one static executor and waits, bounded, for it to run.
+     *
+     * <p>The executor is read by reflection because these are private statics whose only public surface is the submit
+     * method itself; a queue that is null or shut down is skipped, since nothing can be queued behind us there.</p>
+     *
+     * @param owner the class that holds the executor
+     * @param field the field holding it
+     * @param what  what the queue is, for the failure to name
+     */
+    private static void awaitStaticExecutor(final String owner, final String field, final String what) {
+        final ExecutorService executor;
         try {
-            drain.join(WRITE_DRAIN_TIMEOUT_MS);
+            final Field queue = Class.forName(owner).getDeclaredField(field);
+            queue.setAccessible(true);
+            executor = (ExecutorService) queue.get(null);
+        } catch (final ReflectiveOperationException | ClassCastException unreadable) {
+            fail("the " + what + " could not be read at " + owner + "." + field + ", so this class cannot be shown to"
+                    + " have settled it: " + unreadable);
+            return;
+        }
+        if (executor == null || executor.isShutdown()) {
+            return;
+        }
+        final Future<?> barrier;
+        try {
+            barrier = executor.submit(() -> {
+            });
+        } catch (final RejectedExecutionException shutDown) {
+            return;
+        }
+        try {
+            barrier.get(QUEUE_DRAIN_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+        } catch (final TimeoutException stuck) {
+            barrier.cancel(false);
+            fail(what + " was still working " + QUEUE_DRAIN_TIMEOUT_MS + " ms after this class's async work settled:"
+                    + " a task queued here runs on a static executor shared by the whole test JVM, so it outlives this"
+                    + " class and throws from the next class's unmock, which blames a class that did nothing wrong."
+                    + " Still writing: " + writingThreads());
         } catch (final InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            fail("interrupted while waiting for the configuration write queue to drain");
-        }
-        if (drain.isAlive()) {
-            fail("the configuration write queue was still working " + WRITE_DRAIN_TIMEOUT_MS + " ms after this"
-                    + " class's async work settled: a save queued here runs on a static executor shared by the whole"
-                    + " test JVM, so it outlives this class and throws from the next class's unmock, which blames a"
-                    + " class that did nothing wrong. Still writing: " + writingThreads());
+            fail("interrupted while waiting for " + what + " to drain");
+        } catch (final ExecutionException failed) {
+            fail(what + " reported " + failed.getCause() + " while this class was settling");
         }
     }
 
-    /** The threads a timed-out write barrier left inside essence, named so the leak is not anonymous. */
+    /** The threads a timed-out barrier left inside essence, named so the leak is not anonymous. */
     private static String writingThreads() {
         final StringBuilder named = new StringBuilder();
         for (final Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
@@ -199,7 +239,8 @@ public final class TestTeardown {
             }
             named.append(']');
         }
-        return named.length() == 0 ? "no essence thread was live, so the write is stuck in the executor's own queue" : named.toString();
+        return named.length() == 0 ? "no essence thread was live, so the work is stuck in the executor's own queue"
+                : named.toString();
     }
 
     /**
