@@ -63,8 +63,14 @@ public interface DiscordService {
 
     /**
      * Gets an {@link InteractionMember} by their Discord ID.
+     *
+     * <p>null means one thing and one thing only: the guild has no member with that ID. A lookup that <em>failed</em> —
+     * a rate limit, a 5xx, a timeout — completes exceptionally instead, because a transport error is not a fact about
+     * the member, and a caller that reads null as "they left" would act on a claim nobody made.</p>
+     *
      * @param id The ID of the member to look up.
-     * @return A future which will complete with the member or null if none is reachable.
+     * @return A future which completes with the member, with null when the guild has no such member, or exceptionally
+     *         when the lookup itself failed.
      */
     CompletableFuture<InteractionMember> getMemberById(final String id);
 
