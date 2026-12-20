@@ -124,6 +124,11 @@ public class CommandRelayFailureTest {
     @AfterEach
     public void closeRelay() {
         Logger.getLogger("EssenceDiscord").removeHandler(this.handler);
+        // Not settled: the dispatch this class runs starts DiscordCommandSender's output timer, which only twenty
+        // seconds of server time ends, so a settle fails on work the class started on purpose - and cancelling it from
+        // here aborts the test instead, because that task is not one of MockBukkit's own (its UnimplementedOperation is
+        // an assumption, so the case reads SKIPPED and the module stays green while testing nothing). Neither door is
+        // this class's to close; DiscordCommandSender's javadoc is where the twenty seconds are explained.
         MockBukkit.unmock();
     }
 
