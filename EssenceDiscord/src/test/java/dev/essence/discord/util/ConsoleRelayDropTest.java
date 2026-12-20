@@ -212,4 +212,23 @@ public class ConsoleRelayDropTest {
                 .setMessage(new SimpleMessage(text))
                 .build();
     }
+
+    @Test
+    public void aFullConsoleQueueIsVisibleAtTheDefaultLevel() {
+        this.failSendsWith(new RejectedExecutionException("the webhook queue is full"));
+        this.injector = new ConsoleInjector(this.jda);
+
+        for (int i = 0; i < 500; i++) {
+            this.injector.append(line("line " + i));
+        }
+        this.injector.append(line("the line that did not fit"));
+
+        assertTrue(await(() -> logged.stream().anyMatch(record -> record.getLevel() == Level.WARNING
+                        && record.getMessage() != null && record.getMessage().contains("dropped"))),
+                "a console line dropped at the injector's own queue was logged below WARNING, or not at all: "
+                        + "messageQueue.offer refusing the line logs only at fine and only under debug, so a busy "
+                        + "console loses lines with nothing an operator can read. Logged: " + messages());
+        assertTrue(attached(this.injector),
+                "the console injector was unregistered by its own full queue: dropping a line is not a dead webhook");
+    }
 }
