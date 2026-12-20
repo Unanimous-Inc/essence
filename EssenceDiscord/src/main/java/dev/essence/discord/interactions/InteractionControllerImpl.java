@@ -64,7 +64,17 @@ public class InteractionControllerImpl extends ListenerAdapter implements Intera
             interactionEvent.replyTl("noAccessCommand");
             return;
         }
-        jda.getPlugin().getEss().scheduleSyncDelayedTask(() -> command.onCommand(interactionEvent));
+        jda.getPlugin().getEss().scheduleSyncDelayedTask(() -> {
+            try {
+                command.onCommand(interactionEvent);
+            } catch (final RuntimeException failure) {
+                logger.log(Level.SEVERE, "Error while running the Discord command " + command.getName(), failure);
+                // The reply was deferred above, so this edits the message Discord is already holding for the player.
+                // An unexpected throw is not a message we can paraphrase: errorWithMessage is for a controlled
+                // refusal, so the user gets the sentence that points them at the console and the dump.
+                interactionEvent.replyTl("internalError");
+            }
+        });
     }
 
     @Override
