@@ -86,14 +86,20 @@ public final class TradeManager {
             if (previous.equals(to.getUniqueId())) {
                 throw new TranslatableException("tradeAlreadyPending");
             }
-            // A new request replaces the one that was never answered.
-            incoming.remove(previous);
+            // A new request replaces the one that was never answered, and the player it was sent to is told: the
+            // invitation in their chat answers no command once the request behind it is gone.
+            final Request abandoned = incoming.remove(previous);
             outgoing.remove(from.getUniqueId());
+            if (abandoned != null) {
+                tellWithdrawn(abandoned.target, from.getName());
+            }
         }
-        // Only one request waits on a player at a time; a newer one replaces the older.
+        // Only one request waits on a player at a time; a newer one replaces the older, and the player whose request
+        // it displaces is told rather than left waiting on one that no longer exists.
         final Request waiting = incoming.remove(to.getUniqueId());
         if (waiting != null) {
             outgoing.remove(waiting.requester);
+            tellGone(waiting.requester, to.getName());
         }
 
         incoming.put(to.getUniqueId(), new Request(from.getUniqueId(), from.getName(), to.getUniqueId(),
@@ -257,6 +263,27 @@ public final class TradeManager {
         this.ess.getUser(session.getSecond()).sendTl("tradeCancelled");
     }
 
+    /**
+     * Drops the requests a departing player is part of, telling the player left on the other end.
+     *
+     * <p>Their chat still holds the request - an invitation to answer it, or the confirmation that it was sent - and
+     * nothing about the player leaving removes that line, so the command they were told to type would answer that
+     * there is no request at all.</p>
+     *
+     * @param player the player whose requests are dropped
+     */
+    public void forget(final Player player) {
+        final Request waiting = incoming.get(player.getUniqueId());
+        if (waiting != null) {
+            tellGone(waiting.requester, player.getName());
+        }
+        final UUID target = outgoing.get(player.getUniqueId());
+        if (target != null) {
+            tellWithdrawn(target, player.getName());
+        }
+        this.forget(player.getUniqueId());
+    }
+
     /** Drops anything that still refers to a player who left. */
     public void forget(final UUID id) {
         final Request waiting = incoming.remove(id);
@@ -291,6 +318,22 @@ public final class TradeManager {
     private void forget(final Request request) {
         incoming.remove(request.target);
         outgoing.remove(request.requester);
+    }
+
+    /** Tells a player holding an invitation to a request that the request is gone. */
+    private void tellWithdrawn(final UUID invited, final String requesterName) {
+        final Player player = Bukkit.getPlayer(invited);
+        if (player != null && player.isOnline()) {
+            ess.getUser(player).sendTl("tradeRequestWithdrawn", requesterName);
+        }
+    }
+
+    /** Tells the player who sent a request that it is gone. */
+    private void tellGone(final UUID requester, final String targetName) {
+        final Player player = Bukkit.getPlayer(requester);
+        if (player != null && player.isOnline()) {
+            ess.getUser(player).sendTl("tradeRequestWithdrawnOther", targetName);
+        }
     }
 
     private void give(final Player player, final List<ItemStack> items) {

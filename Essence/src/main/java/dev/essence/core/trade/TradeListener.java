@@ -129,6 +129,6 @@ public final class TradeListener implements Listener {
         if (session != null) {
             trades.abort(session, event.getPlayer());
         }
-        trades.forget(event.getPlayer().getUniqueId());
+        trades.forget(event.getPlayer());
     }
 }
