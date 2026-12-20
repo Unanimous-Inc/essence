@@ -53,9 +53,19 @@ public class Commandrepair extends EssenceCommand {
 
         charge.isAffordableFor(user);
 
+        // The check, the repair and the charge are three steps that can disagree: Trade#charge re-reads the balance,
+        // so a withdrawal in between refuses a charge the check just allowed. The repair has to go back or the player
+        // keeps free work on the server's money.
+        final int damageBeforeRepair = MaterialUtil.getDamage(item);
         repairItem(item);
 
-        charge.charge(user);
+        try {
+            charge.charge(user);
+        } catch (final ChargeException ex) {
+            MaterialUtil.setDamage(item, damageBeforeRepair);
+            user.getBase().updateInventory();
+            throw ex;
+        }
         user.getBase().updateInventory();
         user.sendTl("repair", itemName.replace('_', ' '));
     }
@@ -120,6 +130,10 @@ public class Commandrepair extends EssenceCommand {
                 continue;
             }
 
+            // The check above, the repair and the charge are three steps that can disagree: Trade#charge re-reads the
+            // balance, so a withdrawal in between refuses a charge the check just allowed. The damage goes back and
+            // the item stays out of the reply, or the player keeps free work on the server's money.
+            final int damageBeforeRepair = MaterialUtil.getDamage(item);
             try {
                 repairItem(item);
             } catch (final Exception e) {
@@ -128,7 +142,9 @@ public class Commandrepair extends EssenceCommand {
             try {
                 charge.charge(user);
             } catch (final ChargeException ex) {
+                MaterialUtil.setDamage(item, damageBeforeRepair);
                 user.sendMessage(ex.getMessage());
+                continue;
             }
             repaired.add(itemName.replace('_', ' '));
         }
