@@ -658,6 +658,28 @@ public class NativeSelectorsTest {
                 "one of the three never ran, so the count is two");
     }
 
+    /**
+     * A line whose every rewritten command another plugin cancelled did nothing and said nothing: the sender ran a
+     * selector command and read no reply at all, so silence was the only evidence that nothing had happened.
+     */
+    @Test
+    public void aLineEveryPluginCancelledSaysSoInsteadOfFallingSilent() {
+        final PlayerMock steve = this.player("Steve");
+        final PlayerMock alex = this.player("Alex");
+        this.willMatch("@a", steve, alex);
+        this.blocked.add("sudo Steve c:hello");
+        this.blocked.add("sudo Alex c:hello");
+
+        assertTrue(this.consoleRuns("sudo @a c:hello"));
+
+        assertTrue(this.dispatched.isEmpty(), "no rewritten line reached the command");
+        assertEquals(Collections.singletonList(
+                        "\u00a7cEssence: every one of the 2 commands was cancelled, so nothing ran."),
+                this.messages,
+                "the sender ran a selector command whose every command another plugin cancelled and was told "
+                        + "nothing: the command did nothing and the sender cannot tell that from it having worked");
+    }
+
     private PlayerMock player(final String name, final String... permissions) {
         final PlayerMock player = this.server.addPlayer(name);
         this.created.add(player);
