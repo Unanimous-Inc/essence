@@ -42,7 +42,7 @@ public class Economy {
         ess = aEss;
     }
 
-    private static void createNPCFile(final String unsanitizedName) {
+    private static boolean createNPCFile(final String unsanitizedName) {
         final File folder = new File(ess.getDataFolder(), "userdata");
         final String name = ess.getSettings().isSafeUsermap() ? StringUtil.safeString(unsanitizedName) : unsanitizedName;
         if (!folder.exists()) {
@@ -56,16 +56,36 @@ public class Economy {
             ess.getLogger().log(Level.SEVERE, MessageFormat.format(WARN_NPC_RECREATE_1, name, npcUUID.toString()), new RuntimeException());
             ess.getLogger().log(Level.SEVERE, WARN_NPC_RECREATE_2);
         }
-        final EssenceUserConfiguration npcConfig = new EssenceUserConfiguration(name, npcUUID, npcFile);
+        return createNPCFile(unsanitizedName, new EssenceUserConfiguration(name, npcUUID, npcFile));
+    }
+
+    /**
+     * Writes one NPC account onto its file and answers whether the file took it.
+     *
+     * <p>The account is served by the user map and the UUID cache two statements down, so the file that outlives the
+     * restart has to hold it first. The same shape as {@code User#payUser}'s reversal: the write has to be as durable
+     * as the claim made after it, because a caller told the account exists spends against it and the next start has
+     * nothing to pay.</p>
+     *
+     * @param unsanitizedName the name the account was asked for
+     * @param npcConfig the account's own configuration, whose write answers for itself
+     * @return true when the file holds the account, false when it refused the write
+     */
+    static boolean createNPCFile(final String unsanitizedName, final EssenceUserConfiguration npcConfig) {
+        final String name = ess.getSettings().isSafeUsermap() ? StringUtil.safeString(unsanitizedName) : unsanitizedName;
+        final UUID npcUUID = UUID.nameUUIDFromBytes(("NPC:" + name).getBytes(Charsets.UTF_8));
         npcConfig.load();
         npcConfig.setProperty("npc", true);
         npcConfig.setProperty("last-account-name", name);
         npcConfig.setProperty("npc-name", unsanitizedName);
         npcConfig.setProperty("money", ess.getSettings().getStartingBalance());
-        npcConfig.blockingSave();
+        if (!npcConfig.writeNow("the NPC account " + name)) {
+            return false;
+        }
         // This will load the NPC into the UserMap + UUID cache
         ((ModernUserMap) ess.getUsers()).addCachedNpcName(npcUUID, name);
         ess.getUsers().getUser(npcUUID);
+        return true;
     }
 
     private static void deleteNPC(final String name) {
@@ -909,8 +929,7 @@ public class Economy {
     public static boolean createNPC(final String name) {
         final User user = getUserByName(name);
         if (user == null) {
-            createNPCFile(name);
-            return true;
+            return createNPCFile(name);
         }
         ess.getLogger().log(Level.WARNING, MessageFormat.format(WARN_EXISTING_NPC_CREATE, name, user.getConfigUUID()), new RuntimeException());
         return false;
