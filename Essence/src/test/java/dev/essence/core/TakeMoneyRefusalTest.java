@@ -17,6 +17,8 @@
  */
 package dev.essence.core;
 
+import dev.essence.core.commands.IEssenceCommand;
+import dev.essence.core.commands.NoChargeException;
 import dev.essence.legacy.api.MaxMoneyException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -26,12 +28,17 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins what a player is told when the store refuses the write behind a balance change.
@@ -79,6 +86,60 @@ public class TakeMoneyRefusalTest {
         assertFalse(told.toString().contains("has been taken from your account"),
             "the player is told '" + told.toString().trim() + "' although the balance never moved: the write was "
                 + "refused for the max-money cap and the addon that called this now believes the deduction landed");
+    }
+
+    /**
+     * A whisper the recipient's ignore refuses is billed to the sender anyway: the command gate charges after the
+     * command returns and {@code Commandmsg} never asks what became of the message, so a whisper that reached nobody
+     * costs the sender the command's price while the sender is told it was dropped.
+     */
+    @Test
+    public void aWhisperDroppedByAnIgnoreIsNotCharged() throws Exception {
+        final PlayerMock sender = server.addPlayer("chargeSender");
+        final PlayerMock ignorer = server.addPlayer("chargeIgnorer");
+        final User senderUser = ess.getUser(sender);
+        final User ignorerUser = ess.getUser(ignorer);
+        TestTeardown.awaitSettled(server, "the join flow's save of chargeSender to land at " + userFile(senderUser));
+        ignorerUser.setIgnoredPlayer(senderUser, true);
+        setCommandCost("msg", BigDecimal.TEN);
+        senderUser.setMoney(BigDecimal.valueOf(100.0D));
+        drain(sender);
+        drain(ignorer);
+
+        runMsg(senderUser, "chargeIgnorer");
+
+        assertNull(ignorer.nextMessage(),
+            "the whisper reached a player who ignores the sender, so this case cannot say what it cost");
+        final List<String> told = messages(sender);
+        assertTrue(told.toString().contains("That player is ignoring you"),
+            "the sender is not told the whisper was dropped, so this case cannot say the price was the only lie: "
+                + told.toString().trim());
+        assertEquals(0, BigDecimal.valueOf(100.0D).compareTo(senderUser.getMoney()),
+            "the sender paid " + BigDecimal.valueOf(100.0D).subtract(senderUser.getMoney()) + " for a whisper nobody"
+                + " received: the balance is " + senderUser.getMoney() + " after the recipient's ignore dropped it,"
+                + " and the sender was told the whisper was not delivered");
+    }
+
+    /** Runs {@code /msg} through the charging overload every command is dispatched through, as a server would. */
+    private static void runMsg(final User user, final String target) throws Exception {
+        final IEssenceCommand cmd = (IEssenceCommand) Essence.class.getClassLoader()
+            .loadClass("dev.essence.core.commands.Commandmsg").newInstance();
+        cmd.setEssence(ess);
+        try {
+            cmd.run(server, user, "msg", null, new String[] {target, "hello", "there"});
+        } catch (final NoChargeException declined) {
+            // The command decided nothing was delivered, so it owed nothing; the balance assertion reads that.
+        }
+    }
+
+    /** Sets what the command gate charges for one command, the way {@code command-costs} fills it at startup. */
+    @SuppressWarnings("unchecked")
+    private static void setCommandCost(final String command, final BigDecimal cost) throws Exception {
+        final Field field = Settings.class.getDeclaredField("commandCosts");
+        field.setAccessible(true);
+        final Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(ess.getSettings());
+        assertNotNull(costs, "Settings no longer fills commandCosts from command-costs, so no command can be priced");
+        costs.put(command, cost);
     }
 
     private static File userFile(final User user) {
