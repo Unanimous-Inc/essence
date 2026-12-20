@@ -379,13 +379,16 @@ public class EssencePlayerListener implements Listener {
 
             final long currentTime = System.currentTimeMillis();
             user.startTransaction();
-            if (user.isNPC()) {
-                user.setNPC(false);
-            }
+            try {
+                if (user.isNPC()) {
+                    user.setNPC(false);
+                }
 
-            user.checkMuteTimeout(currentTime);
-            user.updateActivity(false, AfkStatusChangeEvent.Cause.JOIN);
-            user.stopTransaction();
+                releaseExpiredMute(user, currentTime);
+                user.updateActivity(false, AfkStatusChangeEvent.Cause.JOIN);
+            } finally {
+                user.stopTransaction();
+            }
 
             joinFlow(user, currentTime, event.getJoinMessage(), event::setJoinMessage);
         }
@@ -408,6 +411,22 @@ public class EssencePlayerListener implements Listener {
 
         if (hideJoinQuitMessages() || ess.getSettings().allowSilentJoinQuit() || ess.getSettings().isCustomJoinMessage()) {
             event.setJoinMessage(null);
+        }
+    }
+
+    /**
+     * Releases a mute that expired while the player was away, and answers a file that refuses to record it.
+     *
+     * <p>{@code User#checkMuteTimeout} writes the deadline, the flag and the reason, each of which throws when the
+     * user file refuses. A silence that lasts a little longer is the honest outcome of that refusal; letting the
+     * exception out of the join listener is not, because the join transaction would stay open —
+     * {@code EssenceConfiguration#save()} is a no-op while it is — and {@code joinFlow} would never be called at all.</p>
+     */
+    private void releaseExpiredMute(final User user, final long currentTime) {
+        try {
+            user.checkMuteTimeout(currentTime);
+        } catch (final IllegalStateException refused) {
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
         }
     }
 
@@ -622,14 +641,17 @@ public class EssencePlayerListener implements Listener {
         dUser.update(player);
 
         dUser.startTransaction();
-        if (dUser.isNPC()) {
-            dUser.setNPC(false);
-        }
-
         final long currentTime = System.currentTimeMillis();
-        dUser.checkMuteTimeout(currentTime);
-        dUser.updateActivity(false, AfkStatusChangeEvent.Cause.JOIN);
-        dUser.stopTransaction();
+        try {
+            if (dUser.isNPC()) {
+                dUser.setNPC(false);
+            }
+
+            releaseExpiredMute(dUser, currentTime);
+            dUser.updateActivity(false, AfkStatusChangeEvent.Cause.JOIN);
+        } finally {
+            dUser.stopTransaction();
+        }
 
         ess.scheduleSyncDelayedTask(() -> {
             final User user = ess.getUser(player);
