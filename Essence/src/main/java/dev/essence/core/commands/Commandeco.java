@@ -70,7 +70,10 @@ public class Commandeco extends EssenceLoopCommand {
                     if (player.getMoney().subtract(amount).compareTo(ess.getSettings().getMinMoney()) >= 0) {
                         player.takeMoney(amount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
                     } else {
-                        ess.showError(sender, new TranslatableException("minimumBalanceError", AdventureUtil.parsed(NumberUtil.displayCurrency(ess.getSettings().getMinMoney(), ess))), commandLabel);
+                        ess.showError(sender, new TranslatableException("minimumBalanceErrorOther",
+                                player.getDisplayName(),
+                                AdventureUtil.parsed(NumberUtil.displayCurrency(ess.getSettings().getMinMoney(), ess))),
+                                commandLabel);
                     }
                     break;
                 }
