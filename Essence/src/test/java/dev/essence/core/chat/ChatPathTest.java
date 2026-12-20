@@ -370,6 +370,54 @@ public class ChatPathTest {
     }
 
     /**
+     * A line whose only content is the colour codes the sender is allowed to use renders as nothing, and
+     * {@code AbstractChatHandler#handleChatFormat} cancels it at {@code :77-80} without telling the sender. The
+     * player types, watches their line disappear, and has no way to know their codes were dropped rather than the
+     * message being refused for another reason.
+     */
+    @Test
+    public void aLineThatIsOnlyColourCodesTellsTheSpeakerWhyItWasNotSent() {
+        Essence.TESTING = false;
+        final PlayerMock speaker = this.player("codesOnlySpeaker", "essence.chat.color");
+        final PlayerMock witness = this.player("codesOnlyWitness");
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "&c&4", witness);
+
+        assertTrue(event.isCancelled(),
+                "a line that renders as nothing was broadcast: if handleChatFormat stopped cancelling when the "
+                        + "formatted message is empty, every recipient reads a blank chat line");
+        final String said = this.messages(speaker);
+        assertTrue(said.contains("colour codes"),
+                "the sender of a line that was nothing but colour codes was told "
+                        + (said.isEmpty() ? "nothing" : said) + ": the line vanished from their screen and nothing "
+                        + "says why, which reads the same as the server dropping their message");
+    }
+
+    /**
+     * The same door on the shout path: with a radius configured, the shout prefix is stripped before the emptiness
+     * check at {@code :111-115}, so a shout of nothing but colour codes is cancelled in silence too.
+     */
+    @Test
+    public void aShoutThatIsOnlyColourCodesTellsTheSpeakerWhyItWasNotSent() {
+        Essence.TESTING = false;
+        this.setChatRadius(100);
+        final PlayerMock speaker = this.player("codeShoutSpeaker", "essence.chat.color", "essence.chat.shout");
+        final PlayerMock witness = this.player("codeShoutWitness");
+        speaker.teleport(this.at(0.0));
+        witness.teleport(this.at(10.0));
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "!&c", witness);
+
+        assertTrue(event.isCancelled(),
+                "a shout that renders as nothing was broadcast: if the emptiness check below the prefix strip "
+                        + "stopped cancelling, every nearby player reads a blank shout");
+        final String said = this.messages(speaker);
+        assertTrue(said.contains("colour codes"),
+                "the sender of a shout that was nothing but colour codes was told "
+                        + (said.isEmpty() ? "nothing" : said) + ": the shout vanished and nothing explains it");
+    }
+
+    /**
      * A local line nobody is close enough to hear is answered with a sentence. {@code localNoOne} ships with an empty
      * value in {@code messages.properties}, {@code messages_en.properties} and {@code messages_en_GB.properties}, and
      * {@code User#sendTl} drops a translation that is blank, so the caller at

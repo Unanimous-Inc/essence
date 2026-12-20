@@ -75,6 +75,9 @@ public abstract class AbstractChatHandler {
         event.setMessage(formatted);
 
         if (ChatColor.stripColor(event.getMessage()).isEmpty()) {
+            // The sender's own codes left nothing to send, and cancelling in silence reads the same as the server
+            // dropping the line: say which of the two happened.
+            user.sendTl("chatEmptyMessage");
             event.setCancelled(true);
             return;
         }
@@ -110,6 +113,7 @@ public abstract class AbstractChatHandler {
 
             // Prevent messages like "!&c" or "?&c" from being sent which would cause an empty message
             if (ChatColor.stripColor(event.getMessage()).isEmpty()) {
+                user.sendTl("chatEmptyMessage");
                 event.setCancelled(true);
                 return;
             }
