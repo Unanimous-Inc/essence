@@ -410,6 +410,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             setMoney(getMoney().subtract(value), cause);
         } catch (final MaxMoneyException ex) {
             ess.getLogger().log(Level.WARNING, "Invalid call to takeMoney, total balance can't be more than the max-money limit.", ex);
+            return;
         }
         sendTl("takenFromAccount", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)));
         if (initiator != null) {
