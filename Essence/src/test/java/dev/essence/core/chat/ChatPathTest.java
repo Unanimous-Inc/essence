@@ -369,6 +369,31 @@ public class ChatPathTest {
                 "a line inside the radius was also broadcast globally: if the chat type resolved to UNKNOWN while a radius was configured, a message meant for thirty blocks goes to every world");
     }
 
+    /**
+     * A local line nobody is close enough to hear is answered with a sentence. {@code localNoOne} ships with an empty
+     * value in {@code messages.properties}, {@code messages_en.properties} and {@code messages_en_GB.properties}, and
+     * {@code User#sendTl} drops a translation that is blank, so the caller at
+     * {@code AbstractChatHandler#handleChatRecipients} asks for a sentence and the speaker receives nothing at all.
+     */
+    @Test
+    public void aLocalLineHeardByNobodyTellsTheSpeakerSo() {
+        Essence.TESTING = false;
+        this.setChatRadius(100);
+        final PlayerMock speaker = this.player("lonelySpeaker", "essence.chat.local");
+        speaker.teleport(this.at(0.0));
+
+        final AsyncPlayerChatEvent event = this.say(speaker, "anyone out there");
+
+        assertEquals(1, event.getRecipients().size(),
+                "this case needs a local line heard by nobody but its speaker, and " + event.getRecipients().size()
+                        + " players were in the audience");
+        final String said = this.messages(speaker);
+        assertTrue(said.contains("No one nearby can hear you"),
+                "the speaker whose local line reached nobody was told " + (said.isEmpty() ? "nothing" : said)
+                        + ": while localNoOne carries no value, User#sendTl drops the blank translation, so a line"
+                        + " nobody in range received reads to its sender as delivered");
+    }
+
     @Test
     public void aSpyOutsideTheRadiusSeesTheLineOnceAndIsNotAReceiver() {
         Essence.TESTING = false;
