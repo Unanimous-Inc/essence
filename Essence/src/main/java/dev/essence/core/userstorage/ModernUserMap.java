@@ -6,6 +6,8 @@ import dev.essence.core.utils.NumberUtil;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
+import com.google.common.util.concurrent.ExecutionError;
+import com.google.common.util.concurrent.UncheckedExecutionException;
 import dev.essence.legacy.api.IEssence;
 import org.bukkit.entity.Player;
 
@@ -101,6 +103,15 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().log(Level.WARNING, "Exception while getting user for " + uuid, e);
             }
+            return null;
+        } catch (final UncheckedExecutionException | ExecutionError failed) {
+            // The loader threw something it did not have to declare, so Guava leaves it wrapped rather than as the
+            // checked ExecutionException above. This method's contract is null when there is no such user, and a caller
+            // that is handed a runtime exception instead is a caller that meant to act on an absent player: say which
+            // record it was and answer null, rather than let one file's bad load become the caller's failure.
+            final Throwable cause = failed.getCause() == null ? failed : failed.getCause();
+            ess.getLogger().log(Level.WARNING, "the record for " + uuid + " could not be built, so the caller is told "
+                    + "there is no such user: " + cause, failed);
             return null;
         }
     }
