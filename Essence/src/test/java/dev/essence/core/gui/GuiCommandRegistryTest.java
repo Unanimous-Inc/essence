@@ -92,6 +92,71 @@ public class GuiCommandRegistryTest {
      * command is declared in the addon's own plugin.yml, which this test classpath does not carry,
      * and {@link GuiCommandRegistry#requiredPlugin} already gates them on the addon being enabled.
      */
+    /**
+     * Every row is offered only to a player holding its node, and a row that states none is gated on the node the
+     * dispatcher checks for its command - {@code essence.<command>}, with {@code /r} reading {@code essence.msg}
+     * ({@code User#getPermissionNode}). A node {@code plugin.yml} never declares is held by nobody, so the row is
+     * offered to nobody: the moderation list's unmute row stated no node and was gated on {@code essence.unmute},
+     * which is not a node, so a moderator holding {@code essence.mute} never saw the entry although {@code /unmute}
+     * answers them. The row was stricter than the command, which hides a working command rather than opening one.
+     */
+    @Test
+    public void everyRowIsGatedOnANodeThePluginDeclares() throws IOException {
+        final Set<String> declared = pluginPermissionNodes();
+        final List<String> unknown = new ArrayList<>();
+        for (final GuiCommand row : GuiCommandRegistry.all()) {
+            if (GuiCommandRegistry.requiredPlugin(row) != null) {
+                continue;
+            }
+            final String node = row.getPermissionNode() != null ? row.getPermissionNode()
+                    : "essence." + ("r".equals(commandWord(row)) ? "msg" : commandWord(row));
+            if (!declaresNode(declared, node)) {
+                unknown.add(row.getId() + " -> " + node);
+            }
+        }
+        assertTrue(unknown.isEmpty(),
+                "Rows gated on a node plugin.yml does not declare, so no permission can show them: " + unknown);
+    }
+
+    /** The Bukkit command a row runs, lower-cased, which is the name the dispatcher authorizes. */
+    private static String commandWord(final GuiCommand row) {
+        return row.getCommand().split(" ")[0].toLowerCase(Locale.ENGLISH);
+    }
+
+    /** Whether a declared node covers this one, treating {@code <...>} in either as any name. */
+    private static boolean declaresNode(final Set<String> declared, final String node) {
+        if (declared.contains(node)) {
+            return true;
+        }
+        final String pattern = "^" + node.replace(".", "\\.").replace("<", "[^.]*").replace(">", "") + "$";
+        for (final String candidate : declared) {
+            final String candidatePattern = candidate.replace(".", "\\.").replace("<", "[^.]*").replace(">", "");
+            if (node.matches(candidatePattern) || candidate.matches(pattern)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Every node {@code plugin.yml} declares, under {@code permissions:}. */
+    private static Set<String> pluginPermissionNodes() throws IOException {
+        final Set<String> nodes = new LinkedHashSet<>();
+        final InputStream stream = GuiCommandRegistryTest.class.getClassLoader().getResourceAsStream("plugin.yml");
+        assertNotNull(stream, "plugin.yml is not on the test classpath");
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, "UTF-8"))) {
+            String line;
+            boolean inPermissions = false;
+            while ((line = reader.readLine()) != null) {
+                if ("permissions:".equals(line)) {
+                    inPermissions = true;
+                } else if (inPermissions && line.matches("^  [^ ].*:$")) {
+                    nodes.add(line.trim().substring(0, line.trim().length() - 1));
+                }
+            }
+        }
+        return nodes;
+    }
+
     @Test
     public void everyRowCommandsSomethingThePluginDeclares() throws IOException {
         final Set<String> declared = pluginCommandLabels();
