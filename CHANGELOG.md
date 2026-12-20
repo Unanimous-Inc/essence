@@ -12,6 +12,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Upgrade notes
 
+- **`protect.prevent.water-bucket-flow` now does something.** It was read by a
+  `BlockFromToEvent` branch that asked the flowing block whether it was air, which
+  a fluid source never is, so the key could not change anything on any server.
+  It now answers a bucket being emptied: water only, since lava has its own keys
+  in the same block. Servers with the key at its shipped `false` are unaffected
+  (#516).
 - **`payUser` is now atomic:** it restores the payer itself when the receiver's credit is
   refused, and callers must not compensate on `MaxMoneyException` (#402).
 - **Fire is now prevented on obsidian surfaces when fire spread is switched off.** Every

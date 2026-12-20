@@ -21,6 +21,7 @@ import org.bukkit.event.block.BlockFromToEvent;
 import org.bukkit.event.block.BlockIgniteEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.world.PortalCreateEvent;
 
@@ -115,11 +116,22 @@ public class EssenceProtectBlockListener implements Listener {
 
         if (LAVA_TYPES.contains(block.getType())) {
             event.setCancelled(prot.getSettingBool(ProtectConfig.prevent_lava_flow));
-            return;
         }
+    }
 
-        if (block.getType() == Material.AIR) {
-            event.setCancelled(prot.getSettingBool(ProtectConfig.prevent_water_bucket_flow));
+    /**
+     * Stops a bucket being emptied into the world when the server prevents that.
+     *
+     * <p>Water only: lava has its own key in the config and its own flow check above. A {@code BlockFromToEvent}'s block
+     * is the fluid a flow comes from, so the flow handler is the wrong place for this key: it used to ask that block
+     * whether it was air, which a source fluid never is.</p>
+     *
+     * @param event the bucket being emptied
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBucketEmpty(final PlayerBucketEmptyEvent event) {
+        if (event.getBucket() == Material.WATER_BUCKET && prot.getSettingBool(ProtectConfig.prevent_water_bucket_flow)) {
+            event.setCancelled(true);
         }
     }
 
