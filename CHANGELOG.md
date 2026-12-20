@@ -14,6 +14,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **`payUser` is now atomic:** it restores the payer itself when the receiver's credit is
   refused, and callers must not compensate on `MaxMoneyException` (#402).
+- **Fire is now prevented on obsidian surfaces when fire spread is switched off.** Every
+  ignition on obsidian, or on a block standing on obsidian, used to be answered by
+  `protect.prevent.portal-creation` alone, so with that key at its shipped `false` a fire
+  spread across an obsidian floor even though `prevent.fire-spread`,
+  `prevent.lava-fire-spread` and `prevent.lightning-fire-spread` were all `true`. Those
+  three keys now cover obsidian like any other block, so a fresh server behaves
+  differently in that one way. Portal creation still wins while
+  `protect.prevent.portal-creation` is `true`; an admin who wants fire on obsidian back
+  sets the three spread keys to `false` and leaves portal creation as the only rule for
+  obsidian. Note that on a server that prevents lava fire spread and allows portals, a
+  lava-lit portal is now prevented (#512).
 
 ## [1.0.4] - 2026-12-14
 
