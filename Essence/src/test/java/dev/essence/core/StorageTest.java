@@ -243,6 +243,34 @@ public class StorageTest {
             "the user the cache answers with is not one of the two the race was handed");
     }
 
+
+    /**
+     * The loader door is the one way into the map's construction that never reads the cache first, so it is exactly the
+     * door a caller that is already holding a miss walks through. Ordered rather than hoped for: the cache door puts the
+     * record, then the loader door asks for the same UUID, which is the state the losing thread of
+     * {@link #aCacheLookupAndABuildForOneUuidAreHandedOneUser()} is in the instant it reaches the guard.
+     */
+    @Test
+    public void aLoadAfterACachedLookupIsHandedTheCachedUser() throws Exception {
+        final User cached = newUser("loaderDoor");
+        final UUID id = cached.getConfigUUID();
+        EssenceConfiguration.flushPendingWrites();
+
+        assertSame(cached, ess.getUsers().getUser(id),
+            "the cache door is not answering the record the player was handed, so the loader door below would not be "
+                + "compared against the map's own user");
+
+        final User loaded = ess.getUsers().load(id);
+
+        assertSame(cached, loaded,
+            "the loader door built a second User for a UUID the cache already held: the caller that reaches it with a "
+                + "miss behind it is handed its own record, so one file has two holders and each of them marshals every "
+                + "field from its own copy - whichever save lands second overwrites the other");
+        assertSame(cached, ess.getUsers().getUser(id),
+            "the cache answers with a different record after the load than before it, so the map now has two holders "
+                + "for one UUID");
+    }
+
     /** Waits on a latch without letting the interrupt escape as a checked exception. */
     private static void awaitLatch(final CountDownLatch latch) {
         try {
