@@ -339,35 +339,26 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             value = preTransactionEvent.getAmount();
 
             setMoney(getMoney().subtract(value), cause);
+            final IllegalStateException creditRefused;
             try {
-                reciever.setMoney(reciever.getMoney().add(value), cause);
+                creditRefused = reciever.setMoneyRefusal(reciever.getMoney().add(value), cause);
             } catch (final MaxMoneyException refused) {
                 // A payment is two writes. The payer's file took the debit and the receiver's credit was refused for
                 // the balance cap: put the payer's money back through the same write, then rethrow the cap refusal so
                 // the caller can say why the receiver could not be credited.
-                try {
-                    setMoney(getMoney().add(value), cause);
-                } catch (final MaxMoneyException | IllegalStateException alsoRefused) {
-                    refused.addSuppressed(alsoRefused);
-                    throw new IllegalStateException("the payment to " + reciever.getName() + " did not complete and "
-                            + NumberUtil.displayCurrency(value, ess) + " could not be put back: "
-                            + alsoRefused.getMessage(), alsoRefused);
-                }
+                this.putBackOrReport(reciever, value, cause);
                 throw refused;
-            } catch (final IllegalStateException refused) {
+            }
+            if (creditRefused != null) {
                 // A payment is two writes. The payer's file took the debit and the receiver's did not, so the amount
                 // would leave the economy with nobody holding it: put the payer's money back through the same write and
                 // say which of the two failed.
-                try {
-                    setMoney(getMoney().add(value), cause);
-                } catch (final IllegalStateException alsoRefused) {
-                    refused.addSuppressed(alsoRefused);
-                    throw new IllegalStateException("the payment to " + reciever.getName() + " did not complete and "
-                            + NumberUtil.displayCurrency(value, ess) + " could not be put back: " + refused.getMessage(),
-                            refused);
+                if (this.trySetMoney(getMoney().add(value), cause)) {
+                    throw new IllegalStateException("the payment to " + reciever.getName() + " did not complete; your "
+                            + NumberUtil.displayCurrency(value, ess) + " is still yours: " + creditRefused.getMessage(),
+                            creditRefused);
                 }
-                throw new IllegalStateException("the payment to " + reciever.getName() + " did not complete; your "
-                        + NumberUtil.displayCurrency(value, ess) + " is still yours: " + refused.getMessage(), refused);
+                throw this.paymentLost(reciever, value, creditRefused);
             }
             sendTl("moneySentTo", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)), reciever.getDisplayName());
             reciever.sendTl("moneyRecievedFrom", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)), getDisplayName());
@@ -376,6 +367,29 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         } else {
             throw new ChargeException("notEnoughMoney", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)));
         }
+    }
+
+    /**
+     * Puts a payer's debit back and answers when the payer's own file refuses it.
+     *
+     * <p>The reversal has to be as durable as the debit was: a balance restored only in memory reads as whole until
+     * the next start, which then takes the money away with nothing said. When the reversal is refused there is no
+     * third write to try, so this is the one branch that reports a loss rather than a delay.</p>
+     */
+    private void putBackOrReport(final User reciever, final BigDecimal value,
+            final UserBalanceUpdateEvent.Cause cause) throws MaxMoneyException, TranslatableException {
+        if (!this.trySetMoney(getMoney().add(value), cause)) {
+            throw this.paymentLost(reciever, value, null);
+        }
+    }
+
+    /** Reports a payment that left the payer's balance and reached nobody, and answers the payer in its own words. */
+    private TranslatableException paymentLost(final User reciever, final BigDecimal value, final Throwable refused) {
+        final String amount = NumberUtil.displayCurrency(value, ess);
+        ess.getLogger().log(Level.WARNING, "the payment of " + amount + " from " + getName() + " to "
+                + reciever.getName() + " left " + getName() + "'s balance and could not be put back: "
+                + (refused == null ? "the reversal's own write was refused" : refused.getMessage()));
+        return new TranslatableException(refused, "payLost", AdventureUtil.parsed(amount), reciever.getDisplayName());
     }
 
     @Override
@@ -704,11 +718,36 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     }
 
     public void setMoney(final BigDecimal value, final UserBalanceUpdateEvent.Cause cause) throws MaxMoneyException {
+        final IllegalStateException refused = this.setMoneyRefusal(value, cause);
+        if (refused != null) {
+            throw refused;
+        }
+    }
+
+    /**
+     * Sets a balance and answers whether the player's file holds it, leaving the store as it was when it does not.
+     *
+     * <p>A payment is two writes and its reversal is a third, and the caller needs the answer rather than an
+     * exception: the payer's debit can land on disk while the receiver's credit is refused, and the reversal can be
+     * refused in its turn, which is the one case where the money is gone rather than late. The refusal is the same
+     * one {@link #setMoney(BigDecimal, UserBalanceUpdateEvent.Cause)} throws, answered instead of thrown.</p>
+     *
+     * @param value the balance to store
+     * @param cause what asked for the change
+     * @return whether the player's file holds the balance
+     * @throws MaxMoneyException when the value exceeds the maximum
+     */
+    private boolean trySetMoney(final BigDecimal value, final UserBalanceUpdateEvent.Cause cause) throws MaxMoneyException {
+        return this.setMoneyRefusal(value, cause) == null;
+    }
+
+    private IllegalStateException setMoneyRefusal(final BigDecimal value, final UserBalanceUpdateEvent.Cause cause)
+            throws MaxMoneyException {
         if (ess.getSettings().isEcoDisabled()) {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().info("Internal economy functions disabled, aborting balance change.");
             }
-            return;
+            return null;
         }
         final BigDecimal oldBalance = _getMoney();
 
@@ -720,9 +759,14 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         if (layer != null && (layer.hasAccount(getBase()) || layer.createPlayerAccount(getBase()))) {
             layer.set(getBase(), newBalance);
         }
-        super.setMoney(newBalance, true);
+        try {
+            super.setMoney(newBalance, true);
+        } catch (final IllegalStateException refused) {
+            return refused;
+        }
         dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.KEY_ECONOMY_TRANSACTIONS);
         Trade.log("Update", "Set", "API", getName(), new Trade(newBalance, ess), null, null, null, newBalance, ess);
+        return null;
     }
 
     public void updateMoneyCache(final BigDecimal value) {
