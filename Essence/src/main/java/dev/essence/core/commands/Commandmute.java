@@ -147,6 +147,8 @@ public class Commandmute extends EssenceCommand {
                 ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("unmuteNotify", sender.getSender().getName(), user.getName())));
                 ess.broadcastTl(null, "essence.mute.notify", "unmuteNotify", new Object[]{sender.getSender().getName(), user.getName()});
             }
+        } else {
+            sender.sendTl("cancelledByAPlugin");
         }
     }
 
