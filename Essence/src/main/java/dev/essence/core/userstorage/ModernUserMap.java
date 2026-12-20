@@ -152,7 +152,11 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
     @SuppressWarnings("NullableProblems")
     @Override
     public User load(final UUID uuid) throws Exception {
-        final User user = this.build(uuid);
+        // The same per-UUID guard the by-UUID door uses. Guava's per-key lock already stops two cache loads building at
+        // once, but it does not stop a cache load beside a loadUncachedUser build: each had its own dedupe, so the two
+        // doors could build a user each for one file and each put its own into the cache. Going through the guard makes
+        // the map's construction single whatever door asked, which is the promise the class javadoc makes.
+        final User user = this.oneUserPerUuid(uuid, () -> this.build(uuid));
         if (user != null) {
             debugLogCache(user);
             return user;
