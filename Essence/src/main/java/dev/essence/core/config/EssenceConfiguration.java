@@ -856,6 +856,28 @@ public class EssenceConfiguration {
     }
 
     /**
+     * Writes now and answers the refusal instead of throwing it, for a caller compiled outside this module.
+     *
+     * <p>The addon jars are built against this module's classes alone and Configurate is shaded into the jar rather
+     * than exported, so an addon cannot name the checked type {@link #writeNow()} declares and cannot call it. This
+     * overload keeps the answer for them, so a store in an addon that serves a value only once the file holds it still
+     * learns whether the disk refused.</p>
+     *
+     * @param subject what the write is for, named in the log line when the disk refuses it
+     * @return true when the file was written, false when it was refused
+     */
+    public boolean writeNow(final String subject) {
+        try {
+            this.writeNow();
+            return true;
+        } catch (final ConfigurateException ex) {
+            Essence.getWrappedLogger().log(Level.WARNING,
+                    subject + " could not be written to " + this.configFile.getName() + ": " + ex.getMessage(), ex);
+            return false;
+        }
+    }
+
+    /**
      * Serialises the holder into a snapshot on the server's primary thread, then leaves the write to
      * {@link #delaySave()} on the write queue.
      * <p>
