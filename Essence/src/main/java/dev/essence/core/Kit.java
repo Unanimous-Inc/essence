@@ -250,6 +250,14 @@ public class Kit {
                 return false;
             }
 
+            // Order is fixed as capacity check -> money -> items -> cooldown stamp: a payout that the cap
+            // refuses must fail before an item exists, or the claim keeps its items for free with no stamp.
+            for (final String valueString : moneyQueue) {
+                final BigDecimal value = new BigDecimal(valueString.trim());
+                final Trade t = new Trade(value, ess);
+                t.pay(user, OverflowType.DROP);
+            }
+
             for (Map.Entry<Integer, ItemStack> itemWithSlot : itemsWithSlot.entrySet()) {
                 final ItemStack leftover = Inventories.addItem(user.getBase(), maxStackSize, itemWithSlot.getValue(), itemWithSlot.getKey());
                 if (leftover != null) {
@@ -277,15 +285,7 @@ public class Kit {
             }
             user.getBase().updateInventory();
 
-            // Process money & command queues
-            // Done after all items have been processed so commands are not run and money is not given if
-            // an error occurs during the item giving process
-            for (final String valueString : moneyQueue) {
-                final BigDecimal value = new BigDecimal(valueString.trim());
-                final Trade t = new Trade(value, ess);
-                t.pay(user, OverflowType.DROP);
-            }
-
+            // Commands run after the items land, so a failed item drop does not run them.
             for (final String cmd : commandQueue) {
                 Bukkit.dispatchCommand(Bukkit.getConsoleSender(), cmd);
             }
