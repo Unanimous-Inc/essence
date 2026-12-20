@@ -505,25 +505,27 @@ public class EssenceConfiguration {
         // ConcurrentModificationException. The order is writeNow's - the file's monitor, then the marshal lock - so a
         // queued write and a reload can never take each other's monitors the wrong way round.
         synchronized (this.loader) {
-            if (this.configurationNode == null) {
-                this.configurationNode = candidate.copy();
-            } else {
-                final Map<Object, ? extends CommentedConfigurationNode> incoming = candidate.childrenMap();
-                for (final Object key : new ArrayList<>(this.configurationNode.childrenMap().keySet())) {
-                    if (!incoming.containsKey(key)) {
-                        try {
-                            this.configurationNode.node(key).set(null);
-                        } catch (final SerializationException impossible) {
-                            throw new IllegalStateException("could not remove " + key + " from " + this.configFile, impossible);
+            synchronized (this.marshalLock) {
+                if (this.configurationNode == null) {
+                    this.configurationNode = candidate.copy();
+                } else {
+                    final Map<Object, ? extends CommentedConfigurationNode> incoming = candidate.childrenMap();
+                    for (final Object key : new ArrayList<>(this.configurationNode.childrenMap().keySet())) {
+                        if (!incoming.containsKey(key)) {
+                            try {
+                                this.configurationNode.node(key).set(null);
+                            } catch (final SerializationException impossible) {
+                                throw new IllegalStateException("could not remove " + key + " from " + this.configFile, impossible);
+                            }
                         }
                     }
+                    for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : incoming.entrySet()) {
+                        copyInto(entry.getValue(), this.configurationNode.node(entry.getKey()));
+                    }
                 }
-                for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : incoming.entrySet()) {
-                    copyInto(entry.getValue(), this.configurationNode.node(entry.getKey()));
-                }
+                this.unparseableBackup = null;
+                this.parseProblem = null;
             }
-            this.unparseableBackup = null;
-            this.parseProblem = null;
         }
     }
 
@@ -561,8 +563,10 @@ public class EssenceConfiguration {
         // The same two monitors as merge, in writeNow's order: a snapshot copying the node this replaces must not read
         // it while the field changes under it.
         synchronized (this.loader) {
-            this.configurationNode = candidate;
-            this.unparseableBackup = null;
+            synchronized (this.marshalLock) {
+                this.configurationNode = candidate;
+                this.unparseableBackup = null;
+            }
         }
     }
 
