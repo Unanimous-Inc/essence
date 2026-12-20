@@ -2,6 +2,7 @@ package dev.essence.core;
 
 import dev.essence.core.commands.IEssenceCommand;
 import dev.essence.core.commands.NoChargeException;
+import dev.essence.core.utils.FormatUtil;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -126,9 +127,10 @@ public class MessagingTest {
         assertTrue(consoleHeard.contains("hello there"),
             "the console never received the whisper, so this case cannot say what the spy was shown");
         final String spyHeard = drainSaid(spyPlayer);
-        assertTrue(spyHeard.contains("hello there"),
-            "the spy was shown nothing of a whisper the console received: the socialspy line stops at a recipient "
-                + "that holds no user, so a conversation with the console is invisible to every spy");
+        assertEquals("[SS] [testPlayer1 -> Console] hello there", FormatUtil.stripFormat(spyHeard).trim(),
+            "the spy is shown '" + spyHeard + "' where a whisper to the console should read as the delivered line it "
+                + "was: the socialspy line stops at a recipient that holds no user, so a conversation with the "
+                + "console is invisible to every spy");
     }
 
     /** Everything the target has been told since the last read, as one string. */
