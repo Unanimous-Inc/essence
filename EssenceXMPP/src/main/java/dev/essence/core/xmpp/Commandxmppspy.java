@@ -24,7 +24,16 @@ public class Commandxmppspy extends EssenceLoopCommand {
     @Override
     protected void updatePlayer(final Server server, final CommandSource sender, final User user, final String[] args) {
         try {
-            sender.sendMessage("XMPP Spy " + (EssenceXMPP.getInstance().toggleSpy(user.getBase()) ? "enabled" : "disabled") + " for " + user.getDisplayName());
+            final Boolean stored = EssenceXMPP.getInstance().toggleSpyAndConfirm(user.getBase());
+            if (stored == null) {
+                // Operator-facing, like the line below: this command reports to whoever runs it, so it answers the
+                // sender rather than going through a message key.
+                sender.sendMessage("XMPP Spy for " + user.getDisplayName() + " was not saved, so it is unchanged."
+                        + " Check the server console for the file error.");
+            } else {
+                sender.sendMessage("XMPP Spy " + (stored.booleanValue() ? "enabled" : "disabled") + " for "
+                        + user.getDisplayName());
+            }
         } catch (final Exception ex) {
             sender.sendMessage("Error: " + ex.getMessage());
         }
