@@ -74,16 +74,31 @@ public class OfflinePlayerStub implements Player {
 
     public OfflinePlayerStub(final UUID uuid, final Server server) {
         this.server = server;
-        this.world = server.getWorlds().get(0);
+        this.world = firstWorld(server);
         this.base = server.getOfflinePlayer(uuid);
         this.name = base.getName();
     }
 
     public OfflinePlayerStub(final String name, final Server server) {
         this.server = server;
-        this.world = server.getWorlds().get(0);
+        this.world = firstWorld(server);
         this.base = server.getOfflinePlayer(name);
         this.name = name;
+    }
+
+    /**
+     * The world a stub stands in before anything places it: the server's first, or null while none is loaded.
+     *
+     * <p>Indexing the empty list a server without worlds answers threw out of the constructor, so a record the map can
+     * read from its file became an unchecked exception for every caller of it - the stub already carries a null world
+     * in the location it starts with, so nothing below this point is new.</p>
+     *
+     * @param server the server the stub speaks for
+     * @return the first loaded world, or null when the server holds none
+     */
+    private static World firstWorld(final Server server) {
+        final List<World> loaded = server.getWorlds();
+        return loaded.isEmpty() ? null : loaded.get(0);
     }
 
     @Override

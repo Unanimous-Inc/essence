@@ -117,9 +117,12 @@ public class UserMapUncheckedLoadTest {
     }
 
     /**
-     * The account whose record cannot be built is one the economy had just written, so the defect is in reading a file,
-     * not in a file that was never there. This case asks the builder door directly, because {@code getUser} now answers
-     * null for the failure and the frame that failed is what this unit is about.
+     * A record is built from the file it has on a server that holds no world yet: the stub that stands in for an offline
+     * player reads the server's first world in its constructor, and an empty list there turned a readable account file
+     * into an unchecked exception for every door that asked for the record.
+     *
+     * <p>The builder door is asked directly because {@code getUser} answers null for a record it cannot build, and what
+     * this case pins is the build itself rather than the answer a lookup gives when the build fails.</p>
      */
     @Test
     public void anNpcAccountRecordCanBeBuiltFromItsFile() {
@@ -138,8 +141,9 @@ public class UserMapUncheckedLoadTest {
         }
 
         assertNull(thrown, "the builder threw " + describe(thrown) + " for an NPC account file the economy had just "
-            + "written, so the account exists on disk and cannot be read: every door that asks for it is answered with "
-            + "an exception instead of a record, and the caller that only wanted a balance has nowhere to go");
+            + "written on a server that holds no world: the account is on disk and cannot be read, so every door that "
+            + "asks for it is answered with an exception instead of a record, and the caller that only wanted a balance "
+            + "has nowhere to go");
         assertNotNull(user, "the builder answered null for an NPC account this fixture wrote: " + file);
         assertTrue(user.isNPC(), "the record the builder answered is not the NPC account the file describes: name="
             + user.getName());
