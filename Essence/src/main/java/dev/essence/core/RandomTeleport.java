@@ -19,6 +19,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
@@ -282,13 +283,36 @@ public class RandomTeleport implements IConf {
     }
 
     public void setCenter(final String name, final Location center) {
+        final CommentedConfigurationNode held = this.config.getRootNode().copy();
         this.config.setProperty(locationKey(name, "center"), center);
-        this.config.save();
+        this.writeOrRestore(held, name, "center");
         this.settings = parse(this.config.getRootNode());
         this.caches.defaultCenters.remove(name);
         this.caches.reportedUnloadedWorlds.remove(name);
         // Clear cached locations since center changed
         this.getCachedLocations(name).clear();
+    }
+
+    /**
+     * Writes a setting to {@code tpr.yml} on this thread and puts the node back if the disk refuses it.
+     *
+     * <p>{@code EssenceConfiguration#save()} queues the write and only logs a refusal, and each setter here re-parsed
+     * the live node and cleared the location cache afterwards: so {@code /settpr} answered that the value was set,
+     * {@code /tpr} drew from the area the admin believed they had configured, and the next start read the old value
+     * back. A refused write restores the node and throws, so the caller can say the value was not set.</p>
+     *
+     * @param held the root node as it was before {@code setProperty}
+     * @param name the location group the value belongs to
+     * @param key the setting that could not be written, named in the refusal
+     */
+    private void writeOrRestore(final CommentedConfigurationNode held, final String name, final String key) {
+        try {
+            this.config.writeNow();
+        } catch (final ConfigurateException refused) {
+            this.config.swap(held);
+            throw new IllegalStateException("tpr.yml refused the " + key + " of " + name + ": "
+                    + refused.getMessage(), refused);
+        }
     }
 
     public double getMinRange(final String name) {
@@ -300,8 +324,9 @@ public class RandomTeleport implements IConf {
     }
 
     public void setMinRange(final String name, final double minRange) {
+        final CommentedConfigurationNode held = this.config.getRootNode().copy();
         this.config.setProperty(locationKey(name, "min-range"), minRange);
-        this.config.save();
+        this.writeOrRestore(held, name, "min-range");
         this.settings = parse(this.config.getRootNode());
         // Clear cached locations since min range changed
         this.getCachedLocations(name).clear();
@@ -321,8 +346,9 @@ public class RandomTeleport implements IConf {
     }
 
     public void setMaxRange(final String name, final double maxRange) {
+        final CommentedConfigurationNode held = this.config.getRootNode().copy();
         this.config.setProperty(locationKey(name, "max-range"), maxRange);
-        this.config.save();
+        this.writeOrRestore(held, name, "max-range");
         this.settings = parse(this.config.getRootNode());
         // Clear cached locations since max range changed
         this.getCachedLocations(name).clear();

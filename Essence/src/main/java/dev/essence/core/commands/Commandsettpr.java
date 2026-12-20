@@ -28,7 +28,7 @@ public class Commandsettpr extends EssenceCommand {
         }
         final RandomTeleport randomTeleport = ess.getRandomTeleport();
         if ("center".equalsIgnoreCase(args[1])) {
-            randomTeleport.setCenter(args[0], user.getLocation());
+            store(() -> randomTeleport.setCenter(args[0], user.getLocation()));
             user.sendTl("settpr");
             return;
         }
@@ -44,13 +44,34 @@ public class Commandsettpr extends EssenceCommand {
             throw new NotEnoughArgumentsException(ex);
         }
         if ("minrange".equalsIgnoreCase(args[1])) {
-            randomTeleport.setMinRange(args[0], value);
+            store(() -> randomTeleport.setMinRange(args[0], value));
         } else if ("maxrange".equalsIgnoreCase(args[1])) {
-            randomTeleport.setMaxRange(args[0], value);
+            store(() -> randomTeleport.setMaxRange(args[0], value));
         } else {
             throw new NotEnoughArgumentsException();
         }
         user.sendTl("settprValue", args[1].toLowerCase(), args[2].toLowerCase());
+    }
+
+    /**
+     * Answers a {@code tpr.yml} that refused the write instead of letting it out as an internal error.
+     *
+     * <p>The setter throws once the file has refused, and the node it put back means nothing was set, so the sentence
+     * the admin reads is the store's own refusal rather than a trace.</p>
+     *
+     * @param write the store call whose refusal is the answer
+     */
+    private static void store(final Write write) throws TranslatableException {
+        try {
+            write.run();
+        } catch (final IllegalStateException refused) {
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
+    }
+
+    /** A store call that can refuse. */
+    private interface Write {
+        void run() throws TranslatableException;
     }
 
     @Override
