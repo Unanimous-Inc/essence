@@ -226,7 +226,13 @@ public class EssenceUpgrade {
             }
             config.removeProperty("center");
 
-            config.blockingSave();
+            // The marker below is a claim that tpr.yml now holds the converted locations, so the write has to answer
+            // before it is stamped: blockingSave() only logs a refusal, which left the legacy keys in the file and the
+            // conversion marked done, never to run again. An unstamped marker is safe because a second run finds no
+            // top-level center to convert and writes the same file back.
+            if (!config.writeNow("the converted random teleport config")) {
+                return;
+            }
         }
 
         doneFile.setProperty("updateRandomTeleport", true);
