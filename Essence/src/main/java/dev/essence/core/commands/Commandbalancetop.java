@@ -10,6 +10,7 @@ import dev.essence.core.utils.NumberUtil;
 import dev.essence.core.utils.VersionUtil;
 import com.google.common.collect.Lists;
 import dev.essence.api.v2.services.BalanceTop;
+import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.Statistic;
@@ -54,6 +55,12 @@ public class Commandbalancetop extends EssenceCommand {
 
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+        if (ess.getSettings().isEcoDisabled()) {
+            // The ranking's worker returns as soon as it sees this, and a worker cannot answer a sender: the operator
+            // read no line at all, which is what a command that never ran looks like. The worker keeps its own guard
+            // for the config that is switched off after this point, where silence is still the safe answer.
+            throw new TranslatableException("ecoDisabled");
+        }
         int page = 0;
         boolean force = false;
         if (args.length > 0) {
