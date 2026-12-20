@@ -286,7 +286,11 @@ public class GeoIPListener implements Listener, IConf {
             conn.setConnectTimeout(10000);
             conn.connect();
             InputStream input = conn.getInputStream();
-            final OutputStream output = new FileOutputStream(this.databaseFile);
+            // The database is written beside the target and moved into place only once the copy has finished: a
+            // connection that dies mid-copy must not leave a half-written mmdb where the next start trusts it, and an
+            // update that fails must not truncate a database that was already working.
+            final File temporary = new File(this.databaseFile.getParentFile(), this.databaseFile.getName() + ".tmp");
+            final OutputStream output = new FileOutputStream(temporary);
             final byte[] buffer = new byte[2048];
             if (url.contains("gz")) {
                 input = new GZIPInputStream(input);
@@ -313,9 +317,13 @@ public class GeoIPListener implements Listener, IConf {
             }
             output.close();
             input.close();
+            Files.move(temporary.toPath(), this.databaseFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
         } catch (final MalformedURLException ex) {
+            new File(this.databaseFile.getParentFile(), this.databaseFile.getName() + ".tmp").delete();
             ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpUrlInvalid")), ex);
         } catch (final IOException ex) {
+            // The partial copy goes, and whatever database was already in place is left exactly as it was.
+            new File(this.databaseFile.getParentFile(), this.databaseFile.getName() + ".tmp").delete();
             ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("connectionFailed")), ex);
         }
     }
