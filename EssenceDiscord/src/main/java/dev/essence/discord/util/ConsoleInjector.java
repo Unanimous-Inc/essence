@@ -16,6 +16,7 @@ import org.bukkit.Bukkit;
 import java.time.Instant;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.regex.Pattern;
 
@@ -31,6 +32,8 @@ public class ConsoleInjector extends AbstractAppender {
     private final JDADiscordService jda;
     private final BlockingQueue<String> messageQueue = new ArrayBlockingQueue<>(QUEUE_CAPACITY);
     private final int taskId;
+    private final AtomicInteger droppedLines = new AtomicInteger();
+    private volatile boolean dropAnnounced = false;
     private boolean removed = false;
 
     public ConsoleInjector(JDADiscordService jda) {
@@ -115,9 +118,17 @@ public class ConsoleInjector extends AbstractAppender {
                         MessageUtil.sanitizeDiscordMarkdown(entry)))) {
 
             if (!messageQueue.offer(line)) {
-                if (jda.isDebug()) {
-                    logger.fine("Console relay queue full, dropping message.");
+                // Announced once per overflow rather than once per line: this warning travels through the root logger
+                // the injector is attached to, so a line per drop would feed its own queue and a burst would drown the
+                // log. The flag clears when a line is taken again, so the next overflow is announced too.
+                final int dropped = droppedLines.incrementAndGet();
+                if (!dropAnnounced) {
+                    dropAnnounced = true;
+                    logger.warning("Console relay queue is full and console lines are being dropped before they reach "
+                            + "Discord (dropped so far: " + dropped + ").");
                 }
+            } else if (dropAnnounced) {
+                dropAnnounced = false;
             }
         }
     }
