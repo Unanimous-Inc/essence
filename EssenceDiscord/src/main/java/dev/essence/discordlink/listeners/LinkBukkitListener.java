@@ -17,6 +17,9 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import dev.essence.core.User;
+
+import java.util.UUID;
 
 import java.util.logging.Level;
 
@@ -55,7 +58,31 @@ public class LinkBukkitListener implements Listener {
             if (member == null) {
                 return;
             }
-            member.sendPrivateMessage(tlLiteral("discordMailLine", sanitizedName, sanitizedMessage));
+            final String recipientName = event.getRecipient().getBase().getName();
+            final UUID senderId = event.getMessage().getSenderUUID();
+            member.sendPrivateMessage(tlLiteral("discordMailLine", sanitizedName, sanitizedMessage))
+                    .thenAccept(delivered -> {
+                        if (delivered) {
+                            return;
+                        }
+                        // The mail row is written by MailServiceImpl#sendMail right after this event returns, so by the
+                        // time a private message has failed the mail itself is in the mailbox: what did not arrive is
+                        // the notification. The sender is the one who has to know that, and the operator wants the name
+                        // and the reason in the log.
+                        ess.getLogger().log(Level.WARNING, "The mail from " + event.getMessage().getSenderUsername()
+                                + " to " + recipientName + " could not be announced on Discord: the private message"
+                                + " was not delivered, the mail is waiting in the mailbox");
+                        if (senderId == null) {
+                            return;
+                        }
+                        ess.getEss().scheduleSyncDelayedTask(() -> {
+                            final User sender = ess.getEss().getUser(senderId);
+                            if (sender == null || sender.getBase() == null || !sender.getBase().isOnline()) {
+                                return;
+                            }
+                            sender.sendTl("mailDiscordNoticeFailed", recipientName);
+                        });
+                    });
         });
     }
 
