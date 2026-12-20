@@ -21,6 +21,7 @@ import dev.essence.core.config.EssenceConfiguration;
 import org.mockbukkit.mockbukkit.ServerMock;
 
 import java.io.File;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.fail;
@@ -35,6 +36,8 @@ public final class TestTeardown {
     private static final long AWAIT_TIMEOUT_MS = 10000L;
     /** How long one wait slice is, so the wait rechecks the state instead of sleeping through the bound. */
     private static final long AWAIT_POLL_MS = 20L;
+    /** How long the write-queue barrier waits before it fails, so a stuck writer reddens instead of hanging CI. */
+    private static final long WRITE_DRAIN_TIMEOUT_MS = 10000L;
 
     private TestTeardown() {
     }
@@ -59,6 +62,10 @@ public final class TestTeardown {
      * {@code ConcurrentModificationException} from a class that starts no async work and no stack for the leak. The
      * class that left the work behind is the class that has to fail for it.</p>
      *
+     * <p>The scheduler is only one of the two queues a class can leave work on: {@link #awaitWriteQueue} follows
+     * this wait with a bounded barrier on the static configuration write executor, because a save already inside it
+     * is invisible to the counters below.</p>
+     *
      * @param server the mock server whose scheduler holds the work
      */
     public static void settleAsyncWork(final ServerMock server) {
@@ -78,7 +85,7 @@ public final class TestTeardown {
                 break;
             }
         }
-        EssenceConfiguration.flushPendingWrites();
+        awaitWriteQueue();
         final int queued = server.getScheduler().getNumberOfQueuedAsyncTasks();
         final int running = server.getScheduler().getActiveWorkers().size();
         if (queued != 0 || running != 0) {
@@ -86,6 +93,65 @@ public final class TestTeardown {
                     + " ms: this class is the one that leaked them, and a task left running here throws from the next"
                     + " class's unmock instead, which blames a class that did nothing wrong");
         }
+    }
+
+    /**
+     * Waits, bounded, for the static configuration write queue to drain, and fails when it does not.
+     *
+     * <p>This is a second queue, not the same one: {@link #settleAsyncWork} watches the mock server's scheduler, while
+     * {@link EssenceConfiguration#save()} hands a snapshot to an executor that is <b>static</b>
+     * ({@code EssenceConfiguration}'s {@code EXECUTOR_SERVICE}, one thread for the whole test JVM). A save already
+     * inside that executor is invisible to the scheduler counters - it is not queued there and it is not a worker
+     * there - so a class can settle, unmock, and still be marshalling its user data while the next class tears down,
+     * and the exception lands in the class that never asked for it. {@link EssenceConfiguration#flushPendingWrites()}
+     * is that barrier, but it waits without a bound: running it here behind a bounded join keeps a hung writer from
+     * turning a flake into a CI job that never ends, while the failure still names what was left.
+     *
+     * <p>What it does not cover: a task the barrier itself cannot see because it is submitted <i>by</i> a queued task
+     * after the barrier was placed (the barrier drains only what is queued before it), and an executor a class builds
+     * for itself rather than the static ones - {@code ModernUUIDCache}'s per-instance scheduled executor is that
+     * shape.
+     */
+    private static void awaitWriteQueue() {
+        final Thread drain = new Thread(EssenceConfiguration::flushPendingWrites, "essence-test-write-barrier");
+        drain.setDaemon(true);
+        drain.start();
+        try {
+            drain.join(WRITE_DRAIN_TIMEOUT_MS);
+        } catch (final InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            fail("interrupted while waiting for the configuration write queue to drain");
+        }
+        if (drain.isAlive()) {
+            fail("the configuration write queue was still working " + WRITE_DRAIN_TIMEOUT_MS + " ms after this"
+                    + " class's async work settled: a save queued here runs on a static executor shared by the whole"
+                    + " test JVM, so it outlives this class and throws from the next class's unmock, which blames a"
+                    + " class that did nothing wrong. Still writing: " + writingThreads());
+        }
+    }
+
+    /** The threads a timed-out write barrier left inside essence, named so the leak is not anonymous. */
+    private static String writingThreads() {
+        final StringBuilder named = new StringBuilder();
+        for (final Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
+            final StackTraceElement[] stack = entry.getValue();
+            boolean ours = false;
+            for (final StackTraceElement frame : stack) {
+                if (frame.getClassName().startsWith("dev.essence.")) {
+                    ours = true;
+                    break;
+                }
+            }
+            if (!ours) {
+                continue;
+            }
+            named.append('[').append(entry.getKey().getName());
+            for (final StackTraceElement frame : stack) {
+                named.append(" at ").append(frame);
+            }
+            named.append(']');
+        }
+        return named.length() == 0 ? "no essence thread was live, so the write is stuck in the executor's own queue" : named.toString();
     }
 
     /**
