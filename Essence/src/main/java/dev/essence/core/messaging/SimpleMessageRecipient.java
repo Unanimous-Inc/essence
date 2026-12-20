@@ -112,6 +112,9 @@ public class SimpleMessageRecipient implements IMessageRecipient {
                 sendTl("msgIgnore", recipient.getDisplayName());
                 break;
             case SENDER_IGNORED:
+                // The recipient dropped it without a word, so the sender is told rather than left believing the
+                // message went through. Same sentence /tpa, /tpahere and /mail answer this refusal with.
+                sendTl("tradeIgnored");
                 break;
             // When this recipient is AFK, notify the sender. Then, proceed to send the message.
             case SUCCESS_BUT_AFK:
