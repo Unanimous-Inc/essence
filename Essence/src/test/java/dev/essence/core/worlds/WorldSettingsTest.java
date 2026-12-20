@@ -18,6 +18,7 @@
 package dev.essence.core.worlds;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.Worlds;
 import org.bukkit.Difficulty;
 import org.bukkit.GameMode;
@@ -107,6 +108,7 @@ public class WorldSettingsTest {
     public void unloadServerAndPlugin() {
         this.logger.removeHandler(this.handler);
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

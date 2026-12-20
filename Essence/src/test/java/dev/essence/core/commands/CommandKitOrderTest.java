@@ -18,6 +18,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.legacy.api.events.KitClaimEvent;
 import org.bukkit.Material;
 import org.bukkit.event.EventHandler;
@@ -83,6 +84,7 @@ public class CommandKitOrderTest {
 
     @AfterAll
     public static void tearDown() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

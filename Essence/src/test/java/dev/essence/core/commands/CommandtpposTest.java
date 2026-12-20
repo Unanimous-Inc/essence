@@ -20,6 +20,7 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
@@ -86,6 +87,7 @@ public class CommandtpposTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

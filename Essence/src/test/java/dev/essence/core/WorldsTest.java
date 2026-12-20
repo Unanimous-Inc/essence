@@ -111,6 +111,7 @@ public class WorldsTest {
     public void unloadServerAndPlugin() {
         this.logger.removeHandler(this.handler);
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

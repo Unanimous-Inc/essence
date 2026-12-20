@@ -31,6 +31,7 @@ public class MessagingTest {
 
     @AfterEach
     void tearDown() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

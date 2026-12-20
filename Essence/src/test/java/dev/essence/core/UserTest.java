@@ -32,6 +32,7 @@ public class UserTest {
 
     @AfterEach
     public void tearEach() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

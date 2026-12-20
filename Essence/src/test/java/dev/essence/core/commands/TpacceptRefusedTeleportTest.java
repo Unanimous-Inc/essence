@@ -18,6 +18,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
@@ -76,6 +77,7 @@ public class TpacceptRefusedTeleportTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

@@ -19,6 +19,7 @@ package dev.essence.core.spawn;
 
 import dev.essence.core.Essence;
 import dev.essence.core.RandomTeleport;
+import dev.essence.core.TestTeardown;
 import org.bukkit.Location;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -69,6 +70,7 @@ public class SpawnListenerTest {
 
     @AfterEach
     void tearDown() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

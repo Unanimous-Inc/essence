@@ -84,6 +84,7 @@ public class CommandmailTest {
     public static void tearDown() {
         // onDisable asks a provider whether the server is stopping unless TESTING short-circuits it.
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

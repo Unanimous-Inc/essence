@@ -17,6 +17,7 @@
  */
 package dev.essence.core.config;
 
+import dev.essence.core.TestTeardown;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.junit.jupiter.api.AfterAll;
@@ -64,6 +65,7 @@ public class ConfigReloadRaceTest {
 
     @AfterAll
     public static void unmockServer() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

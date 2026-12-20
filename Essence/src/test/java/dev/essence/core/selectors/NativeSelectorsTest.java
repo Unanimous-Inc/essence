@@ -3,6 +3,7 @@ package dev.essence.core.selectors;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.Settings;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.commands.PlayerNotFoundException;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -115,6 +116,7 @@ public class NativeSelectorsTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         this.bukkit.close();
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

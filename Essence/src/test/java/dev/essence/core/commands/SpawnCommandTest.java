@@ -20,6 +20,7 @@ package dev.essence.core.commands;
 import dev.essence.api.v2.events.UserTeleportSpawnEvent;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.perm.IPermissionsHandler;
@@ -110,6 +111,7 @@ public class SpawnCommandTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
