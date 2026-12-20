@@ -12,3 +12,13 @@ project.ext {
 
     FULL_VERSION = "${version}".replace("-SNAPSHOT", "-dev+${GIT_DEPTH}-${GIT_COMMIT}")
 }
+
+// Probe only: run a single addon class, so an intermittent settle can be sampled without the whole suite.
+subprojects {
+    tasks.withType(Test).configureEach {
+        filter {
+            includeTestsMatching 'dev.essence.discord.util.ConsoleRelayDropTest'
+            setFailOnNoMatchingTests(false)
+        }
+    }
+}
