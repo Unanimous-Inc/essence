@@ -47,7 +47,6 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
     private transient Level logLevel;
     private transient boolean ignoreLagMessages = true;
     private transient Thread loggerThread;
-    private transient boolean threadrunning = true;
 
     XMPPManager(final IEssenceXMPP parent) {
         super();
@@ -159,8 +158,12 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
     }
 
     final void disconnect() {
-        if (loggerThread != null) {
-            loggerThread.interrupt();
+        // The thread is told it is no longer the relay before it is interrupted: a restart that only interrupts would
+        // leave the old thread to wake up as the relay again, and two threads sending every line is worse than none.
+        final Thread relay = loggerThread;
+        loggerThread = null;
+        if (relay != null) {
+            relay.interrupt();
         }
         if (chatManager != null) {
             chatManager.removeChatListener(this);
@@ -217,7 +220,6 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
             if (!connect()) {
                 return;
             }
-            startLoggerThread();
         }
         if (config.getBoolean("log-enabled", false)) {
             logger.addHandler(this);
@@ -229,6 +231,9 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
                 logLevel = Level.INFO;
             }
             ignoreLagMessages = config.getBoolean("ignore-lag-messages", true);
+            // Started here, after the list and the level it reads: started before them, a record that arrived in
+            // between met a null logUsers and took the thread down with a NullPointerException nothing reported.
+            startLoggerThread();
         }
     }
 
@@ -260,10 +265,14 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
     }
 
     private void startLoggerThread() {
-        loggerThread = new Thread(() -> {
+        final Thread thread = new Thread(() -> {
             final Set<LogRecord> copy = new HashSet<>();
             final Set<String> failedUsers = new HashSet<>();
-            while (threadrunning) {
+            boolean running = true;
+            // "am I still the relay" is asked of the manager on every pass rather than kept in a flag this thread
+            // shares with its successor: the flag was cleared by a disconnect and never set again, so the thread a
+            // reload started exited on its first test and the server relayed nothing until it was restarted.
+            while (running && loggerThread == Thread.currentThread()) {
                 synchronized (logrecords) {
                     if (!logrecords.isEmpty()) {
                         copy.addAll(logrecords);
@@ -291,19 +300,24 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
                     logUsers.removeAll(failedUsers);
                     if (logUsers.isEmpty()) {
                         logger.removeHandler(XMPPManager.this);
-                        threadrunning = false;
+                        running = false;
                     }
                     copy.clear();
                 }
                 try {
                     Thread.sleep(2000);
                 } catch (final InterruptedException ex) {
-                    threadrunning = false;
+                    running = false;
                 }
             }
-            logger.removeHandler(XMPPManager.this);
+            // Only the thread the manager still holds removes the handler: a restart has already re-added it, and the
+            // thread being replaced must not take it away from its successor a second later.
+            if (loggerThread == Thread.currentThread()) {
+                logger.removeHandler(XMPPManager.this);
+            }
         });
-        loggerThread.start();
+        loggerThread = thread;
+        thread.start();
     }
 
     private void startChat(final String address) throws XMPPException {
