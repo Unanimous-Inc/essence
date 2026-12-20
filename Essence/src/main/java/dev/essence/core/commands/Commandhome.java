@@ -57,6 +57,7 @@ public class Commandhome extends EssenceCommand {
                         final UserTeleportHomeEvent event = new UserTeleportHomeEvent(user, "bed", location, UserTeleportHomeEvent.HomeType.BED);
                         server.getPluginManager().callEvent(event);
                         if (event.isCancelled()) {
+                            user.sendTl("cancelledByAPlugin");
                             return;
                         }
                         future.thenAccept(success -> {
@@ -183,6 +184,8 @@ public class Commandhome extends EssenceCommand {
                     user.sendTl("teleportHome", home);
                 }
             });
+        } else {
+            user.sendTl("cancelledByAPlugin");
         }
     }
 
