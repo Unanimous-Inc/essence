@@ -8,6 +8,7 @@ import dev.essence.discordlink.DiscordLink;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.scheduler.BukkitTask;
@@ -32,11 +33,25 @@ public class RoleSyncManager implements Listener {
     private final Semaphore syncSemaphore = new Semaphore(5);
     private BukkitTask syncTask;
     private int syncCursor = 0;
+    private boolean started = false;
 
     public RoleSyncManager(final DiscordLink ess) {
         this.ess = ess;
-        Bukkit.getPluginManager().registerEvents(this, ess.getPlugin());
         onReload();
+    }
+
+    /**
+     * Registers the join listener and starts the walk that resyncs the store a slice at a time.
+     *
+     * <p>Wiring lives here rather than in the constructor so that {@link #shutdown()} has something to undo and a
+     * second {@link #start()} cannot register the listener twice.</p>
+     */
+    public void start() {
+        if (this.started) {
+            return;
+        }
+        this.started = true;
+        Bukkit.getPluginManager().registerEvents(this, this.ess.getPlugin());
         this.syncTask = this.ess.getEss().runTaskTimerAsynchronously(() -> {
             if (groupToRoleMap.isEmpty() && roleIdToGroupMap.isEmpty()) {
                 return;
@@ -71,9 +86,12 @@ public class RoleSyncManager implements Listener {
     }
 
     public void shutdown() {
-        if (syncTask != null) {
-            syncTask.cancel();
+        HandlerList.unregisterAll(this);
+        if (this.syncTask != null) {
+            this.syncTask.cancel();
+            this.syncTask = null;
         }
+        this.started = false;
     }
 
     public void sync(final UUID uuid, final String discordId) {
