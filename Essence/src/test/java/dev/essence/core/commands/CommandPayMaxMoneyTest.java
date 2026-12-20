@@ -20,20 +20,29 @@ package dev.essence.core.commands;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.economy.EconomyLayer;
+import dev.essence.core.economy.EconomyLayers;
 import dev.essence.legacy.api.MaxMoneyException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.plugin.Plugin;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.math.BigDecimal;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -204,5 +213,152 @@ public class CommandPayMaxMoneyTest {
             next = target.nextMessage();
         }
         return messages;
+    }
+
+    /**
+     * A give the store refuses must leave the economy layer untouched.
+     *
+     * <p>The layer is the figure {@code /bal} and every Vault plugin read, and it is written from the same method as the
+     * store. With the layer first, an over-cap give moved the external balance and then threw the store's own cap
+     * refusal: the cap was enforced in the file and nowhere else, and the sentence the operator read denied money the
+     * layer had taken.</p>
+     */
+    @Test
+    public void aGiveTheStoreRefusesLeavesTheEconomyLayerUntouched() throws Exception {
+        final BigDecimal cap = ess.getSettings().getMaxMoney();
+        final BigDecimal layerStarts = cap.subtract(new BigDecimal("50"));
+        final PlayerMock capped = newPlayer("layerCapPlayer", cap);
+
+        final RecordingLayer layer = new RecordingLayer();
+        try (SelectedLayer selected = new SelectedLayer(layer)) {
+            layer.set(capped, layerStarts);
+            assertEquals(0, ess.getUser(capped).getMoney().compareTo(layerStarts),
+                "the account reads " + ess.getUser(capped).getMoney() + " rather than the " + layerStarts + " its "
+                    + "economy layer holds, so the layer is not the figure a balance change reads and this case is not "
+                    + "about it");
+
+            drainConsole();
+            assertTrue(server.dispatchCommand(server.getConsoleSender(), "eco give layerCapPlayer 100"),
+                "/eco give did not dispatch to the plugin at all, so this case proves nothing");
+
+            final BigDecimal moved = layer.getBalance(capped);
+            assertEquals(0, moved.compareTo(layerStarts),
+                "the economy layer holds " + moved + " rather than the " + layerStarts + " it held before '/eco give "
+                    + "layerCapPlayer 100' was refused at the maximum of " + cap + ": the layer was written before the "
+                    + "store could refuse, so the balance every Vault plugin and /bal read went past the cap while the "
+                    + "file kept the old figure");
+        }
+    }
+
+    /**
+     * Selects this case's own economy layer, and puts the selection back to nothing however the case ends.
+     *
+     * <p>The selection is static, and the public door removes one registration of a name per call, so a list a earlier
+     * class left a duplicate in answers a layer that case kept: a selection that outlives its case changes the economy
+     * of every class that runs after it, which is how a case can pass while being about nothing at all.</p>
+     */
+    private static final class SelectedLayer implements AutoCloseable {
+
+        private SelectedLayer(final EconomyLayer layer) {
+            clearTheSelection();
+            EconomyLayers.registerLayer(layer);
+            EconomyLayers.onPluginEnable(ess);
+            assertSame(layer, EconomyLayers.getSelectedLayer(),
+                "the fixture's own layer is not the selected one, so nothing in this case is about the layer it wrote: "
+                    + "the selected layer is " + EconomyLayers.getSelectedLayer());
+        }
+
+        @Override
+        public void close() {
+            clearTheSelection();
+        }
+
+        private static void clearTheSelection() {
+            for (int attempt = 0; attempt < 4 && EconomyLayers.getSelectedLayer() != null; attempt++) {
+                EconomyLayers.onPluginDisable(ess);
+            }
+            if (EconomyLayers.getSelectedLayer() == null) {
+                return;
+            }
+            try {
+                final Field selected = EconomyLayers.class.getDeclaredField("selectedLayer");
+                selected.setAccessible(true);
+                selected.set(null, null);
+            } catch (final ReflectiveOperationException ex) {
+                throw new IllegalStateException("the selected economy layer could not be cleared, so the next class "
+                    + "would run on this case's layer", ex);
+            }
+        }
+    }
+
+    /** An economy layer with one balance per account, so the store's own refusal can be observed from outside it. */
+    private static final class RecordingLayer implements EconomyLayer {
+
+        private final Map<UUID, BigDecimal> balances = new HashMap<>();
+
+        @Override
+        public String getName() {
+            return "Essence";
+        }
+
+        @Override
+        public String getBackendName() {
+            return "test";
+        }
+
+        @Override
+        public void enable(final Plugin plugin) {
+        }
+
+        @Override
+        public boolean onServerLoad() {
+            return true;
+        }
+
+        @Override
+        public void disable() {
+        }
+
+        @Override
+        public String getPluginName() {
+            return "Essence";
+        }
+
+        @Override
+        public String getPluginVersion() {
+            return "1.0";
+        }
+
+        @Override
+        public boolean hasAccount(final OfflinePlayer player) {
+            return this.balances.containsKey(player.getUniqueId());
+        }
+
+        @Override
+        public boolean createPlayerAccount(final OfflinePlayer player) {
+            return false;
+        }
+
+        @Override
+        public BigDecimal getBalance(final OfflinePlayer player) {
+            final BigDecimal held = this.balances.get(player.getUniqueId());
+            return held == null ? BigDecimal.ZERO : held;
+        }
+
+        @Override
+        public boolean deposit(final OfflinePlayer player, final BigDecimal amount) {
+            return false;
+        }
+
+        @Override
+        public boolean withdraw(final OfflinePlayer player, final BigDecimal amount) {
+            return false;
+        }
+
+        @Override
+        public boolean set(final OfflinePlayer player, final BigDecimal amount) {
+            this.balances.put(player.getUniqueId(), amount);
+            return true;
+        }
     }
 }
