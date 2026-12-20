@@ -202,21 +202,41 @@ public class I18n implements dev.essence.legacy.api.II18n {
     }
 
     private String resolve(final Locale locale, final String string) {
+        final String fromLocale = readOrNull(getBundle(locale), string);
+        if (fromLocale != null) {
+            return fromLocale;
+        }
+
+        final String fromLocaleBundle = readOrNull(localeBundle, string);
+        if (fromLocaleBundle != null) {
+            return fromLocaleBundle;
+        }
+
+        if (ess != null && ess.getSettings().isDebug()) {
+            ess.getLogger().log(Level.WARNING, String.format("Missing translation key \"%s\" in translation file %s", string, localeBundle.getLocale().toString()));
+        }
+        return readOrNull(defaultBundle, string);
+    }
+
+    /**
+     * Reads one key from one bundle, answering {@code null} when the bundle does not define it or defines it with no
+     * text at all.
+     * <p>
+     * A blank line is the one shape a translation file can carry that {@code MessageBundleParityTest} cannot see: the
+     * key is there, so parity passes, and the value is nothing, so a caller that took the empty string as a message
+     * sends nothing at all instead of the English sentence the base bundle already holds. Treating it as absent lets
+     * the lookup fall through to the next bundle, which is what a translator who emptied a line meant.</p>
+     *
+     * @param bundle the bundle to read
+     * @param key    the translation key
+     * @return the translated text, or null when this bundle has none to offer
+     */
+    private String readOrNull(final ResourceBundle bundle, final String key) {
         try {
-            try {
-                return getBundle(locale).getString(string);
-            } catch (final MissingResourceException ex) {
-                return localeBundle.getString(string);
-            }
-        } catch (final MissingResourceException ex) {
-            if (ess != null && ess.getSettings().isDebug()) {
-                ess.getLogger().log(Level.WARNING, String.format("Missing translation key \"%s\" in translation file %s", ex.getKey(), localeBundle.getLocale().toString()), ex);
-            }
-            try {
-                return defaultBundle.getString(string);
-            } catch (final MissingResourceException ignored) {
-                return null;
-            }
+            final String value = bundle.getString(key);
+            return value == null || value.trim().isEmpty() ? null : value;
+        } catch (final MissingResourceException absent) {
+            return null;
         }
     }
 
