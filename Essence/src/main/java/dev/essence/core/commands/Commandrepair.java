@@ -62,17 +62,21 @@ public class Commandrepair extends EssenceCommand {
 
     public void repairAll(final User user) throws Exception {
         final List<String> repaired = new ArrayList<>();
-        repairItems(Inventories.getInventory(user.getBase(), false), user, repaired);
+        boolean skippedEnchanted = repairItems(Inventories.getInventory(user.getBase(), false), user, repaired);
 
         if (user.isAuthorized("essence.repair.armor")) {
-            repairItems(user.getBase().getInventory().getArmorContents(), user, repaired);
+            skippedEnchanted |= repairItems(user.getBase().getInventory().getArmorContents(), user, repaired);
         }
 
         user.getBase().updateInventory();
         if (repaired.isEmpty()) {
             throw new TranslatableException("repairNone");
-        } else {
-            user.sendTl("repair", StringUtil.joinList(repaired));
+        }
+        user.sendTl("repair", StringUtil.joinList(repaired));
+        if (skippedEnchanted) {
+            // The reply above names only what was repaired, so without this the refused items are the half of the
+            // run the player is never told about - /repair hand refuses the same item with the same explanation.
+            user.sendTl("repairEnchanted");
         }
     }
 
@@ -89,7 +93,8 @@ public class Commandrepair extends EssenceCommand {
         MaterialUtil.setDamage(item, 0);
     }
 
-    private void repairItems(final ItemStack[] items, final IUser user, final List<String> repaired) {
+    private boolean repairItems(final ItemStack[] items, final IUser user, final List<String> repaired) {
+        boolean skippedEnchanted = false;
         for (final ItemStack item : items) {
             if (item == null || item.getType().isBlock() || MaterialUtil.getDamage(item) == 0) {
                 continue;
@@ -105,6 +110,7 @@ public class Commandrepair extends EssenceCommand {
                 continue;
             }
             if (!item.getEnchantments().isEmpty() && !ess.getSettings().getRepairEnchanted() && !user.isAuthorized("essence.repair.enchanted")) {
+                skippedEnchanted = true;
                 continue;
             }
 
@@ -120,6 +126,7 @@ public class Commandrepair extends EssenceCommand {
             }
             repaired.add(itemName.replace('_', ' '));
         }
+        return skippedEnchanted;
     }
 
     private Trade getCharge(final Material material) {
