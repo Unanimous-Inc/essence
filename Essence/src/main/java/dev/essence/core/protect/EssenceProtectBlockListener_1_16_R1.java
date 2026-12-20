@@ -31,7 +31,11 @@ public class EssenceProtectBlockListener_1_16_R1 implements Listener {
         if (block.getType() == Material.RESPAWN_ANCHOR && !environment.equals(World.Environment.NETHER)) {
             final RespawnAnchor respawnAnchor = (RespawnAnchor) block.getBlockData();
             if ((respawnAnchor.getCharges() > 0 && (event.getItem() == null || event.getItem().getType() != Material.GLOWSTONE)) || respawnAnchor.getCharges() == respawnAnchor.getMaximumCharges()) {
-                event.setCancelled(prot.getSettingBool(ProtectConfig.prevent_respawn_anchor_explosion));
+                final boolean refuse = prot.getSettingBool(ProtectConfig.prevent_respawn_anchor_explosion);
+                event.setCancelled(refuse);
+                if (refuse) {
+                    prot.getEssence().getUser(event.getPlayer()).sendTl("protectPreventRespawnAnchor");
+                }
             }
         }
     }
