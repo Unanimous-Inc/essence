@@ -65,6 +65,7 @@ public class Commandtpr extends EssenceCommand {
         final UserRandomTeleportEvent event = new UserRandomTeleportEvent(target, randomLocationName, center, randomTeleport.getMinRange(randomLocationName), randomTeleport.getMaxRange(randomLocationName));
         server.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            user.sendTl("cancelledByAPlugin");
             return;
         }
 
@@ -108,6 +109,7 @@ public class Commandtpr extends EssenceCommand {
         final UserRandomTeleportEvent event = new UserRandomTeleportEvent(userToTeleport, potentialLocation, center, randomTeleport.getMinRange(potentialLocation), randomTeleport.getMaxRange(potentialLocation));
         server.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
+            sender.sendTl("cancelledByAPlugin");
             return;
         }
 
