@@ -35,7 +35,9 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -444,10 +446,16 @@ public class PayCommandTest {
                 return;
             }
             this.broken = true;
-            if (this.payerFile.exists()) {
-                this.payerFile.delete();
+            // Checked, because an unchecked delete that fails leaves the file writable: the reversal then goes
+            // through and the case reads as "the payer still has their money", which is the opposite of what it
+            // means to prove and looks like a product defect rather than a fixture that did not take.
+            try {
+                Files.deleteIfExists(this.payerFile.toPath());
+                Files.createDirectories(this.payerFile.toPath());
+            } catch (final IOException refused) {
+                throw new AssertionError("the payer's file could not be turned into a directory, so the reversal this "
+                        + "case is about would be written normally: " + this.payerFile, refused);
             }
-            this.payerFile.mkdirs();
         }
     }
 }
