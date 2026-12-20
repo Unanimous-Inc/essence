@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.platform.engine.discovery.DiscoverySelectors;
@@ -50,60 +51,81 @@ import static org.junit.jupiter.api.Assertions.fail;
  *
  * <p>Each case runs its fixture through a launcher of its own, because the point of the guard is what happens to a
  * class the ordinary run reports on: a fixture that leaks here must come back FAILED from the engine, naming itself
- * and the work it left. Doing it this way also keeps a deliberately leaking fixture out of the suite's own results -
- * it is the case that reads the failure, not the class that has to carry it.</p>
+ * and the work it left. Doing it this way also keeps a deliberately leaking fixture out of the suite's own results.
+ *
+ * <p>The fixtures carry {@link Disabled}, so Gradle's own scan - which reads a nested class with test methods as a
+ * test class in its own right - does not run them beside these cases; the launcher below deactivates the disabled
+ * condition, so a fixture still runs when a case selects it. Without that, the fixtures and the cases ran at once and
+ * an "Already mocking" from one fixture read as a broken guard in another.
  *
  * <p>The leaking fixtures never unmock: that is what a class that forgets leaves behind, and it is the state the
- * guard has to see. The case releases their task and unmocks afterwards, so the mock never reaches the next class.</p>
+ * guard has to see. The case releases their task and unmocks from a {@code finally}, so the mock never reaches the
+ * next case even when the assertion in the middle fails.</p>
  */
 class AsyncLeakGuardTest {
 
     @Test
     @DisplayName("a class that leaves an async task behind fails through the guard, naming itself and the work left")
     void guardFailsTheClassThatLeaked() {
-        final TestExecutionSummary summary = this.run(LeaksOneAsyncTask.class);
-        assertEquals(1, summary.getTestsFailedCount(), this.describe(summary,
-                "the leaking fixture was reported green: nothing asked it to settle its work, so its task is free to"
-                        + " throw from whichever class tears down next"));
-        assertEquals(1, summary.getTestsStartedCount(), "the fixture never ran a case, so its result proves nothing");
-        final String message = failureMessage(summary);
-        assertTrue(message.contains(LeaksOneAsyncTask.class.getName()),
-                "the failure has to name the class that left the task behind: " + message);
-        assertTrue(message.contains("async"),
-                "the failure has to name the work it found: " + message);
+        try {
+            final TestExecutionSummary summary = this.run(LeaksOneAsyncTask.class);
+            assertEquals(1, summary.getTestsFailedCount(), this.describe(summary,
+                    "the leaking fixture was reported green: nothing asked it to settle its work, so its task is free"
+                            + " to throw from whichever class tears down next"));
+            assertEquals(1, summary.getTestsStartedCount(),
+                    "the fixture never ran a case, so its result proves nothing");
+            final String message = failureMessage(summary);
+            assertTrue(message.contains(LeaksOneAsyncTask.class.getName()),
+                    "the failure has to name the class that left the task behind: " + message);
+            assertTrue(message.contains("async"),
+                    "the failure has to name the work it found: " + message);
+        } finally {
+            this.clearWhateverTheRunLeft();
+        }
     }
 
     @Test
     @DisplayName("a class that settles its own work passes, and the guard was standing there while it did")
     void guardLetsCleanWorkPass() {
-        final TestExecutionSummary summary = this.run(SettlesItsOwnWork.class);
-        assertEquals(0, summary.getTestsFailedCount(), this.describe(summary,
-                "a fixture that settles its own async work was failed by the guard"));
-        assertEquals(1, summary.getTestsSucceededCount(),
-                "the clean fixture never ran a case to completion, so its green proves nothing");
-        assertTrue(AsyncLeakGuard.inspected(SettlesItsOwnWork.class),
-                "the guard never inspected the clean fixture: the pass came from autodetection not reaching it, not"
-                        + " from it finding nothing to settle");
+        try {
+            final TestExecutionSummary summary = this.run(SettlesItsOwnWork.class);
+            assertEquals(0, summary.getTestsFailedCount(), this.describe(summary,
+                    "a fixture that settles its own async work was failed by the guard"));
+            assertEquals(1, summary.getTestsSucceededCount(),
+                    "the clean fixture never ran a case to completion, so its green proves nothing");
+            assertTrue(AsyncLeakGuard.inspected(SettlesItsOwnWork.class),
+                    "the guard never inspected the clean fixture: the pass came from autodetection not reaching it,"
+                            + " not from it finding nothing to settle");
+        } finally {
+            this.clearWhateverTheRunLeft();
+        }
     }
 
     @Test
     @DisplayName("a class that opts into nothing is covered: no hook, no helper, and its leak still fails it")
     void guardReachesAClassThatOptsIntoNothing() {
-        final List<String> hooks = this.lifecycleHooksOf(OptsIntoNothing.class);
-        assertTrue(hooks.isEmpty(), hooks.isEmpty() ? ""
-                : "the fixture opts into the lifecycle, so it cannot show the guard reaches a class that does not: "
-                + hooks);
-        final TestExecutionSummary summary = this.run(OptsIntoNothing.class);
-        assertEquals(1, summary.getTestsFailedCount(), this.describe(summary,
-                "a fixture with no lifecycle hook and no call to the helper was reported green, so the guard still"
-                        + " only protects the classes that opt in"));
-        final String message = failureMessage(summary);
-        assertTrue(message.contains(OptsIntoNothing.class.getName()),
-                "the failure has to name the class that opted into nothing: " + message);
+        try {
+            final List<String> hooks = this.lifecycleHooksOf(OptsIntoNothing.class);
+            assertTrue(hooks.isEmpty(), hooks.isEmpty() ? ""
+                    : "the fixture opts into the lifecycle, so it cannot show the guard reaches a class that does"
+                    + " not: " + hooks);
+            final TestExecutionSummary summary = this.run(OptsIntoNothing.class);
+            assertEquals(1, summary.getTestsFailedCount(), this.describe(summary,
+                    "a fixture with no lifecycle hook and no call to the helper was reported green, so the guard"
+                            + " still only protects the classes that opt in"));
+            final String message = failureMessage(summary);
+            assertTrue(message.contains(OptsIntoNothing.class.getName()),
+                    "the failure has to name the class that opted into nothing: " + message);
+        } finally {
+            this.clearWhateverTheRunLeft();
+        }
     }
 
-    @AfterEach
-    void releaseWhateverTheRunLeftStanding() {
+    /**
+     * Releases whatever a fixture left running and unmocks, from a {@code finally} so a failed assertion cannot leave
+     * the mock standing for the next case - an "Already mocking" there would read as a broken guard.
+     */
+    private void clearWhateverTheRunLeft() {
         LeaksOneAsyncTask.release();
         OptsIntoNothing.release();
         if (MockBukkit.isMocked()) {
@@ -122,6 +144,7 @@ class AsyncLeakGuardTest {
     private TestExecutionSummary run(final Class<?> fixture) {
         final LauncherDiscoveryRequest request = LauncherDiscoveryRequestBuilder.request()
                 .selectors(DiscoverySelectors.selectClass(fixture))
+                .configurationParameter("junit.jupiter.conditions.deactivate", "org.junit.*DisabledCondition")
                 .build();
         final Launcher launcher = LauncherFactory.create();
         final SummaryGeneratingListener listener = new SummaryGeneratingListener();
@@ -146,8 +169,7 @@ class AsyncLeakGuardTest {
         final List<String> hooks = new ArrayList<>();
         for (final Method method : type.getDeclaredMethods()) {
             if (method.isAnnotationPresent(BeforeAll.class) || method.isAnnotationPresent(AfterAll.class)
-                    || method.isAnnotationPresent(AfterEach.class)
-                    || method.isAnnotationPresent(BeforeEach.class)) {
+                    || method.isAnnotationPresent(AfterEach.class) || method.isAnnotationPresent(BeforeEach.class)) {
                 hooks.add(method.getName());
             }
         }
@@ -174,6 +196,7 @@ class AsyncLeakGuardTest {
     }
 
     /** A class in the shape a real one leaks in: it mocks a server, queues an async task, and settles nothing. */
+    @Disabled("run by AsyncLeakGuardTest, which deactivates the disabled condition")
     static final class LeaksOneAsyncTask {
 
         private static final CountDownLatch GATE = new CountDownLatch(1);
@@ -205,6 +228,7 @@ class AsyncLeakGuardTest {
     }
 
     /** A class that settles its own work, and keeps a live mock at the guard's after-test point. */
+    @Disabled("run by AsyncLeakGuardTest, which deactivates the disabled condition")
     static final class SettlesItsOwnWork {
 
         private static ServerMock server;
@@ -233,6 +257,7 @@ class AsyncLeakGuardTest {
     }
 
     /** A class with no lifecycle hook at all: nothing here opts into anything, and it still leaks a task. */
+    @Disabled("run by AsyncLeakGuardTest, which deactivates the disabled condition")
     static final class OptsIntoNothing {
 
         private static final CountDownLatch GATE = new CountDownLatch(1);

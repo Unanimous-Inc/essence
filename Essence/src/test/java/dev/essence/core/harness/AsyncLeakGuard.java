@@ -76,7 +76,8 @@ public class AsyncLeakGuard implements AfterEachCallback, AfterAllCallback {
         try {
             TestTeardown.settleAsyncWork(server);
         } catch (final AssertionError leaked) {
-            throw new AssertionError(owner + " is the class that left this work behind: " + leaked.getMessage(), leaked);
+            throw new AssertionError(owner + " is the class that left this work behind: " + leaked.getMessage(),
+                    leaked);
         }
     }
 }
