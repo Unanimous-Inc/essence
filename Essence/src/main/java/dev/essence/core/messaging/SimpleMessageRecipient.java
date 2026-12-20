@@ -98,7 +98,7 @@ public class SimpleMessageRecipient implements IMessageRecipient {
         // Note: PrivateMessageSentEvent is intentionally not fired here so the message is not relayed
         // elsewhere (e.g. to Discord) as though it had actually been delivered.
         if (senderUser != null && senderUser.isMuted()) {
-            sendSocialSpy(recipient, message, true);
+            sendSocialSpy(recipient, message, SpyKind.MUTED);
             senderUser.notifyMuted();
             return MessageResponse.SENDER_MUTED;
         }
@@ -110,11 +110,13 @@ public class SimpleMessageRecipient implements IMessageRecipient {
                 break;
             case MESSAGES_IGNORED:
                 sendTl("msgIgnore", recipient.getDisplayName());
+                sendSocialSpy(recipient, message, SpyKind.IGNORED);
                 break;
             case SENDER_IGNORED:
                 // The recipient dropped it without a word, so the sender is told rather than left believing the
                 // message went through. Same sentence /tpa, /tpahere and /mail answer this refusal with.
                 sendTl("tradeIgnored");
+                sendSocialSpy(recipient, message, SpyKind.IGNORED);
                 break;
             // When this recipient is AFK, notify the sender. Then, proceed to send the message.
             case SUCCESS_BUT_AFK:
@@ -129,7 +131,7 @@ public class SimpleMessageRecipient implements IMessageRecipient {
                 sendTl("msgFormat", AdventureUtil.parsed(tlSender("meSender")), recipient.getDisplayName(), message);
 
                 // Better Social Spy
-                sendSocialSpy(recipient, message, false);
+                sendSocialSpy(recipient, message, SpyKind.DELIVERED);
                 break;
         }
         // If the message was a success, set this sender's reply-recipient to the current recipient.
@@ -143,19 +145,32 @@ public class SimpleMessageRecipient implements IMessageRecipient {
         return messageResponse;
     }
 
+    /** What became of a message, as a spy line names it: a delivered message needs no marker of its own. */
+    private enum SpyKind {
+        DELIVERED("socialSpyPrefix"),
+        MUTED("socialSpyMutedPrefix"),
+        IGNORED("socialSpyIgnoredPrefix");
+
+        private final String prefixKey;
+
+        SpyKind(final String prefixKey) {
+            this.prefixKey = prefixKey;
+        }
+    }
+
     /**
      * Shows a private message to all online social spies, unless either party is exempt from being spied on.
      *
      * @param recipient the recipient of the private message
      * @param message   the message that was sent
-     * @param muted     whether the sender is muted; muted messages are only shown when
-     *                  {@code socialspy-listen-muted-players} is enabled and use a distinct prefix
+     * @param kind      what became of the message; a refused one is shown with the reason it was refused, because a
+     *                  spy who cannot tell a refusal from a delivery is reading a claim that never happened
      */
-    private void sendSocialSpy(final IMessageRecipient recipient, final String message, final boolean muted) {
+    private void sendSocialSpy(final IMessageRecipient recipient, final String message, final SpyKind kind) {
         if (!ess.getSettings().isSocialSpyMessages()) {
             return;
         }
-        if (muted && !ess.getSettings().getSocialSpyListenMutedPlayers()) {
+        if (kind == SpyKind.MUTED && !ess.getSettings().getSocialSpyListenMutedPlayers()) {
             return;
         }
 
@@ -171,7 +186,7 @@ public class SimpleMessageRecipient implements IMessageRecipient {
 
         final String senderName = ess.getSettings().isSocialSpyDisplayNames() ? getDisplayName() : getName();
         final String recipientName = ess.getSettings().isSocialSpyDisplayNames() ? recipient.getDisplayName() : recipient.getName();
-        final String prefix = muted ? tlSender("socialSpyMutedPrefix") : tlLiteral("socialSpyPrefix");
+        final String prefix = kind == SpyKind.MUTED ? tlSender(kind.prefixKey) : tlLiteral(kind.prefixKey);
         for (final User onlineUser : ess.getOnlineUsers()) {
             if (onlineUser.isSocialSpyEnabled()
                     // Don't send socialspy messages to message sender/receiver to prevent spam
