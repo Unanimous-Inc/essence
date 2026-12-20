@@ -171,11 +171,26 @@ public class EssenceXMPP extends JavaPlugin implements IEssenceXMPP {
             // The catch that was always here: an address that throws still ends the loop, and whatever did not reach
             // its spy before the throw is reported below like any other dropped copy.
         }
-        if (!unreached.isEmpty()) {
-            EssenceXMPP.getWrappedLogger().log(Level.WARNING, "The XMPP spy copy of " + sender.getName()
-                    + "'s message did not reach " + unreached.size() + " spy address(es): "
-                    + String.join(", ", unreached) + ". Check the XMPP connection.");
+        reportUnreachedCopies(sender.getName() + "'s message", unreached);
+    }
+
+    /**
+     * Reports the spy copies of one event that did not go out, as a single line naming each address.
+     *
+     * <p>The spy operator has no reply to read, so the log is the only place a dropped copy can appear, and both the
+     * player-message path and the join/quit/chat listener report through this one sentence rather than one of them
+     * staying silent.</p>
+     *
+     * @param copy what was being copied, as the line should name it
+     * @param unreached the addresses that did not receive it
+     */
+    static void reportUnreachedCopies(final String copy, final List<String> unreached) {
+        if (unreached.isEmpty()) {
+            return;
         }
+        EssenceXMPP.getWrappedLogger().log(Level.WARNING, "The XMPP spy copy of " + copy + " did not reach "
+                + unreached.size() + " spy address(es): " + String.join(", ", unreached)
+                + ". Check the XMPP connection.");
     }
 
     @Override

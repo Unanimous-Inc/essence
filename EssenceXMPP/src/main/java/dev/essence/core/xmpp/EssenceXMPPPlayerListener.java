@@ -10,6 +10,7 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
+import java.util.ArrayList;
 import java.util.List;
 
 class EssenceXMPPPlayerListener implements Listener {
@@ -45,14 +46,31 @@ class EssenceXMPPPlayerListener implements Listener {
     }
 
     private void sendMessageToSpyUsers(final String message) {
-        try {
-            final List<String> users = EssenceXMPP.getInstance().getSpyUsers();
-            synchronized (users) {
-                for (final String address : users) {
-                    Bukkit.getScheduler().scheduleSyncDelayedTask(ess, () -> EssenceXMPP.getInstance().sendMessage(address, message));
+        // One task, so the copies of one event go out together and the answers come back to one place: this used to
+        // schedule one send per address and throw the answer away, so a server whose XMPP link is down lost every
+        // join, quit and chat copy with nothing in the log while /xmppspy still looked enabled. The spy operator has no
+        // reply to read, so the loss is reported the way the player-message path reports its own.
+        Bukkit.getScheduler().scheduleSyncDelayedTask(ess, () -> {
+            final List<String> unreached = new ArrayList<>();
+            try {
+                final List<String> users = EssenceXMPP.getInstance().getSpyUsers();
+                synchronized (users) {
+                    for (final String address : users) {
+                        // Per address, not per loop: a transport that throws for one spy must not end the copies after
+                        // it, and the address it threw for is a copy that did not arrive like any other.
+                        try {
+                            if (!EssenceXMPP.getInstance().sendMessage(address, message)) {
+                                unreached.add(address);
+                            }
+                        } catch (final Exception dropped) {
+                            unreached.add(address);
+                        }
+                    }
                 }
+            } catch (final Exception noList) {
+                // getSpyUsers() itself failed: no address was attempted, so there is none to name.
             }
-        } catch (final Exception ignored) {
-        }
+            EssenceXMPP.reportUnreachedCopies("the line \"" + message + "\"", unreached);
+        });
     }
 }
