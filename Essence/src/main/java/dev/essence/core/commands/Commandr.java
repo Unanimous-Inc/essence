@@ -38,6 +38,10 @@ public class Commandr extends EssenceCommand {
             messageSender.setReplyRecipient(null);
             throw new TranslatableException("foreverAlone");
         }
-        messageSender.sendMessage(target, message);
+        if (!messageSender.sendMessage(target, message).isSuccess()) {
+            // Nothing was delivered, so the command's own price is not owed: SimpleMessageRecipient answered the
+            // sender with the reason in the same call.
+            throw new NoChargeException();
+        }
     }
 }
