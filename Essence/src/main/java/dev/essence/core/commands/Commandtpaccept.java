@@ -100,6 +100,7 @@ public class Commandtpaccept extends EssenceCommand {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().info("TPA accept cancelled by API for " + user.getName() + " (requested by " + requester.getName() + ")");
             }
+            user.sendTl("cancelledByAPlugin");
             return;
         }
 

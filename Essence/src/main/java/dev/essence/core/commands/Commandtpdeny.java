@@ -85,7 +85,12 @@ public class Commandtpdeny extends EssenceCommand {
         if (cancelled && ess.getSettings().isDebug()) {
             ess.getLogger().info("TPA deny cancelled by API for " + user.getName() + " (requested by " + player.getName() + ")");
         }
-        return event.isCancelled();
+        if (cancelled) {
+            // The request stays pending, which is right for a refusal, but the player who just answered has to know
+            // their answer did not happen or the pending request reads as one nobody replied to.
+            user.sendTl("cancelledByAPlugin");
+        }
+        return cancelled;
     }
 
     @Override
