@@ -38,6 +38,7 @@ import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -113,6 +114,52 @@ public class UserMapUncheckedLoadTest {
         assertEquals(1, this.recorder.naming(id).size(),
             "the failure was swallowed without exactly one WARNING naming " + id + " and its cause, and a contract that "
                 + "answers null must not do it silently: every WARNING this case saw was " + this.recorder.all());
+    }
+
+    /**
+     * The account whose record cannot be built is one the economy had just written, so the defect is in reading a file,
+     * not in a file that was never there. This case asks the builder door directly, because {@code getUser} now answers
+     * null for the failure and the frame that failed is what this unit is about.
+     */
+    @Test
+    public void anNpcAccountRecordCanBeBuiltFromItsFile() {
+        final UUID id = accountId(NPC);
+        final File file = accountFile(id);
+        final EssenceUserConfiguration config = new EssenceUserConfiguration(NPC, id, file);
+        assertTrue(Economy.createNPCFile(NPC, config),
+            "the fixture did not create the account whose record this case builds: " + file);
+
+        User user = null;
+        Throwable thrown = null;
+        try {
+            user = this.ess.getUsers().loadUncachedUser(id);
+        } catch (final Throwable ex) {
+            thrown = ex;
+        }
+
+        assertNull(thrown, "the builder threw " + describe(thrown) + " for an NPC account file the economy had just "
+            + "written, so the account exists on disk and cannot be read: every door that asks for it is answered with "
+            + "an exception instead of a record, and the caller that only wanted a balance has nowhere to go");
+        assertNotNull(user, "the builder answered null for an NPC account this fixture wrote: " + file);
+        assertTrue(user.isNPC(), "the record the builder answered is not the NPC account the file describes: name="
+            + user.getName());
+    }
+
+    /** One line naming the throwable and the frames that raised it, because the report cuts a message at a newline. */
+    private static String describe(final Throwable thrown) {
+        if (thrown == null) {
+            return "nothing";
+        }
+        final StringBuilder text = new StringBuilder();
+        for (Throwable current = thrown; current != null; current = current.getCause()) {
+            text.append(current.toString()).append(" | ");
+            final StackTraceElement[] frames = current.getStackTrace();
+            final int shown = Math.min(frames.length, 16);
+            for (int index = 0; index < shown; index++) {
+                text.append(frames[index].toString()).append(" | ");
+            }
+        }
+        return text.toString();
     }
 
     /** The name-based UUID the economy derives for an NPC account with this name. */
