@@ -125,6 +125,18 @@ public class PayCommandTest {
         }
     }
 
+    /** What the sender was told, drained from its queue: a refusal is answered where the sender reads, not thrown. */
+    private static List<String> messages(final User user) {
+        final List<String> told = new ArrayList<>();
+        final PlayerMock base = (PlayerMock) user.getBase();
+        String next = base.nextMessage();
+        while (next != null) {
+            told.add(next);
+            next = base.nextMessage();
+        }
+        return told;
+    }
+
     @Test
     public void payingYourselfByAtSignKeepsTheBalance() throws Exception {
         final User user = newUser("steve1");
@@ -175,9 +187,13 @@ public class PayCommandTest {
         final User receiver = newUser("alex4");
         sender.setMoney(new BigDecimal("10"));
 
-        assertThrows(ChargeException.class, () -> pay(sender, receiver.getName(), "50"),
-                "User.payUser raises notEnoughMoney when canAfford fails, before the debit, and Commandpay rethrows the "
-                        + "translatable exception; accepting an unaffordable payment turns this red");
+        pay(sender, receiver.getName(), "50");
+
+        final String told = messages(sender).toString();
+        assertTrue(told.contains("sufficient funds"),
+                "User.payUser raises notEnoughMoney when canAfford fails, before the debit, and Commandpay answers the "
+                        + "sender with that refusal; accepting an unaffordable payment, or answering with anything else, "
+                        + "turns this red. The sender read: " + told);
         assertEquals(0, sender.getMoney().compareTo(new BigDecimal("10")), "the sender keeps the ten");
         assertEquals(0, receiver.getMoney().compareTo(BigDecimal.ZERO), "the receiver is never paid");
     }
@@ -216,10 +232,8 @@ public class PayCommandTest {
         assertTrue(!receiverFile.exists() || receiverFile.delete(),
                 "the receiver's data file could not be cleared to stand a directory in for it: " + receiverFile);
         assertTrue(receiverFile.mkdirs(), "a directory could not be created where the file was: " + receiverFile);
-        final TranslatableException refused;
         try {
-            refused = assertThrows(TranslatableException.class, () -> pay(sender, receiver.getName(), "5"),
-                    "/pay answered as though it had paid a player whose file would not keep the money");
+            pay(sender, receiver.getName(), "5");
         } finally {
             assertTrue(receiverFile.delete(),
                     "the directory standing in for the receiver's file could not be removed, so the rest of the class "
@@ -227,9 +241,10 @@ public class PayCommandTest {
         }
         EssenceConfiguration.flushPendingWrites();
 
-        assertTrue(refused.getMessage().contains("still yours"),
+        final String told = messages(sender).toString();
+        assertTrue(told.contains("still yours"),
                 "the sender was not told the payment did not complete: an operator whose disk refused the credit has to "
-                        + "know the money is theirs. The sender read: " + refused.getMessage());
+                        + "know the money is theirs. The sender read: " + told);
         final User senderAfterRestart = reloaded(sender);
         final User receiverAfterRestart = reloaded(receiver);
         assertEquals(0, senderAfterRestart.getMoney().compareTo(new BigDecimal("100")),
@@ -389,12 +404,10 @@ public class PayCommandTest {
         final PayerWriteRefusedOnCredit refusePayerWrite =
                 new PayerWriteRefusedOnCredit(receiver.getConfigUUID(), configOf(sender));
 
-        final TranslatableException refused;
         logger.addHandler(handler);
         server.getPluginManager().registerEvents(refusePayerWrite, ess);
         try {
-            refused = assertThrows(TranslatableException.class, () -> pay(sender, receiver.getName(), "5"),
-                    "/pay answered as though it had completed a payment neither file can hold");
+            pay(sender, receiver.getName(), "5");
         } finally {
             HandlerList.unregisterAll(refusePayerWrite);
             refusePayerWrite.restore();
@@ -410,14 +423,15 @@ public class PayCommandTest {
         assertEquals(0, receiver.getMoney().compareTo(new BigDecimal("50")),
                 "the receiver's file never took the credit: " + receiver.getMoney());
 
-        assertTrue(refused.getMessage().contains("could not be given back"),
+        final String told = messages(sender).toString();
+        assertTrue(told.contains("could not be given back"),
                 "the payer has to be told that the money left their balance and did not arrive, not handed an internal "
-                        + "error about a write: " + refused.getMessage());
-        assertTrue(refused.getMessage().contains("administrator"),
-                "a loss of a named amount needs somewhere for the player to go with it: " + refused.getMessage());
-        assertFalse(refused.getMessage().contains("could not be put back"),
+                        + "error about a write: " + told);
+        assertTrue(told.contains("administrator"),
+                "a loss of a named amount needs somewhere for the player to go with it: " + told);
+        assertFalse(told.contains("could not be put back"),
                 "the store's own refusal sentence for a reversal is not the answer to a player who has lost money: "
-                        + refused.getMessage());
+                        + told);
 
         final List<LogRecord> losses = new ArrayList<>();
         for (final LogRecord record : records) {

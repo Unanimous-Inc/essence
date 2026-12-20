@@ -103,9 +103,11 @@ public class Commandpay extends EssenceLoopCommand {
                 // so only the message is left to send here.
                 user.sendTl("maxMoney");
             } catch (final TranslatableException e) {
-                throw e;
+                // One target's refusal is not the run's: answer for this name in its own words and let the selector
+                // continue, so a payment the payer cannot cover skips that name instead of ending the ones behind it.
+                ess.showError(user.getSource(), e, commandLabel);
             } catch (final Exception e) {
-                throw new TranslatableException("errorWithMessage", e.getMessage());
+                ess.showError(user.getSource(), new TranslatableException("errorWithMessage", e.getMessage()), commandLabel);
             }
         });
         if (informToConfirm.get()) {
