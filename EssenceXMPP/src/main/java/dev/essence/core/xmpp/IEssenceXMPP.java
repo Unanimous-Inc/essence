@@ -33,6 +33,14 @@ public interface IEssenceXMPP extends Plugin {
 
     boolean toggleSpy(final Player user);
 
+    /**
+     * Toggles spy for a player and answers the state the file holds afterwards.
+     *
+     * @param user the player the toggle applies to
+     * @return the flag now stored, or null when the file refused the write
+     */
+    Boolean toggleSpyAndConfirm(final Player user);
+
     void broadcastMessage(final IUser sender, final String message, final String xmppAddress);
 
     IEssence getEss();

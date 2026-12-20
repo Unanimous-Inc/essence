@@ -121,9 +121,16 @@ public class EssenceXMPP extends JavaPlugin implements IEssenceXMPP {
     @Override
     public boolean toggleSpy(final Player user) {
         final String username = user.getName().toLowerCase(Locale.ENGLISH);
+        final boolean wasSpy = instance.users.isSpy(username);
+        // The answer is the state the store holds, not the one asked for: a refused write leaves the file's own value.
+        return instance.users.writeSpy(username, !wasSpy) ? !wasSpy : wasSpy;
+    }
+
+    @Override
+    public Boolean toggleSpyAndConfirm(final Player user) {
+        final String username = user.getName().toLowerCase(Locale.ENGLISH);
         final boolean spy = !instance.users.isSpy(username);
-        instance.users.setSpy(username, spy);
-        return spy;
+        return instance.users.writeSpy(username, spy) ? Boolean.valueOf(spy) : null;
     }
 
     @Override
