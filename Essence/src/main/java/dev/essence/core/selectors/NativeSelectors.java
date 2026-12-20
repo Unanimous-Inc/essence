@@ -187,6 +187,13 @@ public final class NativeSelectors implements Listener {
         if (indexes.isEmpty()) {
             return false;
         }
+        if (!sender.hasPermission(PERM_USE)) {
+            // The node the completions are gated on gates the expansion too: offering the heads to a sender who may
+            // not expand one is decoration, and refusing here cancels a line that would otherwise run with "@a" read
+            // as a player name. A line with no selector never reaches this point, so nothing else is affected.
+            reportNoPerm(sender, PERM_USE);
+            return true;
+        }
 
         final List<List<String>> groups = new ArrayList<>();
         for (final String selector : selectors) {
