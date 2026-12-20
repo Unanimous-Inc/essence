@@ -94,7 +94,21 @@ public class RoleSyncManager implements Listener {
         this.started = false;
     }
 
+    /**
+     * Syncs the roles for one linked pair.
+     *
+     * <p>A missing id is refused before anything is scheduled: {@code onJoin} reads {@code isLinked} and
+     * {@code getDiscordId} as two steps, so a link removed between them arrives here with no account, and the lookup
+     * that would follow asks Discord for a member without an id and throws where nothing sees it. The other caller,
+     * {@code AccountLinkManager#tryRegisterAccount}, passes the id of the member it just linked.</p>
+     *
+     * @param uuid the player whose roles are synced
+     * @param discordId the Discord account the link store holds for them, or null when there is no such link
+     */
     public void sync(final UUID uuid, final String discordId) {
+        if (discordId == null || discordId.isEmpty()) {
+            return;
+        }
         final Map<String, InteractionRole> groupToRoleMapCopy = new HashMap<>(groupToRoleMap);
         final Map<String, String> roleIdToGroupMapCopy = new HashMap<>(roleIdToGroupMap);
         final boolean primaryOnly = ess.getSettings().isRoleSyncPrimaryGroupOnly();
