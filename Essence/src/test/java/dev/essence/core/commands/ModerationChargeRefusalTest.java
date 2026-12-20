@@ -75,9 +75,12 @@ public class ModerationChargeRefusalTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
-        TestTeardown.settleAsyncWork(this.server);
-        MockBukkit.unload();
-        Essence.TESTING = false;
+        try {
+            TestTeardown.settleAsyncWork(this.server);
+        } finally {
+            MockBukkit.unmock();
+            Essence.TESTING = false;
+        }
     }
 
     /** A command price is global, so a case that prices one must drop it before the next case reads it. */
