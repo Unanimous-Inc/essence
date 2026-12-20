@@ -133,6 +133,10 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
             conf = new EssenceConfiguration(confFile);
             conf.load();
         }
+        // What the file holds before this call, so a write the disk refuses can put it back: the three properties
+        // below are written before the file is, and a refused write that left them in place served a location, a name
+        // and an owner the file did not have until the next start read it over.
+        final CommentedConfigurationNode held = conf.getRootNode().copy();
         conf.setProperty(null, loc);
         conf.setProperty("name", name);
         if (user != null) {
@@ -143,6 +147,7 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
             // warp the next start does not have, or for an old location the operator believes they replaced.
             conf.writeNow();
         } catch (final ConfigurateException refused) {
+            conf.swap(held);
             throw new IllegalStateException("the warp file for " + name + " could not be written: "
                     + refused.getMessage(), refused);
         }
