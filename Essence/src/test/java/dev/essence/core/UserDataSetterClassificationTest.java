@@ -70,7 +70,7 @@ public class UserDataSetterClassificationTest {
         SETTERS.put("setLogoutLocation", "EXEMPT: writes through the refusing path but never throws - the quit point /back returns to, refused writes are a WARNING naming the player");
         SETTERS.put("setLastWorldSeen", "EXEMPT: bookkeeping written by the move listener; no reply mentions it");
         SETTERS.put("setLastTeleportTimestamp", "EXEMPT: writes through the refusing path but never throws: a cooldown is a limit, so the stamp stays in memory and the refusal is a WARNING naming the player (#455)");
-        SETTERS.put("setLastHealTimestamp", "EXEMPT: the /heal cooldown; the player is told they were healed, not that a cooldown started, and a refused stamp costs a second heal");
+        SETTERS.put("setLastHealTimestamp", "EXEMPT: writes through the refusing path but never throws: the /heal cooldown is a limit, so the stamp stays in memory and a refusal is a WARNING naming the player");
         SETTERS.put("setJail", "WRITES");
         SETTERS.put("setMails", "NO_FILE_WRITE: changes the in-memory list only; the caller writes");
         SETTERS.put("setMailList", "WRITES");
