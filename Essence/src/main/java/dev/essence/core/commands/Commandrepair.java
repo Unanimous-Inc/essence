@@ -31,7 +31,10 @@ public class Commandrepair extends EssenceCommand {
         } else if (args[0].equalsIgnoreCase("all")) {
             final Trade charge = new Trade("repair-all", ess);
             charge.isAffordableFor(user);
-            repairAll(user);
+            if (!repairAllIfAny(user)) {
+                // Nothing needed repairing, so nothing is charged.
+                throw new NoChargeException();
+            }
             charge.charge(user);
         } else {
             throw new NotEnoughArgumentsException();
@@ -71,6 +74,18 @@ public class Commandrepair extends EssenceCommand {
     }
 
     public void repairAll(final User user) throws Exception {
+        repairAllIfAny(user);
+    }
+
+    /**
+     * Repairs every item it may and answers whether one was repaired, so a caller that takes a price for the run can
+     * decline it when every item was refused.
+     *
+     * @param user whose inventory is repaired
+     * @return {@code true} when at least one item was repaired
+     * @throws Exception when the run could not be walked
+     */
+    public boolean repairAllIfAny(final User user) throws Exception {
         final List<String> repaired = new ArrayList<>();
         boolean skippedEnchanted = repairItems(Inventories.getInventory(user.getBase(), false), user, repaired);
 
@@ -84,7 +99,7 @@ public class Commandrepair extends EssenceCommand {
                 // Nothing was repaired and something was refused: the item needed repairing, so repairNone would send
                 // the player looking for a fault in their own gear instead of at the rule that refused it.
                 user.sendTl("repairEnchanted");
-                return;
+                return false;
             }
             throw new TranslatableException("repairNone");
         }
@@ -94,6 +109,7 @@ public class Commandrepair extends EssenceCommand {
             // run the player is never told about - /repair hand refuses the same item with the same explanation.
             user.sendTl("repairEnchanted");
         }
+        return true;
     }
 
     private void repairItem(final ItemStack item) throws Exception {
