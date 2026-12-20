@@ -153,9 +153,18 @@ public class SpawnListener implements Listener {
                             return;
                         }
                         final CompletableFuture<Boolean> future = new CompletableFuture<>();
-                        future.exceptionally(e -> {
-                            ess.showError(user.getSource(), e, "spawn-on-join");
-                            return false;
+                        future.whenComplete((success, failure) -> {
+                            if (failure != null) {
+                                ess.showError(user.getSource(), failure, "spawn-on-join");
+                                return;
+                            }
+                            if (!Boolean.TRUE.equals(success)) {
+                                // A refusal is not a failure: a cancelled PlayerTeleportEvent answers false, and the
+                                // player is left where they joined. Nobody asked for this teleport, so the operator is
+                                // the only one who can act on it and the log is the only place they will see it.
+                                ess.getLogger().log(Level.WARNING, "The spawn-on-join teleport of " + user.getName()
+                                        + " was refused, so the player stayed where they joined.");
+                            }
                         });
                         user.getAsyncTeleport().nowUnsafe(spawn, TeleportCause.PLUGIN, future);
                     });
@@ -234,9 +243,21 @@ public class SpawnListener implements Listener {
                 return;
             }
             final CompletableFuture<Boolean> future = new CompletableFuture<>();
-            future.exceptionally(e -> {
-                ess.getLogger().log(Level.WARNING, tlLiteral("teleportNewPlayerError"), e);
-                return false;
+            future.whenComplete((success, failure) -> {
+                if (failure != null) {
+                    // The keyline alone names no one: on a server whose joins overlap, "Failed to teleport new player!"
+                    // is a line an owner cannot act on, because it does not say which player is standing in the wrong
+                    // place. The name goes in, and the cause stays on the record.
+                    ess.getLogger().log(Level.WARNING, "The first-join teleport of " + user.getName() + " failed",
+                            failure);
+                    return;
+                }
+                if (!Boolean.TRUE.equals(success)) {
+                    // The same refusal the join path reads: a new player who never reached spawn has no way to say
+                    // so, and the owner has no other line telling them the first join went somewhere unintended.
+                    ess.getLogger().log(Level.WARNING, "The first-join teleport of " + user.getName() + " to the spawn"
+                            + " was refused, so the player stayed where the server put them.");
+                }
             });
             user.getAsyncTeleport().now(spawn, false, TeleportCause.PLUGIN, future);
         }
