@@ -17,7 +17,9 @@
  */
 package dev.essence.core.protect;
 
+import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.User;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
@@ -54,6 +56,9 @@ public class ProtectBucketFlowTest {
         this.server = MockBukkit.mock();
         this.prot = mock(IProtect.class);
         when(this.prot.getSettingBool(any(ProtectConfig.class))).thenReturn(false);
+        final Essence ess = mock(Essence.class);
+        when(ess.getUser(any(Player.class))).thenReturn(mock(User.class));
+        when(this.prot.getEssence()).thenReturn(ess);
         this.server.getPluginManager().registerEvents(new EssenceProtectBlockListener(this.prot), MockBukkit.createMockPlugin());
     }
 
