@@ -8,6 +8,7 @@ import dev.essence.api.v2.services.discord.InteractionCommandArgumentType;
 import dev.essence.api.v2.services.discord.InteractionEvent;
 import dev.essence.discordlink.AccountLinkManager;
 
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -42,7 +43,17 @@ public class LinkInteractionCommand implements InteractionCommand {
             return;
         }
 
-        if (!accounts.tryRegisterAccount(uuid, event.getMember(), DiscordLinkStatusChangeEvent.Cause.SYNC_PLAYER)) {
+        final boolean linked;
+        try {
+            linked = accounts.tryRegisterAccount(uuid, event.getMember(), DiscordLinkStatusChangeEvent.Cause.SYNC_PLAYER);
+        } catch (final UncheckedIOException refused) {
+            // The store restores the row and throws when the accounts file refuses the write, so the link did not
+            // happen: answering discordCommandLinkLinked would tell the member they are linked while the file holds
+            // nothing, and letting the throw out left the interaction unanswered altogether.
+            event.replyTl("errorWithMessage", refused.getMessage());
+            return;
+        }
+        if (!linked) {
             // The pair was linked between this command asking and its write: the answer has to say so, or the loser
             // is told it linked an account that belongs to somebody else.
             event.replyTl("discordCommandLinkUuidLinked");
