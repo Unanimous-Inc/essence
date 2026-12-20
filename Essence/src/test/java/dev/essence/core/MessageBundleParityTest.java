@@ -19,6 +19,7 @@ package dev.essence.core;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -73,6 +74,9 @@ public class MessageBundleParityTest {
 
     private static final Pattern BUNDLE_NAME = Pattern.compile("messages.*\\.properties");
 
+    /** The key the blank-line fixture adds, which no bundle ships. */
+    private static final String BLANK_KEY = "i18nParityBlankLineFixture";
+
     /** The command whose numbered usage chain the English-serving bundles have to agree on. */
     private static final String ESSENCE_COMMAND = "essence";
 
@@ -99,6 +103,19 @@ public class MessageBundleParityTest {
      * the base fails {@link #testEveryBundleIsMirroredOrKnownToLag}, so a new locale file cannot
      * arrive without someone deciding whether it has to track the base.
      */
+    /**
+     * The bundles this repository authors, whose values are ours to keep: the base, the mirror and the GB bundle. A
+     * blank line in one of these is a defect rather than a translator's choice, so {@link #keysWithNoValue} is held to
+     * them and to nothing else.
+     */
+    private static List<String> authoredBundles() {
+        final List<String> authored = new ArrayList<>();
+        authored.add(BASE_BUNDLE);
+        authored.addAll(MIRRORED_BUNDLES);
+        authored.addAll(KEY_COMPLETE_BUNDLES);
+        return authored;
+    }
+
     private static final List<String> LAGGING_BUNDLES = Collections.unmodifiableList(Arrays.asList(
             "messages_bg.properties",
             "messages_bs.properties",
@@ -153,13 +170,7 @@ public class MessageBundleParityTest {
         final List<String> complete = new ArrayList<>(MIRRORED_BUNDLES);
         complete.addAll(KEY_COMPLETE_BUNDLES);
         for (final String bundle : complete) {
-            final Map<String, String> mirrored = readBundle(bundle);
-            final List<String> missing = new ArrayList<>();
-            for (final String key : base.keySet()) {
-                if (!mirrored.containsKey(key)) {
-                    missing.add(key);
-                }
-            }
+            final List<String> missing = missingFrom(base, readBundle(bundle));
             assertTrue(missing.isEmpty(), bundle + " is missing " + missing.size()
                     + " key(s) that " + BASE_BUNDLE + " has, so an English user sees the base text instead of this file's"
                     + " (sync the bundle): " + missing);
@@ -178,6 +189,48 @@ public class MessageBundleParityTest {
      * collapses {@code ''} to {@code '} - so this compares the strings the server renders, and a
      * value that survives it is a real drift.</p>
      */
+
+    /**
+     * A line with no value is the one shape the checks above cannot see.
+     *
+     * <p>Every rule here is about presence: a key the bundle carries is a key it supplies, so {@code key=} passes the
+     * key check, and the value comparison only runs for {@code messages_en}. The build therefore accepts a bundle that
+     * names a message and says nothing, which a server then serves as an empty line to every player who triggers it.
+     * The fixture is a copy of the base bundle broken in exactly that way.</p>
+     */
+    @Test
+    public void aKeyTheBundleCarriesWithNoValueIsReported() throws IOException {
+        final Map<String, String> base = readBundle(BASE_BUNDLE);
+        final Map<String, String> broken = readProperties(writeBlankLineCopy());
+
+        assertTrue(missingFrom(base, broken).isEmpty(),
+                "the fixture has to look complete to the key check, or this case would prove the wrong rule");
+
+        final List<String> silent = keysWithNoValue(broken);
+        assertTrue(silent.contains(BLANK_KEY),
+                "a copy of " + BASE_BUNDLE + " that names " + BLANK_KEY + " and gives it no value passes every other"
+                        + " rule this suite has: the key is present so the completeness check is satisfied, and only"
+                        + " messages_en has its values compared. The check for a line with no value named: " + silent);
+    }
+
+    /**
+     * Guards the three bundles this repository authors against the line a key check cannot see.
+     *
+     * <p>{@code key=} passes key completeness, and the value comparison runs for {@code messages_en} only, so a
+     * valueless line in the base or in {@code messages_en_GB} reached a server as an empty message. The translation
+     * files are not held to this: they carry 23 such lines, and an emptied translation now falls through to the base
+     * sentence instead of sending silence.</p>
+     */
+    @Test
+    public void testAuthoredBundlesCarryNoKeyWithNoValue() throws IOException {
+        for (final String bundle : authoredBundles()) {
+            final List<String> silent = keysWithNoValue(readBundle(bundle));
+            assertTrue(silent.isEmpty(), bundle + " carries " + silent.size() + " key(s) with no value, so the reply that"
+                    + " uses each one is an empty line for every player who triggers it, and no other check in this"
+                    + " suite can see it: " + silent);
+        }
+    }
+
     @Test
     public void testMirroredBundlesMirrorBaseValues() throws IOException {
         final Map<String, String> base = readBundle(BASE_BUNDLE);
@@ -274,10 +327,71 @@ public class MessageBundleParityTest {
                 + unaccounted);
     }
 
+    /**
+     * The keys a bundle carries and gives no value, which is the one line a player cannot tell from a message the
+     * server chose not to send.
+     *
+     * <p>Enforced on the three bundles this repository authors — see {@link #authoredBundles()}. The translation files
+     * carry 23 such lines today, and after the loader treats a blank value as absent an emptied translation falls
+     * through to the base sentence, which is the right answer for a file nobody here writes. Failing the build on
+     * them would demand a mass edit of 14 locale files to fix nothing a player can see.</p>
+     */
+    private static List<String> keysWithNoValue(final Map<String, String> bundle) {
+        final List<String> silent = new ArrayList<>();
+        for (final Map.Entry<String, String> entry : bundle.entrySet()) {
+            if (entry.getValue().trim().isEmpty()) {
+                silent.add(entry.getKey());
+            }
+        }
+        return silent;
+    }
+
+    /** A key the base bundle has and this one does not, which is the rule every key-complete bundle is held to. */
+    private static List<String> missingFrom(final Map<String, String> base, final Map<String, String> bundle) {
+        final List<String> missing = new ArrayList<>();
+        for (final String key : base.keySet()) {
+            if (!bundle.containsKey(key)) {
+                missing.add(key);
+            }
+        }
+        return missing;
+    }
+
+    /**
+     * Writes a copy of the base bundle with one more line whose value is nothing.
+     *
+     * <p>A copy in a temporary directory, never the file itself: the shipped bundles are the input to the checks above
+     * and breaking one would fail the suite for a reason that has nothing to do with the code under test.</p>
+     */
+    private static URL writeBlankLineCopy() throws IOException {
+        final URL base = MessageBundleParityTest.class.getResource("/" + BASE_BUNDLE);
+        assertNotNull(base, "the base message bundle " + BASE_BUNDLE + " is not on the test classpath");
+
+        final ByteArrayOutputStream copied = new ByteArrayOutputStream();
+        try (InputStream stream = base.openStream()) {
+            final byte[] buffer = new byte[8192];
+            int read = stream.read(buffer);
+            while (read != -1) {
+                copied.write(buffer, 0, read);
+                read = stream.read(buffer);
+            }
+        }
+
+        final Path copy = Files.createTempFile("messages-blank-line", ".properties");
+        copy.toFile().deleteOnExit();
+        final String broken = new String(copied.toByteArray(), StandardCharsets.UTF_8)
+                + '\n' + BLANK_KEY + "=\n";
+        Files.write(copy, broken.getBytes(StandardCharsets.UTF_8));
+        return copy.toUri().toURL();
+    }
+
     private static Map<String, String> readBundle(final String bundle) throws IOException {
         final URL url = MessageBundleParityTest.class.getResource("/" + bundle);
         assertNotNull(url, "message bundle " + bundle + " is not on the test classpath");
+        return readProperties(url);
+    }
 
+    private static Map<String, String> readProperties(final URL url) throws IOException {
         final Properties properties = new Properties();
         try (InputStream stream = url.openStream();
              Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
