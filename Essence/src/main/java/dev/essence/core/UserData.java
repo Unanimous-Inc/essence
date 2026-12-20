@@ -664,7 +664,19 @@ public abstract class UserData extends PlayerExtension implements IConf {
 
     public void setLastHealTimestamp(final long time) {
         holder.timestamps().lastHeal(time);
-        config.save();
+        final Runnable write = () -> {
+            try {
+                config.writeNow();
+            } catch (final ConfigurateException | RuntimeException refused) {
+                ess.getLogger().log(Level.WARNING, "the heal stamp of " + getBase().getName()
+                        + " could not be written and is kept for this session only: " + refused.getMessage(), refused);
+            }
+        };
+        if (Bukkit.isPrimaryThread()) {
+            write.run();
+            return;
+        }
+        ess.scheduleSyncDelayedTask(write);
     }
 
     public String getJail() {

@@ -32,10 +32,11 @@ The setter keeps the queued write on purpose, and the reason is in the test's li
   the `setJailState` aggregate, which does write-and-throw) or exist only for the legacy API surface, which has no
   player waiting on a reply.
 
-`setLastTeleportTimestamp` is the third family: it **writes through the refusing path but never throws**, because a
-cooldown is a limit and a limit the file refuses must not cost the player the command. The stamp stays in memory, the
-write hops to the primary thread, and a refusal is a `WARNING` naming the player. It is an exemption because it does not
-throw, not because it queues.
+`setLastTeleportTimestamp` and `setLastHealTimestamp` are the third family: both **write through the refusing path but
+never throw**, because a cooldown is a limit and a limit the file refuses must not cost the player the command. The stamp
+stays in memory, the write runs on the primary thread, and a refusal is a `WARNING` naming the player. They are
+exemptions because they do not throw, not because they queue — the heal stamp queued until #570, which left its refusal
+in a queue that logs without a name.
 
 `_setAfk` is an exemption with a mechanism rather than a preference: it is reached from the move, interact and chat
 listeners, the auto-AFK timer and the quit path, so a throw would land in Bukkit's listener and scheduler code on every
