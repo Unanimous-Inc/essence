@@ -767,14 +767,23 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         ess.getServer().getPluginManager().callEvent(updateEvent);
         final BigDecimal newBalance = updateEvent.getNewBalance();
 
-        final EconomyLayer layer = EconomyLayers.getSelectedLayer();
-        if (layer != null && (layer.hasAccount(getBase()) || layer.createPlayerAccount(getBase()))) {
-            layer.set(getBase(), newBalance);
-        }
         try {
             super.setMoney(newBalance, true);
         } catch (final IllegalStateException refused) {
             return refused;
+        }
+        // The durable store is written first and is the one allowed to refuse: with the layer first, an over-cap or
+        // refused store write left the external balance already moved, so the cap was enforced in the file and nowhere
+        // else and the sentence a player read denied money the layer had taken.
+        final EconomyLayer layer = EconomyLayers.getSelectedLayer();
+        if (layer != null && (layer.hasAccount(getBase()) || layer.createPlayerAccount(getBase()))
+                && !layer.set(getBase(), newBalance)) {
+            // The store holds the new figure and the layer refused it. Undoing the store here would move the ledger
+            // twice for one refusal, so the store wins and the layer is left stale - loudly, because until the next
+            // reconcile the figure a layer-backed server prints is the layer's older one.
+            ess.getLogger().log(Level.WARNING, "the balance of " + getName() + " was written as " + newBalance
+                    + " and the economy layer " + layer.getName() + " refused to take it, so the layer still holds the "
+                    + "figure it had");
         }
         dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.KEY_ECONOMY_TRANSACTIONS);
         Trade.log("Update", "Set", "API", getName(), new Trade(newBalance, ess), null, null, null, newBalance, ess);
