@@ -26,11 +26,15 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
@@ -108,5 +112,97 @@ public class CommandPayMaxMoneyTest {
                         + "already-restored debit a second time");
         assertEquals(0, ess.getUser(receiver).getMoney().compareTo(ess.getSettings().getMaxMoney()),
                 "the capped receiver is credited nothing");
+    }
+
+    /**
+     * The cap is answered per name on the command path: {@code /eco give} over a selector skips the accounts that cannot
+     * take the amount, names each skip, and pays the rest — including an account the selector reaches after a skip.
+     *
+     * <p>The selector walks the server's own online order, so this case reads that order and chooses which of its
+     * players stands at the cap from it: the last of them is the one that has to be paid after a skip, and the rest are
+     * the skips. Nothing here depends on the order the players joined in.</p>
+     */
+    @Test
+    public void anEcoGiveAtTheCapAnswersForEveryNameInTheSelector() throws Exception {
+        final List<PlayerMock> mine = new ArrayList<>();
+        mine.add(newPlayer("ecoCapOne", new BigDecimal("500")));
+        mine.add(newPlayer("ecoCapTwo", new BigDecimal("500")));
+        mine.add(newPlayer("ecoCapThree", new BigDecimal("500")));
+        mine.add(newPlayer("ecoCapFour", new BigDecimal("500")));
+
+        final List<User> walked = new ArrayList<>();
+        for (final User online : ess.getOnlineUsers()) {
+            if (isOneOf(mine, online.getName())) {
+                walked.add(online);
+            }
+        }
+        assertEquals(4, walked.size(),
+            "the selector does not see all four accounts this case made, so nothing below is about a selection: " + mine);
+        final User paidLast = walked.get(walked.size() - 1);
+        for (final User skipped : walked) {
+            if (!skipped.getName().equals(paidLast.getName())) {
+                skipped.setMoney(ess.getSettings().getMaxMoney());
+            }
+        }
+        drainConsole();
+
+        assertTrue(server.dispatchCommand(server.getConsoleSender(), "eco give * 100"),
+            "/eco give did not dispatch to the plugin at all, so this case proves nothing");
+
+        final List<String> told = console();
+        for (final User skipped : walked) {
+            if (skipped.getName().equals(paidLast.getName())) {
+                continue;
+            }
+            assertTrue(names(told, skipped.getName()),
+                "the sender is told nothing that names " + skipped.getName() + " after '/eco give * 100' with three of "
+                    + "the four accounts already at the maximum balance, and read " + told + ": the refusal ended the "
+                    + "run instead of skipping that name, so the operator cannot tell which accounts were skipped");
+            assertEquals(0, skipped.getMoney().compareTo(ess.getSettings().getMaxMoney()),
+                "an account at the maximum balance moved when its credit was refused: " + skipped.getName());
+        }
+        assertEquals(0, paidLast.getMoney().compareTo(new BigDecimal("600")),
+            "the account the selector reached after a skip has " + paidLast.getMoney() + " rather than 600: one refusal "
+                + "ended the run, so the names behind it were never offered the amount at all, and read " + told);
+    }
+
+    /** Whether one of these players is the account with this name. */
+    private static boolean isOneOf(final List<PlayerMock> players, final String name) {
+        for (final PlayerMock player : players) {
+            if (player.getName().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether any line the sender read names this account. */
+    private static boolean names(final List<String> lines, final String name) {
+        for (final String line : lines) {
+            if (line.contains(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Empties what the plugin announced before the case, so only the command's own lines are read. */
+    private static void drainConsole() {
+        final MessageTarget target = (MessageTarget) server.getConsoleSender();
+        while (target.nextMessage() != null) {
+            continue;
+        }
+    }
+
+    /** The lines the sender read, in the order they arrived. */
+    private static List<String> console() {
+        final MessageTarget target = (MessageTarget) server.getConsoleSender();
+        final List<String> messages = new ArrayList<>();
+        String next = target.nextMessage();
+        while (next != null) {
+            messages.add(next);
+            next = target.nextMessage();
+        }
+        return messages;
     }
 }
