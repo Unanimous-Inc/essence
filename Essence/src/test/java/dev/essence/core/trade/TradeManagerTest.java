@@ -378,7 +378,8 @@ public class TradeManagerTest {
         final TranslatableException error = assertThrows(TranslatableException.class,
                 () -> this.trades.accept(this.alex, null));
 
-        assertEquals("tradeRequestExpired", error.getTlKey());
+        assertEquals("tradeRequestExpiredOther", error.getTlKey(),
+            "the answering player reads that the request expired; the requester's own sentence is not theirs");
         assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
         assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
         assertNull(this.trades.sessionOf(this.steve));

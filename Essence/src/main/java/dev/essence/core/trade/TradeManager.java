@@ -121,7 +121,7 @@ public final class TradeManager {
         if (request.expiresAt < System.currentTimeMillis()) {
             forget(request);
             ess.getUser(requester).sendTl("tradeRequestExpired", ess.getUser(target).getDisplayName());
-            throw new TranslatableException("tradeRequestExpired", request.requesterName);
+            throw new TranslatableException("tradeRequestExpiredOther", request.requesterName);
         }
         if (sessions.containsKey(target.getUniqueId()) || sessions.containsKey(requester.getUniqueId())) {
             throw new TranslatableException("tradeBusy");
@@ -148,7 +148,17 @@ public final class TradeManager {
         if (requesterName != null && !request.requesterName.equalsIgnoreCase(requesterName)) {
             throw new TranslatableException("tradeNoRequestFrom", requesterName);
         }
+        final boolean lapsed = request.expiresAt < System.currentTimeMillis();
         forget(request);
+        if (lapsed) {
+            // A request nobody can accept any more is not a refusal: answering it as one reports a decision neither
+            // player made, and the requester reads a decline of a request that had already run out.
+            final Player requester = Bukkit.getPlayer(request.requester);
+            if (requester != null && requester.isOnline()) {
+                ess.getUser(requester).sendTl("tradeRequestExpired", ess.getUser(target).getDisplayName());
+            }
+            throw new TranslatableException("tradeRequestExpiredOther", request.requesterName);
+        }
 
         ess.getUser(target).sendTl("tradeDeniedOther", request.requesterName);
         final Player requester = Bukkit.getPlayer(request.requester);
