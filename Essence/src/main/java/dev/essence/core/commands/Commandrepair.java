@@ -70,6 +70,12 @@ public class Commandrepair extends EssenceCommand {
 
         user.getBase().updateInventory();
         if (repaired.isEmpty()) {
+            if (skippedEnchanted) {
+                // Nothing was repaired and something was refused: the item needed repairing, so repairNone would send
+                // the player looking for a fault in their own gear instead of at the rule that refused it.
+                user.sendTl("repairEnchanted");
+                return;
+            }
             throw new TranslatableException("repairNone");
         }
         user.sendTl("repair", StringUtil.joinList(repaired));
