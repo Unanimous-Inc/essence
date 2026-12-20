@@ -216,13 +216,21 @@ public class EssencePlayerListener implements Listener {
         user.setDisplayNick();
     }
 
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    @EventHandler(priority = EventPriority.HIGH)
     public void onPlayerMove(final PlayerMoveEvent event) {
         if (event.getFrom().getBlockX() == event.getTo().getBlockX() && event.getFrom().getBlockZ() == event.getTo().getBlockZ() && event.getFrom().getBlockY() == event.getTo().getBlockY()) {
             return;
         }
 
         final User user = ess.getUser(event.getPlayer());
+
+        if (event.isCancelled()) {
+            // Another plugin refused the move: a region border, an anti-cheat correction. AFK is about the person at
+            // the keyboard, not about whether the position change was allowed, so the walk still counts and the player
+            // is not marked away — and, with auto-afk-kick, kicked — while they are playing.
+            user.updateActivityOnMove(false);
+            return;
+        }
 
         if (user.isFreeze()) {
             final Location from = event.getFrom();
