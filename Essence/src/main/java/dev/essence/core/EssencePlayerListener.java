@@ -560,7 +560,13 @@ public class EssencePlayerListener implements Listener {
         }
 
         if (user.isFlyModeEnabled() && !user.isAuthorized("essence.fly")) {
-            user.setFlyModeEnabled(false);
+            try {
+                user.setFlyModeEnabled(false);
+            } catch (final IllegalStateException refused) {
+                // The same reason the social-spy branch above catches: this runs inside joinFlow's transaction, which
+                // only stops at the end of the flow, so an escaping refusal would drop every write this session makes.
+                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            }
             ess.getLogger().log(Level.INFO, "Set fly mode to false for {0} because they had it enabled without permission.", user.getName());
         }
 
