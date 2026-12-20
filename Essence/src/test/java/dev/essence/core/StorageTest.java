@@ -908,6 +908,37 @@ public class StorageTest {
     }
 
     /**
+     * Fly mode's clean-up is the branch ten lines below that one, and it had no guard: the flow has no try/finally, so
+     * a refused release there skipped <em>every</em> branch after it and {@code stopTransaction} with them — the
+     * session then runs with saving paused, dropping each write the player makes until the next start.
+     */
+    @Test
+    public void aRefusedFlyCleanupAtJoinStillEndsTheTransaction() {
+        final User user = cachedUser("flyJoinRefused");
+        final EssenceConfiguration config = configOf(user);
+        user.setFlyModeEnabled(true);
+        EssenceConfiguration.flushPendingWrites();
+        replaceWithDirectory(userFile(user));
+        try {
+            try {
+                server.getPluginManager().callEvent(new PlayerJoinEvent(user.getBase(), "flyJoinRefused joined"));
+                TestTeardown.awaitSettled(server, "the join flow of " + user.getName() + " to finish");
+            } catch (final IllegalStateException escaped) {
+                // The flow runs on its own thread, so today the refusal surfaces out of the wait rather than the
+                // event call: the assertions below are what this case is about, not which thread the throw landed on.
+            }
+        } finally {
+            restoreFile(userFile(user));
+        }
+        assertEquals("flyJoinRefused", user.getLastAccountName(),
+                "the join flow never ran, so this case cannot claim anything about its clean-up");
+        assertFalse(config.isTransaction(),
+                "the join flow left its save transaction open when the fly-mode clean-up was refused, so every later "
+                        + "write of that session would be dropped: the player joins, plays, earns and keeps nothing "
+                        + "until the next start");
+    }
+
+    /**
      * A teleport toggle the file refuses has not been stored: the player is told teleports are off, the server still
      * teleports them, and the next start has the setting back the way it was.
      */
