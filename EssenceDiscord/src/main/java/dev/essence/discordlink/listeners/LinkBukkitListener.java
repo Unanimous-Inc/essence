@@ -18,6 +18,8 @@ import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 
+import java.util.logging.Level;
+
 import static dev.essence.core.I18n.tlLiteral;
 
 public class LinkBukkitListener implements Listener {
@@ -41,7 +43,18 @@ public class LinkBukkitListener implements Listener {
         final String sanitizedName = MessageUtil.sanitizeDiscordMarkdown(event.getMessage().getSenderUsername());
         final String sanitizedMessage = MessageUtil.sanitizeDiscordMarkdown(FormatUtil.stripFormat(event.getMessage().getMessage()));
 
-        ess.getApi().getMemberById(discordId).thenAccept(member -> {
+        ess.getApi().getMemberById(discordId).whenComplete((member, error) -> {
+            // A member the guild does not have is not a fault: there is nobody to send to. A lookup that failed is,
+            // and it has to say so — the sender's mail vanished with nothing in the log to show for it.
+            if (error != null) {
+                ess.getLogger().log(Level.WARNING, "Could not relay mail to the Discord account " + discordId
+                        + " linked to " + event.getRecipient().getBase().getUniqueId()
+                        + ": the member lookup failed", error);
+                return;
+            }
+            if (member == null) {
+                return;
+            }
             member.sendPrivateMessage(tlLiteral("discordMailLine", sanitizedName, sanitizedMessage));
         });
     }
