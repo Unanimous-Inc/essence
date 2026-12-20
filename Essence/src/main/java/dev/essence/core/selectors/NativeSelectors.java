@@ -221,7 +221,11 @@ public final class NativeSelectors implements Listener {
                 applied++;
             }
         }
-        if (applied > 1) {
+        if (applied == 0) {
+            // Every rewritten line was cancelled, so the command did nothing: silence here is indistinguishable
+            // from the selector having worked, and the sender is left believing it ran.
+            sender.sendMessage("§cEssence: every one of the " + total + " commands was cancelled, so nothing ran.");
+        } else if (applied > 1) {
             sender.sendMessage(selectors.size() > 1
                     ? "§aEssence: command applied " + applied + " times."
                     : "§aEssence: command applied to " + applied + " players.");
