@@ -37,6 +37,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -1105,6 +1109,68 @@ public class StorageTest {
         }
         assertTrue(user.getCommandCooldowns().isEmpty(),
                 "a command cooldown the file refused is served by the store");
+    }
+
+    /**
+     * The heal cooldown stamp is written through the refusing path: the heal has already happened, so the stamp stays
+     * for the session and a refusal is a WARNING naming the player, the way the teleport stamp's own refusal is.
+     */
+    @Test
+    public void aHealStampTheFileRefusesIsKeptAndNamed() {
+        final User user = newUser("healStampRefused");
+        final long stamp = 1_700_000_000_123L;
+        final Warnings warnings = new Warnings();
+        final Logger logger = Logger.getLogger(ess.getName());
+        logger.addHandler(warnings);
+        replaceWithDirectory(userFile(user));
+        try {
+            user.setLastHealTimestamp(stamp);
+            EssenceConfiguration.flushPendingWrites();
+        } finally {
+            logger.removeHandler(warnings);
+            restoreFile(userFile(user));
+        }
+        assertEquals(stamp, user.getLastHealTimestamp(),
+            "the heal stamp was dropped rather than kept for the session: /heal has already happened, so the stamp is "
+                + "the only thing in question and losing it lets the same player heal again");
+        assertFalse(warnings.naming(user.getName()).isEmpty(),
+            "the refused heal stamp was handed to the write queue, which logs without a name, so nothing in the log "
+                + "says whose cooldown was lost: every WARNING this case saw was " + warnings.all());
+    }
+
+    /** Collects the WARNING lines the plugin logs while a case runs. */
+    private static final class Warnings extends Handler {
+
+        private final List<String> lines = new ArrayList<>();
+
+        @Override
+        public void publish(final LogRecord record) {
+            if (record.getLevel() == Level.WARNING && record.getMessage() != null) {
+                this.lines.add(record.getMessage());
+            }
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+
+        private List<String> naming(final String name) {
+            final List<String> named = new ArrayList<>();
+            for (final String line : this.lines) {
+                if (line.contains(name)) {
+                    named.add(line);
+                }
+            }
+            return named;
+        }
+
+        private List<String> all() {
+            return this.lines;
+        }
     }
 
     /**
