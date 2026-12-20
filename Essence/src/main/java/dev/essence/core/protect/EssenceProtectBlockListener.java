@@ -160,7 +160,11 @@ public class EssenceProtectBlockListener implements Listener {
         }
         final World.Environment environment = block.getWorld().getEnvironment();
         if (MaterialUtil.isBed(block.getType()) && !environment.equals(World.Environment.NORMAL)) {
-            event.setCancelled(prot.getSettingBool(ProtectConfig.prevent_bed_explosion));
+            final boolean refuse = prot.getSettingBool(ProtectConfig.prevent_bed_explosion);
+            event.setCancelled(refuse);
+            if (refuse) {
+                prot.getEssence().getUser(event.getPlayer()).sendTl("protectPreventBed");
+            }
         }
     }
 }
