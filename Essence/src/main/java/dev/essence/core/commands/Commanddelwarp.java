@@ -36,6 +36,9 @@ public class Commanddelwarp extends EssenceCommand {
             final WarpModifyEvent event = new WarpModifyEvent(sender.getUser(), canonical, location, null, WarpModifyEvent.WarpModifyCause.DELETE);
             Bukkit.getServer().getPluginManager().callEvent(event);
             if (event.isCancelled()) {
+                // Another plugin refused the deletion. Saying nothing left the operator believing the warp was gone
+                // while every player still warps to it, and deleteWarp is a success claim that cannot be borrowed.
+                sender.sendTl("cancelledByAPlugin");
                 return;
             }
             ess.getWarps().removeWarp(canonical);
