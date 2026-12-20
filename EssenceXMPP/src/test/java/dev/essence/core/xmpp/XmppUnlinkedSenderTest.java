@@ -90,7 +90,14 @@ public class XmppUnlinkedSenderTest {
     @AfterAll
     public void unloadServer() {
         Essence.TESTING = true;
-        MockBukkit.unmock();
+        try {
+            XmppTestTeardown.settleAsyncWork(this.server);
+        } finally {
+            // Unmock even when the settle fails: a class that leaked work has to fail for itself, and an
+            // unmock skipped here leaves the mock standing so the next class dies on "Already mocking" and
+            // blames a class that did nothing wrong.
+            MockBukkit.unmock();
+        }
         Essence.TESTING = false;
     }
 

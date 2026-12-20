@@ -10,6 +10,16 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.scheduler.BukkitTask;
 
+/**
+ * Buffers what a command prints and hands it to Discord in batches, rather than one message per line.
+ *
+ * <p>The buffer is flushed by a repeating async task started in the constructor: once a second it sends whatever has
+ * accumulated, and it cancels itself only after twenty seconds have passed without a line. That window is deliberate -
+ * a command that answers from the async pool prints after {@code dispatchCommand} has returned, and cutting the timer
+ * at the end of the dispatch would drop those lines - so the timer is expected to outlive the command that started it.
+ * A test that dispatches through this class therefore leaves one queued timer behind, and neither settles it nor
+ * cancels it: MockBukkit's paper scheduler task refuses {@code cancel()} by aborting the test.</p>
+ */
 public class DiscordCommandSender {
     private final CommandSender sender;
     private BukkitTask task;

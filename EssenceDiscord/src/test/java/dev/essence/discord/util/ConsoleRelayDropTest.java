@@ -31,6 +31,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
+import dev.essence.discord.DiscordTestTeardown;
 import org.mockbukkit.mockbukkit.ServerMock;
 
 import java.text.MessageFormat;
@@ -121,7 +122,14 @@ public class ConsoleRelayDropTest {
         if (this.injector != null) {
             this.injector.remove();
         }
-        MockBukkit.unmock();
+        try {
+            DiscordTestTeardown.settleAsyncWork(this.server);
+        } finally {
+            // Unmock even when the settle fails: a class that leaked work has to fail for itself, and an
+            // unmock skipped here leaves the mock standing so the next class dies on "Already mocking" and
+            // blames a class that did nothing wrong.
+            MockBukkit.unmock();
+        }
     }
 
     @Test

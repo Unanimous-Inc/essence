@@ -36,6 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
+import dev.essence.discord.DiscordTestTeardown;
 
 import java.io.File;
 import java.util.Collections;
@@ -135,7 +136,14 @@ public class RoleSyncMissingIdTest {
     @AfterEach
     public void closeManager() {
         this.storage.shutdown();
-        MockBukkit.unmock();
+        try {
+            DiscordTestTeardown.settleAsyncWork(MockBukkit.getMock());
+        } finally {
+            // Unmock even when the settle fails: a class that leaked work has to fail for itself, and an
+            // unmock skipped here leaves the mock standing so the next class dies on "Already mocking" and
+            // blames a class that did nothing wrong.
+            MockBukkit.unmock();
+        }
     }
 
     @Test
