@@ -118,11 +118,15 @@ public class EssenceProtectEntityListener implements Listener {
             // PVP Settings
             if (target instanceof Player && eAttack instanceof Player && prot.getSettingBool(ProtectConfig.disable_pvp) && !user.getName().equalsIgnoreCase(attacker.getName()) && (!user.isAuthorized("essence.protect.pvp") || !attacker.isAuthorized("essence.protect.pvp"))) {
                 event.setCancelled(true);
+                attacker.sendTl("protectPreventAction", "hit a player");
                 return;
             }
 
             if (edEvent.getDamager() instanceof Projectile && target instanceof Player && ((prot.getSettingBool(ProtectConfig.disable_projectiles) && !shouldBeDamaged(user, "projectiles")) || (((Projectile) edEvent.getDamager()).getShooter() instanceof Player && prot.getSettingBool(ProtectConfig.disable_pvp) && (!user.isAuthorized("essence.protect.pvp") || !ess.getUser((Player) ((Projectile) edEvent.getDamager()).getShooter()).isAuthorized("essence.protect.pvp"))))) {
                 event.setCancelled(true);
+                if (((Projectile) edEvent.getDamager()).getShooter() instanceof Player) {
+                    ess.getUser((Player) ((Projectile) edEvent.getDamager()).getShooter()).sendTl("protectPreventAction", "hit a player");
+                }
                 return;
             }
         }

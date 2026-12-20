@@ -46,6 +46,7 @@ public class EssenceProtectBlockListener implements Listener {
             // prevent.fire-spread and the two spread keys like any other block.
             if (prot.getSettingBool(ProtectConfig.prevent_portal_creation)) {
                 event.setCancelled(true);
+                this.answerIgniter(event, "light a portal");
                 return;
             }
         }
@@ -56,7 +57,11 @@ public class EssenceProtectBlockListener implements Listener {
         }
 
         if (event.getCause().equals(BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL)) {
-            event.setCancelled(prot.getSettingBool(ProtectConfig.prevent_flint_fire));
+            final boolean refuse = prot.getSettingBool(ProtectConfig.prevent_flint_fire);
+            event.setCancelled(refuse);
+            if (refuse) {
+                this.answerIgniter(event, "light a fire");
+            }
             return;
         }
 
@@ -128,10 +133,26 @@ public class EssenceProtectBlockListener implements Listener {
      *
      * @param event the bucket being emptied
      */
+    /**
+     * Tells the player whose ignition was refused which action did not happen.
+     *
+     * <p>{@code BlockIgniteEvent#getPlayer} is null for every cause a player did not cause, so the cause has to be the
+     * one that names them; the caller only reaches here for a cause it knows.</p>
+     *
+     * @param event the ignition being refused
+     * @param action the action to name in the refusal
+     */
+    private void answerIgniter(final BlockIgniteEvent event, final String action) {
+        if (event.getPlayer() != null) {
+            prot.getEssence().getUser(event.getPlayer()).sendTl("protectPreventAction", action);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBucketEmpty(final PlayerBucketEmptyEvent event) {
         if (event.getBucket() == Material.WATER_BUCKET && prot.getSettingBool(ProtectConfig.prevent_water_bucket_flow)) {
             event.setCancelled(true);
+            prot.getEssence().getUser(event.getPlayer()).sendTl("protectPreventAction", "empty a bucket");
         }
     }
 
