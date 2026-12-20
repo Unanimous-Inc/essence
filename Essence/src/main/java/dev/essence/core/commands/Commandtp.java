@@ -124,8 +124,18 @@ public class Commandtp extends EssenceCommand {
                 if (target.getWorld() != toPlayer.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + toPlayer.getWorld().getName())) {
                     throw new TranslatableException("noPerm", "essence.worlds." + toPlayer.getWorld().getName());
                 }
-                target.sendTl("teleportAtoB", user.getDisplayName(), toPlayer.getDisplayName());
                 target.getAsyncTeleport().now(toPlayer.getBase(), false, TeleportCause.COMMAND, future);
+                // Said once the move happened, the way the position branches in this command say it: a past-tense
+                // "teleported you to" is a claim about the player's position, and a move another plugin refused must
+                // not leave them believing it. A refusal reaches the moved player here, because the future on this
+                // branch belongs to the sender.
+                future.thenAccept(success -> this.sendOnPrimaryThread(() -> {
+                    if (success) {
+                        target.sendTl("teleportAtoB", user.getDisplayName(), toPlayer.getDisplayName());
+                    } else if (user != target) {
+                        target.sendTl("teleportRefused");
+                    }
+                }));
                 break;
         }
     }
@@ -139,8 +149,13 @@ public class Commandtp extends EssenceCommand {
         final User target = getPlayer(server, args, 0, true, false);
         if (args.length == 2) {
             final User toPlayer = getPlayer(server, args, 1, true, false);
-            target.sendTl("teleportAtoB", Console.displayName(), toPlayer.getDisplayName());
-            target.getAsyncTeleport().now(toPlayer.getBase(), false, TeleportCause.COMMAND, getNewTeleportFuture(target, sender, commandLabel));
+            final CompletableFuture<Boolean> moved = getNewTeleportFuture(target, sender, commandLabel);
+            target.getAsyncTeleport().now(toPlayer.getBase(), false, TeleportCause.COMMAND, moved);
+            moved.thenAccept(success -> this.sendOnPrimaryThread(() -> {
+                if (success) {
+                    target.sendTl("teleportAtoB", Console.displayName(), toPlayer.getDisplayName());
+                }
+            }));
         } else if (args.length > 3) {
             final double x;
             final double y;
