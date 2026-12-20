@@ -197,10 +197,19 @@ public class CommandAuditBatch13Test {
         final User targetUser = this.ess.getUser(target);
         final PluginCommand command = this.server.getPluginCommand("toggleshout");
         assertNotNull(command, "plugin.yml no longer declares /toggleshout");
+        // Shout mode is refused to a player the chat gate would not let shout, so this case has to grant the node
+        // the gate reads. isAuthorized answers false for every node while Essence.TESTING is set, whatever the
+        // player holds, so the flag is cleared for the call and restored after it.
+        target.addAttachment(this.ess, "essence.chat.shout", true);
 
         this.drainConsole();
-        this.ess.onCommand(this.server.getConsoleSender(), command, "toggleshout",
-                new String[]{"shoutConsoleTarget", "on"});
+        Essence.TESTING = false;
+        try {
+            this.ess.onCommand(this.server.getConsoleSender(), command, "toggleshout",
+                    new String[]{"shoutConsoleTarget", "on"});
+        } finally {
+            Essence.TESTING = true;
+        }
 
         assertTrue(targetUser.isToggleShout(), "the console's /toggleshout <player> on left the player off");
         final String said = this.drainConsole();
