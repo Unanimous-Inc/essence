@@ -70,6 +70,7 @@ public class Commandrenamehome extends EssenceCommand {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().info("HomeModifyEvent canceled for /renamehome execution by " + user.getDisplayName());
             }
+            user.sendTl("cancelledByAPlugin");
             return;
         }
 
