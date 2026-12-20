@@ -99,6 +99,43 @@ public class MessagingTest {
             "the sender is told '" + told + "' where the message was dropped because the recipient ignores them");
     }
 
+    /**
+     * A whisper the recipient's ignore refused is invisible to SocialSpy, although a muted player's refused whisper is
+     * deliberately shown to spies with a marker of its own: a moderator's view stops at exactly the refusals a victim
+     * asked for, and a whisper that was never delivered is shown - to spies only - marked as the refusal it was.
+     */
+    @Test
+    public void aWhisperDroppedByAnIgnoreIsShownToSocialSpyMarked() throws Exception {
+        final User sender = ess.getUser(base1);
+        final PlayerMock ignorer = server.addPlayer("ignoringPlayer");
+        ess.getUser(ignorer).setIgnoredPlayer(sender, true);
+        final PlayerMock spyPlayer = server.addPlayer("theSpy");
+        ess.getUser(spyPlayer).setSocialSpyEnabled(true);
+        final PlayerMock notASpy = server.addPlayer("notASpy");
+        drain(base1);
+        drain(ignorer);
+        drain(spyPlayer);
+        drain(notASpy);
+
+        runCommand("msg", sender, "ignoringPlayer hello there");
+
+        assertNull(ignorer.nextMessage(),
+            "the whisper reached a player who ignores the sender, so this case cannot say what the spy was shown");
+        final String told = base1.nextMessage();
+        assertNotNull(told, "the sender was told nothing about a whisper the ignore dropped");
+        assertTrue(told.contains("That player is ignoring you"),
+            "the sender is told '" + told + "' where the whisper was dropped by an ignore");
+        final String spyHeard = spyPlayer.nextMessage();
+        assertNotNull(spyHeard,
+            "the spy was shown nothing of a whisper the ignore refused: a victim's own ignore hides the harassment "
+                + "the spy is watching for");
+        assertTrue(spyHeard.contains("(ignored)"),
+            "the spy is shown '" + spyHeard + "' with no marker that the whisper reached nobody, so a refused whisper "
+                + "reads exactly like a delivered one");
+        assertNull(notASpy.nextMessage(),
+            "a player without SocialSpy was shown a private message they never received");
+    }
+
     /** Empties what the fixture queued, so the case reads only what its own call sent. */
     private static void drain(final PlayerMock player) {
         while (player.nextMessage() != null) {
