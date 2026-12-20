@@ -182,12 +182,22 @@ public class CommandBalanceTopDisabledTest {
      * @return the lines the sender read, which may be empty when nothing arrived inside the bound
      */
     private static List<String> waitForThePage() {
+        final List<String> first = console();
+        if (!first.isEmpty()) {
+            return first;
+        }
+        // The ranking draws the page on a worker and schedules its send from that same worker, and MockBukkit's
+        // scheduler keeps its tasks in a synchronized map whose list view is iterated without holding the map's
+        // monitor: ticking here while a worker can still schedule threw a ConcurrentModificationException out of
+        // performTicks, in this thread, with nothing wrong in what the case asserts. So wait for the workers to go
+        // idle first — the send is queued by then — and only then tick it.
+        TestTeardown.awaitSettled(server, "the ranking's worker to finish scheduling the page");
         for (int attempt = 0; attempt < 250; attempt++) {
+            server.getScheduler().performTicks(1);
             final List<String> told = console();
             if (!told.isEmpty()) {
                 return told;
             }
-            server.getScheduler().performTicks(1);
             try {
                 Thread.sleep(20L);
             } catch (final InterruptedException interrupted) {
