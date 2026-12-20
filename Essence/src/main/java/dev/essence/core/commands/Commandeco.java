@@ -69,7 +69,17 @@ public class Commandeco extends EssenceLoopCommand {
         loopOfflinePlayersConsumer(server, sender, false, true, args[1], player -> {
             switch (cmd) {
                 case GIVE: {
-                    player.giveMoney(amount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                    try {
+                        player.giveMoney(amount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                    } catch (final MaxMoneyException atTheCap) {
+                        // giveMoney writes nothing when the balance would pass the limit, so this account is untouched
+                        // and the rest of the selector still has to be offered the amount: one refusal used to end the
+                        // run, and a sentence that names no account cannot say which of them was skipped.
+                        ess.showError(sender, new TranslatableException("maximumBalanceErrorOther",
+                                player.getDisplayName(),
+                                AdventureUtil.parsed(NumberUtil.displayCurrency(ess.getSettings().getMaxMoney(), ess))),
+                                commandLabel);
+                    }
                     break;
                 }
                 case TAKE: {
