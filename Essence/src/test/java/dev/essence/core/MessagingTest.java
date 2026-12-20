@@ -11,8 +11,10 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class MessagingTest {
 
@@ -67,6 +69,38 @@ public class MessagingTest {
             cmd.setEssence(ess);
             cmd.run(server, new CommandSource(ess, sender), command, null, args);
         } catch (final NoChargeException ignored) {
+        }
+    }
+
+    /**
+     * A private message refused because the recipient ignores the sender is dropped, and the sender used to be told
+     * nothing at all: {@code SimpleMessageRecipient} answers every other refusal - disabled messages, an offline
+     * recipient, a mute - and answered this one with a bare {@code break}.
+     */
+    @Test
+    public void aMessageDroppedByAnIgnoreTellsTheSenderItWasNotDelivered() throws Exception {
+        final User sender = ess.getUser(base1);
+        final PlayerMock ignorer = server.addPlayer("ignoringPlayer");
+        ess.getUser(ignorer).setIgnoredPlayer(sender, true);
+        drain(base1);
+        drain(ignorer);
+
+        runCommand("msg", sender, "ignoringPlayer hello there");
+
+        assertNull(ignorer.nextMessage(),
+            "the message reached a player who ignores the sender, so this case cannot say what the sender was told");
+        final String told = base1.nextMessage();
+        assertNotNull(told,
+            "the sender was told nothing at all: /msg dropped the line at the recipient's ignore and neither party "
+                + "heard a word about it");
+        assertTrue(told.contains("That player is ignoring you"),
+            "the sender is told '" + told + "' where the message was dropped because the recipient ignores them");
+    }
+
+    /** Empties what the fixture queued, so the case reads only what its own call sent. */
+    private static void drain(final PlayerMock player) {
+        while (player.nextMessage() != null) {
+            continue;
         }
     }
 
