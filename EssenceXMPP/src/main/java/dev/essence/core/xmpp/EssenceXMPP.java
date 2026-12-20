@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.logging.Level;
@@ -156,13 +157,24 @@ public class EssenceXMPP extends JavaPlugin implements IEssenceXMPP {
     @Override
     public void broadcastMessage(final IUser sender, final String message, final String xmppAddress) {
         ess.broadcastMessage(sender, message);
+        // A spy copy has nobody to answer: the operator who ran /xmppspy is not part of this conversation, so the log is
+        // the only place a copy that never left can be seen. The addresses are collected and warned about once, after
+        // the loop, so a server whose XMPP link is down gets one line per chat message rather than one per spy.
+        final List<String> unreached = new ArrayList<>();
         try {
             for (final String address : getSpyUsers()) {
-                if (!address.equalsIgnoreCase(xmppAddress)) {
-                    sendMessage(address, message);
+                if (!address.equalsIgnoreCase(xmppAddress) && !sendMessage(address, message)) {
+                    unreached.add(address);
                 }
             }
         } catch (final Exception ignored) {
+            // The catch that was always here: an address that throws still ends the loop, and whatever did not reach
+            // its spy before the throw is reported below like any other dropped copy.
+        }
+        if (!unreached.isEmpty()) {
+            EssenceXMPP.getWrappedLogger().log(Level.WARNING, "The XMPP spy copy of " + sender.getName()
+                    + "'s message did not reach " + unreached.size() + " spy address(es): "
+                    + String.join(", ", unreached) + ". Check the XMPP connection.");
         }
     }
 
