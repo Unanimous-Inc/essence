@@ -710,8 +710,37 @@ public class NativeSelectorsTest {
         return this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral("noPerm", node));
     }
 
+    /**
+     * The feature node gates expansion the way it already gates completion. A sender who holds a per-kind node but not
+     * {@code essence.selectors.use} had their selector line expanded, so the node the completions were gated on was not
+     * the node the expansion was gated on.
+     */
+    @Test
+    public void aSenderWithoutTheFeatureNodeHasASelectorRefused() {
+        final PlayerMock steve = this.player("Steve");
+        this.willMatch("@a", steve);
+        final CommandSender sender = this.senderWith(ALL);
+
+        assertTrue(this.senderRuns(sender, "sudo @a c:hello"));
+        assertTrue(this.dispatched.isEmpty(),
+                "a sender without essence.selectors.use had the line expanded: " + this.dispatched);
+        assertTrue(this.resolvedSelectors.isEmpty(),
+                "the selector was resolved against the server, so a target was found for a sender who may not use "
+                        + "selectors at all: " + this.resolvedSelectors);
+        assertEquals(1, this.messages.size(),
+                "the sender has to be told once why the line did not run: " + this.messages);
+        assertTrue(this.messages.get(0).contains(USE),
+                "the refusal names the node that is missing, so an operator can grant it: " + this.messages);
+    }
+
     private boolean consoleRuns(final String command) {
         final ServerCommandEvent event = new ServerCommandEvent(this.console, command);
+        this.selectors.onServerCommand(event);
+        return event.isCancelled();
+    }
+
+    private boolean senderRuns(final CommandSender sender, final String command) {
+        final ServerCommandEvent event = new ServerCommandEvent(sender, command);
         this.selectors.onServerCommand(event);
         return event.isCancelled();
     }
