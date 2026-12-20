@@ -269,12 +269,21 @@ public class ModernUserMap extends CacheLoader<UUID, User> implements IUserMap {
      * record the file holds, because a caller that is handed null acts on it as "this player does not exist". Null is
      * reserved for a UUID with no file and no player, which is the only absence this method can honestly report.</p>
      *
+     * <p>The construction re-reads the cache before it builds, because the guard alone does not answer "does a user for
+     * this UUID exist": a caller can read a miss, another door can finish a construction and publish it, and this
+     * caller can then register in a guard that door has already left. Re-reading inside the single-runner section is
+     * the one place where nobody else can be constructing the UUID, so the answer it finds is the one the map already
+     * holds - and it is what the loader door, which never reads the cache before it gets here, relies on.</p>
+     *
      * @param uuid the UUID being built
      * @param construction how to build it when this caller is the one that runs the construction
      * @return the user, or null only when nothing exists for the UUID
      */
     private User oneUserPerUuid(final UUID uuid, final Supplier<User> construction) {
-        final FutureTask<User> mine = new FutureTask<>(() -> construction.get());
+        final FutureTask<User> mine = new FutureTask<>(() -> {
+            final User published = userCache.getIfPresent(uuid);
+            return published != null ? published : construction.get();
+        });
         final FutureTask<User> running = this.building.putIfAbsent(uuid, mine);
         try {
             final User built;
