@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Level;
 
 public class Commandkitreset extends EssenceCommand {
     public Commandkitreset() {
@@ -35,7 +36,11 @@ public class Commandkitreset extends EssenceCommand {
             target = getPlayer(server, user, args, 1);
         }
 
-        target.setKitTimestamp(kitName, 0);
+        try {
+            target.setKitTimestamp(kitName, 0);
+        } catch (final IllegalStateException refused) {
+            this.refuse(target, kitName, refused);
+        }
         if (user.equals(target)) {
             user.sendTl("kitReset", kitName);
         } else {
@@ -55,8 +60,25 @@ public class Commandkitreset extends EssenceCommand {
         }
 
         final User target = getPlayer(server, sender, args, 1);
-        target.setKitTimestamp(kitName, 0);
+        try {
+            target.setKitTimestamp(kitName, 0);
+        } catch (final IllegalStateException refused) {
+            this.refuse(target, kitName, refused);
+        }
         sender.sendTl("kitResetOther", kitName, target.getDisplayName());
+    }
+
+    /**
+     * Answers a refused kit timestamp instead of letting the store's {@link IllegalStateException} reach the
+     * dispatcher, whose {@code showError} renders a non-translatable throw as "an internal error occurred" and files
+     * a crash report. Nothing was written: the store put the previous use time back, so the reset the admin asked for
+     * is the one thing that did not happen, and the answer has to say so rather than report a crash.
+     */
+    private void refuse(final User target, final String kitName, final IllegalStateException refused)
+            throws TranslatableException {
+        ess.getLogger().log(Level.WARNING, "Could not write the use time of the kit '" + kitName + "' for "
+                + target.getName() + ", so the reset was not applied: " + refused.getMessage(), refused);
+        throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
     }
 
     /**
