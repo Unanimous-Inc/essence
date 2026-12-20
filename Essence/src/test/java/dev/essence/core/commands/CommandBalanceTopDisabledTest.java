@@ -20,30 +20,51 @@ package dev.essence.core.commands;
 import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.economy.EconomyLayer;
+import dev.essence.core.economy.EconomyLayers;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.plugin.Plugin;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pins what {@code /baltop} answers on a server whose economy is switched off.
+ * Pins what {@code /baltop} answers when the ranking cannot be produced: the economy off, or a file that refuses a
+ * balance while the ranking is being built.
  *
  * <p>The ranking is built on a worker thread and that thread returns as soon as it sees {@code disable-eco}, before it
  * sends anything: the sender reads no line at all, which is what a command that never ran looks like. A server with the
  * economy off has nothing to rank, so the silence is close to the truth - the answer is saying why, on the calling
  * thread, before the ranking is scheduled.</p>
+ *
+ * <p>The other way the ranking produces nothing is worse, because nothing was asked to be quiet: an economy layer whose
+ * figure disagrees with the store makes the ranking write that figure back, and a file that refuses the write threw out
+ * of the calculation before the lock was released. Every later caller then awaited a future nobody completed, so
+ * {@code /baltop} answered nothing at all until the server restarted.</p>
  */
 public class CommandBalanceTopDisabledTest {
 
@@ -92,6 +113,203 @@ public class CommandBalanceTopDisabledTest {
             Files.write(configFile.toPath(), original.getBytes(StandardCharsets.UTF_8));
             EssenceConfiguration.flushPendingWrites();
             settings.reloadConfig();
+        }
+    }
+
+    /**
+     * A write the store refuses leaves the ranking answered, with the account it belongs to still listed.
+     *
+     * <p>The refused balance is reachable only through an economy layer: {@code updateMoneyCache} returns early unless
+     * one is selected, so the fixture installs a layer whose figure for one account disagrees with the store, and puts a
+     * directory where that account's file goes so the write cannot land.</p>
+     */
+    @Test
+    public void aRefusedWriteStillAnswersTheRanking() throws Exception {
+        final PlayerMock refusedPlayer = server.addPlayer("rankingRefused");
+        final PlayerMock listedPlayer = server.addPlayer("rankingListed");
+        final User refusedUser = ess.getUser(refusedPlayer);
+        final User listedUser = ess.getUser(listedPlayer);
+        refusedUser.setMoney(new BigDecimal("500"));
+        listedUser.setMoney(new BigDecimal("700"));
+        EssenceConfiguration.flushPendingWrites();
+
+        final File refusedFile = new File(new File(ess.getDataFolder(), "userdata"),
+                refusedUser.getConfigUUID() + ".yml");
+        assertTrue(!refusedFile.exists() || refusedFile.delete(),
+            "the file under test could not be removed: " + refusedFile);
+        assertTrue(refusedFile.mkdirs(), "a directory could not be created where the file was: " + refusedFile);
+
+        final RecordingLayer layer = new RecordingLayer();
+        layer.set(refusedPlayer, new BigDecimal("900"));
+        EconomyLayers.registerLayer(layer);
+        EconomyLayers.onPluginEnable(ess);
+        assertTrue(EconomyLayers.isLayerSelected(),
+            "the fixture did not select an economy layer, so the balance the ranking writes back is never reached");
+        final RecordingWarnings warnings = new RecordingWarnings();
+        final Logger logger = Logger.getLogger(ess.getName());
+        logger.addHandler(warnings);
+        try {
+            drainConsole();
+            assertTrue(server.dispatchCommand(server.getConsoleSender(), "balancetop force"),
+                "/baltop did not dispatch to the plugin at all, so this case proves nothing");
+
+            final List<String> told = waitForThePage();
+            assertFalse(told.isEmpty(),
+                "the sender is told nothing at all after '/baltop force' when one account's file refused a balance: the "
+                    + "refusal left the ranking's calculation before it released its lock, so the future every caller "
+                    + "waits on is never completed and the command answers nothing at all until the server restarts");
+            assertTrue(names(told, "rankingListed"),
+                "the ranking answered without " + listedPlayer.getName() + " in it, so the page is not the ranking: "
+                    + told);
+            assertTrue(names(told, "rankingRefused"),
+                "the ranking dropped " + refusedPlayer.getName() + " instead of listing the figure it already had, and a "
+                    + "page that silently loses an account is the same defect one layer down: " + told);
+            assertEquals(1, warnings.naming("rankingRefused").size(),
+                "the refused write was carried out of the ranking without exactly one WARNING naming the account, so an "
+                    + "operator has nothing to go on: every WARNING this case saw was " + warnings.all());
+        } finally {
+            logger.removeHandler(warnings);
+            EconomyLayers.onPluginDisable(ess);
+            EssenceConfiguration.flushPendingWrites();
+            refusedFile.delete();
+        }
+    }
+
+    /**
+     * Waits for the ranking's page, which is drawn on the worker thread and sent from the primary one.
+     *
+     * @return the lines the sender read, which may be empty when nothing arrived inside the bound
+     */
+    private static List<String> waitForThePage() {
+        for (int attempt = 0; attempt < 250; attempt++) {
+            final List<String> told = console();
+            if (!told.isEmpty()) {
+                return told;
+            }
+            server.getScheduler().performTicks(1);
+            try {
+                Thread.sleep(20L);
+            } catch (final InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        return console();
+    }
+
+    /** Whether any line the sender read names this account. */
+    private static boolean names(final List<String> lines, final String name) {
+        for (final String line : lines) {
+            if (line.contains(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** An economy layer with one balance per account, so the ranking finds a figure the store does not hold. */
+    private static final class RecordingLayer implements EconomyLayer {
+
+        private final Map<UUID, BigDecimal> balances = new HashMap<>();
+
+        @Override
+        public String getName() {
+            return "Essence";
+        }
+
+        @Override
+        public String getBackendName() {
+            return "test";
+        }
+
+        @Override
+        public void enable(final Plugin plugin) {
+        }
+
+        @Override
+        public boolean onServerLoad() {
+            return true;
+        }
+
+        @Override
+        public void disable() {
+        }
+
+        @Override
+        public String getPluginName() {
+            return "Essence";
+        }
+
+        @Override
+        public String getPluginVersion() {
+            return "1.0";
+        }
+
+        @Override
+        public boolean hasAccount(final OfflinePlayer player) {
+            return this.balances.containsKey(player.getUniqueId());
+        }
+
+        @Override
+        public boolean createPlayerAccount(final OfflinePlayer player) {
+            return false;
+        }
+
+        @Override
+        public BigDecimal getBalance(final OfflinePlayer player) {
+            final BigDecimal held = this.balances.get(player.getUniqueId());
+            return held == null ? BigDecimal.ZERO : held;
+        }
+
+        @Override
+        public boolean deposit(final OfflinePlayer player, final BigDecimal amount) {
+            return false;
+        }
+
+        @Override
+        public boolean withdraw(final OfflinePlayer player, final BigDecimal amount) {
+            return false;
+        }
+
+        @Override
+        public boolean set(final OfflinePlayer player, final BigDecimal amount) {
+            this.balances.put(player.getUniqueId(), amount);
+            return true;
+        }
+    }
+
+    /** Collects the WARNING lines the plugin logs while a case runs. */
+    private static final class RecordingWarnings extends Handler {
+
+        private final List<String> lines = new ArrayList<>();
+
+        @Override
+        public void publish(final LogRecord record) {
+            if (record.getLevel() == Level.WARNING && record.getMessage() != null) {
+                this.lines.add(record.getMessage());
+            }
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+
+        private List<String> naming(final String name) {
+            final List<String> named = new ArrayList<>();
+            for (final String line : this.lines) {
+                if (line.contains(name)) {
+                    named.add(line);
+                }
+            }
+            return named;
+        }
+
+        private List<String> all() {
+            return this.lines;
         }
     }
 
