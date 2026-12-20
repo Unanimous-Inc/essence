@@ -161,11 +161,11 @@ public class SimpleMessageRecipient implements IMessageRecipient {
 
         final User senderUser = getUser(this);
         final User recipientUser = getUser(recipient);
-        // Don't spy on chats involving socialspy exempt players.
-        if (senderUser == null // not null if player.
-                || senderUser.isAuthorized("essence.chat.spy.exempt")
-                || recipientUser == null
-                || recipientUser.isAuthorized("essence.chat.spy.exempt")) {
+        // Don't spy on chats involving socialspy exempt players. A party that is not a player - the console sends
+        // and receives whispers through a user it does not have - holds no node to be exempt with, so the exemption
+        // is asked of the parties that have a user and of no other.
+        if ((senderUser != null && senderUser.isAuthorized("essence.chat.spy.exempt"))
+                || (recipientUser != null && recipientUser.isAuthorized("essence.chat.spy.exempt"))) {
             return;
         }
 
