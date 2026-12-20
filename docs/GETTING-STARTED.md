@@ -186,6 +186,8 @@ use a selector until you grant it, and a permission line like `lp group default 
 set essence.selectors.use true` on its own grants nothing — `essence.selectors.use` is the
 main switch and each individual selector needs its own node on top of it. Granting
 `essence.selectors.all` lets the holder fan one command out to every online player.
+A selector expands to the players the sender can see, so a vanished or hidden player is
+not included and the count is smaller than the server's player list.
 
 The five nodes and the grant commands are in [UPGRADING.md](UPGRADING.md#target-selectors-are-now-staff-only).
 
