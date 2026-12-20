@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.function.LongSupplier;
 
@@ -176,8 +177,8 @@ public class Commandmail extends EssenceCommand {
             }
             ess.runTaskAsynchronously(new SendAll(user,
                     FormatUtil.formatMessage(user, "essence.mail",
-                            StringUtil.sanitizeString(FormatUtil.stripFormat(getFinalArg(args, 1)))), 0));
-            user.sendTl("mailSent");
+                            StringUtil.sanitizeString(FormatUtil.stripFormat(getFinalArg(args, 1)))), 0,
+                    refusals -> user.sendTl(refusals == 0 ? "mailSent" : "mailFanOutRefused", refusals)));
             return;
         }
         if (args.length >= 3 && "sendtempall".equalsIgnoreCase(args[0])) {
@@ -186,8 +187,8 @@ public class Commandmail extends EssenceCommand {
             }
             ess.runTaskAsynchronously(new SendAll(user,
                     FormatUtil.formatMessage(user, "essence.mail",
-                            StringUtil.sanitizeString(FormatUtil.stripFormat(getFinalArg(args, 2)))), DateUtil.parseDateDiff(args[1], true)));
-            user.sendTl("mailSent");
+                            StringUtil.sanitizeString(FormatUtil.stripFormat(getFinalArg(args, 2)))), DateUtil.parseDateDiff(args[1], true),
+                    refusals -> user.sendTl(refusals == 0 ? "mailSent" : "mailFanOutRefused", refusals)));
             return;
         }
         if (args.length >= 1 && "clear".equalsIgnoreCase(args[0])) {
@@ -230,8 +231,8 @@ public class Commandmail extends EssenceCommand {
                 throw new TranslatableException("noPerm", "essence.mail.clearall");
             }
 
-            ess.runTaskAsynchronously(new ClearAll());
-            user.sendTl("mailClearedAll");
+            ess.runTaskAsynchronously(new ClearAll(refusals -> user.sendTl(
+                    refusals == 0 ? "mailClearedAll" : "mailFanOutRefused", refusals)));
             return;
 
         }
@@ -265,8 +266,8 @@ public class Commandmail extends EssenceCommand {
             sender.sendTl("mailCleared");
             return;
         } else if (args.length >= 1 && "clearall".equalsIgnoreCase(args[0])){
-            ess.runTaskAsynchronously(new ClearAll());
-            sender.sendTl("mailClearedAll");
+            ess.runTaskAsynchronously(new ClearAll(refusals -> sender.sendTl(
+                    refusals == 0 ? "mailClearedAll" : "mailFanOutRefused", refusals)));
             return;
         } else if (args.length >= 3 && "send".equalsIgnoreCase(args[0])) {
             final User u;
@@ -290,13 +291,13 @@ public class Commandmail extends EssenceCommand {
             sender.sendTl("mailSent");
             return;
         } else if (args.length >= 2 && "sendall".equalsIgnoreCase(args[0])) {
-            ess.runTaskAsynchronously(new SendAll(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 1)), 0));
-            sender.sendTl("mailSent");
+            ess.runTaskAsynchronously(new SendAll(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 1)), 0,
+                    refusals -> sender.sendTl(refusals == 0 ? "mailSent" : "mailFanOutRefused", refusals)));
             return;
         } else if (args.length >= 3 && "sendtempall".equalsIgnoreCase(args[0])) {
             final long dateDiff = DateUtil.parseDateDiff(args[1], true);
-            ess.runTaskAsynchronously(new SendAll(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 2)), dateDiff));
-            sender.sendTl("mailSent");
+            ess.runTaskAsynchronously(new SendAll(Console.getInstance(), FormatUtil.replaceFormat(getFinalArg(args, 2)), dateDiff,
+                    refusals -> sender.sendTl(refusals == 0 ? "mailSent" : "mailFanOutRefused", refusals)));
             return;
         } else if (args.length >= 2) {
             //allow sending from console without "send" argument, since it's the only thing the console can do
@@ -400,27 +401,34 @@ public class Commandmail extends EssenceCommand {
         private final IMessageRecipient messageRecipient;
         private final String message;
         private final long dateDiff;
+        /** How many mailboxes refused their write, answered on the primary thread once the sweep has finished. */
+        private final Consumer<Integer> answered;
 
-        SendAll(IMessageRecipient messageRecipient, String message, long dateDiff) {
+        SendAll(IMessageRecipient messageRecipient, String message, long dateDiff, Consumer<Integer> answered) {
             this.messageRecipient = messageRecipient;
             this.message = message;
             this.dateDiff = dateDiff;
+            this.answered = answered;
         }
 
         @Override
         public void run() {
+            int refusals = 0;
             for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                 final User user = ess.getUsers().loadUncachedUser(u);
                 if (user != null) {
                     try {
                         user.sendMail(messageRecipient, message, dateDiff);
                     } catch (final IllegalStateException refused) {
-                        // Send-all writes one account at a time with no sender waiting: name the file that refused and
-                        // carry on with the accounts after it.
+                        // The sweep writes one account at a time: name the file that refused, carry on with the
+                        // accounts after it, and count it so the sender hears about it too.
                         ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                        refusals++;
                     }
                 }
             }
+            final int count = refusals;
+            ess.scheduleSyncDelayedTask(() -> this.answered.accept(count));
         }
     }
 
@@ -528,20 +536,31 @@ public class Commandmail extends EssenceCommand {
     }
 
     private class ClearAll implements Runnable {
+        /** How many mailboxes refused their write, answered on the primary thread once the sweep has finished. */
+        private final Consumer<Integer> answered;
+
+        ClearAll(final Consumer<Integer> answered) {
+            this.answered = answered;
+        }
+
         @Override
         public void run() {
+            int refusals = 0;
             for (UUID u : ess.getUsers().getAllUserUUIDs()) {
                 final User user = ess.getUsers().loadUncachedUser(u);
                 if (user != null) {
                     try {
                         user.setMailList(null);
                     } catch (final IllegalStateException refused) {
-                        // This runs off the primary thread with no sender to answer: name the file that refused and
-                        // carry on through the rest of the accounts.
+                        // This runs off the primary thread: name the file that refused, carry on through the rest of
+                        // the accounts, and count it so the sender hears about it.
                         ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                        refusals++;
                     }
                 }
             }
+            final int count = refusals;
+            ess.scheduleSyncDelayedTask(() -> this.answered.accept(count));
         }
     }
 }
