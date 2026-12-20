@@ -58,6 +58,10 @@ public final class GuiCommandRegistry {
         "warn clear|essence.warn.clear",
         "player:mail send|essence.mail.send",
         "player:jail|essence.togglejail",
+        // /unmute is an alias of /mute and the dispatcher gates it on essence.mute, so the catalogue row that states
+        // no node of its own fell back to essence.unmute - a node no permission declares, which offered the entry
+        // to nobody while /unmute answered a holder of essence.mute.
+        "unmute|essence.mute",
         "player:unmute|essence.mute",
         "player:exp|essence.exp.give"
     };
