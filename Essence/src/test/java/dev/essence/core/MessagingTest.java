@@ -2,6 +2,7 @@ package dev.essence.core;
 
 import dev.essence.core.commands.IEssenceCommand;
 import dev.essence.core.commands.NoChargeException;
+import dev.essence.core.utils.FormatUtil;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,6 +96,35 @@ public class MessagingTest {
                 + "heard a word about it");
         assertTrue(told.contains("That player is ignoring you"),
             "the sender is told '" + told + "' where the message was dropped because the recipient ignores them");
+    }
+
+    /**
+     * A whisper the console sends reaches its player like any other, and no SocialSpy has ever seen one:
+     * {@code SimpleMessageRecipient#sendSocialSpy} bails out on a sender that resolves to no user, and a console-sent
+     * whisper travels through exactly such a sender, so the party that cannot hold the exemption node is the party the
+     * exemption is applied to.
+     */
+    @Test
+    public void aWhisperSentByTheConsoleIsSeenByASocialSpy() throws Exception {
+        final PlayerMock whisperedTo = server.addPlayer("whisperedTo");
+        final PlayerMock spyPlayer = server.addPlayer("theSpy");
+        ess.getUser(spyPlayer).setSocialSpyEnabled(true);
+        drain(whisperedTo);
+        drain(spyPlayer);
+
+        runConsoleCommand("msg", "whisperedTo hello there");
+
+        final String heard = whisperedTo.nextMessage();
+        assertNotNull(heard, "the player never received the console's whisper, so this case cannot say what the spy was shown");
+        assertTrue(heard.contains("hello there"),
+            "the player is told '" + heard + "' with none of the console's whisper in it");
+        final String spyHeard = spyPlayer.nextMessage();
+        assertNotNull(spyHeard,
+            "the spy was shown nothing of a whisper the console sent: the socialspy line stops at a sender that holds "
+                + "no user, so every private message the console sends is invisible to every spy");
+        assertEquals("[SS] [Console -> whisperedTo] hello there", FormatUtil.stripFormat(spyHeard).trim(),
+            "the spy is shown '" + spyHeard + "' where a whisper from the console should read as the delivered line it "
+                + "was");
     }
 
     /** Empties what the fixture queued, so the case reads only what its own call sent. */
