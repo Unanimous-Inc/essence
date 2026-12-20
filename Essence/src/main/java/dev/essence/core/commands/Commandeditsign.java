@@ -122,6 +122,7 @@ public class Commandeditsign extends EssenceCommand {
         final SignChangeEvent event;
         if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_20_1_R01)) {
             if (sign.isWaxed() && !user.isAuthorized("essence.editsign.waxed.exempt")) {
+                user.sendTl("editsignCommandWaxed");
                 return true;
             }
             event = new SignChangeEvent(sign.getBlock(), user.getBase(), lines, sign.isFront() ? Side.FRONT : Side.BACK);
