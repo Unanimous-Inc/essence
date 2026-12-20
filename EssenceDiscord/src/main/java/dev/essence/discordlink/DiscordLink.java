@@ -57,6 +57,7 @@ public class DiscordLink {
         }
 
         this.roleSyncManager = new RoleSyncManager(this);
+        this.roleSyncManager.start();
         this.linkManager = new AccountLinkManager(this, this.accounts, this.roleSyncManager);
 
         plugin.getServer().getPluginManager().registerEvents(new LinkBukkitListener(this), plugin);
