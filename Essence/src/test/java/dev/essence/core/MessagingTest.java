@@ -12,6 +12,11 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -134,6 +139,58 @@ public class MessagingTest {
                 + "reads exactly like a delivered one");
         assertNull(notASpy.nextMessage(),
             "a player without SocialSpy was shown a private message they never received");
+    }
+
+    /**
+     * A reply the recipient's /msgtoggle refuses is billed to the sender anyway: the command gate charges after
+     * {@code Commandr} returns and the command discards the {@code MessageResponse} it is handed, so a reply that
+     * reached nobody costs the sender the command's price while the sender is told it was dropped.
+     */
+    @Test
+    public void aReplyDroppedByMsgtoggleIsNotCharged() throws Exception {
+        final User sender = ess.getUser(base1);
+        final PlayerMock friend = server.addPlayer("replyFriend");
+        final User friendUser = ess.getUser(friend);
+        friendUser.sendMessage(sender, "first");
+        assertEquals(friendUser, sender.getReplyRecipient(),
+            "the fixture's first message did not make the friend the reply target, so /r has nowhere to go");
+        friendUser.setIgnoreMsg(true);
+        setCommandCost("r", BigDecimal.TEN);
+        sender.setMoney(BigDecimal.valueOf(100.0D));
+        drain(base1);
+        drain(friend);
+
+        runCommand("r", sender, "hello there");
+
+        assertNull(friend.nextMessage(),
+            "the reply reached a player who has messages disabled, so this case cannot say what it cost");
+        final String told = base1.nextMessage();
+        assertNotNull(told, "the sender was told nothing about a reply the recipient's /msgtoggle dropped");
+        assertTrue(told.contains("has messages disabled"),
+            "the sender is told '" + told + "' where the reply was dropped by the recipient's /msgtoggle");
+        assertEquals(0, BigDecimal.valueOf(100.0D).compareTo(sender.getMoney()),
+            "the sender paid " + BigDecimal.valueOf(100.0D).subtract(sender.getMoney()) + " for a reply nobody"
+                + " received: the balance is " + sender.getMoney() + " after the recipient's /msgtoggle dropped it,"
+                + " and the sender was told the reply was not delivered");
+    }
+
+    /**
+     * Prices one command the way {@code command-costs} does at startup, and proves the gate reads that price - the
+     * shipped config leaves the section empty, so the cache is null until a server prices something.
+     */
+    @SuppressWarnings("unchecked")
+    private void setCommandCost(final String command, final BigDecimal cost) throws Exception {
+        final Field field = Settings.class.getDeclaredField("commandCosts");
+        field.setAccessible(true);
+        Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(ess.getSettings());
+        if (costs == null) {
+            costs = new HashMap<>();
+            field.set(ess.getSettings(), costs);
+        }
+        costs.put(command, cost);
+        assertEquals(0, cost.compareTo(ess.getSettings().getCommandCost(command)),
+            "the gate reads " + ess.getSettings().getCommandCost(command) + " for " + command
+                + ", so this case cannot say what a dropped reply cost");
     }
 
     /** Empties what the fixture queued, so the case reads only what its own call sent. */
