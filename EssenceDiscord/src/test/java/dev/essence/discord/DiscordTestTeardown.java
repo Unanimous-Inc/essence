@@ -18,7 +18,10 @@
 package dev.essence.discord;
 
 import dev.essence.core.config.EssenceConfiguration;
+import org.bukkit.scheduler.BukkitWorker;
 import org.mockbukkit.mockbukkit.ServerMock;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -44,6 +47,41 @@ public final class DiscordTestTeardown {
     private static final int IDLE_CHECKS_REQUIRED = 2;
 
     private DiscordTestTeardown() {
+    }
+
+    /** Names every worker the scheduler still counts, by task id and thread, so a leak is not anonymous. */
+    private static String runningTasks(final ServerMock server) {
+        final StringBuilder named = new StringBuilder();
+        for (final BukkitWorker worker : server.getScheduler().getActiveWorkers()) {
+            named.append("[task ").append(worker.getTaskId()).append(" on ").append(worker.getThread().getName())
+                    .append(']');
+        }
+        return named.length() == 0 ? "no worker was reported" : named.toString();
+    }
+
+    /** Dumps the stack of every live thread inside the server, the relay or the plugins, so the stuck frame is named. */
+    private static String busyThreads() {
+        final StringBuilder named = new StringBuilder();
+        for (final Map.Entry<Thread, StackTraceElement[]> entry : Thread.getAllStackTraces().entrySet()) {
+            boolean ours = false;
+            for (final StackTraceElement frame : entry.getValue()) {
+                if (frame.getClassName().startsWith("org.mockbukkit.") || frame.getClassName().startsWith("dev.essence.")
+                        || frame.getClassName().startsWith("org.apache.logging.")) {
+                    ours = true;
+                    break;
+                }
+            }
+            if (!ours) {
+                continue;
+            }
+            named.append('[').append(entry.getKey().getName());
+            for (final StackTraceElement frame : entry.getValue()) {
+                named.append(" at ").append(frame);
+            }
+            named.append(']');
+        }
+        return named.length() == 0 ? "no thread was inside the server, the relay or the plugins"
+                : named.toString();
     }
 
     /**
@@ -75,7 +113,8 @@ public final class DiscordTestTeardown {
         if (queued != 0 || running != 0) {
             fail("left " + queued + " async tasks queued and " + running + " running after " + SETTLE_TIMEOUT_MS
                     + " ms: this class is the one that leaked them, and a task left running here throws from the next"
-                    + " class's unmock instead, which blames a class that did nothing wrong");
+                    + " class's unmock instead, which blames a class that did nothing wrong. Still running: "
+                    + runningTasks(server) + " Threads: " + busyThreads());
         }
     }
 }
