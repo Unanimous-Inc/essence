@@ -56,10 +56,14 @@ public class Commandspawn extends EssenceCommand {
                 throw new TranslatableException("noPerm", "essence.spawn.others");
             }
             final User otherUser = getPlayer(server, user, args, 0);
-            if (!isSpawnTeleportCancelled(otherUser, user)) {
+            if (isSpawnTeleportCancelled(otherUser, user)) {
+                user.sendTl("cancelledByAPlugin");
+            } else {
                 warpUser(user, otherUser, commandLabel);
             }
-        } else if (!isSpawnTeleportCancelled(user, user)) {
+        } else if (isSpawnTeleportCancelled(user, user)) {
+            user.sendTl("cancelledByAPlugin");
+        } else {
             warpUser(user, user, commandLabel);
         }
 
@@ -75,7 +79,9 @@ public class Commandspawn extends EssenceCommand {
         requireSpawnWarp();
 
         final User otherUser = getPlayer(server, args, 0, true, false);
-        if (!isSpawnTeleportCancelled(otherUser, null)) {
+        if (isSpawnTeleportCancelled(otherUser, null)) {
+            sender.sendTl("cancelledByAPlugin");
+        } else {
             otherUser.getAsyncTeleport().warp(otherUser, SPAWN_WARP, null, TeleportCause.COMMAND, getNewTeleportFuture(otherUser, sender, commandLabel));
         }
         throw new NoChargeException();
