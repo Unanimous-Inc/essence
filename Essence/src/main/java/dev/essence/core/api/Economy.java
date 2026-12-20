@@ -42,7 +42,7 @@ public class Economy {
         ess = aEss;
     }
 
-    private static void createNPCFile(final String unsanitizedName) {
+    private static boolean createNPCFile(final String unsanitizedName) {
         final File folder = new File(ess.getDataFolder(), "userdata");
         final String name = ess.getSettings().isSafeUsermap() ? StringUtil.safeString(unsanitizedName) : unsanitizedName;
         if (!folder.exists()) {
@@ -56,7 +56,7 @@ public class Economy {
             ess.getLogger().log(Level.SEVERE, MessageFormat.format(WARN_NPC_RECREATE_1, name, npcUUID.toString()), new RuntimeException());
             ess.getLogger().log(Level.SEVERE, WARN_NPC_RECREATE_2);
         }
-        createNPCFile(unsanitizedName, new EssenceUserConfiguration(name, npcUUID, npcFile));
+        return createNPCFile(unsanitizedName, new EssenceUserConfiguration(name, npcUUID, npcFile));
     }
 
     /**
@@ -79,7 +79,9 @@ public class Economy {
         npcConfig.setProperty("last-account-name", name);
         npcConfig.setProperty("npc-name", unsanitizedName);
         npcConfig.setProperty("money", ess.getSettings().getStartingBalance());
-        npcConfig.blockingSave();
+        if (!npcConfig.writeNow("the NPC account " + name)) {
+            return false;
+        }
         // This will load the NPC into the UserMap + UUID cache
         ((ModernUserMap) ess.getUsers()).addCachedNpcName(npcUUID, name);
         ess.getUsers().getUser(npcUUID);
@@ -927,8 +929,7 @@ public class Economy {
     public static boolean createNPC(final String name) {
         final User user = getUserByName(name);
         if (user == null) {
-            createNPCFile(name);
-            return true;
+            return createNPCFile(name);
         }
         ess.getLogger().log(Level.WARNING, MessageFormat.format(WARN_EXISTING_NPC_CREATE, name, user.getConfigUUID()), new RuntimeException());
         return false;
