@@ -559,7 +559,7 @@ public class JDADiscordService implements DiscordService, IEssenceModule {
                 return;
             }
             future.complete(null);
-        }, fail -> future.complete(null));
+        }, future::completeExceptionally);
         return future;
     }
 
