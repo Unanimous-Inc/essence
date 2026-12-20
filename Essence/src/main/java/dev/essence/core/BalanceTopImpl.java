@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
 
 public class BalanceTopImpl implements BalanceTop {
     private final IEssence ess;
@@ -62,8 +63,6 @@ public class BalanceTopImpl implements BalanceTop {
         topCache = sortedMap;
         balanceTopTotal = newTotal;
         cacheAge = System.currentTimeMillis();
-        cacheLock.complete(null);
-        cacheLock = null;
     }
 
     @Override
@@ -71,9 +70,23 @@ public class BalanceTopImpl implements BalanceTop {
         if (cacheLock != null) {
             return cacheLock;
         }
-        cacheLock = new CompletableFuture<>();
-        ess.runTaskAsynchronously(this::calculateBalanceTopMap);
-        return cacheLock;
+        final CompletableFuture<Void> pending = new CompletableFuture<>();
+        cacheLock = pending;
+        ess.runTaskAsynchronously(() -> {
+            try {
+                this.calculateBalanceTopMap();
+            } catch (final RuntimeException failed) {
+                // A failure here used to leave the future pending forever: every later caller awaited a lock nobody
+                // would release and /baltop answered nothing for the rest of the session. The page then shows the
+                // figures the cache already had, and the reason is in the log.
+                ess.getLogger().log(Level.WARNING, "the balance ranking could not be calculated, so the page keeps the "
+                        + "figures it already had", failed);
+            } finally {
+                cacheLock = null;
+                pending.complete(null);
+            }
+        });
+        return pending;
     }
 
     @Override

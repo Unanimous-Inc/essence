@@ -787,8 +787,16 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         }
         try {
             super.setMoney(value, false);
-        } catch (final MaxMoneyException ex) {
-            // We don't want to throw any errors here, just updating a cache
+        } catch (final MaxMoneyException clamped) {
+            // setMoney(..., false) clamps an over-cap value instead of refusing it, so this is not what a balance that
+            // cannot be written looks like and has never been raised here.
+            ess.getLogger().log(Level.FINE, "the balance of " + getName() + " is above the maximum, so the cache keeps "
+                    + "the cap rather than the layer's figure", clamped);
+        } catch (final IllegalStateException refused) {
+            // The store put the balance back and refused the write, so the cache keeps the figure it had. Swallowing it
+            // would have been silent, and letting it out of a cache update took the ranking down with it.
+            ess.getLogger().log(Level.WARNING, "the balance of " + getName() + " could not be written back from the "
+                    + "economy layer, so the ranking keeps the figure it already had for " + getConfigUUID(), refused);
         }
     }
 
