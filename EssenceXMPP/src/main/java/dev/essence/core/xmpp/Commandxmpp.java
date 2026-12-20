@@ -26,9 +26,12 @@ public class Commandxmpp extends EssenceCommand {
 
         final String message = getFinalArg(args, 1);
         final String senderName = sender.isPlayer() ? ess.getUser(sender.getPlayer()).getDisplayName() : Console.displayName();
-        sender.sendMessage("[" + senderName + ">" + address + "] " + message);
+        // The echo names the message as sent, so it comes after the send answers: a failed send leaves the sender the
+        // error alone rather than a transcript line that reads like a delivered message.
         if (!EssenceXMPP.getInstance().sendMessage(address, "[" + senderName + "] " + message)) {
             sender.sendMessage(ChatColor.RED + "Error sending message.");
+            return;
         }
+        sender.sendMessage("[" + senderName + ">" + address + "] " + message);
     }
 }
