@@ -757,6 +757,103 @@ public class TradeManagerTest {
         assertEquals(0, offered(session, Material.DIAMOND) + offered(session, Material.EMERALD));
     }
 
+    /**
+     * The sender points a second request at someone else. The first target still holds the invitation he was sent -
+     * {@code /trade accept <player>} - and the command he was told to type answers that he has no request at all.
+     */
+    @Test
+    public void aRequestRetargetedByItsSenderIsNotLeftStanding() throws TranslatableException {
+        this.trades.request(this.steve, this.alex);
+        drainMessages(this.steve);
+        drainMessages(this.alex);
+
+        this.trades.request(this.steve, this.player("Third"));
+
+        final StringBuilder told = new StringBuilder();
+        for (final String message : remainingMessages(this.alex)) {
+            told.append(message).append(' ');
+        }
+        assertFalse(told.toString().trim().isEmpty(),
+            "Alex is told nothing when the request is replaced, though he was invited to '/trade accept "
+                + this.steve.getName() + "' and the answer he now gets is 'You have no pending trade request'");
+        assertTrue(told.toString().contains("was withdrawn") && told.toString().contains(this.steve.getName()),
+            "Alex is told that the request from " + this.steve.getName() + " was withdrawn, in words that say the "
+                + "request went rather than that either player decided anything: '" + told.toString().trim() + "'");
+
+        final TranslatableException refused = assertThrows(TranslatableException.class,
+                () -> this.trades.accept(this.alex, null));
+        assertEquals("tradeNoRequest", refused.getTlKey());
+    }
+
+    /**
+     * The other side of the same removal: a newer sender takes the target, and the request it displaced belongs to
+     * someone who was told it was sent and is never told it is gone.
+     */
+    @Test
+    public void aRequestTakenByANewerOneIsNotLeftStanding() throws TranslatableException {
+        final PlayerMock third = this.player("Third");
+        this.trades.request(third, this.alex);
+        drainMessages(third);
+        drainMessages(this.alex);
+
+        this.trades.request(this.steve, this.alex);
+
+        final StringBuilder told = new StringBuilder();
+        for (final String message : remainingMessages(third)) {
+            told.append(message).append(' ');
+        }
+        assertFalse(told.toString().trim().isEmpty(),
+            "Third is told nothing when a newer request takes his place, though he was told the request was sent "
+                + "and '/trade cancel' now answers that he has no pending trade request");
+
+        final TranslatableException refused = assertThrows(TranslatableException.class,
+                () -> this.trades.cancel(third));
+        assertEquals("tradeNoRequest", refused.getTlKey());
+    }
+
+    /**
+     * The sender logs out with the request unanswered: the invitation it left behind is still standing in the
+     * target's chat, and nothing says it is not.
+     */
+    @Test
+    public void aRequestItsSenderLeavesWithIsNotLeftStanding() throws TranslatableException {
+        this.trades.request(this.steve, this.alex);
+        drainMessages(this.alex);
+
+        this.steve.disconnect();
+
+        final StringBuilder told = new StringBuilder();
+        for (final String message : remainingMessages(this.alex)) {
+            told.append(message).append(' ');
+        }
+        assertFalse(told.toString().trim().isEmpty(),
+            "Alex is told nothing when the sender leaves, though the invitation to '/trade accept "
+                + this.steve.getName() + "' is gone and the answer is 'You have no pending trade request'");
+        assertTrue(told.toString().contains("was withdrawn") && told.toString().contains(this.steve.getName()),
+            "Alex is told the request from " + this.steve.getName() + " was withdrawn when the sender logged out, "
+                + "in words that name no decision: '" + told.toString().trim() + "'");
+    }
+
+    /**
+     * And the same on the other side: the target logs out, and the requester's own request is gone while he was told
+     * it was sent.
+     */
+    @Test
+    public void aRequestItsTargetLeavesWithIsNotLeftStanding() throws TranslatableException {
+        this.trades.request(this.steve, this.alex);
+        drainMessages(this.steve);
+
+        this.alex.disconnect();
+
+        final StringBuilder told = new StringBuilder();
+        for (final String message : remainingMessages(this.steve)) {
+            told.append(message).append(' ');
+        }
+        assertFalse(told.toString().trim().isEmpty(),
+            "the requester is told nothing when the target leaves, though his request is gone and '/trade cancel' "
+                + "answers that he has no pending trade request");
+    }
+
     @Test
     public void loggingOutWithdrawsAnUnansweredRequest() throws TranslatableException {
         this.trades.request(this.steve, this.alex);
