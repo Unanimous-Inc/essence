@@ -23,7 +23,6 @@ public enum ProtectConfig {
     prevent_lava_flow("protect.prevent.lava-flow", false),
     prevent_water_bucket_flow("protect.prevent.water-bucket-flow", false),
     prevent_portal_creation("protect.prevent.portal-creation", false),
-    prevent_block_on_rail("protect.protect.prevent-block-on-rails", false),
     prevent_tnt_explosion("protect.prevent.tnt-explosion", false),
     prevent_tnt_playerdmg("protect.prevent.tnt-playerdamage", false),
     prevent_tnt_itemdmg("protect.prevent.tnt-itemdamage", false),
