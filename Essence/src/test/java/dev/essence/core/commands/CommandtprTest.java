@@ -18,6 +18,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
@@ -87,6 +88,7 @@ public class CommandtprTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

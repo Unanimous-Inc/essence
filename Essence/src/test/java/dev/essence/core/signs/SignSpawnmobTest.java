@@ -17,6 +17,7 @@
  */
 package dev.essence.core.signs;
 
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.ISettings;
@@ -65,6 +66,7 @@ public class SignSpawnmobTest {
 
     @AfterAll
     public static void unmockServer() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

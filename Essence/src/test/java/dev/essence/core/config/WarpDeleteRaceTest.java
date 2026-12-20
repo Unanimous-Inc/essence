@@ -17,6 +17,7 @@
  */
 package dev.essence.core.config;
 
+import dev.essence.core.TestTeardown;
 import dev.essence.core.Warps;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -58,6 +59,7 @@ public class WarpDeleteRaceTest {
 
     @AfterAll
     public static void unmockServer() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

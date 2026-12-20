@@ -66,6 +66,7 @@ public class CommandDispatchTest {
 
     @AfterEach
     void tearDown() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

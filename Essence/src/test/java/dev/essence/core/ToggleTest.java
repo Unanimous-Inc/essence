@@ -29,6 +29,7 @@ public class ToggleTest {
 
     @AfterEach
     public void tearDown() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

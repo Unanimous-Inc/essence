@@ -19,6 +19,7 @@ package dev.essence.core.commands.essence;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.adventure.ComponentHolder;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.updatecheck.UpdateChecker;
@@ -85,6 +86,7 @@ public class VersionUnsupportedClassMessageTest {
     @AfterEach
     public void tearDown() throws Exception {
         this.statusClassField.set(null, this.previousStatusClass);
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

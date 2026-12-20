@@ -71,6 +71,7 @@ public class KitMoneyBeforeItemsTest {
     @AfterAll
     public static void tearDown() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

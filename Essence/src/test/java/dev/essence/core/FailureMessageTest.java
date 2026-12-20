@@ -60,6 +60,7 @@ public class FailureMessageTest {
 
     @AfterEach
     void tearDown() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

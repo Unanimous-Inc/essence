@@ -3,6 +3,7 @@ package dev.essence.core.bossbar;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.commands.Commandbossbar;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.legacy.api.TranslatableException;
@@ -49,6 +50,7 @@ public class BossBarsTest {
 
     @AfterEach
     public void tearDown() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

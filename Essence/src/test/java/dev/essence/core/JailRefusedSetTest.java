@@ -64,6 +64,7 @@ public class JailRefusedSetTest {
         // TESTING stays set across the unmock: Essence#onDisable asks a provider for the server state unless TESTING
         // short-circuits it, and the provider is gone by then.
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

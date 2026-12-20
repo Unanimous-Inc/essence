@@ -85,6 +85,7 @@ public class WorthKeysTest {
     @AfterEach
     public void tearDown() {
         logger.removeHandler(handler);
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

@@ -61,6 +61,7 @@ public class ReloadListenerTest {
 
     @AfterEach
     void tearDown() {
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.config.EssenceConfiguration;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -80,6 +81,7 @@ public class RepairAllEnchantedSkipTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

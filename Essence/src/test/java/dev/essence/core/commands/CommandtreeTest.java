@@ -19,6 +19,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.TestTeardown;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -78,6 +79,7 @@ public class CommandtreeTest {
     @AfterAll
     public static void tearDown() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

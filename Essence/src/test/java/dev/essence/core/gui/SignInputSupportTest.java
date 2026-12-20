@@ -17,6 +17,7 @@
  */
 package dev.essence.core.gui;
 
+import dev.essence.core.TestTeardown;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -54,6 +55,7 @@ public class SignInputSupportTest {
     @AfterAll
     public void unloadServer() {
         SignInputSupport.restoreAll();
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
     }
 

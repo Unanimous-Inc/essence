@@ -18,6 +18,7 @@
 package dev.essence.core.config;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -65,6 +66,7 @@ public class WriteNowMonitorTest {
     @AfterAll
     public static void tearDown() {
         EssenceConfiguration.flushPendingWrites();
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }

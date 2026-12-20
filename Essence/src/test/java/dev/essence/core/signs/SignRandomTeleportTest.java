@@ -20,6 +20,7 @@ package dev.essence.core.signs;
 import dev.essence.core.AsyncTeleport;
 import dev.essence.core.CommandSource;
 import dev.essence.core.RandomTeleport;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.TranslatableException;
@@ -79,6 +80,7 @@ public class SignRandomTeleportTest {
 
     @AfterAll
     public static void unmockServer() {
+        TestTeardown.settleAsyncWork(MockBukkit.getMock());
         MockBukkit.unmock();
     }
 

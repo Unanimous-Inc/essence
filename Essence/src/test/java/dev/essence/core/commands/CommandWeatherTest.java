@@ -20,6 +20,7 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import org.bukkit.World;
 import org.bukkit.command.PluginCommand;
@@ -76,6 +77,7 @@ public class CommandWeatherTest {
 
     @AfterAll
     public static void tearDown() {
+        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
     }
 

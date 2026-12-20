@@ -42,6 +42,7 @@ public class UtilTest {
 
     @AfterEach
     public void afterEach() {
+        TestTeardown.settleAsyncWork(MockBukkit.getMock());
         MockBukkit.unmock();
     }
 

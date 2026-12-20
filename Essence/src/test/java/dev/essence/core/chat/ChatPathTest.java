@@ -22,6 +22,7 @@ import dev.essence.api.v2.events.chat.LocalChatEvent;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.Settings;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.chat.processing.AbstractChatHandler;
 import dev.essence.core.chat.processing.SpigotChatEvent;
@@ -131,6 +132,7 @@ public class ChatPathTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
