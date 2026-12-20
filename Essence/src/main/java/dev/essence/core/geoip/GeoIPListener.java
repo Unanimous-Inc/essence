@@ -47,6 +47,8 @@ public class GeoIPListener implements Listener, IConf {
     private final transient Essence ess;
     private DatabaseReader mmreader = null; // initialize maxmind geoip2 reader
     private File databaseFile;
+    // A missing database is one configuration state, not one event per join.
+    private boolean announcedMissingDatabase;
 
     public GeoIPListener(final Essence ess, final File dataFolder) {
         this.ess = ess;
@@ -95,9 +97,16 @@ public class GeoIPListener implements Listener, IConf {
         final StringBuilder sb = new StringBuilder();
 
         if (this.mmreader == null) {
-            ess.getLogger().log(Level.WARNING, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpErrorOnJoin", u.getName())));
+            // reloadConfig already named the setting at startup. Repeating it for every join turns the one line an
+            // operator can act on into a copy per player, so say it once per loss: again only after a reader that
+            // did answer has stopped.
+            if (!this.announcedMissingDatabase) {
+                this.announcedMissingDatabase = true;
+                ess.getLogger().log(Level.WARNING, ess.getAdventureFacet().miniToLegacy(tlLiteral("geoIpErrorOnJoin", u.getName())));
+            }
             return;
         }
+        this.announcedMissingDatabase = false;
 
         try {
             if (this.config.getBoolean("database.show-cities", false)) {
