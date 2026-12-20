@@ -62,9 +62,16 @@ public final class BountyListener implements Listener {
                 killerUser.setMoney(ess.getSettings().getMaxMoney(), UserBalanceUpdateEvent.Cause.SPECIAL);
             } catch (final MaxMoneyException ignored) {
                 // Nothing more can be added.
+            } catch (final IllegalStateException refused) {
+                // The partial credit refused too, so nothing landed and the whole pool has to go back.
+                this.putBack(dead.getName(), reward, killerUser, refused);
+                return;
             }
             ess.getLogger().log(Level.WARNING, "Bounty of " + reward + " for " + killer.getName()
                     + " exceeded the maximum balance; part of it was not paid.");
+        } catch (final IllegalStateException refused) {
+            this.putBack(dead.getName(), reward, killerUser, refused);
+            return;
         }
         final BigDecimal credited = killerUser.getMoney().subtract(before);
 
@@ -78,5 +85,29 @@ public final class BountyListener implements Listener {
         }
         ess.broadcastTl(null, "essence.bounty.notify", "bountyClaimedBroadcast", new Object[] {killerUser.getDisplayName(),
             AdventureUtil.parsed(NumberUtil.displayCurrency(reward, ess)), dead.getName()});
+    }
+
+    /**
+     * Puts the pool back after the killer's file refused the credit, and answers the killer.
+     *
+     * <p>The claim has already taken the pool out of {@code bounties.yml} — {@link Bounties#claim} writes the file
+     * before it hands anything over — so a refused credit leaves the reward in nobody's hands. A listener has no
+     * dispatcher above it: nothing would render the store's sentence or tell the player anything, and the exception
+     * would escape into the death event. So the pool goes back through {@link Bounties#add}, which writes before it
+     * serves and names the player in a log line of its own if it refuses, and the killer is answered either way.</p>
+     */
+    private void putBack(final String deadName, final BigDecimal reward, final User killerUser,
+            final IllegalStateException refused) {
+        ess.getLogger().log(Level.WARNING, "the bounty of " + reward + " on " + deadName + " was taken out of "
+                + "bounties.yml and " + killerUser.getName() + "'s data file refused to credit it, so the pool is being "
+                + "put back: " + refused.getMessage(), refused);
+        try {
+            ess.getBounties().add(deadName, reward);
+        } catch (final IllegalStateException restoreRefused) {
+            ess.getLogger().log(Level.SEVERE, "the bounty of " + reward + " on " + deadName + " could not be put back "
+                    + "after " + killerUser.getName() + "'s data file refused to credit it, so it is lost: "
+                    + restoreRefused.getMessage(), restoreRefused);
+        }
+        killerUser.sendTl("errorWithMessage", refused.getMessage());
     }
 }
