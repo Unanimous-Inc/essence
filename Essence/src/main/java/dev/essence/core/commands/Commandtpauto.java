@@ -22,7 +22,7 @@ public class Commandtpauto extends EssenceToggleCommand {
     }
 
     @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    protected boolean togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.isAutoTeleportEnabled();
         }
@@ -35,7 +35,7 @@ public class Commandtpauto extends EssenceToggleCommand {
             if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
                 sender.sendTl("errorWithMessage", refused.getMessage());
             }
-            return;
+            return false;
         }
 
         user.sendTl(enabled ? "autoTeleportEnabled" : "autoTeleportDisabled");
@@ -45,5 +45,6 @@ public class Commandtpauto extends EssenceToggleCommand {
         if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
             sender.sendTl(enabled ? "autoTeleportEnabledFor" : "autoTeleportDisabledFor", user.getDisplayName());
         }
+        return true;
     }
 }

@@ -22,7 +22,7 @@ public class Commandvanish extends EssenceToggleCommand {
     }
 
     @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    protected boolean togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.isVanished();
         }
@@ -33,7 +33,15 @@ public class Commandvanish extends EssenceToggleCommand {
                 sender.isPlayer() ? ess.getUser(sender.getPlayer()) : null, enabled);
         ess.getServer().getPluginManager().callEvent(vanishEvent);
         if (vanishEvent.isCancelled()) {
-            return;
+            // A moderator who reads "Toggled" for a vanish another plugin refused believes a player is hidden while
+            // the player is visible, so the refusal answers with the state that actually holds.
+            user.sendTl("vanish", user.getDisplayName(),
+                    CommonPlaceholders.enableDisable(user.getSource(), user.isVanished()));
+            if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
+                sender.sendTl("vanish", user.getDisplayName(),
+                        CommonPlaceholders.enableDisable(user.getSource(), user.isVanished()));
+            }
+            return false;
         }
 
         user.setVanished(enabled);
@@ -45,5 +53,6 @@ public class Commandvanish extends EssenceToggleCommand {
         if (!sender.isPlayer() || !sender.getPlayer().equals(user.getBase())) {
             sender.sendTl("vanish", user.getDisplayName(), CommonPlaceholders.enableDisable(user.getSource(), enabled));
         }
+        return true;
     }
 }

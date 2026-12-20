@@ -22,7 +22,7 @@ public class Commandtptoggle extends EssenceToggleCommand {
     }
 
     @Override
-    protected void togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
+    protected boolean togglePlayer(final CommandSource sender, final User user, Boolean enabled) {
         if (enabled == null) {
             enabled = !user.isTeleportEnabled();
         }
@@ -35,12 +35,13 @@ public class Commandtptoggle extends EssenceToggleCommand {
             if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
                 sender.sendTl("errorWithMessage", refused.getMessage());
             }
-            return;
+            return false;
         }
 
         user.sendTl(enabled ? "teleportationEnabled" : "teleportationDisabled");
         if (!sender.isPlayer() || !user.getBase().equals(sender.getPlayer())) {
             sender.sendTl(enabled ? "teleportationEnabledFor" : "teleportationDisabledFor", user.getDisplayName());
         }
+        return true;
     }
 }

@@ -59,22 +59,28 @@ public abstract class EssenceToggleCommand extends EssenceCommand {
 
         final boolean skipHidden = sender.isPlayer() && !ess.getUser(sender.getPlayer()).canInteractVanished();
         final List<String> toggled = new ArrayList<>();
+        boolean matched = false;
         final List<Player> matchedPlayers = server.matchPlayer(args[0]);
         for (final Player matchPlayer : matchedPlayers) {
             final User player = ess.getUser(matchPlayer);
             if (skipHidden && player.isHidden(sender.getPlayer()) && player.isHiddenFrom(sender.getPlayer())) {
                 continue;
             }
-            toggled.add(matchPlayer.getName());
-            if (args.length > 1) {
-                final Boolean toggle = matchToggleArgument(args[1]);
-                togglePlayer(sender, player, toggle);
-            } else {
-                togglePlayer(sender, player, null);
+            matched = true;
+            final Boolean toggle = args.length > 1 ? matchToggleArgument(args[1]) : null;
+            // Only the players whose flag actually changed are counted. A change another plugin cancelled, or a
+            // write that was refused, answered "Toggled" for a player it never touched, and the moderator read a
+            // change that had not happened.
+            if (this.togglePlayer(sender, player, toggle)) {
+                toggled.add(matchPlayer.getName());
             }
         }
-        if (toggled.isEmpty()) {
+        if (!matched) {
             throw new PlayerNotFoundException();
+        }
+        if (toggled.isEmpty()) {
+            // Every change was refused and the command's own refusal has already named why.
+            return;
         }
         this.reportToggled(sender, toggled);
     }
@@ -97,8 +103,18 @@ public abstract class EssenceToggleCommand extends EssenceCommand {
         }
     }
 
-    // Make sure when implementing this method that all 3 Boolean states are handled, 'null' should toggle the existing state.
-    protected abstract void togglePlayer(CommandSource sender, User user, Boolean enabled) throws NotEnoughArgumentsException;
+    /**
+     * Changes one player's flag, and answers whether the change was applied.
+     *
+     * <p>The answer is what the caller's summary line counts: a change another plugin cancelled, or one whose write
+     * was refused, is reported to the sender here and nowhere else, so a false answer must never be counted as done.</p>
+     *
+     * @param sender the command sender, told about a refusal
+     * @param user the player whose flag is changed
+     * @param enabled what to set the flag to, or {@code null} to invert it
+     * @return {@code true} when the flag now holds {@code enabled}
+     */
+    protected abstract boolean togglePlayer(CommandSource sender, User user, Boolean enabled) throws NotEnoughArgumentsException;
 
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
