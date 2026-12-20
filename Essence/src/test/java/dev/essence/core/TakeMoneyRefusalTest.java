@@ -31,6 +31,7 @@ import java.io.File;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -132,14 +133,23 @@ public class TakeMoneyRefusalTest {
         }
     }
 
-    /** Sets what the command gate charges for one command, the way {@code command-costs} fills it at startup. */
+    /**
+     * Prices one command the way {@code command-costs} does at startup, and proves the price is the one the gate
+     * will read - the shipped config leaves the section empty, so the cache is null until a server prices something.
+     */
     @SuppressWarnings("unchecked")
     private static void setCommandCost(final String command, final BigDecimal cost) throws Exception {
         final Field field = Settings.class.getDeclaredField("commandCosts");
         field.setAccessible(true);
-        final Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(ess.getSettings());
-        assertNotNull(costs, "Settings no longer fills commandCosts from command-costs, so no command can be priced");
+        Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(ess.getSettings());
+        if (costs == null) {
+            costs = new HashMap<>();
+            field.set(ess.getSettings(), costs);
+        }
         costs.put(command, cost);
+        assertEquals(0, cost.compareTo(ess.getSettings().getCommandCost(command)),
+            "the gate reads " + ess.getSettings().getCommandCost(command) + " for " + command
+                + ", so this case cannot say what a dropped whisper cost");
     }
 
     private static File userFile(final User user) {
