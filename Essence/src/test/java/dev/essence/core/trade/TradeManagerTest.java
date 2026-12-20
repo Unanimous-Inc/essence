@@ -378,11 +378,89 @@ public class TradeManagerTest {
         final TranslatableException error = assertThrows(TranslatableException.class,
                 () -> this.trades.accept(this.alex, null));
 
-        assertEquals("tradeRequestExpired", error.getTlKey());
+        assertEquals("tradeRequestExpiredOther", error.getTlKey(),
+            "the answering player reads that the request expired; the requester's own sentence is not theirs");
         assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
         assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
         assertNull(this.trades.sessionOf(this.steve));
         assertNull(this.trades.sessionOf(this.alex));
+    }
+
+    /**
+     * The other half of the expired-request door. {@code accept} refuses a lapsed request; the player it lapsed on
+     * can still walk to {@code /trade deny} with the same stale entry, and the answer must be the same fact rather
+     * than a refusal that never happened.
+     */
+    @Test
+    public void anExpiredRequestCannotBeDenied() throws Exception {
+        this.trades.request(this.steve, this.alex);
+        this.ageWaitingRequest(this.alex.getUniqueId());
+        drainMessages(this.steve);
+        drainMessages(this.alex);
+
+        try {
+            this.trades.deny(this.alex, null);
+        } catch (final TranslatableException refused) {
+            assertEquals("tradeRequestExpiredOther", refused.getTlKey(),
+                "the player answering a request that lapsed is told it lapsed, not that they declined it");
+        }
+
+        final StringBuilder told = new StringBuilder();
+        for (final String message : remainingMessages(this.steve)) {
+            told.append(message).append(' ');
+        }
+        final String heard = told.toString().trim();
+        assertFalse(heard.contains("declined your trade request"),
+            "the requester is told '" + heard + "', a refusal that never happened: the request lapsed at the "
+                + "30-second mark and could no longer be accepted, and the same state answered through /trade "
+                + "accept says it expired");
+        assertTrue(heard.contains("Your trade request to"),
+            "the requester keeps the sentence that is true for them, 'Your trade request to <target> expired', and "
+                + "is not handed the answering player's: '" + heard + "'");
+        assertFalse(this.trades.hasIncomingRequest(this.alex.getUniqueId()));
+        assertFalse(this.trades.hasOutgoingRequest(this.steve.getUniqueId()));
+    }
+
+    @Test
+    public void aLiveRequestCanStillBeDenied() throws TranslatableException {
+        this.trades.request(this.steve, this.alex);
+        drainMessages(this.steve);
+        drainMessages(this.alex);
+
+        this.trades.deny(this.alex, null);
+
+        final StringBuilder heard = new StringBuilder();
+        for (final String message : remainingMessages(this.steve)) {
+            heard.append(message).append(' ');
+        }
+        assertTrue(heard.toString().contains("declined your trade request"),
+            "a request still inside its window is a refusal when it is denied: '" + heard.toString().trim() + "'");
+
+        final StringBuilder answered = new StringBuilder();
+        for (final String message : remainingMessages(this.alex)) {
+            answered.append(message).append(' ');
+        }
+        assertTrue(answered.toString().contains("You declined the trade request from"),
+            "the player who denied reads the refusal they made: '" + answered.toString().trim() + "'");
+    }
+
+    /**
+     * The mirror of the case above: the expired answer is the requester's sentence, and it was being handed to the
+     * player who answered, who reads a request they never sent.
+     */
+    @Test
+    public void thePlayerAnsweringALapsedRequestIsNotToldTheySentIt() throws Exception {
+        this.trades.request(this.steve, this.alex);
+        this.ageWaitingRequest(this.alex.getUniqueId());
+        drainMessages(this.steve);
+        drainMessages(this.alex);
+
+        final TranslatableException error = assertThrows(TranslatableException.class,
+                () -> this.trades.accept(this.alex, null));
+
+        assertEquals("tradeRequestExpiredOther", error.getTlKey(),
+            "the player answering reads 'Your trade request to " + this.steve.getName() + " expired', a request "
+                + "they never sent: the request was " + this.steve.getName() + "'s, to them");
     }
 
     @Test
