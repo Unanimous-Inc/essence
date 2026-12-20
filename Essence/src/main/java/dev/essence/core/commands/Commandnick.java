@@ -32,7 +32,6 @@ public class Commandnick extends EssenceLoopCommand {
                 throw new TranslatableException("noPerm", "essence.nick.others");
             }
             loopOfflinePlayers(server, user.getSource(), false, true, args[0], formatNickname(user, args[1]).split(" "));
-            user.sendTl("nickChanged");
         } else {
             updatePlayer(server, user.getSource(), user, formatNickname(user, args[0]).split(" "));
         }
@@ -44,26 +43,26 @@ public class Commandnick extends EssenceLoopCommand {
             throw new NotEnoughArgumentsException();
         }
         loopOfflinePlayers(server, sender, false, true, args[0], formatNickname(null, args[1]).split(" "));
-        sender.sendTl("nickChanged");
     }
 
     @Override
     protected void updatePlayer(final Server server, final CommandSource sender, final User target, final String[] args) throws NotEnoughArgumentsException, ChargeException {
         final String nick = args[0];
         if ("off".equalsIgnoreCase(nick)) {
-            setNickname(server, sender, target, null);
-            target.sendTl("nickNoMore");
-        } else if (target.getName().equalsIgnoreCase(nick)) {
-            setNickname(server, sender, target, nick);
-            final String strippedDisplay = FormatUtil.stripFormat(target.getDisplayName());
-            if (strippedDisplay != null && !strippedDisplay.equalsIgnoreCase(target.getName())) {
+            if (setNickname(server, sender, target, null)) {
                 target.sendTl("nickNoMore");
             }
-            target.sendTl("nickSet", ess.getSettings().changeDisplayName() ? target.getDisplayName() : nick);
+        } else if (target.getName().equalsIgnoreCase(nick)) {
+            if (setNickname(server, sender, target, nick)) {
+                final String strippedDisplay = FormatUtil.stripFormat(target.getDisplayName());
+                if (strippedDisplay != null && !strippedDisplay.equalsIgnoreCase(target.getName())) {
+                    target.sendTl("nickNoMore");
+                }
+                target.sendTl("nickSet", ess.getSettings().changeDisplayName() ? target.getDisplayName() : nick);
+            }
         } else if (nickInUse(target, nick)) {
             throw new NotEnoughArgumentsException(sender.tl("nickInUse"));
-        } else {
-            setNickname(server, sender, target, nick);
+        } else if (setNickname(server, sender, target, nick)) {
             target.sendTl("nickSet", ess.getSettings().changeDisplayName() ? target.getDisplayName() : nick);
         }
     }
@@ -116,23 +115,43 @@ public class Commandnick extends EssenceLoopCommand {
         return fetchedUser != null && fetchedUser != target;
     }
 
-    private void setNickname(final Server server, final CommandSource sender, final User target,
+    /**
+     * Applies one nickname change and answers whether it happened.
+     *
+     * <p>A cancelled {@code NickChangeEvent} used to return without a word while the caller went on to print
+     * {@code nickSet}, so the player was told the nickname was theirs when another plugin had refused it. The answer
+     * is what lets the caller keep every claiming line inside the branch that applied, and the refusal is answered
+     * here - to the player, and to a moderator who renamed someone else - because only this method knows the event was
+     * cancelled.</p>
+     *
+     * @return {@code true} when the nickname now holds the requested value
+     */
+    private boolean setNickname(final Server server, final CommandSource sender, final User target,
             final String nickname) throws ChargeException {
         // Essence fixes upstream #3043: the affected user is the player whose
         // nickname changes, and the controller is the command sender.
         final NickChangeEvent nickEvent = new NickChangeEvent(target, sender.getUser(), nickname);
         server.getPluginManager().callEvent(nickEvent);
-        if (!nickEvent.isCancelled()) {
-            try {
-                target.setNickname(nickname);
-            } catch (final IllegalStateException refused) {
-                // ChargeException is the refusal this command family already declares, and it carries the translation:
-                // the rename did not happen and the sender is told which write failed.
-                ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
-                throw new ChargeException("errorWithMessage", refused.getMessage());
+        if (nickEvent.isCancelled()) {
+            target.sendTl("cancelledByAPlugin");
+            if (!sender.isPlayer() || !sender.getPlayer().equals(target.getBase())) {
+                sender.sendTl("cancelledByAPlugin");
             }
-            target.setDisplayNick();
+            return false;
         }
+        try {
+            target.setNickname(nickname);
+        } catch (final IllegalStateException refused) {
+            // ChargeException is the refusal this command family already declares, and it carries the translation:
+            // the rename did not happen and the sender is told which write failed.
+            ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+            throw new ChargeException("errorWithMessage", refused.getMessage());
+        }
+        target.setDisplayNick();
+        if (!sender.isPlayer() || !sender.getPlayer().equals(target.getBase())) {
+            sender.sendTl("nickChanged");
+        }
+        return true;
     }
 
     @Override
