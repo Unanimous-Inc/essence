@@ -67,7 +67,17 @@ public class DiscordSettings implements IConf {
     }
 
     public long getGuildId() {
-        return config.getLong("guild", 0);
+        final String configured = config.getString("guild", null);
+        if (configured == null || configured.trim().isEmpty()) {
+            return config.getLong("guild", 0);
+        }
+        try {
+            return Long.parseLong(configured.trim());
+        } catch (NumberFormatException notAnId) {
+            plugin.getLogger().warning("config.yml: guild '" + configured + "' is not a server ID (a number, from the"
+                    + " server's settings), so the plugin reads it as 0 and will not connect");
+            return 0L;
+        }
     }
 
     public String getDiscordUrl() {
