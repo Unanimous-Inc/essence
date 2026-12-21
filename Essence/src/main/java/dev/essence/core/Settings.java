@@ -612,6 +612,12 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         if (lastResort != null) {
             return lastResort.toString();
         }
+        // The file documents '0-9 or a-f', 'none' and a hex colour; 'gg' is the first thing past that range, and the
+        // fall-through to no colour left every operator name plain with nothing said. The colour stays unset - a config
+        // must never stop a boot - but the value is quoted so the operator can correct the line.
+        this.ess.getLogger().warning("config.yml's 'ops-name-color' reads '" + colorName + "', which is not a colour "
+                + "code (0-9 or a-f), a hex colour, a colour name or 'none'; operators' names will not be coloured "
+                + "until it is corrected");
         return null;
     }
 
