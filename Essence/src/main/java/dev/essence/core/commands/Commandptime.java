@@ -52,7 +52,9 @@ public class Commandptime extends EssenceLoopCommand {
 
         if (args.length > 1 && !sender.isAuthorized("essence.ptime.others") && !args[1].equalsIgnoreCase(sender.getSelfSelector())) {
             sender.sendTl("pTimeOthersPermission");
-            return;
+            // Nothing was set, so nothing is delivered: the dispatcher's tail charges after the body returns, and a
+            // refusal must not cost the player a charge.
+            throw new NoChargeException();
         }
 
         String time = args[0];
