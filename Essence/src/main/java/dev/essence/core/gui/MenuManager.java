@@ -2171,7 +2171,24 @@ public final class MenuManager {
                 && !user.isAuthorized(PERMISSION_PREFIX + base + ".others")) {
             return false;
         }
+        // /sudo refuses a second time, on the target: an exempt player is left untouched unless the sender may
+        // bypass the exemption. The page offered the sudo rows anyway, so a staffer clicked into a refusal the
+        // page already knew about.
+        if (!aboutTheViewer && "sudo".equals(base) && this.sudoExempt(target)
+                && !user.isAuthorized("essence.sudo.bypass")) {
+            return false;
+        }
         return true;
+    }
+
+    /** True when the named player is online and holds the exemption {@code /sudo} stands down for. */
+    private boolean sudoExempt(final String target) {
+        final Player holder = target == null ? null : this.ess.getServer().getPlayerExact(target);
+        if (holder == null) {
+            return false;
+        }
+        final User other = this.ess.getUser(holder);
+        return other != null && other.isAuthorized("essence.sudo.exempt");
     }
 
     /** The node the dispatcher checks for this entry's command, which is {@code essence.<command>}. */
