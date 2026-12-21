@@ -124,7 +124,13 @@ public class SetHomeCancelledTellsTheOwnerTest {
         this.refusals.refuse(owner.getName());
         this.drain(owner);
 
-        this.command.run(this.server, user, "sethome", new String[] {"base"});
+        // The cancelled branch ends by throwing NoChargeException, which the dispatcher catches ahead of its charge:
+        // driving run() directly means catching it here, or the case sees the throw instead of the refusal.
+        try {
+            this.command.run(this.server, user, "sethome", new String[] {"base"});
+        } catch (final NoChargeException expected) {
+            // Nothing was charged, which is half of what this branch promises; the assertion below is the other half.
+        }
 
         assertTrue(this.refusals.sawAnEvent(), "the harness never received a HomeModifyEvent, so this case cannot show"
                 + " what a refused /sethome says");
