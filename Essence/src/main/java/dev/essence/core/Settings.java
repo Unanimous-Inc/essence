@@ -2282,10 +2282,10 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     }
 
     private TeleportWhenFreePolicy _getTeleportWhenFreePolicy() {
-        if (config.hasProperty("teleport-back-when-freed-from-jail")) {
-            return config.getBoolean("teleport-back-when-freed-from-jail", true) ? TeleportWhenFreePolicy.BACK : TeleportWhenFreePolicy.OFF;
-        }
-
+        // The documented key decides, and the legacy boolean is only its fallback. The other order let a switch the
+        // shipped config.yml never mentions silently outrank the one it documents: an operator's edit to
+        // 'teleport-when-freed' appeared to do nothing, and 'spawn' - a value that file offers - could not be expressed
+        // at all on a server carrying the boolean.
         if (config.hasProperty("teleport-when-freed")) {
             // snakeyaml more like cursedyaml
             final String value = config.getString("teleport-when-freed", "back").replace("false", "off");
@@ -2294,6 +2294,12 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             } catch (IllegalArgumentException e) {
                 throw new RuntimeException("Invalid value \"" + value + "\" for config option \"teleport-when-freed\"!", e);
             }
+        }
+
+        if (config.hasProperty("teleport-back-when-freed-from-jail")) {
+            // The boolean a server may still carry from the older key: honoured only while the documented key is absent,
+            // so a server that only ever set this one behaves exactly as it did.
+            return config.getBoolean("teleport-back-when-freed-from-jail", true) ? TeleportWhenFreePolicy.BACK : TeleportWhenFreePolicy.OFF;
         }
 
         return TeleportWhenFreePolicy.BACK;
