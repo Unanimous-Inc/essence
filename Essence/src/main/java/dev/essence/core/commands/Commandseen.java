@@ -219,11 +219,15 @@ public class Commandseen extends EssenceCommand {
                 }
             }
 
+            // The walk is the only part that needs this thread; a reply is written to the sender's connection, which
+            // belongs to the primary one, exactly as the profile path above sends its reply.
             if (matches.size() > 0) {
-                sender.sendTl("matchingIPAddress");
-                sender.sendTl("matchingAccounts", StringUtil.joinList(matches));
+                sendOnPrimaryThread(() -> {
+                    sender.sendTl("matchingIPAddress");
+                    sender.sendTl("matchingAccounts", StringUtil.joinList(matches));
+                });
             } else {
-                sender.sendTl("noMatchingPlayers");
+                sendOnPrimaryThread(() -> sender.sendTl("noMatchingPlayers"));
             }
 
         });
