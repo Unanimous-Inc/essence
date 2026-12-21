@@ -111,9 +111,15 @@ public class Commandskull extends EssenceCommand {
 
     private void editSkull(final User user, final User receive, final ItemStack stack, final SkullMeta skullMeta, final String owner, final boolean spawn) {
         ess.runTaskAsynchronously(() -> {
-            // Run this stuff async because it causes an HTTP request
+            // Run this stuff async because it causes an HTTP request. Nothing in this block may touch the item meta:
+            // item meta belongs to the server thread that owns the item, and a write from this one is a race on a live
+            // server and what threw ConcurrentModificationException out of the suite.
 
-            String shortOwnerName;
+            final PlayerProfile resolvedProfile;
+            final boolean ownerByName;
+            final boolean resolveOwningPlayer;
+
+            final String shortOwnerName;
             if (URL_VALUE_PATTERN.matcher(owner).matches()) {
                 if (!playerProfileSupported) {
                     user.sendTl("unsupportedFeature");
@@ -130,40 +136,51 @@ public class Commandskull extends EssenceCommand {
 
                 final PlayerProfile profile = ess.getServer().createPlayerProfile(UUID.randomUUID());
                 profile.getTextures().setSkin(url);
-                skullMeta.setOwnerProfile(profile);
+                resolvedProfile = profile;
+                ownerByName = false;
+                resolveOwningPlayer = false;
 
                 shortOwnerName = owner.substring(0, 7);
             } else {
                 if (playerProfileSupported) {
+                    PlayerProfile profile = null;
+                    boolean byName = false;
+                    boolean owningPlayer = false;
                     try {
-                        PlayerProfile profile = ess.getServer().createPlayerProfile(null, owner);
+                        profile = ess.getServer().createPlayerProfile(null, owner);
                         profile = profile.update().join();
-
-                        if (profile != null) {
-                            skullMeta.setOwnerProfile(profile);
-                        }
-                        if (skullMeta.getOwnerProfile() == null) {
-                            final OfflinePlayer offline = ess.getServer().getOfflinePlayer(owner);
-                            skullMeta.setOwningPlayer(offline);
-                        }
-
-                        shortOwnerName = owner;
+                        owningPlayer = true;
                     } catch (final Exception e) {
-                        //noinspection deprecation
-                        skullMeta.setOwner(owner);
-                        shortOwnerName = owner;
+                        byName = true;
                     }
+                    resolvedProfile = profile;
+                    ownerByName = byName;
+                    resolveOwningPlayer = owningPlayer;
                 } else {
-                    //noinspection deprecation
-                    skullMeta.setOwner(owner);
-                    shortOwnerName = owner;
+                    resolvedProfile = null;
+                    ownerByName = true;
+                    resolveOwningPlayer = false;
                 }
+
+                shortOwnerName = owner;
             }
-            skullMeta.setDisplayName("§fSkull of " + shortOwnerName);
 
             final String shortNameFinal = shortOwnerName;
 
             ess.scheduleSyncDelayedTask(() -> {
+                // The profile was fetched on the worker; every write it implies belongs here, on the thread that owns
+                // the item.
+                if (ownerByName) {
+                    //noinspection deprecation
+                    skullMeta.setOwner(owner);
+                } else if (resolvedProfile != null) {
+                    skullMeta.setOwnerProfile(resolvedProfile);
+                }
+                if (resolveOwningPlayer && skullMeta.getOwnerProfile() == null) {
+                    final OfflinePlayer offline = ess.getServer().getOfflinePlayer(owner);
+                    skullMeta.setOwningPlayer(offline);
+                }
+                skullMeta.setDisplayName("§fSkull of " + shortNameFinal);
                 stack.setItemMeta(skullMeta);
                 if (spawn) {
                     Inventories.addItem(receive.getBase(), stack);
