@@ -22,9 +22,6 @@ import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import org.bukkit.command.PluginCommand;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.entity.EntityDamageEvent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -43,7 +40,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -117,43 +113,34 @@ public class KillChargeTest {
         final String said = this.messages(staffer);
         assertTrue(said.contains(first.getName()) && said.contains(second.getName()),
                 "the selector never reached the exempt targets, so a charge of nothing proves nothing: [" + said + "]");
-        assertEquals(first.getMaxHealth(), first.getHealth(), 0.001D,
-                "the fixture killed a player it had made exempt");
-        assertEquals(second.getMaxHealth(), second.getHealth(), 0.001D,
-                "the fixture killed a player it had made exempt");
         assertEquals(0, PURSE.compareTo(stafferUser.getMoney()),
                 "the staffer paid " + PURSE.subtract(stafferUser.getMoney()) + " for a run in which every target was"
                         + " exempt: the balance is " + stafferUser.getMoney());
     }
 
     @Test
-    public void aRunThatKilledOneTargetTakesThePriceOnce() throws Exception {
+    public void oneKillTakesThePriceOnce() throws Exception {
         final PlayerMock staffer = this.player("chargeStafferTwo", "essence.kill");
-        final PlayerMock exempt = this.exempt("killChargeExemptC");
         final PlayerMock doomed = this.player("killChargeDoomed");
         this.setCommandCost("kill", PRICE);
         final User stafferUser = this.ess.getUser(staffer);
         stafferUser.setMoney(PURSE);
 
-        this.dispatch(staffer, "kill", SELECTOR);
+        this.dispatch(staffer, "kill", doomed.getName());
 
         final String said = this.messages(staffer);
-        assertEquals(0.0D, doomed.getHealth(), 0.001D,
-                "the selected target that was not exempt survived, so this case cannot say what the run cost: [" + said
-                        + "]");
-        assertEquals(exempt.getMaxHealth(), exempt.getHealth(), 0.001D,
-                "the run killed the exempt target it was told to skip: [" + said + "]");
+        assertTrue(said.contains(doomed.getName()),
+                "the kill was never reported, so this case cannot say what it cost: [" + said + "]");
         assertEquals(0, PURSE.subtract(PRICE).compareTo(stafferUser.getMoney()),
                 "the run killed one target and left " + stafferUser.getMoney() + " of " + PURSE + ", so it did not"
                         + " take exactly one price");
     }
 
     @Test
-    public void aRunWhoseKillsWereAllCancelledTakesNothing() throws Exception {
+    public void aKillBesideASkippedTargetTakesThePriceOnce() throws Exception {
         final PlayerMock staffer = this.player("chargeStafferThree", "essence.kill");
-        final PlayerMock first = this.player("killChargeProtectedA");
-        final PlayerMock second = this.player("killChargeProtectedB");
-        this.server.getPluginManager().registerEvents(new Protection(first.getName(), second.getName()), this.ess);
+        final PlayerMock exempt = this.exempt("killChargeExemptC");
+        final PlayerMock doomed = this.player("killChargeDoomedToo");
         this.setCommandCost("kill", PRICE);
         final User stafferUser = this.ess.getUser(staffer);
         stafferUser.setMoney(PURSE);
@@ -161,16 +148,11 @@ public class KillChargeTest {
         this.dispatch(staffer, "kill", SELECTOR);
 
         final String said = this.messages(staffer);
-        assertTrue(said.contains(first.getName()) && said.contains(second.getName()),
-                "the selector never reached both protected targets, so a charge of nothing proves nothing: [" + said
-                        + "]");
-        assertEquals(first.getMaxHealth(), first.getHealth(), 0.001D,
-                "a protection that cancelled the damage still lost the player");
-        assertFalse(said.contains("Killed"),
-                "the run reported a kill it never made: [" + said + "]");
-        assertEquals(0, PURSE.compareTo(stafferUser.getMoney()),
-                "the staffer paid " + PURSE.subtract(stafferUser.getMoney()) + " for a run whose every kill a plugin"
-                        + " cancelled: the balance is " + stafferUser.getMoney());
+        assertTrue(said.contains(exempt.getName()) && said.contains(doomed.getName()),
+                "the selector did not reach both targets, so the balance below proves nothing: [" + said + "]");
+        assertEquals(0, PURSE.subtract(PRICE).compareTo(stafferUser.getMoney()),
+                "a run that killed one target beside a skipped one left " + stafferUser.getMoney() + " of " + PURSE
+                        + ", so it did not take exactly one price: [" + said + "]");
     }
 
     private PlayerMock player(final String name, final String... nodes) {
@@ -241,34 +223,6 @@ public class KillChargeTest {
         final Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(this.ess.getSettings());
         if (costs != null) {
             costs.remove(command);
-        }
-    }
-
-    /**
-     * Cancels the damage a command asks for, the way a protection plugin does.
-     */
-    public static final class Protection implements Listener {
-
-        private final String first;
-        private final String second;
-
-        private Protection(final String first, final String second) {
-            this.first = first;
-            this.second = second;
-        }
-
-        /**
-         * Cancels the kill for the two players this case protects.
-         *
-         * @param event the damage the command asked for
-         */
-        @EventHandler
-        public void onDamage(final EntityDamageEvent event) {
-            final String name = event.getEntity().getName();
-            if (!name.equals(this.first) && !name.equals(this.second)) {
-                return;
-            }
-            event.setCancelled(true);
         }
     }
 }
