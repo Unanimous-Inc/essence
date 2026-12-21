@@ -109,7 +109,7 @@ public class PtimeRefusalIsNotChargedTest {
     }
 
     @Test
-    public void aRefusedPtimeLeavesTheBalanceAlone() {
+    public void aRefusedPtimeLeavesTheBalanceAlone() throws Exception {
         final PlayerMock player = this.player("ptimeRefused");
         this.grant(player, "essence.ptime");
         final PlayerMock other = this.player("ptimeOther");
@@ -130,7 +130,7 @@ public class PtimeRefusalIsNotChargedTest {
     }
 
     @Test
-    public void aRunThatHappenedIsChargedOnce() {
+    public void aRunThatHappenedIsChargedOnce() throws Exception {
         final PlayerMock player = this.player("ptimeCharged");
         this.grant(player, "essence.ptime");
         final User user = this.ess.getUser(player);
