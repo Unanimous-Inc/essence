@@ -812,6 +812,11 @@ safe-usermap-names: true
 # Uncomment to pin it.
 #max-user-cache-count: 4096
 
+# Seconds a cached user record may sit unused before it is dropped and read back from disk on
+# the next access. Lower it on a server whose heap fills with idle records; raise it to trade
+# heap for fewer reads.
+max-user-cache-value-expiry: 600
+
 # Should Essence output logs when a command block executes a command?
 # Example: CommandBlock at <x>,<y>,<z> issued server command: /<command>
 log-command-block-commands: true
