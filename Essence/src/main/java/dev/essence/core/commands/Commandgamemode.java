@@ -8,6 +8,7 @@ import com.google.common.collect.ImmutableList;
 import org.bukkit.GameMode;
 import org.bukkit.Server;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -138,13 +139,34 @@ public class Commandgamemode extends EssenceLoopCommand {
             if (user.isAuthorized("essence.gamemode.others") && isDirectGamemodeCommand) {
                 return getPlayers(user);
             } else {
-                return STANDARD_OPTIONS;
+                return allowedModes(user);
             }
         } else if (args.length == 2 && user.isAuthorized("essence.gamemode.others") && !isDirectGamemodeCommand) {
             return getPlayers(user);
         } else {
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * The modes {@code isProhibitedChange} allows this sender, plus {@code toggle} when at least one of them is allowed:
+     * {@code /gamemode toggle} picks the next mode and is judged by the same check, so it is a usable row exactly when
+     * some mode is.
+     */
+    private List<String> allowedModes(final IUser user) {
+        final List<String> options = new ArrayList<>();
+        for (final String option : STANDARD_OPTIONS) {
+            if (option.equals("toggle")) {
+                continue;
+            }
+            if (!isProhibitedChange(user, GameMode.valueOf(option.toUpperCase(Locale.ENGLISH)))) {
+                options.add(option);
+            }
+        }
+        if (!options.isEmpty()) {
+            options.add("toggle");
+        }
+        return options;
     }
 
     @Override
