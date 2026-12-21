@@ -308,7 +308,15 @@ public class Jails implements dev.essence.legacy.api.IJails {
                 }));
                 return;
             }
-            user.setJail(jail);
+            try {
+                user.setJail(jail);
+            } catch (final IllegalStateException refused) {
+                // The write is the whole of an offline jailing, so a refusal is the answer: fail the future the
+                // caller is documented to read instead of throwing past it.
+                future.completeExceptionally(refused);
+                return;
+            }
+            future.complete(true);
         }
     }
 
