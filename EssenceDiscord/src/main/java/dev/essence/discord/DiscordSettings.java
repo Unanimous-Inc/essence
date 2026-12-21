@@ -511,7 +511,8 @@ public class DiscordSettings implements IConf {
             status = OnlineStatus.ONLINE;
         }
 
-        final String activity = config.getString("presence.activity", "default").trim().toUpperCase().replace("CUSTOM_STATUS", "DEFAULT");
+        final String configuredActivity = config.getString("presence.activity", "playing").trim();
+        final String activity = configuredActivity.toUpperCase().replace("CUSTOM_STATUS", "DEFAULT");
         statusActivity = null;
         Activity.ActivityType activityType = null;
         try {
@@ -519,6 +520,9 @@ public class DiscordSettings implements IConf {
                 activityType = Activity.ActivityType.valueOf(activity);
             }
         } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("config.yml: presence.activity '" + configuredActivity + "' is not a Discord"
+                    + " activity (expected 'playing', 'listening', 'watching', 'competing' or 'none'), so the bot is"
+                    + " shown as playing instead");
             activityType = Activity.ActivityType.PLAYING;
         }
         if (activityType != null) {
