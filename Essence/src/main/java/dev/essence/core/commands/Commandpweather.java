@@ -61,7 +61,9 @@ public class Commandpweather extends EssenceLoopCommand {
 
         if (args.length > 1 && !sender.isAuthorized("essence.pweather.others") && !args[1].equalsIgnoreCase(sender.getSelfSelector())) {
             sender.sendTl("pWeatherOthersPermission");
-            return;
+            // Nothing was set, so nothing is delivered: the dispatcher's tail charges after the body returns, and a
+            // refusal must not cost the player a charge.
+            throw new NoChargeException();
         }
 
         final String weather = args[0].toLowerCase();
