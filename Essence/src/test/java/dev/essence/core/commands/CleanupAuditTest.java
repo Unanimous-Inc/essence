@@ -31,27 +31,26 @@ import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.List;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.concurrent.TimeUnit;
-import java.util.logging.Handler;
-import java.util.logging.Level;
-import java.util.logging.LogRecord;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pins that {@code /essence cleanup} says what it erased and records the run.
+ * Pins that {@code /essence cleanup} says what it erased and keeps a record of the run.
  *
  * <p>The command deleted every dormant record it matched and then answered "cleaned" - a word that is true of a run
- * that erased nothing and of a run that erased four hundred accounts, and the only per-account record was a line that
- * {@code debug} had to be on to see. An operator could therefore not tell from the console what had just happened, and
- * the server log held nothing at all about who ran a mass deletion or how much it took.</p>
+ * that erased nothing and of a run that erased four hundred accounts, and the only per-account trace was a line that
+ * {@code debug} had to be on to see. An operator could not tell from the console what had just happened, and nothing
+ * outlived the console: the server log is rotated, and a mass deletion left no record of who ran it or how much it
+ * took.</p>
  *
  * <p>This case runs the command as the console over one dormant account and asserts both halves of the fix: the
- * completion line carries the number erased, and one INFO line names the sender and the same number.</p>
+ * completion line carries the number erased, and {@code cleanup-audit.log} holds one line naming the sender and the
+ * same number.</p>
  */
 public class CleanupAuditTest {
 
@@ -75,7 +74,7 @@ public class CleanupAuditTest {
     }
 
     @Test
-    public void cleanupSaysHowManyRecordsItErasedAndRecordsTheRun() throws Exception {
+    public void cleanupSaysHowManyRecordsItErasedAndKeepsARecordOfTheRun() throws Exception {
         final PlayerMock dormant = server.addPlayer("dormantAuditAccount");
         final User user = ess.getUser(dormant);
         // The quit writes the session's own logout time over whatever the record held, so the stale times are set
@@ -90,59 +89,26 @@ public class CleanupAuditTest {
         final File data = new File(new File(ess.getDataFolder(), "userdata"), dormant.getUniqueId() + ".yml");
         assertTrue(data.isFile(), "the fixture left no userdata file for the account under test: " + data);
 
-        final List<LogRecord> logged = new ArrayList<>();
-        final Handler capture = new Handler() {
-            @Override
-            public void publish(final LogRecord record) {
-                logged.add(record);
-            }
-
-            @Override
-            public void flush() {
-            }
-
-            @Override
-            public void close() {
-            }
-        };
-        // MockBukkit's plugin logger forwards a record to the server's logger rather than through its own handlers,
-        // so the handler that sees the line the command writes is the server logger's.
-        ess.getLogger().addHandler(capture);
-        server.getLogger().addHandler(capture);
         final ConsoleCommandSenderMock console = (ConsoleCommandSenderMock) server.getConsoleSender();
-        try {
-            while (console.nextMessage() != null) {
-                // Drop whatever the fixture queued, so the text read below is this command's.
-            }
-            assertTrue(server.dispatchCommand(console, "essence cleanup 30"),
-                    "the server does not know /essence cleanup");
-
-            final String said = ChatColor.stripColor(this.await("Dormant records erased",
-                    "the end of the /essence cleanup scan"));
-            assertTrue(said.contains("Dormant records erased: 1"),
-                    "the completion line does not say how many records were erased: " + said);
-
-            EssenceConfiguration.flushPendingWrites();
-            assertFalse(data.isFile(), "the dormant account's file survived the scan: " + data);
-            assertNotNull(this.auditLine(logged),
-                    "nothing in the server log names the sender and the number of records erased, so a mass deletion "
-                            + "left no record of itself: " + logged);
-        } finally {
-            ess.getLogger().removeHandler(capture);
-            server.getLogger().removeHandler(capture);
+        while (console.nextMessage() != null) {
+            // Drop whatever the fixture queued, so the text read below is this command's.
         }
-    }
+        assertTrue(server.dispatchCommand(console, "essence cleanup 30"),
+                "the server does not know /essence cleanup");
 
-    /** The one INFO line that records a cleanup run, or null when the log holds none. */
-    private LogRecord auditLine(final List<LogRecord> logged) {
-        for (final LogRecord record : logged) {
-            final String message = record.getMessage();
-            if (record.getLevel() == Level.INFO && message != null && message.contains("Cleanup by")
-                    && message.contains("erased 1 dormant records")) {
-                return record;
-            }
-        }
-        return null;
+        final String said = ChatColor.stripColor(this.await("Dormant records erased",
+                "the end of the /essence cleanup scan"));
+        assertTrue(said.contains("Dormant records erased: 1"),
+                "the completion line does not say how many records were erased: " + said);
+
+        EssenceConfiguration.flushPendingWrites();
+        assertFalse(data.isFile(), "the dormant account's file survived the scan: " + data);
+        final File audit = new File(ess.getDataFolder(), "cleanup-audit.log");
+        assertTrue(audit.isFile(), "the run left no record at all: " + audit);
+        final String recorded = new String(Files.readAllBytes(audit.toPath()), StandardCharsets.UTF_8);
+        assertTrue(recorded.contains("cleanup by") && recorded.contains("erased 1 dormant records"),
+                "the record does not name the sender and the number of records erased, so a mass deletion left no "
+                        + "trace: " + recorded);
     }
 
     private String await(final String fragment, final String what) {
