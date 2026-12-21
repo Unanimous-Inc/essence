@@ -29,7 +29,7 @@ public class Commandtpahere extends EssenceCommand {
         if (!player.isTeleportEnabled()) {
             throw new TranslatableException("teleportDisabled", player.getDisplayName());
         }
-        if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + user.getWorld().getName())) {
+        if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !player.isAuthorized("essence.worlds." + user.getWorld().getName())) {
             throw new TranslatableException("noPerm", "essence.worlds." + user.getWorld().getName());
         }
 

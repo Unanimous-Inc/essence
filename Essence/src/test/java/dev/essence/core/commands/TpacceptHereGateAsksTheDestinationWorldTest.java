@@ -25,6 +25,7 @@ import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.World;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -125,12 +126,18 @@ public class TpacceptHereGateAsksTheDestinationWorldTest {
     }
 
     @Test
-    public void anAccepterWhoMayNotEnterTheRequestersWorldIsRefused() {
+    public void anAccepterWhoMayNotEnterTheRequestersWorldIsRefused() throws Exception {
         final PlayerMock requester = this.online("tpacceptGateBareRequester", this.requesterWorld, true, false);
         final PlayerMock accepter = this.online("tpacceptGateStuck", this.accepterWorld, false, true);
 
+        // /tpahere now refuses an unfulfillable request at request time, so the pending accept this case is about
+        // can only exist if the traveller held the node when the request was made and lost it before accepting.
+        final PermissionAttachment grant = accepter.addAttachment(this.ess, REQUESTER_WORLD_NODE, true);
+        this.request(requester, accepter);
+        grant.remove();
+
         final TranslatableException refused = assertThrows(TranslatableException.class,
-                () -> this.requestAndAccept(requester, accepter),
+                () -> this.accept(accepter),
                 "accepting a /tpahere was allowed although the accepter holds no node for the world they would "
                         + "enter, because the gate asked about the world they were already in");
         assertEquals("noPendingRequest", refused.getTlKey(),
@@ -140,13 +147,25 @@ public class TpacceptHereGateAsksTheDestinationWorldTest {
                         + this.messages(accepter) + "]");
     }
 
-    private void requestAndAccept(final PlayerMock requester, final PlayerMock accepter) throws Exception {
+    private void request(final PlayerMock requester, final PlayerMock accepter) throws Exception {
         Essence.TESTING = false;
         try {
             final Commandtpahere tpahere = new Commandtpahere();
             tpahere.setEssence(this.ess);
             tpahere.run(this.server, this.ess.getUser(requester), "tpahere", new String[]{accepter.getName()});
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
 
+    private void requestAndAccept(final PlayerMock requester, final PlayerMock accepter) throws Exception {
+        this.request(requester, accepter);
+        this.accept(accepter);
+    }
+
+    private void accept(final PlayerMock accepter) throws Exception {
+        Essence.TESTING = false;
+        try {
             final Commandtpaccept tpaccept = new Commandtpaccept();
             tpaccept.setEssence(this.ess);
             try {
