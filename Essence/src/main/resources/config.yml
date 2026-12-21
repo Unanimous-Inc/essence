@@ -659,6 +659,7 @@ world-teleport-permissions: false
 # EssentialsX item database (needed by plugins and servers that resolve items by numeric id), and 'auto' - the default -
 # picks by server version: the flat file on 1.13 and later, the legacy one below that. /give, /item, /worth and every
 # tab completion resolve item names through whichever database this selects.
+# Note: Changes will not apply until after the server is restarted.
 item-db-type: auto
 
 # The number of items given if the quantity parameter is left out in /item or /give.

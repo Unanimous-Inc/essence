@@ -42,9 +42,15 @@ public class ReloadCommand extends EssenceTreeNode {
         if (args.length == 0) {
             ess.reload();
             final List<String> failed = ((Essence) ess).getReloadFailures();
+            final String restartRequired = ((Essence) ess).getRestartRequiredNote();
             final ConfigProblem problem = ess.getSettings().getParseProblem();
             if (!failed.isEmpty()) {
                 sender.sendTl("essenceReloadIncomplete", String.join(", ", failed));
+            } else if (restartRequired != null) {
+                // A value the reload read and cannot apply is not a failed store, so it must not borrow the
+                // incomplete wording: it says what the server is running and what the file asks for, and the
+                // 'reloaded' line stays unsent because that is the claim the operator would act on.
+                sender.sendMessage(restartRequired);
             } else if (problem == null) {
                 sender.sendTl("essenceReload", ess.getDescription().getVersion());
             }
