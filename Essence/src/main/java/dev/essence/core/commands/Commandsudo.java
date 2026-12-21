@@ -15,6 +15,9 @@ public class Commandsudo extends EssenceLoopCommand {
     /** Set by a target this sender may not sudo, so the run throws no charge once the loop is done. */
     private boolean refusedTarget;
 
+    /** Whether this run was told to keep quiet about the targets it reaches. */
+    private boolean silent;
+
     public Commandsudo() {
         super("sudo");
     }
@@ -41,9 +44,7 @@ public class Commandsudo extends EssenceLoopCommand {
         final boolean multiple = !sender.isPlayer() || ess.getUser(sender.getPlayer()).isAuthorized("essence.sudo.multiple");
 
         this.refusedTarget = false;
-        if (!silent) {
-            sender.sendTl("sudoRun", target, command, "");
-        }
+        this.silent = silent;
         loopOnlinePlayers(server, sender, false, multiple, target, new String[]{command});
         if (this.refusedTarget) {
             // A refused target makes the whole run worth nothing: a staffer who paid for a /sudo that asked them
@@ -69,6 +70,11 @@ public class Commandsudo extends EssenceLoopCommand {
         }
 
         final String commands = getFinalArg(args, 0);
+        if (!this.silent) {
+            // The claim names a target this command is about to reach: sending it before the loop told the sender
+            // "Forcing X to run" for a player the refusals above skip.
+            sender.sendTl("sudoRun", user.getName(), commands, "");
+        }
         for (final String part : commands.split("\\|")) {
             final String command = part.trim();
             if (command.isEmpty()) {
