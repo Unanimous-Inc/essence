@@ -1630,7 +1630,12 @@ public class ModerationCommandsTest {
     }
 
     private void run(final CommandSource source, final EssenceCommand command, final String label, final String... args) throws Exception {
-        command.run(this.server, source, label, args);
+        try {
+            command.run(this.server, source, label, args);
+        } catch (final NoChargeException refused) {
+            // The dispatcher swallows this one: a command that ends in it has told the charge gate that the run was
+            // worth nothing, and the sender is answered by whatever it said before throwing.
+        }
     }
 
     /**
