@@ -120,6 +120,12 @@ is-water-safe: false
 # If this is set to false, attempted teleports will be canceled with a warning.
 teleport-passenger-dismount: true
 
+# Teleport the player together with their passengers instead of dismounting them first. This overrides
+# 'teleport-passenger-dismount' above: while it is false (the default) a player with passengers is dismounted, or the
+# teleport is cancelled, as that option says. Set it to true for /home, /spawn and /tp to carry a boat, a horse or a
+# rider through.
+force-passenger-teleportation: false
+
 # The delay, in seconds, required between /home, /tp, etc.
 teleport-cooldown: 0
 
