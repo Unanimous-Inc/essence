@@ -304,7 +304,15 @@ public class Trade {
                 future.completeExceptionally(new ChargeException("notEnoughMoney", AdventureUtil.parsed(NumberUtil.displayCurrency(getMoney(), ess))));
                 return;
             }
-            user.takeMoney(getMoney());
+            try {
+                user.takeMoney(getMoney());
+            } catch (final IllegalStateException refused) {
+                // Every refusal this method knows about is answered through the future the caller was given, and the
+                // fee's write is one more of them: the store put the balance back, so the fee did not land and this is
+                // a refusal to report - not an unchecked throw that skips the caller's own future.get() entirely.
+                future.completeExceptionally(new ChargeException("errorWithMessage", refused.getMessage()));
+                return;
+            }
         }
         if (getItemStack() != null) {
             if (ess.getSettings().isDebug()) {
@@ -323,7 +331,14 @@ public class Trade {
                 future.completeExceptionally(new ChargeException("notEnoughMoney", AdventureUtil.parsed(NumberUtil.displayCurrency(cost, ess))));
                 return;
             }
-            user.takeMoney(cost);
+            try {
+                user.takeMoney(cost);
+            } catch (final IllegalStateException refused) {
+                // Same door as the fee above: a command's own cost is a second take, and its refusal has to arrive where
+                // the caller is looking rather than out of a method that answers through the future.
+                future.completeExceptionally(new ChargeException("errorWithMessage", refused.getMessage()));
+                return;
+            }
         }
         if (getExperience() != null) {
             if (ess.getSettings().isDebug()) {
