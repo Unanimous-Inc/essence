@@ -56,7 +56,11 @@ public class Commandskull extends EssenceCommand {
             player = user;
         }
 
-        if (args.length > 0 && player.isAuthorized("essence.skull.others")) {
+        // The node that says "you may name an owner other than yourself" belongs to whoever typed the command, not to
+        // the player who is handed the head: asked of the receiver, a player without the node minted any name's skull
+        // by naming a receiver who holds it, and a staffer who holds it got their own head whenever the receiver did
+        // not. The tab-complete below already asks the sender, so this half now agrees with it.
+        if (args.length > 0 && user.isAuthorized("essence.skull.others")) {
             if (BASE_64_PATTERN.matcher(args[0]).matches()) {
                 try {
                     final String decoded = new String(Base64.getDecoder().decode(args[0]));
