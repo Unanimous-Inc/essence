@@ -83,7 +83,12 @@ public class Commandbounty extends EssenceCommand {
             throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
         }
 
-        user.setMoney(user.getMoney().subtract(amount), UserBalanceUpdateEvent.Cause.SPECIAL);
+        try {
+            user.setMoney(user.getMoney().subtract(amount), UserBalanceUpdateEvent.Cause.SPECIAL);
+        } catch (final IllegalStateException refused) {
+            this.takeThePoolBack(target.getName(), amount, user, refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
         dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.KEY_BOUNTIES_POSTED);
 
         sender.sendTl("bountyPlaced", AdventureUtil.parsed(NumberUtil.displayCurrency(amount, ess)),
@@ -93,6 +98,50 @@ public class Commandbounty extends EssenceCommand {
         }
         ess.broadcastTl(null, "essence.bounty.notify", "bountyNotify", new Object[] {user.getDisplayName(),
             AdventureUtil.parsed(NumberUtil.displayCurrency(amount, ess)), target.getDisplayName()});
+    }
+
+    /**
+     * Takes back a pool this command posted when the sender's balance refused the write that pays for it.
+     *
+     * <p>The pool is written first on purpose — a {@code bounties.yml} the disk refuses must not leave the sender short
+     * — so the debit that follows is the one that can refuse, and the pool it was funding has to go back. The reversal
+     * is {@code claim}, which removes the whole pool and writes the file before it serves, followed by {@code add} of
+     * <em>what was on the target before this attempt</em>: {@code claim} returns {@code previous + amount}, so that
+     * figure is {@code total - amount}. Putting back the attempt's own amount instead would leave the sender's money
+     * posted as a pool they never placed; putting back nothing would destroy a pool that existed before the command.</p>
+     *
+     * <p>Two writes rather than one, because {@link Bounties} offers {@code claim} (the whole pool) and {@code add}
+     * (which ignores non-positive amounts) and no {@code remove(target, amount)}. That method is the honest long-term
+     * shape for this, and it is a public store change, so it is not invented here.</p>
+     */
+    private void takeThePoolBack(final String target, final BigDecimal amount, final User user,
+            final IllegalStateException refused) {
+        ess.getLogger().log(Level.WARNING, "Could not take " + amount + " from " + user.getName()
+                + " to fund the bounty on " + target + ", so the pool is being taken back out of bounties.yml: "
+                + refused.getMessage(), refused);
+        final Bounties bounties = ((Essence) ess).getBounties();
+        final BigDecimal total;
+        try {
+            total = bounties.claim(target);
+        } catch (final IllegalStateException unclaimable) {
+            ess.getLogger().log(Level.SEVERE, "the bounty on " + target + " could not be taken back after "
+                    + user.getName() + "'s data file refused the write that funds it, so a pool nobody paid for stands: "
+                    + unclaimable.getMessage(), unclaimable);
+            return;
+        }
+        if (total == null) {
+            return;
+        }
+        final BigDecimal previous = total.subtract(amount);
+        if (previous.signum() <= 0) {
+            return;
+        }
+        try {
+            bounties.add(target, previous);
+        } catch (final IllegalStateException unrestorable) {
+            ess.getLogger().log(Level.SEVERE, "the " + previous + " that was on " + target + " before this attempt "
+                    + "could not be put back, so it is lost: " + unrestorable.getMessage(), unrestorable);
+        }
     }
 
     private void list(final CommandSource sender) {
