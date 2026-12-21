@@ -105,7 +105,10 @@ public class CleanupAuditTest {
             public void close() {
             }
         };
+        // MockBukkit's plugin logger forwards a record to the server's logger rather than through its own handlers,
+        // so the handler that sees the line the command writes is the server logger's.
         ess.getLogger().addHandler(capture);
+        server.getLogger().addHandler(capture);
         final ConsoleCommandSenderMock console = (ConsoleCommandSenderMock) server.getConsoleSender();
         try {
             while (console.nextMessage() != null) {
@@ -126,6 +129,7 @@ public class CleanupAuditTest {
                             + "left no record of itself: " + logged);
         } finally {
             ess.getLogger().removeHandler(capture);
+            server.getLogger().removeHandler(capture);
         }
     }
 
