@@ -39,7 +39,7 @@ public class Commandexp extends EssenceLoopCommand {
 
         if (!cmd.hasPermission(user)) {
             user.sendTl("noAccessSubCommand", "/" + commandLabel + " " + cmd.name().toLowerCase(Locale.ENGLISH));
-            return;
+            throw new NoChargeException();
         }
 
         switch (cmd) {
