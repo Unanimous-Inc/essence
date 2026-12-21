@@ -89,7 +89,10 @@ public class Commandtpaccept extends EssenceCommand {
             throw new TranslatableException("noPendingRequest");
         }
 
-        if (!request.isHere() && (!requester.isAuthorized("essence.tpa") || (user.getWorld() != requester.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + requester.getWorld().getName())))) {
+        // A plain /tpa request is accepted by the player who was asked, and it is the requester who travels into the
+        // accepter's world: asking the accepter for the requester's world refused an accept the accepter was not making
+        // and never asked the player who moves whether they may enter.
+        if (!request.isHere() && (!requester.isAuthorized("essence.tpa") || (user.getWorld() != requester.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !requester.isAuthorized("essence.worlds." + user.getWorld().getName())))) {
             throw new TranslatableException("noPendingRequest");
         }
 
