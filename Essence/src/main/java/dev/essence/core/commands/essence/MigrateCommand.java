@@ -148,11 +148,12 @@ public final class MigrateCommand extends EssenceTreeNode {
                         + report.counts(Subsystem.KITS).created() + report.counts(Subsystem.WARPS).created()
                         + report.counts(Subsystem.SPAWNS).created() + report.counts(Subsystem.JAILS).created()
                         + report.counts(Subsystem.WORTH).created() + report.counts(Subsystem.PLAYERS).created()
-                        + report.counts(Subsystem.TEXT).created()),
+                        + report.counts(Subsystem.TEXT).created() + report.counts(Subsystem.ITEMS).created()),
                 Integer.toString(report.counts(Subsystem.CONFIG).updated() + report.counts(Subsystem.KITS).updated()
                         + report.counts(Subsystem.WARPS).updated() + report.counts(Subsystem.SPAWNS).updated()
                         + report.counts(Subsystem.JAILS).updated() + report.counts(Subsystem.WORTH).updated()
-                        + report.counts(Subsystem.PLAYERS).updated() + report.counts(Subsystem.TEXT).updated()),
+                        + report.counts(Subsystem.PLAYERS).updated() + report.counts(Subsystem.TEXT).updated()
+                        + report.counts(Subsystem.ITEMS).updated()),
                 Integer.toString(refusals.size()),
                 report.reportFile() == null ? sender.tl("essenceMigrateNoReport") : report.reportFile().toString(),
                 commandLabel);

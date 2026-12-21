@@ -133,6 +133,11 @@ public class EssentialsMigrationTest {
             "  nowhere: aWorldThisServerDoesNotHave,1.0,2.0,3.0,0.0,0.0",
             "");
 
+    private static final String ITEMS = String.join("\n",
+            "staffsword,DIAMOND_SWORD",
+            "stonepick,STONE_PICKAXE",
+            "");
+
     private static final String MOTD = String.join("\n",
             "&6Welcome to the server, {PLAYER}&7!",
             "&7Read &f/rules&7 before you start.",
@@ -196,7 +201,7 @@ public class EssentialsMigrationTest {
         this.writeFixture(source);
         // A page this build writes for itself would turn the text import into a refusal about a file the case did not
         // create, so the fixture owns the pages it asserts on.
-        for (final String page : new String[] {"motd.txt", "rules.txt", "motd_admin.txt", "notes.txt"}) {
+        for (final String page : new String[] {"motd.txt", "rules.txt", "motd_admin.txt", "notes.txt", "items.csv"}) {
             Files.deleteIfExists(new File(ess.getDataFolder(), page).toPath());
         }
 
@@ -239,6 +244,13 @@ public class EssentialsMigrationTest {
                 "a page written for one audience was left behind: " + said);
         assertFalse(new File(ess.getDataFolder(), "notes.txt").isFile(),
                 "a text file that is not one of this build's pages was copied into the data folder");
+        final File importedItems = new File(ess.getDataFolder(), "items.csv");
+        assertTrue(importedItems.isFile(), "the item names the EssentialsX folder defines are not beside the data, so "
+                + "/give staffsword answers with no such item: " + said);
+        assertEquals(ITEMS, new String(Files.readAllBytes(importedItems.toPath()), StandardCharsets.UTF_8),
+                "the item names arrived altered");
+        assertTrue(said.contains("items.csv: 1 created, 0 updated, 0 unchanged, 0 refused"),
+                "the sender is not shown what the item-name import did: " + said);
         assertTrue(said.contains("text: 3 created, 0 updated, 0 unchanged, 1 refused"),
                 "the sender is not shown what the text import did: " + said);
         assertTrue(said.contains("spawn.yml: 1 created, 0 updated, 1 unchanged, 1 refused"),
@@ -285,6 +297,8 @@ public class EssentialsMigrationTest {
         final String again = this.text(second);
         assertTrue(again.contains("kits: 0 created, 0 updated, 1 unchanged, 0 refused"),
                 "a second run did not report the kit as already imported: " + again);
+        assertTrue(again.contains("items.csv: 0 created, 0 updated, 1 unchanged, 0 refused"),
+                "a second run did not report the item names as already imported: " + again);
         assertTrue(again.contains("text: 0 created, 0 updated, 3 unchanged, 1 refused"),
                 "a second run did not report the text pages as already imported: " + again);
         assertTrue(again.contains("spawn.yml: 0 created, 0 updated, 2 unchanged, 1 refused"),
@@ -312,6 +326,7 @@ public class EssentialsMigrationTest {
         Files.write(new File(source, "rules.txt").toPath(), RULES.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "motd_admin.txt").toPath(), MOTD_ADMIN.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "notes.txt").toPath(), "an operator's own notes\n".getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(source, "items.csv").toPath(), ITEMS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "kits.yml").toPath(), KITS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "jail.yml").toPath(), JAILS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "worth.yml").toPath(), WORTH.getBytes(StandardCharsets.UTF_8));
