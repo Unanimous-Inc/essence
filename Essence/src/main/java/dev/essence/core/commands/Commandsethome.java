@@ -84,7 +84,9 @@ public class Commandsethome extends EssenceCommand {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().info("HomeModifyEvent canceled for /sethome execution by " + user.getDisplayName());
             }
-            // Nothing was written, so nothing is delivered: a refused home must not cost the player a charge.
+            // A refusal has to answer the player and cost nothing: the sentence says what happened, and the throw
+            // keeps the dispatcher's tail from charging for a home that was never written.
+            user.sendTl("cancelledByAPlugin");
             throw new NoChargeException();
         }
 
