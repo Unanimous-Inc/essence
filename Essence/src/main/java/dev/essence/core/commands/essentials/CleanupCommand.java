@@ -149,7 +149,7 @@ public class CleanupCommand extends EssenceTreeNode {
                         StandardCopyOption.REPLACE_EXISTING);
             }
             Files.write(file.toPath(), (line + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+                    StandardOpenOption.CREATE);
         } catch (final IOException refused) {
             // The audit is a witness, not a participant: a data folder that refuses the line must not turn a cleanup
             // that already erased records into a failure, and it must not put them back.
