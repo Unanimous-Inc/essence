@@ -14,6 +14,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Collections;
 import java.util.List;
@@ -35,6 +36,11 @@ public class CleanupCommand extends EssenceTreeNode {
      * 86,400 days. Every one of them was accepted, which is why nothing refused them and nothing caught it.</p>
      */
     private static final List<String> DAY_SCALES = Lists.newArrayList("1", "7", "14", "30");
+
+    /** The audit file is rotated once it passes this size, so a nightly run cannot grow it without bound. */
+    private static final long AUDIT_LIMIT_BYTES = 256L * 1024L;
+    /** The one generation kept beside it. */
+    private static final String AUDIT_ROTATED = "cleanup-audit.log.1";
 
     public CleanupCommand() {
         super("cleanup");
@@ -135,10 +141,20 @@ public class CleanupCommand extends EssenceTreeNode {
     private void appendAudit(final File dataFolder, final String line) {
         final File file = new File(dataFolder, "cleanup-audit.log");
         try {
+            // Bounded, because a nightly cleanup on a busy server otherwise writes this file forever: the generation
+            // that filled up is kept as cleanup-audit.log.1 and replaced by the next one, so the record stays recent
+            // and the disk cost stays at two generations.
+            if (file.isFile() && file.length() > AUDIT_LIMIT_BYTES) {
+                Files.move(file.toPath(), new File(dataFolder, AUDIT_ROTATED).toPath(),
+                        StandardCopyOption.REPLACE_EXISTING);
+            }
             Files.write(file.toPath(), (line + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (final IOException refused) {
-            ess.getLogger().warning("Could not append to " + file + ": " + refused.getMessage());
+            // The audit is a witness, not a participant: a data folder that refuses the line must not turn a cleanup
+            // that already erased records into a failure, and it must not put them back.
+            ess.getLogger().warning("Could not append to " + file + ": " + refused.getMessage()
+                    + " - the cleanup itself is unaffected");
         }
     }
 
