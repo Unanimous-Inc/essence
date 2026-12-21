@@ -164,6 +164,7 @@ public class TpacceptHereGateAsksTheDestinationWorldTest {
         final PlayerMock player = this.server.addPlayer(name);
         player.teleport(world.getSpawnLocation());
         player.addAttachment(this.ess, "essence.tpaccept", true);
+        player.addAttachment(this.ess, "essence.tpahere", true);
         if (requesterWorldNode) {
             player.addAttachment(this.ess, REQUESTER_WORLD_NODE, true);
         }
