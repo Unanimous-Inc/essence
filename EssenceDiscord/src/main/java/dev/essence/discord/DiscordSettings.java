@@ -95,18 +95,20 @@ public class DiscordSettings implements IConf {
     /**
      * The Discord id a configured value names.
      *
-     * <p>A Discord id is a number of 17 to 19 digits, so a value written as text is read only when it is exactly that:
-     * digits and nothing else, of a length a channel or server id can have. One coercion with one predicate, shared by
-     * every id this class reads, so {@code guild} and {@code channels.*} cannot drift apart: a {@code #mention}, a name
-     * and a digit string of the wrong length are all read as 0, which the caller reports rather than routing somewhere
-     * the operator did not ask for.</p>
+     * <p>A Discord id is a number of 17 to 19 digits - {@code 10^16} is the first 17-digit value, and a {@code long}
+     * cannot exceed 19 digits - so a value is read only when it is exactly that: a number at or above that floor, or
+     * text that is digits and nothing else of that length. One coercion with one predicate, shared by every id this class
+     * reads, so {@code guild} and {@code channels.*} cannot drift apart: a {@code #mention}, a name, a short number and a
+     * digit string of the wrong length are all read as 0, which the caller reports rather than routing somewhere the
+     * operator did not ask for.</p>
      *
      * @param raw the configured value as the YAML parsed it
      * @return the id it names, or 0 when it names none
      */
     private static long discordIdOf(final Object raw) {
         if (raw instanceof Number) {
-            return ((Number) raw).longValue();
+            final long value = ((Number) raw).longValue();
+            return value >= 10000000000000000L ? value : 0L;
         }
         if (!(raw instanceof String)) {
             return 0L;

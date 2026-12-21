@@ -159,6 +159,36 @@ public class DiscordSettingsGuildIdTest {
                 "a server id of a real length still logged a complaint: [" + this.warnings() + "]");
     }
 
+    @Test
+    public void aGuildWrittenAsANumberIsHeldToTheSameBoundAsText() {
+        this.logged.clear();
+        assertEquals(0L, this.settingsWithNumber("guild", 12345L).getGuildId(),
+                "an unquoted five-digit guild is read as a server id, so the bound covers text and not the numbers a"
+                        + " YAML file really holds");
+
+        final String said = this.warnings();
+        assertTrue(said.contains("guild"),
+                "the warning does not name the key the operator has to fix: [" + said + "]");
+        assertTrue(said.contains("12345"),
+                "the warning does not quote the value that was refused: [" + said + "]");
+
+        this.logged.clear();
+        assertEquals(875954211958992936L, this.settingsWithNumber("guild", 875954211958992936L).getGuildId(),
+                "a real server id written as a number no longer reads as itself, so a working setup would stop"
+                        + " connecting");
+        assertTrue(this.warnings().isEmpty(),
+                "a real server id written as a number still logged a complaint: [" + this.warnings() + "]");
+    }
+
+    private DiscordSettings settingsWithNumber(final String key, final long value) {
+        final File file = new File(this.dataFolder, "config.yml");
+        final EssenceConfiguration writer = new EssenceConfiguration(file, "/config.yml", EssenceDiscord.class);
+        writer.load();
+        writer.setProperty(key, value);
+        assertTrue(writer.writeNow("the settings fixture"), "the fixture could not write " + key + " to the config");
+        return new DiscordSettings(this.plugin);
+    }
+
     private DiscordSettings settingsWith(final String key, final String value) {
         final File file = new File(this.dataFolder, "config.yml");
         final EssenceConfiguration writer = new EssenceConfiguration(file, "/config.yml", EssenceDiscord.class);
