@@ -12,6 +12,9 @@ commands:
     description: Marks you as away-from-keyboard.
     usage: /<command> [player/message...]
     aliases: [eafk,away,eaway]
+  guardprobe:
+    description: 'Probe label declared with no command class behind it.'
+    usage: /<command>
   antioch:
     description: 'A little surprise for operators.'
     usage: /<command> [message]
