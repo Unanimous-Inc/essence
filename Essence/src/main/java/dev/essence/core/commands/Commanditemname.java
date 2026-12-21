@@ -25,14 +25,14 @@ public class Commanditemname extends EssenceCommand {
         final ItemStack item = Inventories.getItemInHand(user.getBase());
         if (item == null || MaterialUtil.isAir(item.getType())) {
             user.sendTl("itemnameInvalidItem");
-            return;
+            throw new NoChargeException();
         }
 
         final TriState wildcard = user.isAuthorizedExact(PERM_PREFIX + "*");
         final TriState material = user.isAuthorizedExact(PERM_PREFIX + item.getType().name().toLowerCase());
         if ((wildcard == TriState.TRUE && material != TriState.FALSE) || ((wildcard != TriState.TRUE) && material == TriState.TRUE)) {
             user.sendTl("itemnameInvalidItem");
-            return;
+            throw new NoChargeException();
         }
 
         String name = FormatUtil.formatString(user, "essence.itemname", getFinalArg(args, 0)).trim();
