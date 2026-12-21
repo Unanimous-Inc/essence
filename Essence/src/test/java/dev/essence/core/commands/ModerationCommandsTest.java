@@ -70,8 +70,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -1615,6 +1617,70 @@ public class ModerationCommandsTest {
         this.created.add(player);
         this.createdUsers.add(user);
         return player;
+    }
+
+    @Test
+    public void killCancelledByAnotherPluginTakesNothing() throws Exception {
+        final PlayerMock target = this.player("killChargeTarget");
+        final PlayerMock admin = this.player("killChargeAdmin", "essence.kill");
+        this.damageBlocker.block(target.getName());
+        this.collectMessages(admin);
+        final User adminUser = this.ess.getUser(admin);
+        this.setCommandCost("kill", BigDecimal.TEN);
+        adminUser.setMoney(BigDecimal.valueOf(100.0D));
+        final boolean testing = Essence.TESTING;
+        try {
+            Essence.TESTING = false;
+            this.dispatch(admin, "kill", target.getName());
+
+            assertTrue(this.collectMessages(admin).contains(this.expected("killCancelled", target.getDisplayName())),
+                    "the sender was not told the damage was cancelled, so this case cannot say what the refusal cost");
+            assertEquals(0, BigDecimal.valueOf(100.0D).compareTo(adminUser.getMoney()),
+                    "the staffer paid " + BigDecimal.valueOf(100.0D).subtract(adminUser.getMoney()) + " for a /kill that"
+                            + " killed nobody: the balance is " + adminUser.getMoney());
+        } finally {
+            Essence.TESTING = testing;
+            this.clearCommandCost("kill");
+            this.damageBlocker.clear();
+        }
+    }
+
+    /**
+     * Prices one command the way {@code command-costs} does at startup, and proves the gate reads that price: the
+     * shipped configuration leaves the section empty, so the cache is null until a server prices something.
+     */
+    @SuppressWarnings("unchecked")
+    private void setCommandCost(final String command, final BigDecimal cost) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("commandCosts");
+            field.setAccessible(true);
+            Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(this.ess.getSettings());
+            if (costs == null) {
+                costs = new HashMap<>();
+                field.set(this.ess.getSettings(), costs);
+            }
+            costs.put(command, cost);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its command prices in a commandCosts field, so a "
+                    + "priced refusal cannot be exercised", ex);
+        }
+        assertEquals(0, cost.compareTo(this.ess.getSettings().getCommandCost(command)),
+                "the gate reads " + this.ess.getSettings().getCommandCost(command) + " for " + command
+                        + ", so this case cannot say what the refusal cost");
+    }
+
+    @SuppressWarnings("unchecked")
+    private void clearCommandCost(final String command) {
+        try {
+            final Field field = this.ess.getSettings().getClass().getDeclaredField("commandCosts");
+            field.setAccessible(true);
+            final Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(this.ess.getSettings());
+            if (costs != null) {
+                costs.remove(command);
+            }
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Settings no longer holds its command prices in a commandCosts field", ex);
+        }
     }
 
     private void runAsConsole(final EssenceCommand command, final String... args) throws Exception {
