@@ -799,6 +799,13 @@ allow-world-in-broadcastworld: true
 # You should only change this to false if you use Minecraft China.
 safe-usermap-names: true
 
+# The maximum number of user records kept in memory at once. A cached record holds the
+# player's homes, balance, mail and other data, so a large cache costs heap.
+# Left unset, the limit is one record per megabyte of the server's maximum heap - 4096 on
+# a 4 GB heap - so a server with plenty of memory caches more players without being told.
+# Uncomment to pin it.
+#max-user-cache-count: 4096
+
 # Should Essence output logs when a command block executes a command?
 # Example: CommandBlock at <x>,<y>,<z> issued server command: /<command>
 log-command-block-commands: true
