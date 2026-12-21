@@ -11,6 +11,10 @@ import java.util.Collections;
 import java.util.List;
 
 public class Commandkill extends EssenceLoopCommand {
+
+    /** Set by a kill another plugin cancelled, so the run throws no charge once the loop is done. */
+    private boolean refusedTarget;
+
     public Commandkill() {
         super("kill");
     }
@@ -21,7 +25,13 @@ public class Commandkill extends EssenceLoopCommand {
             throw new NotEnoughArgumentsException();
         }
 
+        this.refusedTarget = false;
         loopOnlinePlayers(server, sender, true, true, args[0], null);
+        if (this.refusedTarget) {
+            // A cancelled kill killed nobody: the staffer who paid for it paid for a death that a protection plugin
+            // refused, and the sentence they were shown says the kill did not happen.
+            throw new NoChargeException();
+        }
     }
 
     @Override
@@ -35,6 +45,7 @@ public class Commandkill extends EssenceLoopCommand {
         final EntityDamageEvent ede = provider.callDamageEvent(matchPlayer, sender.isPlayer() && sender.getPlayer().getName().equals(matchPlayer.getName()) ? EntityDamageEvent.DamageCause.SUICIDE : EntityDamageEvent.DamageCause.CUSTOM, Float.MAX_VALUE);
         if (ede.isCancelled() && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.kill.force")) {
             sender.sendTl("killCancelled", matchPlayer.getDisplayName());
+            this.refusedTarget = true;
             return;
         }
         ede.getEntity().setLastDamageCause(ede);
