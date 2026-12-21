@@ -13,6 +13,8 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import java.util.ArrayList;
 import java.util.List;
 
+// Routing probe: this file is inside EssenceXMPP/, so CI should run only that
+// project's build and skip the :Essence suite.
 class EssenceXMPPPlayerListener implements Listener {
     private final transient IEssence ess;
 
