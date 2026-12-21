@@ -29,7 +29,7 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
         }
 
         if (sender.isPlayer() && (searchTerm.equals("@s") || searchTerm.equals("@p"))) {
-            userConsumer.accept((User) sender.getUser());
+            this.acceptTarget(sender, userConsumer, (User) sender.getUser());
             return;
         }
 
@@ -39,12 +39,12 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
             if (matchedUser == null) {
                 throw new PlayerNotFoundException();
             }
-            userConsumer.accept(matchedUser);
+            this.acceptTarget(sender, userConsumer, matchedUser);
         } else if (matchWildcards && searchTerm.contentEquals("**")) {
             for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                 final User user = ess.getUsers().loadUncachedUser(u);
                 if (user != null) {
-                    userConsumer.accept(user);
+                    this.acceptTarget(sender, userConsumer, user);
                 }
             }
         } else if (matchWildcards && searchTerm.contentEquals("*")) {
@@ -53,7 +53,7 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
                 if (skipHidden && onlineUser.isHidden(sender.getPlayer()) && onlineUser.isHiddenFrom(sender.getPlayer())) {
                     continue;
                 }
-                userConsumer.accept(onlineUser);
+                this.acceptTarget(sender, userConsumer, onlineUser);
             }
         } else if (multipleStringMatches) {
             if (searchTerm.trim().length() < 3) {
@@ -62,15 +62,15 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
             final List<Player> matchedPlayers = server.matchPlayer(searchTerm);
             if (matchedPlayers.isEmpty()) {
                 final User matchedUser = getPlayer(server, searchTerm, true, true);
-                userConsumer.accept(matchedUser);
+                this.acceptTarget(sender, userConsumer, matchedUser);
             }
             for (final Player matchPlayer : matchedPlayers) {
                 final User matchedUser = ess.getUser(matchPlayer);
-                userConsumer.accept(matchedUser);
+                this.acceptTarget(sender, userConsumer, matchedUser);
             }
         } else {
             final User user = getPlayer(server, searchTerm, true, true);
-            userConsumer.accept(user);
+            this.acceptTarget(sender, userConsumer, user);
         }
     }
 
@@ -84,7 +84,7 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
         }
 
         if (sender.isPlayer() && (searchTerm.equals("@s") || searchTerm.equals("@p"))) {
-            userConsumer.accept((User) sender.getUser());
+            this.acceptTarget(sender, userConsumer, (User) sender.getUser());
             return;
         }
 
@@ -95,7 +95,7 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
                 if (skipHidden && onlineUser.isHidden(sender.getPlayer()) && onlineUser.isHiddenFrom(sender.getPlayer())) {
                     continue;
                 }
-                userConsumer.accept(onlineUser);
+                this.acceptTarget(sender, userConsumer, onlineUser);
             }
         } else if (multipleStringMatches) {
             if (searchTerm.trim().length() < 2) {
@@ -113,7 +113,7 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
                     final String displayName = FormatUtil.stripFormat(player.getDisplayName()).toLowerCase(Locale.ENGLISH);
                     if (displayName.contains(matchText)) {
                         foundUser = true;
-                        userConsumer.accept(player);
+                        this.acceptTarget(sender, userConsumer, player);
                     }
                 }
             } else {
@@ -123,7 +123,7 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
                         continue;
                     }
                     foundUser = true;
-                    userConsumer.accept(player);
+                    this.acceptTarget(sender, userConsumer, player);
                 }
             }
             if (!foundUser) {
@@ -131,7 +131,28 @@ public abstract class EssenceLoopCommand extends EssenceCommand {
             }
         } else {
             final User player = getPlayer(server, sender, searchTerm);
-            userConsumer.accept(player);
+            this.acceptTarget(sender, userConsumer, player);
+        }
+    }
+
+    /**
+     * Runs the loop's body for one matched target, answering a per-target refusal and carrying on.
+     *
+     * <p>A command refuses one target by throwing {@link PlayerExemptException}, which carries the sentence to show
+     * and usually the name it is about. Letting it out of the loop ended the whole {@code *} run at the first such
+     * target, so every player after them was never reached and the sender read one line that could not say who else
+     * was skipped. Only that exception is caught: anything else a target's code throws is a failure of the run and
+     * must stay loud.</p>
+     *
+     * @param sender the sender the run answers to
+     * @param userConsumer the command's own body for one target
+     * @param user the target the loop matched
+     */
+    private void acceptTarget(final CommandSource sender, final UserConsumer userConsumer, final User user) throws NotEnoughArgumentsException, TranslatableException {
+        try {
+            userConsumer.accept(user);
+        } catch (final PlayerExemptException exempt) {
+            this.ess.showError(sender, exempt, this.getName());
         }
     }
 
