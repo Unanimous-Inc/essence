@@ -22,6 +22,7 @@ import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -93,13 +94,10 @@ public class SkullOthersWrongPartyTest {
 
             TestTeardown.awaitState(server, "the skull to reach " + RECEIVER, () -> headOf(receiverPlayer) != null);
 
-            final String displayName = headOf(receiverPlayer).getItemMeta().getDisplayName();
-            assertNotNull(displayName, "the head the command handed over carries no display name at all");
-            assertTrue(displayName.endsWith("Skull of " + SENDER),
-                    "the skull the sender was handed names " + displayName + " rather than their own: the gate that "
-                            + "decides whether /skull may name another owner asked the receiver, who held "
-                            + "essence.skull.others, so a player without the node minted " + REQUESTED_OWNER
-                            + "'s head by naming someone who has it");
+            assertTheHeadNames(receiverPlayer, SENDER,
+                    "the gate that decides whether /skull may name another owner asked the receiver, who held "
+                            + "essence.skull.others, so a player holding only essence.skull.spawn.others minted "
+                            + REQUESTED_OWNER + "'s head and handed it over by naming a receiver who has the node");
         } finally {
             Essence.TESTING = true;
         }
@@ -125,15 +123,34 @@ public class SkullOthersWrongPartyTest {
             TestTeardown.awaitState(server, "the skull to reach skullPlainReceiver",
                     () -> headOf(receiverPlayer) != null);
 
-            final String displayName = headOf(receiverPlayer).getItemMeta().getDisplayName();
-            assertNotNull(displayName, "the head the command handed over carries no display name at all");
-            assertTrue(displayName.endsWith("Skull of " + REQUESTED_OWNER),
-                    "the control case holds essence.skull.others and the skull names " + displayName + " instead of "
-                            + REQUESTED_OWNER + ": a fix that made every skull the sender's own would pass the case "
-                            + "above and break the permission it is about");
+            assertTheHeadNames(receiverPlayer, REQUESTED_OWNER,
+                    "this sender holds essence.skull.others and asked for " + REQUESTED_OWNER + ", and a fix that made "
+                            + "every skull the sender's own would pass the case above and break the permission it is "
+                            + "about");
         } finally {
             Essence.TESTING = true;
         }
+    }
+
+    /**
+     * Checks the head that reached {@code holder} against the name it must carry, on both facts the stack publishes: the
+     * display name the command builds from the owner it resolved, and the owner/profile behind it. There is no message
+     * to read in the silent direction - the wrong party hands over the wrong head and says nothing - so the head is the
+     * only witness.
+     */
+    private static void assertTheHeadNames(final PlayerMock holder, final String expected, final String why) {
+        final ItemStack head = headOf(holder);
+        assertNotNull(head, "no player head reached " + holder.getName() + ", so nothing was handed over at all");
+        final SkullMeta meta = (SkullMeta) head.getItemMeta();
+        final String displayName = meta.getDisplayName();
+        assertNotNull(displayName, "the head the command handed over carries no display name at all");
+        assertTrue(displayName.endsWith("Skull of " + expected),
+                "the head " + holder.getName() + " was handed reads " + displayName + " rather than " + expected + ": "
+                        + why);
+        final String owner = meta.getOwningPlayer() == null ? null : meta.getOwningPlayer().getName();
+        assertTrue(owner == null || expected.equals(owner),
+                "the head's owning player is " + owner + " rather than " + expected + ", whatever its display name "
+                        + "says: " + why);
     }
 
     private static ItemStack headOf(final PlayerMock player) {
