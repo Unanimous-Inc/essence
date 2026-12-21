@@ -96,6 +96,66 @@ public class DiscordSettings implements IConf {
         }
     }
 
+    /**
+     * The channel id a configured value names.
+     *
+     * <p>A Discord id is a number of 17 to 19 digits, so a value written as text is read only when it is exactly that:
+     * digits and nothing else, of a length a channel id can have. It is one coercion with one predicate, not a parser
+     * that tolerates shapes — a {@code #mention}, a channel name and a digit string of the wrong length are all read as
+     * 0, which the caller reports rather than routing somewhere the operator did not ask for.</p>
+     *
+     * @param raw the configured value as the YAML parsed it
+     * @return the id it names, or 0 when it names none
+     */
+    private static long channelIdOf(final Object raw) {
+        if (raw instanceof Number) {
+            return ((Number) raw).longValue();
+        }
+        if (!(raw instanceof String)) {
+            return 0L;
+        }
+        final String text = ((String) raw).trim();
+        if (text.length() < 17 || text.length() > 19) {
+            return 0L;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            if (!Character.isDigit(text.charAt(i))) {
+                return 0L;
+            }
+        }
+        try {
+            return Long.parseLong(text);
+        } catch (NumberFormatException beyondLong) {
+            return 0L;
+        }
+    }
+
+    /**
+     * Whether a value the read answered 0 for is the placeholder the shipped file documents rather than a mistake.
+     *
+     * <p>{@code config.yml} gives every channel {@code 000000000000000000} and tells the operator to replace it, so the
+     * zeros mean "not configured" and must not be reported as a wrong id on a fresh install. Nothing else is excused:
+     * an empty value is still a value nobody can use.</p>
+     *
+     * @param raw the configured value as the YAML parsed it
+     * @return true for a zero written as a number or as nothing but zeros
+     */
+    private static boolean isBlankChannelId(final Object raw) {
+        if (raw instanceof Number) {
+            return ((Number) raw).longValue() == 0L;
+        }
+        if (!(raw instanceof String)) {
+            return false;
+        }
+        final String text = ((String) raw).trim();
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) != '0') {
+                return false;
+            }
+        }
+        return !text.isEmpty();
+    }
+
     public List<String> getChannelNames() {
         return new ArrayList<>(nameToChannelIdMap.keySet());
     }
@@ -505,10 +565,14 @@ public class DiscordSettings implements IConf {
         channelIdToNamesMap.clear();
         final Map<String, Object> section = ConfigurateUtil.getRawMap(config, "channels");
         for (Map.Entry<String, Object> entry : section.entrySet()) {
-            if (entry.getValue() instanceof Long) {
-                final long value = (long) entry.getValue();
+            final long value = channelIdOf(entry.getValue());
+            if (value != 0L) {
                 nameToChannelIdMap.put(entry.getKey(), value);
                 channelIdToNamesMap.computeIfAbsent(value, o -> new ArrayList<>()).add(entry.getKey());
+            } else if (!isBlankChannelId(entry.getValue())) {
+                plugin.getLogger().warning("config.yml: channels." + entry.getKey() + " '" + entry.getValue()
+                        + "' is not a channel ID (a number of 17 to 19 digits), so the plugin reads it as 0 and falls"
+                        + " back to the primary channel");
             }
         }
 

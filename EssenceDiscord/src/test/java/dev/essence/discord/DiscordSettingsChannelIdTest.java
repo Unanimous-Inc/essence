@@ -43,11 +43,11 @@ import static org.mockito.Mockito.when;
  * Pins what a {@code channels} entry does when it holds something that is not a channel id.
  *
  * <p>{@code DiscordSettings.reloadConfig} built its channel map from the entries of the {@code channels} section that
- * arrived as a {@code Long} and skipped every other one without a word, so a channel written as its name — or as an id
- * in quotes — never entered the map. {@code getChannelId} then answered {@code 0} for it, {@code getDefinedChannel}
- * found no channel with id {@code 0}, and the message meant for that channel went to the primary one instead, with a
- * line only when debug logging was already on. The case wants the key, the value that was skipped and the {@code 0} the
- * read answers, and a real id to stay quiet.</p>
+ * arrived as a {@code Long} and skipped every other one without a word, so a channel written as an id in quotes never
+ * entered the map, and {@code getChannelId} answered {@code 0} for it: {@code getDefinedChannel} found no channel with
+ * id {@code 0} and the message meant for it went to the primary one instead, with a line only when debug logging was
+ * already on. The read now accepts digits — quoted or not, 17 to 19 of them — and reports every shape it refuses, so the
+ * case pins the accepted one, each refused one by name, and the template's placeholder staying quiet.</p>
  */
 public class DiscordSettingsChannelIdTest {
 
@@ -109,25 +109,36 @@ public class DiscordSettingsChannelIdTest {
     }
 
     @Test
-    public void aChannelThatIsNotAnIdIsReportedAndANumericOneIsNot() {
+    public void aChannelWrittenAsDigitsIsReadAndEverythingElseIsReported() {
+        this.logged.clear();
+        assertEquals(875954211958992936L, this.settingsWith("channels.staff", "875954211958992936").getChannelId("staff"),
+                "a channel id written in quotes is still dropped, so the staff messages it is meant to carry land on the"
+                        + " primary channel");
+        assertTrue(this.warnings().isEmpty(),
+                "an id in quotes is now read, so it must not also be reported: [" + this.warnings() + "]");
+
+        this.logged.clear();
+        assertEquals(0L, this.settingsWith("channels.staff", "#general").getChannelId("staff"),
+                "a channel mention is no longer read as 0, so this case does not describe the refusal it is about");
+        final String mention = this.warnings();
+        assertTrue(mention.contains("channels.staff"),
+                "the warning does not name the key the operator has to fix: [" + mention + "]");
+        assertTrue(mention.contains("#general"),
+                "the warning does not quote the value that was refused: [" + mention + "]");
+        assertTrue(mention.contains("primary"),
+                "the warning does not say where those messages go instead: [" + mention + "]");
+
         this.logged.clear();
         assertEquals(0L, this.settingsWith("channels.staff", "general").getChannelId("staff"),
-                "a channel written as a name no longer reads as 0, so this case does not describe the substitution"
-                        + " it is about");
-
-        final String said = this.warnings();
-        assertTrue(said.contains("channels.staff"),
-                "the warning does not name the key the operator has to fix: [" + said + "]");
-        assertTrue(said.contains("general"),
-                "the warning does not quote the value that was skipped: [" + said + "]");
-        assertTrue(said.contains("0"),
-                "the warning does not say what the read answered instead: [" + said + "]");
+                "a channel name is no longer read as 0, so this case does not describe the refusal it is about");
+        assertTrue(this.warnings().contains("channels.staff"),
+                "a channel name is dropped without a word: [" + this.warnings() + "]");
 
         this.logged.clear();
-        assertEquals(0L, this.settingsWith("channels.staff", "875954211958992936").getChannelId("staff"),
-                "a quoted id no longer reads as 0, so the warning below would not describe what happened");
-        assertTrue(this.warnings().contains("channels.staff"),
-                "an id written in quotes is dropped the same way and is still not reported: [" + this.warnings() + "]");
+        assertEquals(0L, this.settingsWith("channels.staff", "12345").getChannelId("staff"),
+                "a digit string of the wrong length is read as a channel id, so the length bound is not holding");
+        assertTrue(this.warnings().contains("12345"),
+                "a digit string of the wrong length is refused without a word: [" + this.warnings() + "]");
 
         this.logged.clear();
         assertEquals(875954211958992936L, this.settingsWithId(875954211958992936L).getChannelId("staff"),
