@@ -10,16 +10,9 @@ import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class CleanupCommand extends EssenceTreeNode {
 
@@ -36,11 +29,6 @@ public class CleanupCommand extends EssenceTreeNode {
      * 86,400 days. Every one of them was accepted, which is why nothing refused them and nothing caught it.</p>
      */
     private static final List<String> DAY_SCALES = Lists.newArrayList("1", "7", "14", "30");
-
-    /** The audit file is rotated once it passes this size, so a nightly run cannot grow it without bound. */
-    private static final long AUDIT_LIMIT_BYTES = 256L * 1024L;
-    /** The one generation kept beside it. */
-    private static final String AUDIT_ROTATED = "cleanup-audit.log.1";
 
     public CleanupCommand() {
         super("cleanup");
@@ -69,7 +57,6 @@ public class CleanupCommand extends EssenceTreeNode {
 
         ess.runTaskAsynchronously(() -> {
             final long currTime = System.currentTimeMillis();
-            final AtomicInteger erased = new AtomicInteger();
             for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                 final User user = ess.getUsers().loadUncachedUser(u);
                 if (user == null) {
@@ -114,48 +101,9 @@ public class CleanupCommand extends EssenceTreeNode {
                 }
 
                 user.reset();
-                erased.incrementAndGet();
             }
-            // The scan is the only thing that knows what it erased, and it ran on a task the sender never sees: this
-            // line is the record of who ran a deletion over how many records, whether or not anyone watched chat.
-            final String audit = "cleanup by " + sender.getDisplayName() + " (" + daysArg + " days, money <= " + moneyArg
-                    + ", homes <= " + homesArg + ") erased " + erased.get() + " dormant records.";
-            ess.getLogger().info(audit);
-            this.appendAudit(ess.getDataFolder(), audit);
-            Jails.runOnPrimaryThread(ess, () -> {
-                sender.sendTl("cleaned");
-                sender.sendTl("cleanedCount", Integer.toString(erased.get()));
-            });
+            Jails.runOnPrimaryThread(ess, () -> sender.sendTl("cleaned"));
         });
-    }
-
-    /**
-     * Appends one line to the audit file beside the plugin's other data.
-     *
-     * <p>A server's own log is rotated and filtered, so the only per-run record of a deletion is kept where a
-     * deletion's record belongs: a file of its own, one line per run, never rewritten.</p>
-     *
-     * @param dataFolder the plugin's data folder
-     * @param line the line to keep
-     */
-    private void appendAudit(final File dataFolder, final String line) {
-        final File file = new File(dataFolder, "cleanup-audit.log");
-        try {
-            // Bounded, because a nightly cleanup on a busy server otherwise writes this file forever: the generation
-            // that filled up is kept as cleanup-audit.log.1 and replaced by the next one, so the record stays recent
-            // and the disk cost stays at two generations.
-            if (file.isFile() && file.length() > AUDIT_LIMIT_BYTES) {
-                Files.move(file.toPath(), new File(dataFolder, AUDIT_ROTATED).toPath(),
-                        StandardCopyOption.REPLACE_EXISTING);
-            }
-            Files.write(file.toPath(), (line + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
-                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-        } catch (final IOException refused) {
-            // The audit is a witness, not a participant: a data folder that refuses the line must not turn a cleanup
-            // that already erased records into a failure, and it must not put them back.
-            ess.getLogger().warning("Could not append to " + file + ": " + refused.getMessage()
-                    + " - the cleanup itself is unaffected");
-        }
     }
 
     /**
