@@ -13,6 +13,7 @@ import com.google.common.collect.Lists;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class CleanupCommand extends EssenceTreeNode {
 
@@ -57,6 +58,7 @@ public class CleanupCommand extends EssenceTreeNode {
 
         ess.runTaskAsynchronously(() -> {
             final long currTime = System.currentTimeMillis();
+            final AtomicInteger erased = new AtomicInteger();
             for (final UUID u : ess.getUsers().getAllUserUUIDs()) {
                 final User user = ess.getUsers().loadUncachedUser(u);
                 if (user == null) {
@@ -101,8 +103,16 @@ public class CleanupCommand extends EssenceTreeNode {
                 }
 
                 user.reset();
+                erased.incrementAndGet();
             }
-            Jails.runOnPrimaryThread(ess, () -> sender.sendTl("cleaned"));
+            // The scan is the only thing that knows what it erased, and it ran on a task the sender never sees: the
+            // log line is the record of who ran a deletion over how many records, whether or not anyone watched chat.
+            ess.getLogger().info("Cleanup by " + sender.getDisplayName() + " (" + daysArg + " days, money <= " + moneyArg
+                    + ", homes <= " + homesArg + ") erased " + erased.get() + " dormant records.");
+            Jails.runOnPrimaryThread(ess, () -> {
+                sender.sendTl("cleaned");
+                sender.sendTl("cleanedCount", Integer.toString(erased.get()));
+            });
         });
     }
 
