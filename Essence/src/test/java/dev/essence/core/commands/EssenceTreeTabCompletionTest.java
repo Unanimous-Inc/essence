@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>Before this, the tree listed every node name to every sender while each node's own {@code run} answered
  * {@code noPerm} - a sender holding only {@code essence.essence} was taught {@code /essence dump}, {@code /essence
  * cleanup} and the rest, and every one of them refused. A node now states its permission with the code that checks it
- * ({@link EssenceTreeNode#permissions()}), and this case is what keeps the listing honest.</p>
+ * ({@code EssenceTreeNode#permissions()}), and this case is what keeps the listing honest.</p>
  */
 public class EssenceTreeTabCompletionTest {
 
