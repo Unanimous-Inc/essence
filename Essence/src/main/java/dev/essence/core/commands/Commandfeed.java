@@ -48,6 +48,9 @@ public class Commandfeed extends EssenceLoopCommand {
     protected void updatePlayer(final Server server, final CommandSource sender, final User player, final String[] args) throws PlayerExemptException {
         try {
             feedPlayer(player.getBase());
+            // The staffer is answered below; the player this happened to was answered nothing at all until here. A
+            // feed that changes nothing visible (an already-full player) left them with no word and no evidence.
+            player.sendTl("feed");
             sender.sendTl("feedOther", player.getDisplayName());
         } catch (final QuietAbortException e) {
             //Handle Quietly
