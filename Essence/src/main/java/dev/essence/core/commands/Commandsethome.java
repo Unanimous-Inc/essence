@@ -65,7 +65,9 @@ public class Commandsethome extends EssenceCommand {
             usersHome.setLastHomeConfirmation(name);
             usersHome.setLastHomeConfirmationTimestamp();
             user.sendTl("homeConfirmation", name);
-            return;
+            // The confirmation records a question, not a home: nothing is delivered, so this invocation ends before
+            // the charge EssenceCommand applies after the body returns. The set the player answers is the one that pays.
+            throw new NoChargeException();
         }
 
         final Location prevHomeLoc = usersHome.getHome(name);
@@ -82,7 +84,8 @@ public class Commandsethome extends EssenceCommand {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().info("HomeModifyEvent canceled for /sethome execution by " + user.getDisplayName());
             }
-            return;
+            // Nothing was written, so nothing is delivered: a refused home must not cost the player a charge.
+            throw new NoChargeException();
         }
 
         usersHome.setHome(name, location);
