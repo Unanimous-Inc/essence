@@ -50,7 +50,10 @@ public class Commandtpdeny extends EssenceCommand {
         }
 
         if (sendEvent(user, player, denyRequest)) {
-            return;
+            // Only another plugin can cancel the response, so this is a refusal: the request stays outstanding and the
+            // player who typed the command hears that nothing happened, and is charged nothing for it.
+            user.sendTl("cancelledByAPlugin");
+            throw new NoChargeException();
         }
 
         user.sendTl("requestDenied");
