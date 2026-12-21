@@ -114,7 +114,7 @@ public class UnlimitedGiverIsNamedInTheReceiverMessageTest {
 
         this.dispatch(giver, "unlimited stone unlimitedReceiver");
         final String taken = this.messages(receiver);
-        assertTrue(taken.contains("unlimitedGiver took your unlimited placing of stone away"),
+        assertTrue(taken.contains("unlimitedGiver took away your unlimited placing of stone"),
                 "the player whose unlimited stone a staffer took away was not told who took it: the same sentence is"
                         + " sent again with nobody named. Said: [" + taken + "]");
     }
