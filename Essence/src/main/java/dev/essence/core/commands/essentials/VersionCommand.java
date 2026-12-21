@@ -6,6 +6,7 @@ import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.core.economy.EconomyLayer;
 import dev.essence.core.economy.EconomyLayers;
+import dev.essence.core.utils.PrimaryThread;
 import dev.essence.core.utils.VersionUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
@@ -158,9 +159,14 @@ public class VersionCommand extends EssenceTreeNode {
 
         sender.sendTl("versionFetching");
         ess.runTaskAsynchronously(() -> {
-            for (final ComponentHolder component : ess.getUpdateChecker().getVersionMessages(true, true, sender)) {
-                sender.sendComponent(component);
-            }
+            // The fetch is what needs this thread; every line it produces is written to the sender's connection, which
+            // belongs to the primary one.
+            final ComponentHolder[] messages = ess.getUpdateChecker().getVersionMessages(true, true, sender);
+            PrimaryThread.run(ess, () -> {
+                for (final ComponentHolder component : messages) {
+                    sender.sendComponent(component);
+                }
+            });
         });
     }
 }
