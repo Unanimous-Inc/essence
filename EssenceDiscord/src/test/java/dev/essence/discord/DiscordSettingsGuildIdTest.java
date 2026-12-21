@@ -136,6 +136,29 @@ public class DiscordSettingsGuildIdTest {
                 "the template's own placeholder logged a complaint: [" + this.warnings() + "]");
     }
 
+    @Test
+    public void aGuildIdOfTheWrongLengthIsRefusedWhereAChannelIdIs() {
+        this.logged.clear();
+        assertEquals(0L, this.settingsWith("guild", "12345").getGuildId(),
+                "a five-digit guild is read as a server id, so this key does not hold the same bound the channels read"
+                        + " holds");
+
+        final String said = this.warnings();
+        assertTrue(said.contains("guild"),
+                "the warning does not name the key the operator has to fix: [" + said + "]");
+        assertTrue(said.contains("12345"),
+                "the warning does not quote the value that was refused: [" + said + "]");
+        assertTrue(said.contains("primary") || said.contains("17 to 19"),
+                "the warning does not say what a server id is: [" + said + "]");
+
+        this.logged.clear();
+        assertEquals(12345678901234567L, this.settingsWith("guild", "12345678901234567").getGuildId(),
+                "a quoted server id of a real length no longer reads as itself, so a working setup would stop"
+                        + " connecting");
+        assertTrue(this.warnings().isEmpty(),
+                "a server id of a real length still logged a complaint: [" + this.warnings() + "]");
+    }
+
     private DiscordSettings settingsWith(final String key, final String value) {
         final File file = new File(this.dataFolder, "config.yml");
         final EssenceConfiguration writer = new EssenceConfiguration(file, "/config.yml", EssenceDiscord.class);
