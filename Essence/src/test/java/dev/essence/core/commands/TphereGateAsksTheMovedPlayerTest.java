@@ -20,7 +20,6 @@ package dev.essence.core.commands;
 import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
-import dev.essence.core.User;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
