@@ -80,12 +80,13 @@ public class Commandclearinventory extends EssenceCommand {
                 // The stored confirmation aged past the window: refuse this repeat and say so, rather than clear on
                 // a repeat the player forgot they made.
                 senderUser.sendTl("confirmationExpired");
-                return;
+                throw new NoChargeException();
             }
             if (!formattedCommand.equals(previousClearCommand)) {
                 senderUser.setConfirmingClearCommand(formattedCommand);
                 senderUser.sendTl("confirmClear", formattedCommand);
-                return;
+                // A prompt clears nothing: the run that clears is the next one, and it pays the one price.
+                throw new NoChargeException();
             }
         }
 
