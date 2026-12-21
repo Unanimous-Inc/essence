@@ -33,8 +33,11 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -110,6 +113,49 @@ public class CleanupAuditTest {
                 "a cleanup whose audit line could not be written did not finish and say what it erased: " + third);
         assertFalse(secondAccount.isFile(), "an audit file the disk refused stopped the cleanup from erasing the "
                 + "record it was asked to erase: " + secondAccount);
+    }
+
+    /**
+     * Pins the two properties the audit file is depended on for across runs, not just within one.
+     *
+     * <p>{@code cleanup-audit.log} is the only per-run record of a deletion, so it has to be a log and not a snapshot:
+     * a run that followed another one must add its line, and a run that has to rotate must leave its own line in the
+     * fresh file while the generation it displaced stays readable beside it. Truncation would leave exactly one run's
+     * record, and a rotation that wrote before moving would eat the newest line instead of the oldest - both leave a
+     * mass deletion with a record that does not mention it.</p>
+     */
+    @Test
+    public void aSecondRunAppendsAndRotationKeepsTheNewestLine() throws Exception {
+        final File audit = new File(ess.getDataFolder(), "cleanup-audit.log");
+        final File rotated = new File(ess.getDataFolder(), "cleanup-audit.log.1");
+        Files.deleteIfExists(audit.toPath());
+        Files.deleteIfExists(rotated.toPath());
+
+        this.cleanup();
+        final List<String> afterFirst = Files.readAllLines(audit.toPath(), StandardCharsets.UTF_8);
+        assertEquals(1, afterFirst.size(), "the first run did not leave exactly one line: " + afterFirst);
+
+        this.cleanup();
+        final List<String> afterSecond = Files.readAllLines(audit.toPath(), StandardCharsets.UTF_8);
+        assertEquals(2, afterSecond.size(), "the second run replaced the record instead of adding to it, so only the "
+                + "last cleanup a server ever ran is on file: " + afterSecond);
+        assertEquals(afterFirst.get(0), afterSecond.get(0),
+                "the second run rewrote the first run's line: " + afterSecond);
+
+        final String marker = "an older generation's line, which this run must not lose";
+        final byte[] padding = new byte[OVERSIZED_AUDIT_BYTES];
+        Files.write(audit.toPath(), padding, StandardOpenOption.APPEND);
+        Files.write(audit.toPath(), (marker + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
+                StandardOpenOption.APPEND);
+
+        this.cleanup();
+        final List<String> afterRotating = Files.readAllLines(audit.toPath(), StandardCharsets.UTF_8);
+        assertEquals(1, afterRotating.size(), "the run that rotated did not start a fresh generation, so the file is "
+                + "still over its cap: " + audit.length());
+        assertTrue(afterRotating.get(0).startsWith("cleanup by "),
+                "the line in the fresh file is not the run that just finished: " + afterRotating);
+        assertTrue(new String(Files.readAllBytes(rotated.toPath()), StandardCharsets.UTF_8).contains(marker),
+                "the generation the cap displaced is not the one that was there before this run: " + rotated);
     }
 
     /** Makes an offline, forty-days-dormant account with nothing in it, and answers its userdata file. */
