@@ -187,6 +187,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient volatile List<String> reloadFailures = Collections.emptyList();
     private transient Backup backup;
     private transient AbstractItemDb itemDb;
+    /** The {@code item-db-type} value the database in {@link #itemDb} was built from, so a reload can name a change. */
+    private transient volatile String itemDbTypeInForce;
+    /** The line the last reload owed the operator for a value it re-read but cannot apply, or null when none. */
+    private transient volatile String restartRequiredNote;
     private transient CustomItemResolver customItemResolver;
     private transient PermissionsHandler permissionsHandler;
     private transient AlternativeCommandsHandler alternativeCommandsHandler;
@@ -350,6 +354,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             execTimer.mark("Init(Worth)");
 
             itemDb = getItemDbFromConfig();
+            itemDbTypeInForce = settings.getItemDbType();
             confList.add(itemDb);
             execTimer.mark("Init(ItemDB)");
 
@@ -809,6 +814,13 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.permissionsHandler != null) {
             this.permissionsHandler.applyReloadedBackend(this.settings.useBukkitPermissions());
         }
+        // item-db-type is re-read by the store above, but the database it names was built once at enable: the value
+        // cannot take effect without a restart, so the reload says which one it is running instead of letting the
+        // edit read as applied.
+        this.restartRequiredNote = this.itemDbTypeRestartNote();
+        if (this.restartRequiredNote != null) {
+            LOGGER.log(Level.WARNING, this.restartRequiredNote);
+        }
         // The locale refresh is the last step that can throw before the command descriptions and the listener
         // registration behind it, and neither of those belongs to a store: a bundle that will not load has to leave
         // the rest of the reload standing, and be named where the stores are named instead of aborting the command
@@ -868,6 +880,35 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public List<String> getReloadFailures() {
         return this.reloadFailures;
+    }
+
+    /**
+     * The line the last {@link #reload()} owed the operator for a value it re-read but could not apply, or null when
+     * every value it read is in force.
+     *
+     * <p>{@code item-db-type} is the setting a reload cannot carry: the store re-reads the key, and the database the
+     * key names was built once at enable, so a reload that asks for a different one has applied nothing about it. The
+     * command prints this instead of claiming the reload applied everything.</p>
+     *
+     * @return the sentence, or null when the reload applied every value it read
+     */
+    public String getRestartRequiredNote() {
+        return this.restartRequiredNote;
+    }
+
+    /**
+     * Builds the sentence a reload owes an operator for an {@code item-db-type} it read and could not apply.
+     *
+     * @return the sentence, or null when the value the file asks for is the one the server is running
+     */
+    private String itemDbTypeRestartNote() {
+        final String inForce = this.itemDbTypeInForce;
+        final String requested = this.settings.getItemDbType();
+        if (inForce == null || requested == null || inForce.equalsIgnoreCase(requested)) {
+            return null;
+        }
+        return "item-db-type is read at startup: the server is running '" + inForce + "' and config.yml now asks for '"
+                + requested + "'. Restart to switch the item database.";
     }
 
     /**
