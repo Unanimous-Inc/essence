@@ -110,7 +110,7 @@ public class TogglejailRefusalIsNotChargedTest {
     }
 
     @Test
-    public void aRefusedJailLeavesTheBalanceAlone() {
+    public void aRefusedJailLeavesTheBalanceAlone() throws Exception {
         final PlayerMock staffer = this.player("jailRefusedStaffer");
         this.grant(staffer, "essence.togglejail");
         final PlayerMock exempt = this.player("jailExemptTarget");
@@ -132,7 +132,7 @@ public class TogglejailRefusalIsNotChargedTest {
     }
 
     @Test
-    public void aJailThatWentAheadIsChargedOnce() {
+    public void aJailThatWentAheadIsChargedOnce() throws Exception {
         final PlayerMock staffer = this.player("jailChargedStaffer");
         this.grant(staffer, "essence.togglejail");
         final PlayerMock target = this.player("jailChargedTarget");
