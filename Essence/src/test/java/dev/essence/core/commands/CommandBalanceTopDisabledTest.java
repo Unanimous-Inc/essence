@@ -43,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentModificationException;
 import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.LogRecord;
@@ -70,6 +71,8 @@ public class CommandBalanceTopDisabledTest {
 
     private static ServerMock server;
     private static Essence ess;
+    /** Ticks MockBukkit's scheduler threw out of while this case waited, quoted when the page never arrives. */
+    private static int ticksThatThrew;
 
     @BeforeAll
     public static void setUp() {
@@ -157,7 +160,8 @@ public class CommandBalanceTopDisabledTest {
             assertFalse(told.isEmpty(),
                 "the sender is told nothing at all after '/baltop force' when one account's file refused a balance: the "
                     + "refusal left the ranking's calculation before it released its lock, so the future every caller "
-                    + "waits on is never completed and the command answers nothing at all until the server restarts");
+                    + "waits on is never completed and the command answers nothing at all until the server restarts"
+                    + racedTicksNote());
             assertTrue(names(told, "rankingListed"),
                 "the ranking answered without " + listedPlayer.getName() + " in it, so the page is not the ranking: "
                     + told);
@@ -179,6 +183,10 @@ public class CommandBalanceTopDisabledTest {
     /**
      * Waits for the ranking's page, which is drawn on the worker thread and sent from the primary one.
      *
+     * <p>A tick that MockBukkit's scheduler throws out of is retried rather than failing the case: the throw is not
+     * the ranking's, it is the scheduler's own, and the page stays queued for the tick that follows. The count is kept
+     * so a case that never sees its page can say how many ticks were spent that way.</p>
+     *
      * @return the lines the sender read, which may be empty when nothing arrived inside the bound
      */
     private static List<String> waitForThePage() {
@@ -186,14 +194,28 @@ public class CommandBalanceTopDisabledTest {
         if (!first.isEmpty()) {
             return first;
         }
-        // The ranking draws the page on a worker and schedules its send from that same worker, and MockBukkit's
-        // scheduler keeps its tasks in a synchronized map whose list view is iterated without holding the map's
-        // monitor: ticking here while a worker can still schedule threw a ConcurrentModificationException out of
-        // performTicks, in this thread, with nothing wrong in what the case asserts. So wait for the workers to go
-        // idle first — the send is queued by then — and only then tick it.
-        TestTeardown.awaitSettled(server, "the ranking's worker to finish scheduling the page");
+        ticksThatThrew = 0;
+        // The ranking draws the page on a worker and schedules its send from that same worker. MockBukkit's scheduler
+        // iterates a copy of its task map inside performOneTick (which is synchronized on the scheduler, so a worker's
+        // runTask cannot join it) - but the throw below is still real, arriving as a bare
+        // ConcurrentModificationException out of performTicks, in this thread, with nothing wrong in what the case
+        // asserts (main 58c7122, run 50723196310: CommandBalanceTopDisabledTest.java:194). So wait for the workers to
+        // go idle before the first tick, and retry a tick that throws instead of letting the scheduler's own throw
+        // decide this case: the send is queued, and the next tick still runs it.
+        for (int settleAttempt = 0; settleAttempt < 10; settleAttempt++) {
+            try {
+                TestTeardown.awaitSettled(server, "the ranking's worker to finish scheduling the page");
+                break;
+            } catch (final ConcurrentModificationException racedTick) {
+                recordRacedTick(racedTick);
+            }
+        }
         for (int attempt = 0; attempt < 250; attempt++) {
-            server.getScheduler().performTicks(1);
+            try {
+                server.getScheduler().performTicks(1);
+            } catch (final ConcurrentModificationException racedTick) {
+                recordRacedTick(racedTick);
+            }
             final List<String> told = console();
             if (!told.isEmpty()) {
                 return told;
@@ -206,6 +228,26 @@ public class CommandBalanceTopDisabledTest {
             }
         }
         return console();
+    }
+
+    /**
+     * Records a tick the mock scheduler threw out of, and says so in the log, so the count is readable from a run
+     * rather than only from a failure message.
+     *
+     * @param racedTick the throw the scheduler raised out of the tick
+     */
+    private static void recordRacedTick(final ConcurrentModificationException racedTick) {
+        ticksThatThrew++;
+        ess.getLogger().log(Level.WARNING, "a tick threw out of MockBukkit's own scheduler while this case waited for the"
+                + " ranking's page (" + ticksThatThrew + " so far); the tick is retried, and the page's send stays queued",
+                racedTick);
+    }
+
+    /** How the case would say a harness throw cost it time, appended to the message a missing page fails with. */
+    private static String racedTicksNote() {
+        return ticksThatThrew == 0 ? ""
+                : " (" + ticksThatThrew + " tick(s) threw ConcurrentModificationException out of MockBukkit's scheduler"
+                        + " while this case waited, so the page's arrival was not given the whole bound)";
     }
 
     /** Whether any line the sender read names this account. */
