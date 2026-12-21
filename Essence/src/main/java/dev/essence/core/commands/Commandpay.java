@@ -1,6 +1,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
+import dev.essence.core.EconomyGuard;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.core.adventure.AdventureUtil;
@@ -26,6 +27,7 @@ public class Commandpay extends EssenceLoopCommand {
 
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
+        EconomyGuard.requireEnabled(this.ess);
         if (args.length < 2) {
             throw new NotEnoughArgumentsException();
         }

@@ -2,6 +2,7 @@ package dev.essence.core.commands;
 
 import dev.essence.core.ChargeException;
 import dev.essence.core.CommandSource;
+import dev.essence.core.EconomyGuard;
 import dev.essence.core.User;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.utils.NumberUtil;
@@ -26,6 +27,7 @@ public class Commandeco extends EssenceLoopCommand {
 
     @Override
     public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+        EconomyGuard.requireEnabled(this.ess);
         if (args.length < 2) {
             throw new NotEnoughArgumentsException();
         }
