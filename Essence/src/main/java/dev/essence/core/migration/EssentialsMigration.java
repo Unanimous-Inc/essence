@@ -49,9 +49,12 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -93,7 +96,8 @@ public final class EssentialsMigration {
         JAILS("jails"),
         SPAWNS("spawn.yml"),
         WORTH("worth"),
-        PLAYERS("userdata");
+        PLAYERS("userdata"),
+        TEXT("text");
 
         private final String label;
 
@@ -242,6 +246,10 @@ public final class EssentialsMigration {
         }
     }
 
+    /** The pages this build reads as text: {@code /motd}, {@code /rules}, {@code /help}, {@code /book} and sign info. */
+    private static final Set<String> TEXT_READERS = new HashSet<>(Arrays.asList("motd", "rules", "help", "book",
+            "info"));
+
     /** The warp {@code SpawnLocations} falls back to, and so the one EssentialsX's {@code default} group becomes. */
     private static final String DEFAULT_SPAWN_WARP = "spawn";
 
@@ -307,6 +315,7 @@ public final class EssentialsMigration {
         this.importJails(report, source);
         this.importWorth(report, source);
         this.importPlayers(report, source);
+        this.importText(report, source);
         if (!dryRun) {
             this.writeReportFile(report);
         }
@@ -557,6 +566,68 @@ public final class EssentialsMigration {
         if (written) {
             ((Warps) this.ess.getWarps()).reloadConfig();
         }
+    }
+
+    /**
+     * Copies the text pages an operator wrote - the welcome, the rules, the help pages - beside the data.
+     *
+     * <p>{@code /motd}, {@code /rules}, {@code /help}, {@code /book} and sign info are read from {@code <name>.txt} in
+     * this folder, one per reader, with a {@code <name>_<player>} or {@code <name>_<group>} variant for a page meant
+     * for one audience. They are the first thing a server's players read and the only content in an EssentialsX folder
+     * that no other section of this import touches, so an owner who migrates loses their welcome text and finds the
+     * bundled one in its place - the import reports every store carried over while the sentence players see on join
+     * has silently changed.</p>
+     *
+     * @param report what the run did and could not do
+     * @param source the EssentialsX folder
+     */
+    private void importText(final Report report, final File source) {
+        final File[] files = source.listFiles();
+        if (files == null) {
+            return;
+        }
+        final File targetFolder = this.ess.getDataFolder();
+        for (final File file : files) {
+            if (!file.isFile() || !file.getName().toLowerCase(Locale.ROOT).endsWith(".txt")) {
+                continue;
+            }
+            final String name = file.getName();
+            if (!isTextPage(name)) {
+                report.refuse(Subsystem.TEXT, name, null, "this build reads no text page of that name");
+                continue;
+            }
+            final File target = new File(targetFolder, name);
+            if (target.isFile()) {
+                try {
+                    if (Arrays.equals(Files.readAllBytes(target.toPath()), Files.readAllBytes(file.toPath()))) {
+                        report.counts(Subsystem.TEXT).unchangedOnce();
+                    } else {
+                        report.refuse(Subsystem.TEXT, name, null,
+                                "Essence already has a " + name + " of its own, and this one was not overwritten");
+                    }
+                } catch (final IOException unreadable) {
+                    report.refuse(Subsystem.TEXT, name, null, "the file could not be read: " + unreadable.getMessage());
+                }
+                continue;
+            }
+            report.counts(Subsystem.TEXT).createdOnce();
+            if (report.dryRun()) {
+                continue;
+            }
+            try {
+                Files.copy(file.toPath(), target.toPath());
+            } catch (final IOException failed) {
+                report.refuse(Subsystem.TEXT, name, null, "the file could not be written: " + failed.getMessage());
+            }
+        }
+    }
+
+    /** True when one of the plugin's readers would read this page, so the migration knows it is carrying something. */
+    private static boolean isTextPage(final String fileName) {
+        final String bare = fileName.substring(0, fileName.length() - 4);
+        final int audience = bare.indexOf('_');
+        final String reader = audience < 0 ? bare : bare.substring(0, audience);
+        return TEXT_READERS.contains(reader.toLowerCase(Locale.ROOT));
     }
 
     /**

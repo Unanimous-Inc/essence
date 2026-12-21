@@ -103,6 +103,10 @@ What the real run does:
 - copies each player record into `userdata/`, adding the keys Essence lacks and keeping every value
   it already holds, and loads the record back through the user map so the last-known name resolves
   for `/pay` and `/seen` before that player has joined;
+- copies the text pages the source folder holds - `motd.txt`, `rules.txt`, `help.txt`, `book.txt`, `info.txt` and the
+  `_<player>` / `_<group>` variants - so the welcome, the rules and the help an operator wrote survive the move; a page
+  Essence already has is never overwritten, and a `.txt` that is not one of those pages is named in the report rather
+  than copied;
 - copies every file it replaces into `plugins/Essence/migration-backups/<stamp>/` first;
 - writes the full list of refusals to `plugins/Essence/migration-report.txt`.
 
