@@ -85,7 +85,7 @@ public class Commandtpaccept extends EssenceCommand {
             throw new TranslatableException("noPendingRequest");
         }
 
-        if (request.isHere() && ((!requester.isAuthorized("essence.tpahere") && !requester.isAuthorized("essence.tpaall")) || (user.getWorld() != requester.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + user.getWorld().getName())))) {
+        if (request.isHere() && ((!requester.isAuthorized("essence.tpahere") && !requester.isAuthorized("essence.tpaall")) || (user.getWorld() != requester.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + requester.getWorld().getName())))) {
             throw new TranslatableException("noPendingRequest");
         }
 
