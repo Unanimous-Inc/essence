@@ -22,7 +22,7 @@ public class Commandtpohere extends EssenceCommand {
         //Just basically the old tphere command
         final User player = getPlayer(server, user, args, 0);
 
-        if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + user.getWorld().getName())) {
+        if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !player.isAuthorized("essence.worlds." + user.getWorld().getName())) {
             throw new TranslatableException("noPerm", "essence.worlds." + user.getWorld().getName());
         }
 
