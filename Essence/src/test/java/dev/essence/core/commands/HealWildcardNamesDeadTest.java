@@ -89,7 +89,8 @@ public class HealWildcardNamesDeadTest {
 
     @Test
     public void theDeadTargetIsNamedAndTheLivingOneIsHealed() throws Exception {
-        final PlayerMock staffer = this.online("healWildcardStaffer", "essence.heal.others");
+        final PlayerMock staffer = this.online("healWildcardStaffer", "essence.heal", "essence.heal.others",
+                "essence.heal.cooldown.bypass");
         final PlayerMock dead = this.online(DEAD);
         final PlayerMock living = this.online(LIVING);
         living.setHealth(10.0D);
