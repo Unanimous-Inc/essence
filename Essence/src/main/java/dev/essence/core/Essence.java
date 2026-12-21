@@ -682,7 +682,6 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         return providerFactory;
     }
 
-    @Override
     /**
      * Wait for a running backup, but not forever.
      *
@@ -705,6 +704,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
     }
 
+    @Override
     public void onDisable() {
         if (metrics != null) {
             metrics.shutdown();
