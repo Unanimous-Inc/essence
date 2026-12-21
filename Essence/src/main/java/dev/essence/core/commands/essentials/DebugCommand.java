@@ -13,6 +13,7 @@ public class DebugCommand extends EssenceTreeNode {
     protected List<String> permissions() {
         return Collections.singletonList("essence.essence.debug");
     }
+
     public DebugCommand() {
         super("debug", "verbose");
     }

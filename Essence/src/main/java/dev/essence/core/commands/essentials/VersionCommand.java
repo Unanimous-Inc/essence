@@ -22,6 +22,7 @@ public class VersionCommand extends EssenceTreeNode {
     protected List<String> permissions() {
         return Collections.singletonList("essence.version");
     }
+
     private static final List<String> versionPlugins = Arrays.asList(
             "Vault", // API
             "Reserve", // API

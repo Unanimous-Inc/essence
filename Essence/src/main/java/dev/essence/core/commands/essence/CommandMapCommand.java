@@ -13,6 +13,7 @@ public class CommandMapCommand extends EssenceTreeNode {
     protected List<String> permissions() {
         return Collections.singletonList("essence.essence.cmd");
     }
+
     public CommandMapCommand() {
         super("cmd", "commands");
     }

@@ -43,6 +43,7 @@ public class DumpCommand extends EssenceTreeNode {
     protected List<String> permissions() {
         return Collections.singletonList("essence.essence.dump");
     }
+
     public DumpCommand() {
         super("dump");
     }
