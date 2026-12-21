@@ -119,10 +119,35 @@ by [release.yml](.github/workflows/release.yml) on each `v*` tag.
 ## Upgrading from EssentialsX
 
 The plugin data folder is now `plugins/Essence/`, and permissions use the
-`essence.*` namespace. Existing EssentialsX configuration and user data are
-**not** migrated automatically. Stop the server and copy each data folder:
+`essence.*` namespace.
 
-- `plugins/Essentials/` → `plugins/Essence/`
+Install Essence beside your existing EssentialsX folder, start the server once,
+then read what an import would do:
+
+```
+/essence migrate essentials --dry-run
+```
+
+The dry run reads `plugins/Essentials/` and prints, per store, how many values it
+would create, update, leave alone and refuse - and writes nothing. When those
+counts look right, run the same command without `--dry-run`:
+
+```
+/essence migrate essentials
+```
+
+It merges the config, kits, warps, jail cells, item prices and every player
+record - homes, balances, nicknames, mail, mute and jail state, ignore lists -
+into Essence's own storage, copies every file it replaces into
+`plugins/Essence/migration-backups/` first, and writes the full list of values it
+could not carry over to `plugins/Essence/migration-report.txt`. It is safe to
+repeat: a second run reports nothing created or updated and leaves every data
+file byte-identical. Restart the server (or run `/essence reload`) to apply the
+imported `config.yml` values. `--from <folder>` reads a folder other than
+`plugins/Essentials`.
+
+The addon folders still move by hand:
+
 - `plugins/EssentialsChat/` → merge into `plugins/Essence/` (chat settings live in the core config)
 - `plugins/EssentialsDiscord/` and `plugins/EssentialsDiscordLink/` →
   `plugins/EssenceDiscord/` (an existing `plugins/EssenceDiscordLink/config.yml` and

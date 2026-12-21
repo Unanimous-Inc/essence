@@ -245,7 +245,8 @@ characters and typed colour codes are stripped.
 ### Other deltas from upstream
 
 - Full rebrand to `dev.essence` / `essence.*` permissions / `plugins/Essence/`.
-- `EssenceUpgrade` handles lang/data upgrade; EssentialsX data is **not** auto-migrated.
+- `EssenceUpgrade` handles lang/data upgrade; an EssentialsX install is imported by
+  `/essence migrate essentials` (`dev.essence.core.migration.EssentialsMigration`).
 - `NickChangeEvent` / `VanishStatusChangeEvent` now report `getAffected()` (player changed)
   and `getController()` (sender, null for console) — ported listeners must swap reads.
 - Compatibility work for Minecraft 26.4; new `core.adventure` faceting.

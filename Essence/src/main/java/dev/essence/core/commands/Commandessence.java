@@ -9,6 +9,7 @@ import dev.essence.core.commands.essence.HomesCommand;
 import dev.essence.core.commands.essence.ItemTestCommand;
 import dev.essence.core.commands.essence.MenuNode;
 import dev.essence.core.commands.essence.MetricsCommand;
+import dev.essence.core.commands.essence.MigrateCommand;
 import dev.essence.core.commands.essence.MooCommand;
 import dev.essence.core.commands.essence.NyanCommand;
 import dev.essence.core.commands.essence.ReloadCommand;
@@ -34,6 +35,7 @@ public class Commandessence extends EssenceTreeCommand {
         registerNode(new HomesCommand());
         registerNode(new MenuNode());
         registerNode(new MetricsCommand());
+        registerNode(new MigrateCommand());
         registerNode(new UsermapCommand());
         registerNode(new ItemTestCommand());
         registerNode(new NyanCommand());
