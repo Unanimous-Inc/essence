@@ -39,11 +39,9 @@ public class Commandtpaccept extends EssenceCommand {
                 acceptAllRequests(user, commandLabel);
                 throw new NoChargeException();
             }
-            user.sendTl("requestAccepted");
-            handleTeleport(user, user.getOutstandingTpaRequest(getPlayer(server, user, args, 0).getName(), true), commandLabel);
+            this.handleTeleport(user, user.getOutstandingTpaRequest(getPlayer(server, user, args, 0).getName(), true), commandLabel, true);
         } else {
-            user.sendTl("requestAccepted");
-            handleTeleport(user, user.getNextTpaRequest(true, false, false), commandLabel);
+            this.handleTeleport(user, user.getNextTpaRequest(true, false, false), commandLabel, true);
         }
         throw new NoChargeException();
     }
@@ -53,8 +51,9 @@ public class Commandtpaccept extends EssenceCommand {
         int count = 0;
         while ((request = user.getNextTpaRequest(true, true, true)) != null) {
             try {
-                handleTeleport(user, request, commandLabel);
-                count++;
+                if (this.handleTeleport(user, request, commandLabel, false)) {
+                    count++;
+                }
             } catch (Exception e) {
                 ess.showError(user.getSource(), e, commandLabel);
             } finally {
@@ -75,7 +74,7 @@ public class Commandtpaccept extends EssenceCommand {
         }
     }
 
-    private void handleTeleport(final User user, final IUser.TpaRequest request, String commandLabel) throws Exception {
+    private boolean handleTeleport(final User user, final IUser.TpaRequest request, String commandLabel, final boolean announce) throws Exception {
         if (request == null) {
             throw new TranslatableException("noPendingRequest");
         }
@@ -101,9 +100,15 @@ public class Commandtpaccept extends EssenceCommand {
                 ess.getLogger().info("TPA accept cancelled by API for " + user.getName() + " (requested by " + requester.getName() + ")");
             }
             user.sendTl("cancelledByAPlugin");
-            return;
+            // Nothing was accepted, so the caller must not announce one or count this target as one.
+            return false;
         }
 
+        if (announce) {
+            // After the event, never before it: the accept was announced ahead of this check, so a refused accept told
+            // the player it had happened while the request was still pending.
+            user.sendTl("requestAccepted");
+        }
         final Trade charge = new Trade(this.getName(), ess);
         requester.sendTl("requestAcceptedFrom", user.getDisplayName());
 
@@ -140,5 +145,6 @@ public class Commandtpaccept extends EssenceCommand {
             teleport.setTpType(AsyncTeleport.TeleportType.TPA);
             teleport.teleport(user.getBase(), charge, TeleportCause.COMMAND, future);
         }
+        return true;
     }
 }
