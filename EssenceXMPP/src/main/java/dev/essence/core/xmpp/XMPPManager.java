@@ -224,16 +224,32 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
         if (config.getBoolean("log-enabled", false)) {
             logger.addHandler(this);
             logUsers = config.getList("log-users", String.class);
-            final String level = config.getString("log-level", "info");
-            try {
-                logLevel = Level.parse(level.toUpperCase(Locale.ENGLISH));
-            } catch (final IllegalArgumentException e) {
-                logLevel = Level.INFO;
-            }
+            logLevel = configuredLogLevel();
             ignoreLagMessages = config.getBoolean("ignore-lag-messages", true);
             // Started here, after the list and the level it reads: started before them, a record that arrived in
             // between met a null logUsers and took the thread down with a NullPointerException nothing reported.
             startLoggerThread();
+        }
+    }
+
+    /**
+     * The level the relay filters on, read from {@code log-level}.
+     *
+     * <p>A word that is not a level name (an operator writing {@code warn} for {@code warning}, say) used to be
+     * replaced with {@code INFO} without a word, so the file looked applied while every INFO line the server produced
+     * went out over XMPP. The rejection now names the key, the word and the level in use instead, and a word the
+     * shipped file documents stays quiet.</p>
+     *
+     * @return the level the relay filters on
+     */
+    Level configuredLogLevel() {
+        final String configured = config.getString("log-level", "info");
+        try {
+            return Level.parse(configured.toUpperCase(Locale.ENGLISH));
+        } catch (final IllegalArgumentException notALevel) {
+            logger.warning("config.yml: log-level '" + configured + "' is not a level name (expected 'info',"
+                    + " 'warning' or 'severe'), so the XMPP relay is using INFO instead");
+            return Level.INFO;
         }
     }
 
