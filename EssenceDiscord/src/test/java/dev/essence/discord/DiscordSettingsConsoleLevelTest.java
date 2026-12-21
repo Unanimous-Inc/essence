@@ -22,6 +22,7 @@ import dev.essence.core.config.EssenceConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.apache.logging.log4j.Level;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockbukkit.mockbukkit.MockBukkit;
 
@@ -30,7 +31,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.logging.Handler;
-import java.util.logging.Level;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
 
@@ -42,11 +42,11 @@ import static org.mockito.Mockito.when;
 /**
  * Pins what {@code console.log-level} does when it holds a word that is not a log level.
  *
- * <p>{@code DiscordSettings} read the key with {@code Level.toLevel(word, Level.INFO)}, which answers its default for
- * anything it does not recognise, so an operator who wrote {@code verbose} — or {@code warn}, whose level is spelled
- * {@code WARNING} — read a file that looked applied while the console relay carried every INFO line anyway. The case
- * wants the key, the word that was rejected and the level used instead, and a level name and a numeric level to stay
- * quiet while still being applied.</p>
+ * <p>{@code DiscordSettings} read the key with log4j's {@code Level.toLevel(word, Level.INFO)}, which answers its default
+ * for anything it does not recognise and parses no number at all, so an operator who wrote {@code verbose} — or the
+ * {@code WARNING} spelling of {@code WARN} — read a file that looked applied while the console relay carried every INFO
+ * line anyway. The case wants the key, the word that was rejected and the level used instead, and a documented level name
+ * to stay quiet while still taking effect.</p>
  */
 public class DiscordSettingsConsoleLevelTest {
 
@@ -85,7 +85,7 @@ public class DiscordSettingsConsoleLevelTest {
         final Logger logger = Logger.getLogger("discord-settings-console-level-test");
         logger.setUseParentHandlers(false);
         when(this.plugin.getLogger()).thenReturn(logger);
-        this.handler.setLevel(Level.ALL);
+        this.handler.setLevel(java.util.logging.Level.ALL);
         logger.addHandler(this.handler);
     }
 
@@ -123,17 +123,17 @@ public class DiscordSettingsConsoleLevelTest {
                 "the warning does not say which level the relay is using instead: [" + said + "]");
 
         this.logged.clear();
-        assertEquals(Level.FINE, this.settingsWith("console.log-level", "FINE").getConsoleLogLevel(),
-                "a documented level name no longer decides the relay level, so the file does not decide what is sent");
+        assertEquals(Level.WARN, this.settingsWith("console.log-level", "WARN").getConsoleLogLevel(),
+                "a level the relay does document no longer decides what it sends, so the file does not decide the"
+                        + " relay at all");
         assertTrue(this.warnings().isEmpty(),
-                "a documented level name still logged a complaint: [" + this.warnings() + "]");
+                "a documented level still logged a complaint: [" + this.warnings() + "]");
 
         this.logged.clear();
-        final Level numbered = this.settingsWith("console.log-level", "800").getConsoleLogLevel();
-        assertEquals(800, numbered.intValue(),
-                "a numeric level is refused now, so a setup that names its level by number would be told it is broken");
+        assertEquals(Level.DEBUG, this.settingsWith("console.log-level", "debug").getConsoleLogLevel(),
+                "the level name is no longer read case-insensitively, so a working setup would be told it is broken");
         assertTrue(this.warnings().isEmpty(),
-                "a numeric level still logged a complaint: [" + this.warnings() + "]");
+                "a level name in lower case still logged a complaint: [" + this.warnings() + "]");
     }
 
     private DiscordSettings settingsWith(final String key, final String value) {
@@ -149,7 +149,8 @@ public class DiscordSettingsConsoleLevelTest {
         final StringBuilder said = new StringBuilder();
         synchronized (this.logged) {
             for (final LogRecord record : this.logged) {
-                if (record.getLevel().intValue() >= Level.WARNING.intValue() && record.getMessage() != null) {
+                if (record.getLevel().intValue() >= java.util.logging.Level.WARNING.intValue()
+                        && record.getMessage() != null) {
                     said.append(record.getMessage()).append('\n');
                 }
             }
