@@ -908,6 +908,11 @@ economy-log-uuids: false
 # This can cause the economy log to fill up quickly so it should only be enabled for testing purposes!
 economy-log-update-enabled: false
 
+# Economy calls are timed, and a balance read slower than this many milliseconds logs a
+# 'Lag Notice - Slow Economy Response' line naming how long it took. Raise it to quiet the notice on a busy server,
+# lower it to hunt for a slow economy layer. Set it very high to turn the notice off.
+economy-lag-warning: 25
+
 # The minimum acceptable amount to be used in /pay.
 minimum-pay-amount: 0.001
 
