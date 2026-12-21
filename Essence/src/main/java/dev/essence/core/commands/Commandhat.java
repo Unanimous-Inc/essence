@@ -29,26 +29,26 @@ public class Commandhat extends EssenceCommand {
             final ItemStack hand = Inventories.getItemInMainHand(user.getBase());
             if (hand == null || hand.getType() == Material.AIR) {
                 user.sendTl("hatFail");
-                return;
+                throw new NoChargeException();
             }
 
             final TriState wildcard = user.isAuthorizedExact(PERM_PREFIX + "*");
             final TriState material = user.isAuthorizedExact(PERM_PREFIX + hand.getType().name().toLowerCase());
             if ((wildcard == TriState.TRUE && material != TriState.FALSE) || ((wildcard != TriState.TRUE) && material == TriState.TRUE)) {
                 user.sendTl("hatFail");
-                return;
+                throw new NoChargeException();
             }
 
             if (hand.getType().getMaxDurability() != 0) {
                 user.sendTl("hatArmor");
-                return;
+                throw new NoChargeException();
             }
 
             final PlayerInventory inv = user.getBase().getInventory();
             final ItemStack head = inv.getHelmet();
             if (VersionUtil.getServerBukkitVersion().isHigherThan(VersionUtil.v1_9_4_R01) && head != null && head.getEnchantments().containsKey(Enchantment.BINDING_CURSE) && !user.isAuthorized("essence.hat.ignore-binding")) {
                 user.sendTl("hatCurse");
-                return;
+                throw new NoChargeException();
             }
             inv.setHelmet(hand);
             Inventories.setItemInMainHand(user.getBase(), head);
@@ -62,6 +62,7 @@ public class Commandhat extends EssenceCommand {
             user.sendTl("hatEmpty");
         } else if (VersionUtil.getServerBukkitVersion().isHigherThan(VersionUtil.v1_9_4_R01) && head.getEnchantments().containsKey(Enchantment.BINDING_CURSE) && !user.isAuthorized("essence.hat.ignore-binding")) {
             user.sendTl("hatCurse");
+            throw new NoChargeException();
         } else {
             final ItemStack air = new ItemStack(Material.AIR);
             inv.setHelmet(air);
