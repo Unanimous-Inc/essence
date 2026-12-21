@@ -70,7 +70,11 @@ public class Commandafk extends EssenceCommand {
         final boolean currentStatus = user.isAfk();
         final boolean afterStatus = user.toggleAfk(AfkStatusChangeEvent.Cause.COMMAND);
         if (currentStatus == afterStatus) {
-            return;
+            // toggleAfk leaves the status alone only when another plugin cancelled the change, so this is a refusal, not
+            // a no-op: the player who typed the command hears that it did nothing and is charged nothing for it.
+            final User answered = sender != null ? sender : user;
+            answered.sendTl("cancelledByAPlugin");
+            throw new NoChargeException();
         }
 
         String tlKey = "";
