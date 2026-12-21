@@ -476,6 +476,31 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         return isAuthorized("essence.itemspawn.exempt") || !ess.getSettings().itemSpawnBlacklist().contains(material);
     }
 
+    /**
+     * Whether this player may spawn the material with {@code /give}, which documents two nodes of its own.
+     *
+     * <p>{@code permission-based-item-spawn} makes {@code /give} ask {@link #canSpawnItem(Material)}, and that method
+     * reads the nodes {@code /item} documents: {@code essence.itemspawn.item-all} and
+     * {@code essence.itemspawn.item-<name>}. {@code plugin.yml} documents {@code essence.give.item-all} and
+     * {@code essence.give.item-<name>} for this command instead, and nothing read them, so an operator who granted the
+     * node the plugin's own documentation names had every {@code /give} refused while {@code /item} kept working. A
+     * holder of either family is allowed; a holder of neither falls through to the same answer
+     * {@link #canSpawnItem(Material)} gives.
+     *
+     * @param material the material about to be given
+     * @return true when this player may be given it
+     */
+    public Boolean canGiveItem(final Material material) {
+        if (!ess.getSettings().permissionBasedItemSpawn()) {
+            return this.canSpawnItem(material);
+        }
+        final String name = material.toString().toLowerCase(Locale.ENGLISH).replace("_", "");
+        if (isAuthorized("essence.give.item-all") || isAuthorized("essence.give.item-" + name)) {
+            return true;
+        }
+        return this.canSpawnItem(material);
+    }
+
     @Override
     public void setLastLocation() {
         setLastLocation(this.getLocation());

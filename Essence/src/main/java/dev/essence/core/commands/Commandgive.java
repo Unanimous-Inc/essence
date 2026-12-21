@@ -32,7 +32,7 @@ public class Commandgive extends EssenceLoopCommand {
         ItemStack stack = ess.getItemDb().get(args[1]);
         final String itemname = stack.getType().toString().toLowerCase(Locale.ENGLISH).replace("_", "");
 
-        if (sender.isPlayer() && !ess.getUser(sender.getPlayer()).canSpawnItem(stack.getType())) {
+        if (sender.isPlayer() && !ess.getUser(sender.getPlayer()).canGiveItem(stack.getType())) {
             throw new TranslatableException("cantSpawnItem", itemname);
         }
 
