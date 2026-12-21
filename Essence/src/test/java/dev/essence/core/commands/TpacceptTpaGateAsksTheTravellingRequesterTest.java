@@ -170,7 +170,12 @@ public class TpacceptTpaGateAsksTheTravellingRequesterTest {
     private void accept(final PlayerMock accepter, final PlayerMock requester) throws Exception {
         Essence.TESTING = false;
         try {
-            this.command.run(this.server, this.ess.getUser(accepter), "tpaccept", new String[]{requester.getName()});
+            try {
+                this.command.run(this.server, this.ess.getUser(accepter), "tpaccept", new String[]{requester.getName()});
+            } catch (final NoChargeException completed) {
+                // /tpaccept ends an accept that went through by throwing this; the dispatcher absorbs it, so the
+                // case does too. A refused accept throws its TranslatableException before reaching it.
+            }
         } finally {
             Essence.TESTING = true;
         }
