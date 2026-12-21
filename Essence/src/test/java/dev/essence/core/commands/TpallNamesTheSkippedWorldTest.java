@@ -21,7 +21,10 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
+import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.World;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -51,6 +54,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>{@code User.isAuthorized} answers false for every node while {@code Essence.TESTING} is set, so a player standing
  * in another world is always the skipped one here - the case drives the real gate, not a stub of it. Every player is
  * disconnected between cases so that {@code /tpall}'s run over the online users sees only the players the case made.</p>
+ *
+ * <p>The teleports themselves are refused by a {@code PreTeleportEvent} listener, the seam {@code CommandtpposTest}
+ * uses: a move this mock server cannot carry through throws out of the dispatch and would end the run before the
+ * sentence under test is reachable, and the command counts the players it dispatches for rather than the moves that
+ * finish, so refusing at that seam leaves the count the case is about untouched.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class TpallNamesTheSkippedWorldTest {
@@ -77,6 +85,8 @@ public class TpallNamesTheSkippedWorldTest {
 
         ((Settings) this.ess.getSettings()).getConfig().setProperty("world-teleport-permissions", true);
         ((Settings) this.ess.getSettings()).getConfig().setProperty("teleport-safety", false);
+
+        this.server.getPluginManager().registerEvents(new RefusingTeleports(), this.ess);
     }
 
     @AfterAll
@@ -166,5 +176,16 @@ public class TpallNamesTheSkippedWorldTest {
             next = player.nextMessage();
         }
         return said.toString();
+    }
+
+    /**
+     * Refuses every teleport before it starts, so a move the mock server cannot finish never ends the run.
+     */
+    private static final class RefusingTeleports implements Listener {
+
+        @EventHandler
+        public void onPreTeleport(final PreTeleportEvent event) {
+            event.setCancelled(true);
+        }
     }
 }
