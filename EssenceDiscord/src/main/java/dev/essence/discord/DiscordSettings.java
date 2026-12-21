@@ -635,7 +635,16 @@ public class DiscordSettings implements IConf {
         }
         this.roleAliases = roleAliases;
 
-        consoleLogLevel = Level.toLevel(config.getString("console.log-level", null), Level.INFO);
+        final String configuredLevel = config.getString("console.log-level", null);
+        consoleLogLevel = Level.toLevel(configuredLevel, null);
+        if (consoleLogLevel == null) {
+            if (configuredLevel != null && !configuredLevel.trim().isEmpty()) {
+                plugin.getLogger().warning("config.yml: console.log-level '" + configuredLevel + "' is not a log level"
+                        + " (a level name such as 'DEBUG', 'INFO', 'WARN' or 'ERROR'), so the console relay uses INFO"
+                        + " instead");
+            }
+            consoleLogLevel = Level.INFO;
+        }
 
         if (config.isList("console.console-filter")) {
             final List<Pattern> filters = new ArrayList<>();
