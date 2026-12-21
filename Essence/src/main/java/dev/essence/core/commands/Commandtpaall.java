@@ -36,7 +36,7 @@ public class Commandtpaall extends EssenceCommand {
             if (!player.isTeleportEnabled()) {
                 continue;
             }
-            if (sender.getSender().equals(target.getBase()) && target.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !target.isAuthorized("essence.worlds." + target.getWorld().getName())) {
+            if (sender.getSender().equals(target.getBase()) && target.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !player.isAuthorized("essence.worlds." + target.getWorld().getName())) {
                 continue;
             }
 
