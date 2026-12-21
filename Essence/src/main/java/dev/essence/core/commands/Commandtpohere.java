@@ -7,6 +7,7 @@ import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class Commandtpohere extends EssenceCommand {
     public Commandtpohere() {
@@ -26,7 +27,16 @@ public class Commandtpohere extends EssenceCommand {
             throw new TranslatableException("noPerm", "essence.worlds." + user.getWorld().getName());
         }
 
-        player.getAsyncTeleport().now(user.getBase(), false, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
+        // The future belongs to the player who travels: bound to the sender instead, a refusal reached the one who
+        // asked for the bring and not the one who stayed where they were. The sender is told as well, because
+        // otherwise the operator keeps believing the player had been brought.
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(player, user.getSource(), commandLabel);
+        player.getAsyncTeleport().now(user.getBase(), false, TeleportCause.COMMAND, future);
+        future.thenAccept(success -> {
+            if (!success) {
+                this.sendOnPrimaryThread(() -> user.sendTl("teleportRefused"));
+            }
+        });
     }
 
     @Override
