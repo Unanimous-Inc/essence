@@ -72,6 +72,39 @@ Two states stay harmless, and both say so in one line in the log naming the file
 instead of swapping it in. `UNCHANGED` - the value the file documents for every setting - means
 "leave the server's own value alone", so a file filled in as documented changes nothing.
 
+## Coming from EssentialsX: one command instead of a folder copy
+
+`plugins/Essence/` is a new data folder, so an EssentialsX install does not arrive on its own and
+the README used to ask for a hand copy of it. `/essence migrate essentials` does that copy as a
+merge, and says what it could not carry over instead of leaving it behind:
+
+```
+/essence migrate essentials --dry-run
+/essence migrate essentials
+```
+
+The dry run writes nothing and prints, per store, the values it would create, update, leave alone
+and refuse; the real run does the same work and prints the same counts. Both read
+`plugins/Essentials/` unless `--from <folder>` names another folder. A folder that is not an
+EssentialsX install - including one of Essence's own, which shares most of the same keys - is
+refused by name rather than merged as empty.
+
+What the real run does:
+
+- merges the source `config.yml` into this one, keeping any value an operator already changed here
+  and reporting the source value it did not take;
+- adds kits, warp files, jail cells and item prices that Essence does not already have; a name that
+  exists here with different data is refused, never overwritten;
+- copies each player record into `userdata/`, adding the keys Essence lacks and keeping every value
+  it already holds, and loads the record back through the user map so the last-known name resolves
+  for `/pay` and `/seen` before that player has joined;
+- copies every file it replaces into `plugins/Essence/migration-backups/<stamp>/` first;
+- writes the full list of refusals to `plugins/Essence/migration-report.txt`.
+
+Running it twice is free: the second run reports nothing created or updated and leaves every data
+file byte-identical. Every store except `config.yml` is serving the imported values when the command
+returns; restart, or run `/essence reload`, to apply the config.
+
 ## Destructive `/essence` sub-commands need their own node
 
 `/essence cleanup`, `/essence homes delete`, `/essence homes fix`, `/essence reload`,
@@ -80,11 +113,13 @@ node that only says "may use `/essence`". A helper granted that node so they cou
 `/essence version` could therefore run `/essence cleanup 30`, which deletes every
 dormant userdata file on the server, or `/essence homes delete`, which deletes every
 home of every user.
-Each of the six now also checks a node of its own, all `default: op`:
+Each of the six now also checks a node of its own, all `default: op`. `/essence migrate` is
+the seventh node of that kind, added with the import below:
 
 | Node | What it allows |
 | --- | --- |
 | `essence.essence.cleanup` | `/essence cleanup` — deletes dormant user data |
+| `essence.essence.migrate` | `/essence migrate` — imports an EssentialsX data folder |
 | `essence.essence.homes.delete` | `/essence homes delete` — deletes every home of every user |
 | `essence.essence.homes.fix` | `/essence homes fix` — deletes homes whose world is gone |
 | `essence.essence.reload` | `/essence reload` |

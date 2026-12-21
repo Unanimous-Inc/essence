@@ -888,6 +888,9 @@ permissions:
     default: op
   essence.essence.cmd:
     description: Allows access to '/essence cmd', which lists the commands relayed to other plugins
+  essence.essence.migrate:
+    description: Allows access to '/essence migrate', which imports an EssentialsX data folder into this one
+    default: op
     default: op
   essence.essence.debug:
     description: Allows access to '/essence debug'

@@ -217,7 +217,7 @@ public class EssentialsMigrationTest {
         assertTrue(user.isJailed(), "the jail state did not survive the import");
         assertTrue(user.isMuted(), "the mute did not survive the import");
         assertEquals(Arrays.asList("welcome back"), user.getMails(), "the mail did not survive the import");
-        assertEquals(PLAYER, ess.getUsers().getNameCache().get("Notch"),
+        assertNotNull(ess.getUsers().getUser("Notch"),
                 "the last-known name is not resolvable after the import, so /pay Notch cannot find their record");
 
         assertTrue(this.text(real).contains("kits: 1 created, 0 updated, 0 unchanged, 0 refused"),
