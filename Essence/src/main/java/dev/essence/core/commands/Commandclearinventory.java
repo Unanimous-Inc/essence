@@ -134,12 +134,13 @@ public class Commandclearinventory extends EssenceCommand {
             }
         }
 
+        boolean cleared = false;
         if (type != ClearHandlerType.SPECIFIC_ITEM) {
             final boolean armor = type == ClearHandlerType.ALL_INCLUDING_ARMOR;
             if (showExtended) {
                 sender.sendTl(armor ? "inventoryClearingAllArmor" : "inventoryClearingAllItems", player.getDisplayName());
             }
-            Inventories.removeItems(player, item -> true, armor);
+            cleared = Inventories.removeItems(player, item -> true, armor) > 0;
         } else {
             for (final Item item : items) {
                 final ItemStack stack = new ItemStack(item.getMaterial());
@@ -156,11 +157,14 @@ public class Commandclearinventory extends EssenceCommand {
                 // amount -1 means all items will be cleared
                 if (amount == -1) {
                     final int removedAmount = Inventories.removeItemSimilar(player, stack, true);
+                    cleared |= removedAmount > 0;
                     if (removedAmount > 0 || showExtended) {
                         sender.sendTl("inventoryClearingStack", removedAmount, stack.getType().toString().toLowerCase(Locale.ENGLISH), player.getDisplayName());
                     }
                 } else {
-                    if (Inventories.removeItemAmount(player, stack, amount)) {
+                    final boolean removed = Inventories.removeItemAmount(player, stack, amount);
+                    cleared |= removed;
+                    if (removed) {
                         sender.sendTl("inventoryClearingStack", amount, stack.getType().toString().toLowerCase(Locale.ENGLISH), player.getDisplayName());
                     } else {
                         if (showExtended) {
@@ -169,6 +173,12 @@ public class Commandclearinventory extends EssenceCommand {
                     }
                 }
             }
+        }
+
+        // The player whose items went reads nothing else: every reply above answers the sender. A self-clear needs no
+        // notice, and a run that removed nothing must not claim it emptied anything.
+        if (cleared && !player.equals(sender.getPlayer())) {
+            this.ess.getUser(player).sendTl("inventoryClearedOther", sender.getSender().getName());
         }
     }
 
