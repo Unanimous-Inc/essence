@@ -503,9 +503,11 @@ public class DiscordSettings implements IConf {
         }
 
         // Presence stuff
-        status = OnlineStatus.fromKey(config.getString("presence.status", "online"));
+        final String presenceStatus = config.getString("presence.status", "online");
+        status = OnlineStatus.fromKey(presenceStatus);
         if (status == OnlineStatus.UNKNOWN) {
-            // Default invalid status to online
+            plugin.getLogger().warning("config.yml: presence.status '" + presenceStatus + "' is not a Discord status"
+                    + " (expected 'online', 'idle', 'dnd' or 'invisible'), so the bot is shown as online instead");
             status = OnlineStatus.ONLINE;
         }
 
