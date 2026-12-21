@@ -23,6 +23,11 @@ import java.util.Locale;
  */
 public class ReloadCommand extends EssenceTreeNode {
 
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.essence.reload");
+    }
+
     public ReloadCommand() {
         super("reload");
     }

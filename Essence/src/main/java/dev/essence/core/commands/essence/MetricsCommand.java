@@ -28,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -36,6 +37,11 @@ import java.util.Map;
  * The {@code /essence metrics} tree: preview, status, enable, disable, rotate-id.
  */
 public final class MetricsCommand extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.metrics");
+    }
 
     private static final List<String> ACTIONS = Arrays.asList("preview", "status", "enable", "disable", "rotate-id");
 

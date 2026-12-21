@@ -26,11 +26,17 @@ import org.bukkit.ChatColor;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
 /** Opens the built-in menus with /essence menu. */
 public final class MenuNode extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.gui.use");
+    }
 
     private static final List<String> TYPES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation", "info",

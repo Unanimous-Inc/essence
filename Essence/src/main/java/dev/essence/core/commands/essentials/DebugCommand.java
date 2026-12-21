@@ -8,6 +8,11 @@ import java.util.Collections;
 import java.util.List;
 
 public class DebugCommand extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.essence.debug");
+    }
     public DebugCommand() {
         super("debug", "verbose");
     }

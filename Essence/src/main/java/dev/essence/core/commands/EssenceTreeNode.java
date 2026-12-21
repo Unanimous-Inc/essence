@@ -8,7 +8,7 @@ import dev.essence.legacy.api.TranslatableException;
 
 import java.util.List;
 
-public class EssenceTreeNode {
+public abstract class EssenceTreeNode {
     private final String[] names;
     private final boolean hidden;
     protected transient IEssence ess;
@@ -43,6 +43,22 @@ public class EssenceTreeNode {
     public boolean hidden() {
         return hidden;
     }
+
+    /**
+     * The permission nodes a sender must hold for {@code /essence}'s completion to offer this node.
+     *
+     * <p>A node is offered when the sender holds <strong>any</strong> of them: {@code homes} is a word for two
+     * separately granted halves, {@code essence.essence.homes.fix} and {@code essence.essence.homes.delete}, so it is
+     * visible to a sender holding either even though one of its sub-commands will refuse that sender.</p>
+     *
+     * <p>The method is abstract rather than defaulted on purpose. A node that states no permission is not offered by
+     * the tree at all - {@link EssenceTreeCommand#registerNode} only lists a name whose node states one - and the
+     * abstract method is what makes that a compile error for a new node instead of a visibility it inherits by
+     * omission. A node that is hidden by intent ({@link #hidden()}) states nothing and returns an empty list.</p>
+     *
+     * @return the permission nodes that make this sub-command usable, or an empty list when it states none
+     */
+    protected abstract List<String> permissions();
 
     protected void run(final User user, final String commandLabel, final String[] args) throws Exception {
         run(user.getSource(), commandLabel, args);
