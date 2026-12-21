@@ -29,10 +29,10 @@ public class Commandtempban extends EssenceCommand {
         final User user = getPlayer(server, args, 0, true, true);
         if (!user.getBase().isOnline() && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.tempban.offline")) {
             sender.sendTl("tempbanExemptOffline");
-            return;
+            throw new NoChargeException();
         } else if (user.isAuthorized("essence.tempban.exempt") && sender.isPlayer()) {
             sender.sendTl("tempbanExempt");
-            return;
+            throw new NoChargeException();
         }
         final String time = getFinalArg(args, 1);
         final long banTimestamp = DateUtil.parseDateDiff(resolveDateArgument(time), true);
@@ -41,7 +41,7 @@ public class Commandtempban extends EssenceCommand {
         final long maxBanLength = ess.getSettings().getMaxTempban() * 1000;
         if (maxBanLength > 0 && ((banTimestamp - GregorianCalendar.getInstance().getTimeInMillis()) > maxBanLength) && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.tempban.unlimited")) {
             sender.sendTl("oversizedTempban");
-            return;
+            throw new NoChargeException();
         }
 
         if (banReason.length() < 2) {

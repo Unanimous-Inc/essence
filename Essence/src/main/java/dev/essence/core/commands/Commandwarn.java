@@ -70,7 +70,7 @@ public class Commandwarn extends EssenceCommand {
     private void runListOrClear(final Server server, final CommandSource sender, final String[] args, final String action) throws Exception {
         if (!sender.isAuthorized("essence.warn." + action)) {
             sender.sendTl("warnNoPermission", "essence.warn." + action);
-            return;
+            throw new NoChargeException();
         }
         if (args.length < 2) {
             throw new NotEnoughArgumentsException();
@@ -96,7 +96,7 @@ public class Commandwarn extends EssenceCommand {
             }
             if (removed == 0) {
                 sender.sendTl("warningsNone", user.getDisplayName());
-                return;
+                throw new NoChargeException();
             }
             sender.sendTl("warningsCleared", user.getDisplayName(), removed);
             return;
