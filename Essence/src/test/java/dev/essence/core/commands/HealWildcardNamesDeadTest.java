@@ -93,6 +93,7 @@ public class HealWildcardNamesDeadTest {
                 "essence.heal.cooldown.bypass");
         final PlayerMock dead = this.online(DEAD);
         final PlayerMock living = this.online(LIVING);
+        dead.setHealth(0.0D);
         living.setHealth(10.0D);
 
         this.dispatch(staffer, "heal", "*");
