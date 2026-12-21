@@ -14,6 +14,10 @@ import java.util.List;
 import java.util.Locale;
 
 public class Commandgamemode extends EssenceLoopCommand {
+
+    /** Set by a change this sender may not make, so the run throws no charge once the loop is done. */
+    private boolean refusedChange;
+
     private final List<String> STANDARD_OPTIONS = ImmutableList.of("creative", "survival", "adventure", "spectator", "toggle");
 
     public Commandgamemode() {
@@ -25,9 +29,9 @@ public class Commandgamemode extends EssenceLoopCommand {
         if (args.length == 0) {
             throw new NotEnoughArgumentsException();
         } else if (args.length == 1) {
-            loopOnlinePlayersConsumer(server, sender, false, true, args[0], user -> setUserGamemode(sender, matchGameMode(commandLabel), user));
+            this.loopGameModeChange(server, sender, args[0], commandLabel);
         } else if (args.length == 2) {
-            loopOnlinePlayersConsumer(server, sender, false, true, args[1], user -> setUserGamemode(sender, matchGameMode(args[0]), user));
+            this.loopGameModeChange(server, sender, args[1], args[0]);
         } else {
             // Beyond <mode> <player> there is no shape, and this branch used to return without a word.
             throw new NotEnoughArgumentsException();
@@ -45,14 +49,14 @@ public class Commandgamemode extends EssenceLoopCommand {
                 // typed it creative and left the player they named untouched.
                 throw new TranslatableException("noPerm", "essence.gamemode.others");
             }
-            loopOnlinePlayersConsumer(server, user.getSource(), false, true, args[1], player -> setUserGamemode(user.getSource(), matchGameMode(args[0].toLowerCase(Locale.ENGLISH)), player));
+            this.loopGameModeChange(server, user.getSource(), args[1], args[0].toLowerCase(Locale.ENGLISH));
             return;
         } else {
             try {
                 gameMode = matchGameMode(args[0].toLowerCase(Locale.ENGLISH));
             } catch (final NotEnoughArgumentsException e) {
                 if (user.isAuthorized("essence.gamemode.others")) {
-                    loopOnlinePlayersConsumer(server, user.getSource(), false, true, args[0], player -> setUserGamemode(user.getSource(), matchGameMode(commandLabel), player));
+                    this.loopGameModeChange(server, user.getSource(), args[0], commandLabel);
                     return;
                 }
                 throw new NotEnoughArgumentsException();
@@ -65,11 +69,19 @@ public class Commandgamemode extends EssenceLoopCommand {
 
         if (isProhibitedChange(user, gameMode)) {
             user.sendTl("cantGamemode", user.playerTl(gameMode.toString().toLowerCase(Locale.ENGLISH)));
-            return;
+            throw new NoChargeException();
         }
 
         user.getBase().setGameMode(gameMode);
         user.sendTl("gameMode", user.playerTl(user.getBase().getGameMode().toString().toLowerCase(Locale.ENGLISH)), user.getDisplayName());
+    }
+
+    private void loopGameModeChange(final Server server, final CommandSource sender, final String searchTerm, final String modeString) throws NotEnoughArgumentsException, TranslatableException, NoChargeException {
+        this.refusedChange = false;
+        loopOnlinePlayersConsumer(server, sender, false, true, searchTerm, player -> setUserGamemode(sender, matchGameMode(modeString), player));
+        if (this.refusedChange) {
+            throw new NoChargeException();
+        }
     }
 
     private void setUserGamemode(final CommandSource sender, final GameMode gameMode, final User user) throws NotEnoughArgumentsException {
@@ -79,6 +91,7 @@ public class Commandgamemode extends EssenceLoopCommand {
 
         if (sender.isPlayer() && isProhibitedChange(sender.getUser(), gameMode)) {
             sender.sendTl("cantGamemode", gameMode.name());
+            this.refusedChange = true;
             return;
         }
 
