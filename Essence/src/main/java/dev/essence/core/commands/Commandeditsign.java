@@ -136,6 +136,8 @@ public class Commandeditsign extends EssenceCommand {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().info("SignChangeEvent canceled for /editsign execution by " + user.getName());
             }
+            // Every caller of this helper returns on true, before its own success line, so the refusal has to be answered here.
+            user.sendTl("cancelledByAPlugin");
             return true;
         }
 
