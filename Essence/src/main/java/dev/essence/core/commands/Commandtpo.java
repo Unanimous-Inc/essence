@@ -35,7 +35,9 @@ public class Commandtpo extends EssenceCommand {
                 final User target = getPlayer(server, user, args, 0);
                 final User toPlayer = getPlayer(server, user, args, 1);
 
-                if (target.getWorld() != toPlayer.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + toPlayer.getWorld().getName())) {
+                // The node belongs to the player who travels: /tpo <player> <toPlayer> moves `target`, so an operator's
+                // own grant for the destination world must not stand in for the mover's, nor refuse in its place.
+                if (target.getWorld() != toPlayer.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !target.isAuthorized("essence.worlds." + toPlayer.getWorld().getName())) {
                     throw new TranslatableException("noPerm", "essence.worlds." + toPlayer.getWorld().getName());
                 }
 
