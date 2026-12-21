@@ -1323,9 +1323,15 @@ public class Settings implements dev.essence.legacy.api.ISettings {
 
     // A valid currency symbol value must be one non-integer character.
     private String _getCurrencySymbol() {
-        String value = config.getString("currency-symbol", "$").trim();
+        final String value = config.getString("currency-symbol", "$").trim();
         if (value.length() > 1 || value.matches("\\d")) {
-            value = "$";
+            // '$' is still substituted - a currency symbol must never stop a server booting - but a symbol is one
+            // non-digit character, and 'USD' is the mistake everyone makes: replacing it in silence left a server
+            // formatting money with a symbol its own config.yml does not show.
+            this.ess.getLogger().warning("config.yml's 'currency-symbol' reads '" + value
+                    + "', which is not a currency symbol; using '$' until it is corrected - the key takes one "
+                    + "character, and not a digit");
+            return "$";
         }
         return value;
     }
