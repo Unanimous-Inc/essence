@@ -35,7 +35,6 @@ import java.io.File;
 import java.math.BigDecimal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -103,9 +102,10 @@ public class SellCreditRefusalTest {
             restoreFile(file);
         }
 
-        assertTrue(seller.getInventory().contains(Material.DIAMOND),
-                "the diamond the refused credit never paid for is gone from the inventory: the stack is removed before "
-                        + "giveMoney, and a refused credit left the seller with neither the goods nor the money");
+        assertEquals(1, diamonds(seller),
+                "the inventory holds " + diamonds(seller) + " diamonds after a refusal that never paid for the one taken, "
+                        + "so the stack is removed before giveMoney and a refused credit left the seller with neither the "
+                        + "goods nor the money");
         assertEquals(0, sellerUser.getMoney().compareTo(BigDecimal.ZERO),
                 "the seller reads " + sellerUser.getMoney() + " after a credit their file refused: the store serves a "
                         + "payment it never wrote, and it is gone at the next start");
@@ -125,11 +125,22 @@ public class SellCreditRefusalTest {
 
         sellDiamond(seller);
 
-        assertFalse(seller.getInventory().contains(Material.DIAMOND),
-                "the control case sold the diamond below the cap and the inventory still holds one, so the restore "
-                        + "above would be hiding a sale that never happened");
+        assertEquals(0, diamonds(seller),
+                "the control case sold the diamond below the cap and the inventory still holds " + diamonds(seller)
+                        + ", so a restore that returns every stack would pass the refused case while breaking this one");
         assertEquals(0, sellerUser.getMoney().compareTo(new BigDecimal("200")),
                 "the control case credits the diamond's default worth (200), and it reads " + sellerUser.getMoney());
+    }
+
+    /** How many diamonds the player is holding, dropped stacks excluded — the count is what a restore can be checked on. */
+    private static int diamonds(final PlayerMock player) {
+        int count = 0;
+        for (final ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && stack.getType() == Material.DIAMOND) {
+                count += stack.getAmount();
+            }
+        }
+        return count;
     }
 
     private static void sellDiamond(final PlayerMock player) throws Exception {
