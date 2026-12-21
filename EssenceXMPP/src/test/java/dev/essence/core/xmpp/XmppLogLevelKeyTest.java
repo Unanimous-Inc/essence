@@ -108,7 +108,7 @@ public class XmppLogLevelKeyTest {
                         + " replaced with INFO without a word");
 
         this.captured.clear();
-        this.config.set("log-level", "warn");
+        this.config.setProperty("log-level", "warn");
         assertEquals(Level.INFO, level.invoke(this.manager),
                 "a word that is not a level name no longer falls back to INFO, so this case does not describe the"
                         + " substitution it is about");
@@ -122,7 +122,7 @@ public class XmppLogLevelKeyTest {
                 "the warning does not say which level the relay is using instead: [" + said + "]");
 
         this.captured.clear();
-        this.config.set("log-level", "warning");
+        this.config.setProperty("log-level", "warning");
         assertEquals(Level.WARNING, level.invoke(this.manager),
                 "the documented word no longer decides the level, so the relay does not apply what the file says");
         assertTrue(this.warningsAboutTheKey().isEmpty(),
@@ -149,7 +149,9 @@ public class XmppLogLevelKeyTest {
      */
     private Method configuredLogLevel() {
         try {
-            return XMPPManager.class.getDeclaredMethod("configuredLogLevel");
+            final Method seam = XMPPManager.class.getDeclaredMethod("configuredLogLevel");
+            seam.setAccessible(true);
+            return seam;
         } catch (final NoSuchMethodException absent) {
             return null;
         }
