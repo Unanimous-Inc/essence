@@ -172,6 +172,26 @@ public class PermissionsHandler implements IPermissionsHandler {
         return true;
     }
 
+    /**
+     * Applies a reloaded {@code use-bukkit-permissions}.
+     *
+     * <p>The flag alone is not the whole setting: the backend is chosen once and kept, and a chosen backend is only
+     * ever replaced by another provider being found, so a reload that changed the flag has to drop the backend it
+     * chose and pick again from the value it just read. Without that, an operator edits the switch, runs
+     * {@code /essence reload} and every permission answer stays the one the old backend gives.</p>
+     *
+     * @param useSuperperms the reloaded setting
+     */
+    public void applyReloadedBackend(final boolean useSuperperms) {
+        this.useSuperperms = useSuperperms;
+        if (this.handler != null) {
+            unregisterContexts();
+            this.handler = null;
+        }
+        this.lastHandler = null;
+        checkPermissions();
+    }
+
     public void checkPermissions() {
         // load and assign a handler
         final List<Class<? extends SuperpermsHandler>> providerClazz = Arrays.asList(

@@ -804,6 +804,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.backup != null) {
             this.backup.applyReloadedInterval();
         }
+        // use-bukkit-permissions picks the permissions backend once, at enable, and the backend it chose is the one
+        // that answers: re-reading the store is not enough, so the chosen backend is dropped and picked again here.
+        if (this.permissionsHandler != null) {
+            this.permissionsHandler.applyReloadedBackend(this.settings.useBukkitPermissions());
+        }
         // The locale refresh is the last step that can throw before the command descriptions and the listener
         // registration behind it, and neither of those belongs to a store: a bundle that will not load has to leave
         // the rest of the reload standing, and be named where the stores are named instead of aborting the command
