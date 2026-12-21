@@ -347,7 +347,8 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
                             logger.log(Level.SEVERE, "Failed to deliver log message! Disabling logging to XMPP.", ex);
                         }
                     }
-                    logUsers.removeAll(failedUsers);
+                    dropUndeliveredLogUsers(failedUsers);
+                    failedUsers.clear();
                     if (logUsers.isEmpty()) {
                         logger.removeHandler(XMPPManager.this);
                         running = false;
@@ -429,6 +430,27 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
                 }
             });
         }
+    }
+
+    /**
+     * Drops the log users whose line could not be delivered, and names them.
+     *
+     * <p>The relay loop removed them from {@code logUsers} without a word, while its sibling branch (an
+     * {@code XMPPException} from {@code startChat}) logged "Failed to deliver log message! Disabling logging to XMPP."
+     * One cause spoke and the other, the commoner one, did not, so an operator's log mirror stopped after a single
+     * failed line and nothing said it had. The address named here is the one the operator wrote in {@code log-users},
+     * not a resolved JID, and no credential is involved.</p>
+     *
+     * @param failed the addresses whose line could not be delivered; the caller clears the set afterwards so one
+     *               address is named once rather than every two seconds
+     */
+    void dropUndeliveredLogUsers(final Set<String> failed) {
+        if (failed.isEmpty()) {
+            return;
+        }
+        logUsers.removeAll(failed);
+        logger.warning("Stopped relaying the server log to " + String.join(", ", failed)
+                + ": a line could not be delivered to that address, so /xmpp reload is needed to add it back");
     }
 
     private void disableChat(final String address) {
