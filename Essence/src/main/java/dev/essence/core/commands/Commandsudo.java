@@ -12,6 +12,9 @@ import java.util.Locale;
 /** Makes another player perform commands or send chat messages. */
 public class Commandsudo extends EssenceLoopCommand {
 
+    /** Set by a target this sender may not sudo, so the run throws no charge once the loop is done. */
+    private boolean refusedTarget;
+
     public Commandsudo() {
         super("sudo");
     }
@@ -37,16 +40,23 @@ public class Commandsudo extends EssenceLoopCommand {
         final String command = getFinalArg(args, index + 1);
         final boolean multiple = !sender.isPlayer() || ess.getUser(sender.getPlayer()).isAuthorized("essence.sudo.multiple");
 
+        this.refusedTarget = false;
         if (!silent) {
             sender.sendTl("sudoRun", target, command, "");
         }
         loopOnlinePlayers(server, sender, false, multiple, target, new String[]{command});
+        if (this.refusedTarget) {
+            // A refused target makes the whole run worth nothing: a staffer who paid for a /sudo that asked them
+            // not to sudo themselves was charged for a command that was never sent.
+            throw new NoChargeException();
+        }
     }
 
     @Override
     protected void updatePlayer(final Server server, final CommandSource sender, final User user, final String[] args) {
         if (user.getName().equalsIgnoreCase(sender.getSender().getName())) {
             sender.sendTl("sudoSelf", user.getName());
+            this.refusedTarget = true;
             return;
         }
 
@@ -54,6 +64,7 @@ public class Commandsudo extends EssenceLoopCommand {
         // Console and other non-player senders always pass isAuthorized().
         if (user.isAuthorized("essence.sudo.exempt") && !sender.isAuthorized("essence.sudo.bypass")) {
             sender.sendTl("sudoExempt", user.getName());
+            this.refusedTarget = true;
             return;
         }
 
