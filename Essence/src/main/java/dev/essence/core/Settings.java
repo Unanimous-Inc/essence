@@ -1323,9 +1323,15 @@ public class Settings implements dev.essence.legacy.api.ISettings {
 
     // A valid currency symbol value must be one non-integer character.
     private String _getCurrencySymbol() {
-        String value = config.getString("currency-symbol", "$").trim();
+        final String value = config.getString("currency-symbol", "$").trim();
         if (value.length() > 1 || value.matches("\\d")) {
-            value = "$";
+            // '$' is still substituted - a currency symbol must never stop a server booting - but a symbol is one
+            // non-digit character, and 'USD' is the mistake everyone makes: replacing it in silence left a server
+            // formatting money with a symbol its own config.yml does not show.
+            this.ess.getLogger().warning("config.yml's 'currency-symbol' reads '" + value
+                    + "', which is not a currency symbol; using '$' until it is corrected - the key takes one "
+                    + "character, and not a digit");
+            return "$";
         }
         return value;
     }
@@ -1635,10 +1641,27 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     }
 
     public KeepInvPolicy _getVanishingItemsPolicy() {
-        final String value = config.getString("vanishing-items-policy", "keep").toLowerCase(Locale.ENGLISH);
+        return parseKeepInvPolicy("vanishing-items-policy");
+    }
+
+    /**
+     * Reads one keep-inventory policy key, and says so when the word in it is not one the policy names.
+     *
+     * <p>Both keys document {@code keep}, {@code drop} and {@code delete}, and the parse used to catch the unmapped word
+     * and return {@code KEEP} in silence: an operator who typed {@code dlete} meaning {@code delete} kept cursed and
+     * bound items, and read a config.yml that looked applied. The fallback is still {@code KEEP} - a config must never
+     * stop a server booting - but the operator now hears which word was ignored.</p>
+     *
+     * @param configKey the key to read, quoted in the warning so the operator knows which line to correct
+     * @return the policy the word names, or {@code KEEP} when it names none
+     */
+    private KeepInvPolicy parseKeepInvPolicy(final String configKey) {
+        final String value = config.getString(configKey, "keep").toLowerCase(Locale.ENGLISH);
         try {
             return KeepInvPolicy.valueOf(value.toUpperCase(Locale.ENGLISH));
-        } catch (final IllegalArgumentException e) {
+        } catch (final IllegalArgumentException notOneOfTheThree) {
+            this.ess.getLogger().warning("config.yml's '" + configKey + "' reads '" + value + "', which is not one of "
+                    + "keep, drop or delete; keeping the item until it is corrected");
             return KeepInvPolicy.KEEP;
         }
     }
@@ -1649,12 +1672,7 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     }
 
     public KeepInvPolicy _getBindingItemsPolicy() {
-        final String value = config.getString("binding-items-policy", "keep").toLowerCase(Locale.ENGLISH);
-        try {
-            return KeepInvPolicy.valueOf(value.toUpperCase(Locale.ENGLISH));
-        } catch (final IllegalArgumentException e) {
-            return KeepInvPolicy.KEEP;
-        }
+        return parseKeepInvPolicy("binding-items-policy");
     }
 
     @Override
