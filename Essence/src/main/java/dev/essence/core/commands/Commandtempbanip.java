@@ -59,7 +59,7 @@ public class Commandtempbanip extends EssenceCommand {
         final long maxBanLength = ess.getSettings().getMaxTempban() * 1000;
         if (maxBanLength > 0 && ((banTimestamp - GregorianCalendar.getInstance().getTimeInMillis()) > maxBanLength) && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.tempban.unlimited")) {
             sender.sendTl("oversizedTempban");
-            return;
+            throw new NoChargeException();
         }
 
         if (banReason.length() < 2) {
