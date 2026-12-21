@@ -371,6 +371,12 @@ player-commands:
 # If you wish to use Essence' built-in permissions using the 'player-commands' section above, set this to false.
 use-bukkit-permissions: true
 
+# Permission lookups are timed, and a lookup slower than this many milliseconds logs a
+# 'Permissions lag notice' line naming the handler, the permission and how long it took.
+# Raise it to quiet the notice on a busy server, lower it to hunt for a slow permissions
+# plugin. Set it very high to turn the notice off.
+permissions-lag-warning: 25
+
 # When this option is enabled, one-time use kits (i.e., delay < 0) will be
 # removed from '/kit list' when a player can no longer use them.
 skip-used-one-time-kits-from-kit-list: false
