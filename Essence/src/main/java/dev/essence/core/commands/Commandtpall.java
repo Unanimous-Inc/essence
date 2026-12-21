@@ -9,6 +9,7 @@ import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 public class Commandtpall extends EssenceCommand {
     public Commandtpall() {
@@ -32,24 +33,56 @@ public class Commandtpall extends EssenceCommand {
     private void teleportAllPlayers(final Server server, final CommandSource sender, final User target, final String label) {
         sender.sendTl("teleportAll");
         final Location loc = target.getLocation();
-        int selected = 0;
-        int teleported = 0;
+        final String destinationNode = "essence.worlds." + target.getWorld().getName();
+        final boolean gatedByWorld = ess.getSettings().isWorldTeleportPermissions();
+        final List<String> travelled = new ArrayList<>();
         final List<String> skipped = new ArrayList<>();
+        final List<CompletableFuture<Boolean>> moves = new ArrayList<>();
+        int selected = 0;
         for (final User player : ess.getOnlineUsers()) {
             if (target == player) {
                 continue;
             }
             selected++;
-            if (sender.getSender().equals(target.getBase()) && target.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !player.isAuthorized("essence.worlds." + target.getWorld().getName())) {
+            // The node belongs to the player who travels, not to the player whose location is the destination and not to
+            // whoever asked for the sweep: an operator sending the server somewhere cannot stand in for a mover's grant.
+            if (gatedByWorld && target.getWorld() != player.getWorld() && !player.isAuthorized(destinationNode)) {
                 skipped.add(player.getName());
                 continue;
             }
-            player.getAsyncTeleport().now(loc, false, TeleportCause.COMMAND, getNewTeleportFuture(player, sender, label));
-            teleported++;
+            final CompletableFuture<Boolean> move = getNewTeleportFuture(player, sender, label);
+            moves.add(move);
+            travelled.add(player.getName());
+            player.getAsyncTeleport().now(loc, false, TeleportCause.COMMAND, move);
         }
-        if (!skipped.isEmpty()) {
-            sender.sendTl("teleportAllSkipped", teleported, selected, String.join(", ", skipped));
-        }
+        recount(selected, skipped, travelled, moves, sender);
+    }
+
+    /**
+     * Says what the run did once every move it started has finished.
+     *
+     * <p>The count follows the future rather than the loop: a mover the server refused stayed where they were, and a
+     * sweep that announced them as teleported would be describing a move nobody made. The sentence is only read after
+     * the last move settles, so each number in it is a fact about this run.</p>
+     */
+    private void recount(final int selected, final List<String> skipped, final List<String> travelled, final List<CompletableFuture<Boolean>> moves, final CommandSource sender) {
+        CompletableFuture.allOf(moves.toArray(new CompletableFuture[0])).thenRun(() -> sendOnPrimaryThread(() -> {
+            final List<String> refused = new ArrayList<>();
+            int teleported = 0;
+            for (int index = 0; index < moves.size(); index++) {
+                if (Boolean.TRUE.equals(moves.get(index).getNow(Boolean.FALSE))) {
+                    teleported++;
+                } else {
+                    refused.add(travelled.get(index));
+                }
+            }
+            if (!skipped.isEmpty()) {
+                sender.sendTl("teleportAllSkipped", teleported, selected, String.join(", ", skipped));
+            }
+            if (!refused.isEmpty()) {
+                sender.sendTl("teleportAllRefused", refused.size(), moves.size(), String.join(", ", refused));
+            }
+        }));
     }
 
     @Override
