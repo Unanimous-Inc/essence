@@ -17,6 +17,7 @@
  */
 package dev.essence.discord;
 
+import dev.essence.core.Essence;
 import dev.essence.core.config.EssenceConfiguration;
 import net.dv8tion.jda.api.OnlineStatus;
 import org.junit.jupiter.api.AfterEach;
@@ -72,6 +73,12 @@ public class DiscordSettingsPresenceStatusTest {
     @BeforeEach
     public void openSettings() {
         MockBukkit.mock();
+        Essence.TESTING = true;
+        final Essence ess = MockBukkit.load(Essence.class);
+        final File userdata = new File(ess.getDataFolder(), "userdata");
+        if (!userdata.exists()) {
+            assertTrue(userdata.mkdirs(), "the fixture userdata folder could not be created");
+        }
         this.plugin = mock(EssenceDiscord.class);
         when(this.plugin.getDataFolder()).thenReturn(this.dataFolder);
         when(this.plugin.isInvalidStartup()).thenReturn(false);
@@ -86,7 +93,9 @@ public class DiscordSettingsPresenceStatusTest {
     @AfterEach
     public void closeSettings() {
         Logger.getLogger("discord-settings-presence-test").removeHandler(this.handler);
+        Essence.TESTING = true;
         MockBukkit.unmock();
+        Essence.TESTING = false;
     }
 
     @Test
