@@ -10,6 +10,11 @@ import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import com.google.common.collect.Lists;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
@@ -105,15 +110,36 @@ public class CleanupCommand extends EssenceTreeNode {
                 user.reset();
                 erased.incrementAndGet();
             }
-            // The scan is the only thing that knows what it erased, and it ran on a task the sender never sees: the
-            // log line is the record of who ran a deletion over how many records, whether or not anyone watched chat.
-            ess.getLogger().info("Cleanup by " + sender.getDisplayName() + " (" + daysArg + " days, money <= " + moneyArg
-                    + ", homes <= " + homesArg + ") erased " + erased.get() + " dormant records.");
+            // The scan is the only thing that knows what it erased, and it ran on a task the sender never sees: this
+            // line is the record of who ran a deletion over how many records, whether or not anyone watched chat.
+            final String audit = "cleanup by " + sender.getDisplayName() + " (" + daysArg + " days, money <= " + moneyArg
+                    + ", homes <= " + homesArg + ") erased " + erased.get() + " dormant records.";
+            ess.getLogger().info(audit);
+            this.appendAudit(ess.getDataFolder(), audit);
             Jails.runOnPrimaryThread(ess, () -> {
                 sender.sendTl("cleaned");
                 sender.sendTl("cleanedCount", Integer.toString(erased.get()));
             });
         });
+    }
+
+    /**
+     * Appends one line to the audit file beside the plugin's other data.
+     *
+     * <p>A server's own log is rotated and filtered, so the only per-run record of a deletion is kept where a
+     * deletion's record belongs: a file of its own, one line per run, never rewritten.</p>
+     *
+     * @param dataFolder the plugin's data folder
+     * @param line the line to keep
+     */
+    private void appendAudit(final File dataFolder, final String line) {
+        final File file = new File(dataFolder, "cleanup-audit.log");
+        try {
+            Files.write(file.toPath(), (line + System.lineSeparator()).getBytes(StandardCharsets.UTF_8),
+                    StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (final IOException refused) {
+            ess.getLogger().warning("Could not append to " + file + ": " + refused.getMessage());
+        }
     }
 
     /**
