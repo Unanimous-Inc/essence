@@ -1089,7 +1089,7 @@ chat:
   # Whether Essence should use Paper's modern chat event system in 1.16.5+.
   # This is required for modern chat features such as hover events and click events.
   # If you're experiencing issues with other plugins that use the chat event system, you can disable this.
-  # You must restart your server after changing this setting.
+  # '/essence reload' applies this change without a restart.
   paper-chat-events: true
 
 ############################################################
@@ -1390,13 +1390,13 @@ newbies:
 # Set this to 'lowest' if you want world plugins to handle the respawning.
 # Set this to 'high' if you want Essence to handle the respawning.
 # Set this to 'highest' if you want to force Essence to handle the respawning.
-# Note: Changes will not apply until after the server is restarted.
+# Note: '/essence reload' applies this change; no restart is needed.
 respawn-listener-priority: high
 
 # What priority should Essence use for handling spawning on joining the server?
 # See 'respawn-listener-priority' above for possible values.
 # Note: Changing this may impact or break 'spawn-on-join' functionality below.
-# Note: Changes will not apply until after the server is restarted.
+# Note: '/essence reload' applies this change; no restart is needed.
 spawn-join-listener-priority: high
 
 # When players die, should they respawn at their first home or bed instead of the spawnpoint?
