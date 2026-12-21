@@ -18,6 +18,7 @@ public class Backup implements Runnable {
     private transient final IEssence ess;
     private final AtomicBoolean pendingShutdown = new AtomicBoolean(false);
     private transient boolean running = false;
+    private transient long scheduledInterval = 0;
     private transient int taskId = -1;
     private transient boolean active = false;
     private transient CompletableFuture<Object> taskLock = null;
@@ -36,10 +37,30 @@ public class Backup implements Runnable {
 
     public synchronized void stopTask() {
         running = false;
+        scheduledInterval = 0;
         if (taskId != -1) {
             server.getScheduler().cancelTask(taskId);
         }
         taskId = -1;
+    }
+
+    /**
+     * Applies a reloaded {@code backup.interval}.
+     *
+     * <p>The cadence is handed to the scheduler once, when the task starts, so the reload's re-read of the settings
+     * store cannot reach it: without this an operator who edits {@code backup.interval} and runs
+     * {@code /essence reload} keeps the interval the task was started with, and a server that started with backups
+     * off never starts them at all. A reload that leaves the interval alone leaves the task alone.</p>
+     */
+    public synchronized void applyReloadedInterval() {
+        final long interval = ess.getSettings().getBackupInterval() * 1200; // minutes -> ticks
+        if (interval == scheduledInterval) {
+            return;
+        }
+        stopTask();
+        if (interval >= 1200 && (!ess.getOnlinePlayers().isEmpty() || ess.getSettings().isAlwaysRunBackup())) {
+            startTask();
+        }
     }
 
     private synchronized void startTask() {
@@ -49,6 +70,7 @@ public class Backup implements Runnable {
                 return;
             }
             taskId = ess.scheduleSyncRepeatingTask(this, interval, interval);
+            scheduledInterval = interval;
             running = true;
         }
     }

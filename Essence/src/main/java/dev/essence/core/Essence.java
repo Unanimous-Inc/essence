@@ -799,6 +799,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
             execTimer.mark("Reload(" + iConf.getClass().getSimpleName() + ")");
         }
+        // backup.interval is handed to the scheduler once, so re-reading the store above cannot apply a changed one:
+        // the task is told the interval it was given and restarts when the reloaded value differs.
+        if (this.backup != null) {
+            this.backup.applyReloadedInterval();
+        }
         // The locale refresh is the last step that can throw before the command descriptions and the listener
         // registration behind it, and neither of those belongs to a store: a bundle that will not load has to leave
         // the rest of the reload standing, and be named where the stores are named instead of aborting the command
