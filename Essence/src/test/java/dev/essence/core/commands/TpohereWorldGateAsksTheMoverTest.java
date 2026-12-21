@@ -38,6 +38,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -119,11 +120,13 @@ public class TpohereWorldGateAsksTheMoverTest {
     }
 
     @Test
-    public void aPlayerWithTheNodeTravelsEvenWhenTheSenderHasNone() throws Exception {
+    public void aPlayerWithTheNodeTravelsEvenWhenTheSenderHasNone() {
         final PlayerMock sender = this.online("tpohereBareSender", this.here, false);
         final PlayerMock mover = this.online("tpohereAllowed", this.elsewhere, true);
 
-        this.runTpohere(sender, mover);
+        assertDoesNotThrow(() -> this.runTpohere(sender, mover),
+                "the command refused a player who holds the destination node, because the sender lacks it for the "
+                        + "world they are standing in");
     }
 
     private void runTpohere(final PlayerMock sender, final PlayerMock mover) throws Exception {
