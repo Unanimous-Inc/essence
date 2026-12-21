@@ -3,7 +3,6 @@ package dev.essence.core.commands.essence;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Jails;
 import dev.essence.core.User;
-import dev.essence.core.commands.EssenceCommand;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.FloatUtil;
@@ -16,6 +15,15 @@ import java.util.List;
 import java.util.UUID;
 
 public class CleanupCommand extends EssenceTreeNode {
+
+    /**
+     * Day-scale values for the {@code <days>} argument.
+     *
+     * <p>{@code run} reads {@code args[0]} as days ({@code daysArg * 24L * 60L * 60L * 1000L} at :78), so the
+     * seconds-shaped list this used to offer - {@code 1, 60, 600, 3600, 86400} - taught numbers that mean 60 days and
+     * 86,400 days. Every one of them was accepted, which is why nothing refused them and nothing caught it.</p>
+     */
+    private static final List<String> DAY_SCALES = Lists.newArrayList("1", "7", "14", "30");
 
     public CleanupCommand() {
         super("cleanup");
@@ -118,7 +126,7 @@ public class CleanupCommand extends EssenceTreeNode {
     @Override
     protected List<String> tabComplete(CommandSource sender, String commandLabel, String[] args) {
         if (args.length == 1) {
-            return EssenceCommand.COMMON_DURATIONS;
+            return DAY_SCALES;
         } else if (args.length == 2 || args.length == 3) {
             return Lists.newArrayList("-1", "0");
         }
