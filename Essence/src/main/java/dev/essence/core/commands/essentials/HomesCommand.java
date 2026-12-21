@@ -4,7 +4,6 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.utils.PrimaryThread;
-import com.google.common.collect.Lists;
 import org.bukkit.Bukkit;
 import org.bukkit.World;
 
@@ -185,7 +184,17 @@ public class HomesCommand extends EssenceTreeNode {
     @Override
     protected List<String> tabComplete(CommandSource sender, String commandLabel, String[] args) {
         if (args.length == 1) {
-            return Lists.newArrayList("fix", "delete");
+            // Each word here is refused by run() without its own node (essence.essence.homes.fix at :40,
+            // essence.essence.homes.delete at :65), so a sender holding only essence.essence was taught to type a
+            // sub-command that answers noPerm. MenuNode completes the same way, node by node.
+            final List<String> actions = new ArrayList<>();
+            if (sender.isAuthorized("essence.essence.homes.fix")) {
+                actions.add("fix");
+            }
+            if (sender.isAuthorized("essence.essence.homes.delete")) {
+                actions.add("delete");
+            }
+            return actions;
         } else if (args.length == 2 && args[0].equalsIgnoreCase("delete")) {
             return Bukkit.getWorlds().stream().map(World::getName).collect(Collectors.toList());
         }
