@@ -121,7 +121,7 @@ public class Commandtp extends EssenceCommand {
                 if (!toPlayer.isTeleportEnabled()) {
                     throw new TranslatableException("teleportDisabled", toPlayer.getDisplayName());
                 }
-                if (target.getWorld() != toPlayer.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + toPlayer.getWorld().getName())) {
+                if (target.getWorld() != toPlayer.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !target.isAuthorized("essence.worlds." + toPlayer.getWorld().getName())) {
                     throw new TranslatableException("noPerm", "essence.worlds." + toPlayer.getWorld().getName());
                 }
                 target.getAsyncTeleport().now(toPlayer.getBase(), false, TeleportCause.COMMAND, future);
