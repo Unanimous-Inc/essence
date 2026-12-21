@@ -94,8 +94,13 @@ public class Commandunlimited extends EssenceCommand {
 
         if (user != target) {
             user.sendTl(message, itemname, target.getDisplayName());
+            // The giver's sentence names no actor, which reads fine to the giver and uselessly to the receiver: it
+            // was a third-person line about themselves. Say who did it, the way /skull does for the second party.
+            target.sendTl("enableUnlimited".equals(message) ? "enableUnlimitedOther" : "disableUnlimitedOther",
+                    user.getDisplayName(), itemname);
+        } else {
+            target.sendTl(message, itemname, target.getDisplayName());
         }
-        target.sendTl(message, itemname, target.getDisplayName());
         target.setUnlimited(stack, enableUnlimited);
     }
 }
