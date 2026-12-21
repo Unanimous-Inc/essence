@@ -22,6 +22,7 @@ import dev.essence.core.TestTeardown;
 import org.bukkit.ChatColor;
 import org.bukkit.command.PluginCommand;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -30,6 +31,8 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -48,6 +51,7 @@ public class SudoRefusalClaimTest {
 
     private Essence ess;
     private ServerMock server;
+    private final List<PlayerMock> created = new ArrayList<>();
 
     @BeforeAll
     public void loadServerAndPlugin() {
@@ -71,6 +75,15 @@ public class SudoRefusalClaimTest {
             MockBukkit.unmock();
             Essence.TESTING = false;
         }
+    }
+
+    /** A wildcard sudo reaches every online player, so a player left online by an earlier case would be claimed too. */
+    @AfterEach
+    public void disconnectCreatedPlayers() {
+        for (final PlayerMock player : this.created) {
+            player.disconnect();
+        }
+        this.created.clear();
     }
 
     @Test
@@ -115,6 +128,7 @@ public class SudoRefusalClaimTest {
 
     private PlayerMock player(final String name, final String... nodes) {
         final PlayerMock player = this.server.addPlayer(name);
+        this.created.add(player);
         this.ess.getUser(player);
         for (final String node : nodes) {
             player.addAttachment(this.ess, node, true);
