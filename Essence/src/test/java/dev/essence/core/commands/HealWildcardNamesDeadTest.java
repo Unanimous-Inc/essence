@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
@@ -42,8 +43,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>A dead target is refused with {@code healDead}, which says "You cannot heal someone who is dead!" and carries no
  * name, so a staffer running the command over a selector read a sentence that could not say which of the selected
- * players it was about. The loop now answers a per-target exemption and carries on, so this case asserts both halves:
- * the dead target is named, and a living target selected alongside them is still healed.</p>
+ * players it was about. The loop answers a per-target exemption and carries on, so this case asserts both halves: the
+ * dead target is named, and a living target selected alongside them is still healed.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class HealWildcardNamesDeadTest {
@@ -89,51 +90,50 @@ public class HealWildcardNamesDeadTest {
 
     @Test
     public void theDeadTargetIsNamedAndTheLivingOneIsHealed() throws Exception {
-        final PlayerMock staffer = this.online("healWildcardStaffer", "essence.heal", "essence.heal.others",
-                "essence.heal.cooldown.bypass");
         final PlayerMock dead = this.online(DEAD);
         final PlayerMock living = this.online(LIVING);
         dead.setHealth(0.0D);
         living.setHealth(10.0D);
+        assertEquals(0.0D, dead.getHealth(), 0.001D, "the fixture could not make its target dead");
 
-        this.dispatch(staffer, "heal", "*");
+        final ConsoleCommandSenderMock console = this.server.getConsoleSender();
+        this.dispatch(console, "heal", "*");
 
-        final String said = this.messages(staffer);
+        final String said = this.messages(console);
         assertTrue(said.contains(DEAD),
                 "the sender was never told which selected player could not be healed: [" + said + "]");
         assertEquals(living.getMaxHealth(), living.getHealth(), 0.001D,
                 "the run stopped at the dead target, so the living one selected with them was never healed: ["
                         + said + "]");
-        assertEquals(0.0D, dead.getHealth(), 0.001D, "the fixture healed a player it had made dead");
+        assertEquals(0.0D, dead.getHealth(), 0.001D, "the run healed a player it had been told was dead");
     }
 
-    private PlayerMock online(final String name, final String... nodes) {
+    private PlayerMock online(final String name) {
         final PlayerMock player = this.server.addPlayer(name);
         this.created.add(player);
-        for (final String node : nodes) {
-            player.addAttachment(this.ess, node, true);
-        }
+        assertNotNull(this.ess.getUser(player), "the fixture could not create a user for " + name);
         return player;
     }
 
-    private void dispatch(final PlayerMock player, final String commandName, final String... args) throws Exception {
+    private void dispatch(final ConsoleCommandSenderMock console, final String commandName, final String... args)
+            throws Exception {
         final PluginCommand command = this.server.getPluginCommand(commandName);
         assertNotNull(command, "plugin.yml no longer declares /" + commandName);
         final boolean testing = Essence.TESTING;
         Essence.TESTING = false;
         try {
-            this.ess.onCommand(player, command, commandName, args);
+            this.ess.onCommand(console, command, commandName, args);
         } finally {
             Essence.TESTING = testing;
         }
     }
 
-    private String messages(final PlayerMock player) {
+    private String messages(final ConsoleCommandSenderMock console) {
         final StringBuilder said = new StringBuilder();
-        String next = player.nextMessage();
+        String next = console.nextMessage();
         while (next != null) {
             said.append(next).append('\n');
-            next = player.nextMessage();
+            next = console.nextMessage();
         }
         return said.toString();
     }
