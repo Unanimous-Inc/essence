@@ -123,13 +123,47 @@ public class Commandsell extends EssenceCommand {
         }
         Inventories.removeItemAmount(user.getBase(), ris, ris.getAmount());
         user.getBase().updateInventory();
+        try {
+            user.giveMoney(result, null, UserBalanceUpdateEvent.Cause.COMMAND_SELL);
+        } catch (final IllegalStateException refused) {
+            // The cap is refused above, before anything is taken; this is the other refusal, the one the store answers
+            // when the seller's user file will not take the credit. The items are already gone at this point, so the
+            // sale is undone by putting them back: without this the seller paid nothing for goods the server kept.
+            this.putTheItemsBack(user, ris, refused);
+            throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
+        }
         Trade.log("Command", "Sell", "Item", user.getName(), new Trade(ris, ess), user.getName(), new Trade(result, ess), user.getLocation(), user.getMoney(), ess);
-        user.giveMoney(result, null, UserBalanceUpdateEvent.Cause.COMMAND_SELL);
         final String typeName = is.getType().toString().toLowerCase(Locale.ENGLISH);
         final AdventureUtil.ParsedPlaceholder worthDisplay = AdventureUtil.parsed(NumberUtil.displayCurrency(worth, ess));
         user.sendTl("itemSold", AdventureUtil.parsed(NumberUtil.displayCurrency(result, ess)), amount, typeName, worthDisplay);
         ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("itemSoldConsole", user.getName(), typeName, ess.getAdventureFacet().miniToLegacy(NumberUtil.displayCurrency(result, ess)), amount, ess.getAdventureFacet().miniToLegacy(worthDisplay.toString()), user.getDisplayName())));
         return result;
+    }
+
+    /**
+     * Undoes a sale whose credit the seller's file refused: the stack goes back to its owner, and whatever does not fit
+     * drops where they stand, because a refused credit must not cost the seller the goods.
+     *
+     * <p>In a bulk sell the caller swallows a per-item exception (a stack that cannot be priced does not end the run),
+     * so this restore is what that path keeps — the stack returns unsold and no money is minted for it.</p>
+     */
+    private void putTheItemsBack(final User user, final ItemStack sold, final IllegalStateException refused) {
+        ess.getLogger().log(Level.WARNING, "Could not pay " + user.getName() + " for " + sold.getAmount() + " "
+                + sold.getType() + ", whose user file refused the credit, so the sale is undone and the stack goes back: "
+                + refused.getMessage(), refused);
+        try {
+            for (final ItemStack leftover : user.getBase().getInventory().addItem(sold).values()) {
+                user.getBase().getWorld().dropItemNaturally(user.getBase().getLocation(), leftover);
+            }
+            user.getBase().updateInventory();
+        } catch (final RuntimeException notBack) {
+            // The restore is the only thing between a refused credit and a silent loss, so its own failure is named
+            // instead of thrown: a second exception here would replace the refusal the seller is owed with a crash,
+            // and the log is the only record that these items existed.
+            ess.getLogger().log(Level.SEVERE, "the " + sold.getAmount() + " " + sold.getType() + " that "
+                    + user.getName() + " was not paid for could not be put back, so it is lost: "
+                    + notBack.getMessage(), notBack);
+        }
     }
 
     @Override
