@@ -51,7 +51,10 @@ public class Commandheal extends EssenceLoopCommand {
             final Player player = user.getBase();
 
             if (player.getHealth() == 0) {
-                throw new PlayerExemptException("healDead");
+                if (sender.isPlayer() && user.getBase().equals(sender.getPlayer())) {
+                    throw new PlayerExemptException("healDead");
+                }
+                throw new PlayerExemptException("healDeadOther", user.getDisplayName());
             }
 
             final double amount = player.getMaxHealth() - player.getHealth();
