@@ -434,11 +434,10 @@ public class Economy {
      */
     @Deprecated
     public static void divide(final String name, final double amount) throws UserDoesNotExistException, NoLoanPermittedException, MaxMoneyException {
-        try {
-            divide(name, BigDecimal.valueOf(amount));
-        } catch (final ArithmeticException e) {
-            ess.getLogger().log(Level.WARNING, "Failed to divide balance of " + name + " by " + amount + ": " + e.getMessage(), e);
-        }
+        // A zero divisor is an input any caller can pass, and the ArithmeticException it raises is the one divide's
+        // BigDecimal overload declares. Swallowed here, the caller read a normal return and the balance it asked to
+        // divide was silently left where it was.
+        divide(name, BigDecimal.valueOf(amount));
     }
 
     /**
@@ -506,11 +505,9 @@ public class Economy {
      */
     @Deprecated
     public static void multiply(final String name, final double amount) throws UserDoesNotExistException, NoLoanPermittedException, MaxMoneyException {
-        try {
-            multiply(name, BigDecimal.valueOf(amount));
-        } catch (final ArithmeticException e) {
-            ess.getLogger().log(Level.WARNING, "Failed to multiply balance of " + name + " by " + amount + ": " + e.getMessage(), e);
-        }
+        // No route to an ArithmeticException from a double reaches this call today, and multiply(String, BigDecimal)
+        // declares one anyway: keeping the catch would swallow a fault its own sibling promises to report.
+        multiply(name, BigDecimal.valueOf(amount));
     }
 
     /**
@@ -627,12 +624,9 @@ public class Economy {
      */
     @Deprecated
     public static boolean hasEnough(final String name, final double amount) throws UserDoesNotExistException {
-        try {
-            return hasEnough(name, BigDecimal.valueOf(amount));
-        } catch (final ArithmeticException e) {
-            ess.getLogger().log(Level.WARNING, "Failed to compare balance of " + name + " with " + amount + ": " + e.getMessage(), e);
-            return false;
-        }
+        // Answering false here was the worst shape of the swallow: a caller asking whether a player can afford
+        // something was told no by a comparison that never ran, which reads exactly like an empty balance.
+        return hasEnough(name, BigDecimal.valueOf(amount));
     }
 
     /**
@@ -688,12 +682,8 @@ public class Economy {
      */
     @Deprecated
     public static boolean hasMore(final String name, final double amount) throws UserDoesNotExistException {
-        try {
-            return hasMore(name, BigDecimal.valueOf(amount));
-        } catch (final ArithmeticException e) {
-            ess.getLogger().log(Level.WARNING, "Failed to compare balance of " + name + " with " + amount + ": " + e.getMessage(), e);
-            return false;
-        }
+        // Same shape as hasEnough above: a refusal answered false is a comparison the caller believes was made.
+        return hasMore(name, BigDecimal.valueOf(amount));
     }
 
     /**
@@ -750,12 +740,8 @@ public class Economy {
      */
     @Deprecated
     public static boolean hasLess(final String name, final double amount) throws UserDoesNotExistException {
-        try {
-            return hasLess(name, BigDecimal.valueOf(amount));
-        } catch (final ArithmeticException e) {
-            ess.getLogger().log(Level.WARNING, "Failed to compare balance of " + name + " with " + amount + ": " + e.getMessage(), e);
-            return false;
-        }
+        // And the third of the three: a fault must not be answered as a balance fact.
+        return hasLess(name, BigDecimal.valueOf(amount));
     }
 
     /**
