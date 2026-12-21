@@ -174,6 +174,16 @@ public class TpacceptHereGateAsksTheDestinationWorldTest {
         return player;
     }
 
+    private String messages(final PlayerMock player) {
+        final StringBuilder said = new StringBuilder();
+        String next = player.nextMessage();
+        while (next != null) {
+            said.append(next).append('\n');
+            next = player.nextMessage();
+        }
+        return said.toString();
+    }
+
     /**
      * Refuses every teleport before it starts, so a move the mock server cannot finish never ends the run.
      */
