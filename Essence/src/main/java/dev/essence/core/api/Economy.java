@@ -209,11 +209,10 @@ public class Economy {
      */
     @Deprecated
     public static void setMoney(final String name, final double balance) throws UserDoesNotExistException, NoLoanPermittedException, MaxMoneyException {
-        try {
-            setMoney(name, BigDecimal.valueOf(balance));
-        } catch (final ArithmeticException e) {
-            ess.getLogger().log(Level.WARNING, "Failed to set balance of " + name + " to " + balance + ": " + e.getMessage(), e);
-        }
+        // Not caught, on purpose: every other overload of this method in this class lets its failures out, and the
+        // exceptions are unchecked, so a caller that relied on this one's silence was always allowed to see it. A log
+        // line is not an answer, and a caller who reads a return did not know the balance had not been set.
+        setMoney(name, BigDecimal.valueOf(balance));
     }
 
     /**
@@ -291,11 +290,9 @@ public class Economy {
      */
     @Deprecated
     public static void add(final String name, final double amount) throws UserDoesNotExistException, NoLoanPermittedException, MaxMoneyException {
-        try {
-            add(name, BigDecimal.valueOf(amount));
-        } catch (final ArithmeticException e) {
-            ess.getLogger().log(Level.WARNING, "Failed to add " + amount + " to balance of " + name + ": " + e.getMessage(), e);
-        }
+        // The BigDecimal overload below declares ArithmeticException in its own signature: this one swallowed what its
+        // sibling promises to report, so a caller that read a return could not tell a credit from a log line.
+        add(name, BigDecimal.valueOf(amount));
     }
 
     /**
@@ -369,11 +366,9 @@ public class Economy {
      */
     @Deprecated
     public static void subtract(final String name, final double amount) throws UserDoesNotExistException, NoLoanPermittedException, MaxMoneyException {
-        try {
-            substract(name, BigDecimal.valueOf(amount));
-        } catch (final ArithmeticException e) {
-            ess.getLogger().log(Level.WARNING, "Failed to subtract " + amount + " of balance of " + name + ": " + e.getMessage(), e);
-        }
+        // Same door as add above: substract(String, BigDecimal) declares ArithmeticException, so the fault this one
+        // swallowed is the fault it has always been allowed to report.
+        substract(name, BigDecimal.valueOf(amount));
     }
 
     /**
