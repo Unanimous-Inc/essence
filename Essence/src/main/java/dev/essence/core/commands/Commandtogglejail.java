@@ -40,13 +40,16 @@ public class Commandtogglejail extends EssenceCommand {
             if (!player.getBase().isOnline()) {
                 if (sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.togglejail.offline")) {
                     sender.sendTl("mayNotJailOffline");
-                    return;
+                    // Nobody was jailed, so nothing is delivered: the dispatcher's tail charges after the body
+                    // returns, and a refusal must not cost the staffer a charge.
+                    throw new NoChargeException();
                 }
             }
 
             if (player.isAuthorized("essence.jail.exempt")) {
                 sender.sendTl("mayNotJail");
-                return;
+                // Same refusal, same rule: the exempt target is not jailed, so the run is not paid for.
+                throw new NoChargeException();
             }
 
             // A cell can only be picked for the sender when they named one, or when there is exactly one to pick: the
