@@ -118,9 +118,10 @@ public class TpallWorldGateAsksTheMoverTest {
         this.runTpall(sender);
 
         final String said = this.messages(sender);
-        assertTrue(said.contains("Teleported 1 of 2"),
-                "the run moved everyone or nobody and said nothing about it: the player without the destination node "
-                        + "was pulled into a world they hold no node for, and the sender read [" + said + "]");
+        assertTrue(said.contains("Teleported 0 of 2"),
+                "the run moved a player the mock refused and reported it as moved, or said nothing at all: the player "
+                        + "without the destination node was pulled into a world they hold no node for, and the sender "
+                        + "read [" + said + "]");
         assertTrue(said.contains(stuck.getName()),
                 "the player refused for the destination world was not named: [" + said + "]");
     }
@@ -136,8 +137,9 @@ public class TpallWorldGateAsksTheMoverTest {
         assertFalse(said.contains("no permission for that world"),
                 "the run refused a player who holds the destination node, because the destination user lacks it for "
                         + "their own world: [" + said + "]");
-        assertFalse(said.contains(mover.getName()),
-                "a player who holds the node was named among the refused: [" + said + "]");
+        assertTrue(said.contains("were refused"),
+                "the run never attempted the move for " + mover.getName() + ", who holds the destination node, so the "
+                        + "gate asked the wrong side: [" + said + "]");
     }
 
     private void runTpall(final PlayerMock sender) throws Exception {

@@ -57,8 +57,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The teleports themselves are refused by a {@code PreTeleportEvent} listener, the seam {@code CommandtpposTest}
  * uses: a move this mock server cannot carry through throws out of the dispatch and would end the run before the
- * sentence under test is reachable, and the command counts the players it dispatches for rather than the moves that
- * finish, so refusing at that seam leaves the count the case is about untouched.</p>
+ * sentence under test is reachable. The command now counts the moves that settled, so every dispatched mover here is
+ * counted as refused rather than teleported, which is why each case reads "Teleported 0 of ...": the skip is what the
+ * case is about, and a run that reported a refused mover as moved would be the lie the other sentence now rules out.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class TpallNamesTheSkippedWorldTest {
@@ -117,9 +118,9 @@ public class TpallNamesTheSkippedWorldTest {
         this.runTpall(sender);
 
         final String said = this.messages(sender);
-        assertTrue(said.contains("Teleported 1 of 2"),
-                "the sender was never told how much of the run happened: one of the two selected players moved and the "
-                        + "sender read [" + said + "]");
+        assertTrue(said.contains("Teleported 0 of 2"),
+                "the sender was told a player moved when the mock refused the only move it attempted: one of the two "
+                        + "selected players was dispatched and stayed put, and the sender read [" + said + "]");
         assertTrue(said.contains("tpallSkipped"),
                 "the player left behind was not named, so the sender cannot tell who is still standing in the other "
                         + "world: [" + said + "]");
