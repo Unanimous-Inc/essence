@@ -133,6 +133,20 @@ public class EssentialsMigrationTest {
             "  nowhere: aWorldThisServerDoesNotHave,1.0,2.0,3.0,0.0,0.0",
             "");
 
+    private static final String MOTD = String.join("\n",
+            "&6Welcome to the server, {PLAYER}&7!",
+            "&7Read &f/rules&7 before you start.",
+            "");
+
+    private static final String RULES = String.join("\n",
+            "&e1.&7 Be decent to each other.",
+            "&e2.&7 No griefing.",
+            "");
+
+    private static final String MOTD_ADMIN = String.join("\n",
+            "&cStaff notice: the backup runs at 04:00.",
+            "");
+
     private static final String KITS = String.join("\n",
             "kits:",
             "  starter:",
@@ -180,6 +194,11 @@ public class EssentialsMigrationTest {
     public void anEssentialsXFolderImportsOnceAndASecondRunChangesNothing(@TempDir final Path folder) throws Exception {
         final File source = folder.resolve("Essentials").toFile();
         this.writeFixture(source);
+        // A page this build writes for itself would turn the text import into a refusal about a file the case did not
+        // create, so the fixture owns the pages it asserts on.
+        for (final String page : new String[] {"motd.txt", "rules.txt", "motd_admin.txt", "notes.txt"}) {
+            Files.deleteIfExists(new File(ess.getDataFolder(), page).toPath());
+        }
 
         final File userFile = new File(new File(ess.getDataFolder(), "userdata"), PLAYER + ".yml");
         assertFalse(userFile.isFile(), "the fixture data folder is already inside Essence's, so the case would "
@@ -211,6 +230,17 @@ public class EssentialsMigrationTest {
         assertEquals(80.0, groupSpawn.getY(), 0.0001, "the group spawn's y did not survive the import");
         assertEquals(-10.0, groupSpawn.getZ(), 0.0001, "the group spawn's z did not survive the import");
         assertEquals(90.0f, groupSpawn.getYaw(), 0.0001, "the group spawn's yaw did not survive the import");
+        final File importedMotd = new File(ess.getDataFolder(), "motd.txt");
+        assertTrue(importedMotd.isFile(), "the welcome text the EssentialsX folder holds is not beside the data, so "
+                + "players are greeted with the bundled page instead of the server's own: " + said);
+        assertEquals(MOTD, new String(Files.readAllBytes(importedMotd.toPath()), StandardCharsets.UTF_8),
+                "the welcome text arrived altered");
+        assertTrue(new File(ess.getDataFolder(), "motd_admin.txt").isFile(),
+                "a page written for one audience was left behind: " + said);
+        assertFalse(new File(ess.getDataFolder(), "notes.txt").isFile(),
+                "a text file that is not one of this build's pages was copied into the data folder");
+        assertTrue(said.contains("text: 3 created, 0 updated, 0 unchanged, 1 refused"),
+                "the sender is not shown what the text import did: " + said);
         assertTrue(said.contains("spawn.yml: 1 created, 0 updated, 1 unchanged, 1 refused"),
                 "the sender is not shown what the spawn import did, so a spawn that was left behind reads as one that "
                         + "was carried over: " + said);
@@ -255,6 +285,8 @@ public class EssentialsMigrationTest {
         final String again = this.text(second);
         assertTrue(again.contains("kits: 0 created, 0 updated, 1 unchanged, 0 refused"),
                 "a second run did not report the kit as already imported: " + again);
+        assertTrue(again.contains("text: 0 created, 0 updated, 3 unchanged, 1 refused"),
+                "a second run did not report the text pages as already imported: " + again);
         assertTrue(again.contains("spawn.yml: 0 created, 0 updated, 2 unchanged, 1 refused"),
                 "a second run did not report the spawns as already imported: " + again);
         assertTrue(again.contains("userdata: 0 created, 0 updated, 1 unchanged, 0 refused"),
@@ -276,6 +308,10 @@ public class EssentialsMigrationTest {
         Files.write(new File(userdata, PLAYER + ".yml").toPath(), USERDATA.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(warps, "spawn.yml").toPath(), WARPS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "spawn.yml").toPath(), SPAWNS.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(source, "motd.txt").toPath(), MOTD.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(source, "rules.txt").toPath(), RULES.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(source, "motd_admin.txt").toPath(), MOTD_ADMIN.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(source, "notes.txt").toPath(), "an operator's own notes\n".getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "kits.yml").toPath(), KITS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "jail.yml").toPath(), JAILS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "worth.yml").toPath(), WORTH.getBytes(StandardCharsets.UTF_8));
