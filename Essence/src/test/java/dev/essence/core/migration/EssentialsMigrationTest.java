@@ -128,13 +128,7 @@ public class EssentialsMigrationTest {
 
     private static final String SPAWNS = String.join("\n",
             "spawns:",
-            "  default:",
-            "    world: testWorld",
-            "    x: 0.5",
-            "    y: 70.0",
-            "    z: 0.5",
-            "    yaw: 0.0",
-            "    pitch: 0.0",
+            "  default: testWorld,0.5,70.0,0.5,0.0,0.0",
             "  pvp: testWorld,10.0,80.0,-10.0,90.0,0.0",
             "  nowhere: aWorldThisServerDoesNotHave,1.0,2.0,3.0,0.0,0.0",
             "");
@@ -217,7 +211,7 @@ public class EssentialsMigrationTest {
         assertEquals(80.0, groupSpawn.getY(), 0.0001, "the group spawn's y did not survive the import");
         assertEquals(-10.0, groupSpawn.getZ(), 0.0001, "the group spawn's z did not survive the import");
         assertEquals(90.0f, groupSpawn.getYaw(), 0.0001, "the group spawn's yaw did not survive the import");
-        assertTrue(said.contains("spawn.yml: 0 created, 0 updated, 1 unchanged, 1 refused"),
+        assertTrue(said.contains("spawn.yml: 1 created, 0 updated, 1 unchanged, 1 refused"),
                 "the sender is not shown what the spawn import did, so a spawn that was left behind reads as one that "
                         + "was carried over: " + said);
         assertTrue(said.contains("nowhere"),

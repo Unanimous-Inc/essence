@@ -28,6 +28,7 @@ import dev.essence.core.Warps;
 import dev.essence.core.Worth;
 import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.entities.LazyLocation;
 import dev.essence.core.config.holders.UserConfigHolder;
 import dev.essence.core.userstorage.ModernUserMap;
 import org.bukkit.Bukkit;
@@ -645,6 +646,19 @@ public final class EssentialsMigration {
             } catch (final NumberFormatException notNumbers) {
                 return null;
             }
+        }
+        // The section form goes through the reader the rest of the plugin reads a location section with, so a file
+        // written by an older build is resolved the same way its own jails and warps are.
+        try {
+            final LazyLocation held = value.get(LazyLocation.class);
+            if (held != null) {
+                final Location place = held.location();
+                if (place != null) {
+                    return place;
+                }
+            }
+        } catch (final SerializationException notALocation) {
+            // Not the annotated shape: fall through to the plain leaves below.
         }
         // The section form names its world the way warps and jails do, and a file that carries both spellings keeps
         // the plain one; a file with only `world-name` is still readable rather than refused.
