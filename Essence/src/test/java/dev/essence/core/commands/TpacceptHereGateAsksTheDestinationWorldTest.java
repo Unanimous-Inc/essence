@@ -39,8 +39,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins that accepting a {@code /tpahere} request asks the accepter for the node of the world they are travelling to.
@@ -117,6 +119,9 @@ public class TpacceptHereGateAsksTheDestinationWorldTest {
         assertDoesNotThrow(() -> this.requestAndAccept(requester, accepter),
                 "accepting a /tpahere was refused because the accepter lacks the node for the world they are already "
                         + "standing in, though they hold the node for the world they were travelling to");
+        assertTrue(this.messages(accepter).contains("Teleport request accepted"),
+                "the accepter holds the node for the world they were travelling to, so the request they accepted must "
+                        + "be announced as accepted: [" + this.messages(accepter) + "]");
     }
 
     @Test
@@ -130,6 +135,9 @@ public class TpacceptHereGateAsksTheDestinationWorldTest {
                         + "enter, because the gate asked about the world they were already in");
         assertEquals("noPendingRequest", refused.getTlKey(),
                 "the refusal came back as something other than the pending-request refusal: " + refused.getTlKey());
+        assertFalse(this.messages(accepter).contains("Teleport request accepted"),
+                "the refusal is the pending-request answer, but the accept had already been announced: ["
+                        + this.messages(accepter) + "]");
     }
 
     private void requestAndAccept(final PlayerMock requester, final PlayerMock accepter) throws Exception {
