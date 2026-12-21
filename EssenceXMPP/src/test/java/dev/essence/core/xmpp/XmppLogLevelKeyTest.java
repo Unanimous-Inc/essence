@@ -54,7 +54,6 @@ public class XmppLogLevelKeyTest {
     private XMPPManager manager;
     private EssenceConfiguration config;
     private final List<LogRecord> captured = Collections.synchronizedList(new ArrayList<>());
-    private Logger logger;
     private Handler collector;
 
     @BeforeEach
@@ -72,7 +71,6 @@ public class XmppLogLevelKeyTest {
         assertNotNull(this.manager, "the addon did not build a manager, so nothing below could run");
         this.config = (EssenceConfiguration) field(XMPPManager.class, "config").get(this.manager);
 
-        this.logger = EssenceXMPP.getWrappedLogger();
         this.collector = new Handler() {
             @Override
             public void publish(final LogRecord record) {
@@ -87,17 +85,32 @@ public class XmppLogLevelKeyTest {
             public void close() {
             }
         };
-        this.logger.addHandler(this.collector);
+        // The addon's logger is a LoggerProvider whose log(Level, String) forwards to the JUL logger it was built
+        // over, so a handler on the provider alone would never see a record. Both are attached, and the guard case
+        // below proves this harness can see an addon warning at all.
+        EssenceXMPP.getWrappedLogger().addHandler(this.collector);
+        Logger.getLogger("EssenceXMPP").addHandler(this.collector);
     }
 
     @AfterEach
     public void unloadServerAndPlugins() {
-        if (this.logger != null && this.collector != null) {
-            this.logger.removeHandler(this.collector);
+        if (this.collector != null) {
+            EssenceXMPP.getWrappedLogger().removeHandler(this.collector);
+            Logger.getLogger("EssenceXMPP").removeHandler(this.collector);
         }
         Essence.TESTING = true;
         MockBukkit.unmock();
         Essence.TESTING = false;
+    }
+
+    @Test
+    public void theHarnessSeesAnAddonWarning() {
+        this.captured.clear();
+        EssenceXMPP.getWrappedLogger().warning("log-level harness probe");
+
+        assertTrue(this.warningsAboutTheKey().contains("log-level harness probe"),
+                "this harness cannot see the addon's warnings, so the case below would pass or fail without reading the"
+                        + " log at all. The recorder saw: [" + this.warningsAboutTheKey() + "]");
     }
 
     @Test
@@ -109,6 +122,8 @@ public class XmppLogLevelKeyTest {
 
         this.captured.clear();
         this.config.setProperty("log-level", "warn");
+        assertEquals("warn", this.config.getString("log-level", "info"),
+                "the fixture could not put 'warn' in log-level, so nothing below describes the substitution");
         assertEquals(Level.INFO, level.invoke(this.manager),
                 "a word that is not a level name no longer falls back to INFO, so this case does not describe the"
                         + " substitution it is about");
