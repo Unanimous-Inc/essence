@@ -51,6 +51,74 @@ jobs:
       with:
         fetch-depth: 0
 
+    # The classifier's own cases run first: a change under .github/ routes to every
+    # project, and this step is what proves the routing before it is trusted with a diff.
+    - name: the classifier's own cases
+      run: bash .github/scripts/changed-suites-test.sh
+
+    # `./gradlew build` ran all three projects' suites whatever the diff touched, and
+    # :Essence's suite alone is ~14 of a build's 15 minutes. A diff that touches only
+    # EssenceDiscord/ or EssenceXMPP/ needs that project's build, not the core suite;
+    # anything that reaches :Essence, providers/, build-logic/ or the Gradle wiring still
+    # runs everything, because every project compiles against the core.
+    - id: decide
+      name: read the diff and decide
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: |
+        set -euo pipefail
+        changed=$(mktemp)
+        report=$(mktemp)
+        # The range is merge base -> head: `pull_request.base.sha` is where the base
+        # branch is now, not the branch point, so diffing from it charges this branch
+        # for every commit the base gained since the cut.
+        base=$(git merge-base "${BASE_SHA:-HEAD}" "${HEAD_SHA:-HEAD}" 2>/dev/null || echo "${BASE_SHA:-HEAD}")
+        git diff --name-only "$base" "${HEAD_SHA:-HEAD}" >"$changed" || : >"$changed"
+        if [ -s "$changed" ]; then
+          echo "range: $base..${HEAD_SHA:-HEAD}"
+        else
+          # An unreadable range is not a reason to skip anything: the classifier answers
+          # "everything" for an empty list and says so.
+          echo "::warning title=CI path filter::could not read a diff for $base..${HEAD_SHA:-HEAD}; running every project rather than guessing"
+          : >"$changed"
+        fi
+
+        if ! verdict=$(bash .github/scripts/changed-suites.sh "$changed" 2>"$report"); then
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            { echo "## the gate refused to certify this run"; echo; echo '```'; cat "$report"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          fi
+          echo "::error title=CI path filter::no project was selected for a diff outside docs/ - failing the gate rather than certifying a run that executed nothing"
+          cat "$report"
+          exit 1
+        fi
+
+        core=$(printf '%s\n' "$verdict" | sed -n 's/^core=//p')
+        discord=$(printf '%s\n' "$verdict" | sed -n 's/^discord=//p')
+        xmpp=$(printf '%s\n' "$verdict" | sed -n 's/^xmpp=//p')
+        notice=$(sed -n 's/^notice: //p' "$report" | tail -1)
+
+        tasks=""
+        [ "$core" = true ] && tasks="$tasks :Essence:build"
+        [ "$discord" = true ] && tasks="$tasks :EssenceDiscord:build"
+        [ "$xmpp" = true ] && tasks="$tasks :EssenceXMPP:build"
+        tasks=${tasks# }
+
+        cat "$report"
+        {
+          echo "## which projects this diff needs"
+          echo
+          echo '```'
+          cat "$report"
+          echo '```'
+        } >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
+
+        {
+          echo "tasks=$tasks"
+          echo "notice=$notice"
+        } >>"$GITHUB_OUTPUT"
+        echo "::notice title=CI path filter ($tasks)::$notice"
+
     - name: Set up JDK 25
       uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
       with:
@@ -63,7 +131,7 @@ jobs:
     - name: Build with Gradle
       run: |
         chmod +x gradlew
-        ./gradlew build --stacktrace
+        ./gradlew ${{ steps.decide.outputs.tasks }} --stacktrace
 
     - name: Publish JUnit report
       uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1

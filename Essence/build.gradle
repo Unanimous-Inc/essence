@@ -60,7 +60,11 @@ dependencies {
 }
 
 test {
-    testLogging.showStandardStreams = true
+    // Off in CI. A full build on 21 Dec printed 86,949 lines this way, every one of them
+    // pushed through Gradle's own serialisation, and nobody reads a log that size; the
+    // failing test's own output still appears in the JUnit report. Locally it stays on,
+    // because a developer watching one test does want the plugin's output.
+    testLogging.showStandardStreams = System.getenv('CI') == null
     // The API surface tests have their own task so that a break in the published API fails a build in
     // seconds instead of after this suite. See the testApiSurface task below.
     filter {
