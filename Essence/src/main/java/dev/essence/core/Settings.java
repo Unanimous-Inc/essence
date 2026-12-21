@@ -1710,7 +1710,20 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         return config.getBoolean("disable-item-pickup-while-afk", false);
     }
 
-    private EventPriority getPriority(final String priority) {
+    /**
+     * Reads one listener-priority key, and says so when the word in it is not one this method knows.
+     *
+     * <p>The two keys document a closed set, and this method used to end in a bare {@code EventPriority.NORMAL}: a typo
+     * read as a server that had accepted the edit. {@code respawn-listener-priority} ships {@code high}, so {@code
+     * hihg} in that line inverted the operator's ordering against every other respawn listener with nothing in the log
+     * to say the word had been ignored. The default is still what an unreadable word gets - a config must never stop a
+     * server booting - but the operator now hears about it.</p>
+     *
+     * @param configKey the key to read, quoted in the warning so the operator knows which line to correct
+     * @return the priority the word names, or {@code NORMAL} when it names none
+     */
+    private EventPriority getPriority(final String configKey) {
+        final String priority = config.getString(configKey, "normal").toLowerCase(Locale.ENGLISH);
         if ("none".equals(priority)) {
             return null;
         }
@@ -1729,19 +1742,19 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         if ("highest".equals(priority)) {
             return EventPriority.HIGHEST;
         }
+        this.ess.getLogger().warning("config.yml's '" + configKey + "' reads '" + priority + "', which is not one of "
+                + "none, lowest, low, normal, high or highest; using 'normal' until it is corrected");
         return EventPriority.NORMAL;
     }
 
     @Override
     public EventPriority getRespawnPriority() {
-        final String priority = config.getString("respawn-listener-priority", "normal").toLowerCase(Locale.ENGLISH);
-        return getPriority(priority);
+        return getPriority("respawn-listener-priority");
     }
 
     @Override
     public EventPriority getSpawnJoinPriority() {
-        final String priority = config.getString("spawn-join-listener-priority", "normal").toLowerCase(Locale.ENGLISH);
-        return getPriority(priority);
+        return getPriority("spawn-join-listener-priority");
     }
 
     @Override
