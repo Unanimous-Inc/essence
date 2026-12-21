@@ -8,7 +8,7 @@ request they came from.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.0.18-SNAPSHOT] - 2026-12-21
 
 ### Upgrade notes
 
@@ -31,6 +31,84 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   sets the three spread keys to `false` and leaves portal creation as the only rule for
   obsidian. Note that on a server that prevents lava fire spread and allows portals, a
   lava-lit portal is now prevented (#512).
+
+### Changed
+
+- The chat format says what {WORLDNAME} actually is (#521).
+- Delete the unread rail key (#518).
+- Say what a selector expands to for a hidden player (#513).
+- State what bot-command-relay opens (#482).
+
+### Fixed
+
+- A cancelled /tpaccept is not announced as accepted, and /tpaccept * counts only what happened (#632).
+- Refuse a shout toggle the sender's node cannot serve (#538).
+- Tell a local speaker that nobody was close enough to hear them (#536).
+- Answer a slash command that threw with the internal-error sentence (#534).
+- /eco take names the player the floor skipped (#533).
+- A refused takeMoney is not reported as taken (#530).
+- The console relay survives the restart a reload gives it (#528).
+- An NPC account is announced only once its file holds it (#525).
+- Stamp a userdata conversion only when the files were written (#526).
+- A database download is moved into place only when it is complete (#524).
+- Answer a lapsed trade request from the clock, not the stale map (#523).
+- One User per UUID across the user map's two doors (#522).
+- Tell a player when their trade request is withdrawn (#517).
+- Fireball and wither skull damage asks the damager, not the victim (#515).
+- Water bucket flow answers a bucket, not a source fluid (#516).
+- Answer a lapsed trade request as expired, not as a refusal (#514).
+- Fire spread on obsidian is stopped by the spread keys (#512).
+- A role sync with no Discord id is refused before it reaches Discord (#506).
+- A role sync the manager could not start is reported, not dropped (#505).
+- /execute answers a command that threw instead of only logging it (#504).
+- The /link and /unlink interactions answer a link store that refused the write (#503).
+- /unlink answers a link store that refused the removal (#502).
+- The tpr conversion is marked done only when the file took it (#500).
+- A join, quit or chat copy a spy never got is reported (#499).
+- /settpr answers a tpr.yml that refused the write (#498).
+- A refused cell is not left in the node the next write saves (#496).
+- A refused overwrite leaves the warp where the file has it (#495).
+- Pay a kit's money line before its items land (#494).
+- A fan-out says how many mailboxes refused (#493).
+- /tpa tells the sender when an auto-accept teleport was refused (#492).
+- /tpaccept keeps the request when the teleport is refused (#491).
+- The webhook exemption list forgets a replaced webhook (#490).
+- Report a spawn-on-join teleport the server refused (#488).
+- The sender is told when their mail could not be announced (#489).
+- A queued save marshals on one thread with a write-through (#483).
+- /xmpp echoes a message only once it was sent (#487).
+- Report the XMPP spy copies that never left (#486).
+- /xmppspy only announces a spy the file has written (#485).
+- /setxmpp only announces an address the file has written (#484).
+- A refused repair charge puts the item's damage back (#479).
+- Answer a relayed command the server could not dispatch (#481).
+- The Essence chat path keeps a local line local (#480).
+- Mail whose member lookup failed is reported, not dropped (#478).
+- /repair all says the items were refused, not that nothing needed repairing (#477).
+- A member lookup Discord refused is not 'they left the guild' (#476).
+- /repair all says why it skipped an enchanted item (#473).
+- The role-sync manager starts and stops as one thing (#475).
+- A console line its own queue drops is logged, not whispered (#474).
+- A relay message the queue drops is not answered as sent (#472).
+- /editsign on a waxed sign answers the player it refused (#470).
+- A role sync grants nothing for a link that is already gone (#471).
+- An XMPP message from an unlinked address is answered, not thrown (#469).
+- A broadcast Discord refuses is reported, not claimed as sent (#468).
+- A GeoIP answer the database cannot give is announced as unknown, not as an empty country (#467).
+
+### Tests
+
+- A global async-leak guard that fails the leaking class under its own name (#532).
+- Settle the async work before an addon unmocks (#531).
+- Bound the configuration write queue in the async settle (#529).
+- Settle async work in every core test class that never did (#527).
+- Shrink the merge race case so it stops OOMing other runs (#519).
+- Pin that a selector line nothing ran answers instead of falling silent (#508).
+- Refuse the payer's reversal with a save hook, not a directory (#510).
+- Check that the payer's file really became a directory (#509).
+- Pin that a payment nothing keeps is reported as money lost (#497).
+- Settle every class's async work before it unmocks (#507).
+- Pin that a write's snapshot never races a reload's merge (#501).
 
 ## [1.0.4] - 2026-12-14
 
@@ -220,7 +298,7 @@ First tagged release.
 
 - `/x` sends plain text as chat and requires a leading slash for commands (#2).
 
-[Unreleased]: https://github.com/Unanimous-Inc/essence/compare/v1.0.4...main
+[1.0.18-SNAPSHOT]: https://github.com/Unanimous-Inc/essence/compare/v1.0.17...v1.0.18-SNAPSHOT-1
 [1.0.4]: https://github.com/Unanimous-Inc/essence/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/Unanimous-Inc/essence/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/Unanimous-Inc/essence/compare/v1.0.1...v1.0.2
