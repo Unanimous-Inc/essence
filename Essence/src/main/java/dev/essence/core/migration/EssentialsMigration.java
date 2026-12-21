@@ -20,6 +20,8 @@ package dev.essence.core.migration;
 import dev.essence.core.Essence;
 import dev.essence.core.IEssence;
 import dev.essence.core.Jails;
+import dev.essence.core.api.IWarps;
+import dev.essence.core.commands.WarpNotFoundException;
 import dev.essence.core.Kits;
 import dev.essence.core.Settings;
 import dev.essence.core.Warps;
@@ -28,6 +30,9 @@ import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.holders.UserConfigHolder;
 import dev.essence.core.userstorage.ModernUserMap;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.serialize.SerializationException;
@@ -60,7 +65,8 @@ import java.util.logging.Level;
  *
  * <p>Essence is a rebrand of EssentialsX 2.x, so the stores are the same files: {@code userdata/<uuid>.yml},
  * {@code warps/<name>.yml}, {@code kits.yml}, {@code jail.yml}, {@code worth.yml} and {@code config.yml}, written by
- * the same configuration readers and holding the same keys. What changed is the folder the plugin is handed
+ * the same configuration readers and holding the same keys. {@code spawn.yml} is the one that is not the same file
+ * here - this build serves a spawn as a warp - so its groups are translated rather than copied. What changed is the folder the plugin is handed
  * ({@code plugins/Essence} instead of {@code plugins/Essentials}), so an operator's data does not arrive on its own and
  * the README asks them to copy it by hand. A hand copy is where an install loses a kit, overwrites a newer config with
  * yesterday's, or silently keeps half a userdata folder - and nothing tells the operator which of those happened.</p>
@@ -84,6 +90,7 @@ public final class EssentialsMigration {
         KITS("kits"),
         WARPS("warps"),
         JAILS("jails"),
+        SPAWNS("spawn.yml"),
         WORTH("worth"),
         PLAYERS("userdata");
 
@@ -234,6 +241,9 @@ public final class EssentialsMigration {
         }
     }
 
+    /** The warp {@code SpawnLocations} falls back to, and so the one EssentialsX's {@code default} group becomes. */
+    private static final String DEFAULT_SPAWN_WARP = "spawn";
+
     private static final String NOT_A_FOLDER = "it is not a folder";
     private static final String NO_CONFIG = "it has no config.yml";
     private static final String IS_ESSENCE = "its config.yml is an Essence config, not an EssentialsX one";
@@ -292,6 +302,7 @@ public final class EssentialsMigration {
         this.importConfig(report, source);
         this.importKits(report, source);
         this.importWarps(report, source);
+        this.importSpawns(report, source);
         this.importJails(report, source);
         this.importWorth(report, source);
         this.importPlayers(report, source);
@@ -545,6 +556,133 @@ public final class EssentialsMigration {
         if (written) {
             ((Warps) this.ess.getWarps()).reloadConfig();
         }
+    }
+
+    /**
+     * Turns EssentialsX's spawn points into the warps this build serves them from.
+     *
+     * <p>Essence keeps a spawn as an ordinary warp: {@code SpawnLocations} resolves the group it is asked for, then
+     * the warp named {@code spawn}. EssentialsX instead keeps a {@code spawn.yml} of one entry per group, so a folder
+     * imported without this section leaves {@code /spawn} pointing at whatever the world's own spawn is - the operator
+     * migrates, and the first command their players type puts them somewhere else. The entries become warps of the
+     * same name, with {@code default} - the group EssentialsX uses for the plain {@code /spawn} - landing on the warp
+     * this build reads for it.</p>
+     *
+     * <p>Two shapes have to be read, because the file has carried both: a {@code world,x,y,z,yaw,pitch} string and a
+     * section holding {@code world} and the components. A spawn for a world this server does not have is refused by
+     * name rather than written, because a warp into a missing world is one {@code /spawn} answers with another
+     * world's location.</p>
+     *
+     * @param report what the run did and could not do
+     * @param source the EssentialsX folder
+     */
+    private void importSpawns(final Report report, final File source) {
+        final File sourceFile = new File(source, "spawn.yml");
+        if (!sourceFile.isFile()) {
+            return;
+        }
+        final EssenceConfiguration from = new EssenceConfiguration(sourceFile);
+        from.load();
+        final ConfigProblem problem = from.getParseProblem();
+        if (problem != null) {
+            report.refuse(Subsystem.SPAWNS, "spawn.yml", null, problem.describe());
+            return;
+        }
+        // The current file nests the groups under `spawns`; the file this plugin's own upgrade path rewrote put them
+        // at the root, and an operator's copy can be either, so a root that holds no `spawns` section is read as one.
+        final CommentedConfigurationNode root = from.getRootNode();
+        final CommentedConfigurationNode section = root.node("spawns").virtual() ? root : root.node("spawns");
+        final IWarps warps = this.ess.getWarps();
+        for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : section.childrenMap().entrySet()) {
+            final String group = String.valueOf(entry.getKey());
+            final String name = "default".equalsIgnoreCase(group) ? DEFAULT_SPAWN_WARP : group;
+            final Location place = spawnLocation(entry.getValue());
+            if (place == null) {
+                report.refuse(Subsystem.SPAWNS, group, entry.getValue().raw(),
+                        "the spawn records no world this server has loaded, so a warp for it would answer with another"
+                                + " world's location");
+                continue;
+            }
+            try {
+                final Location held = warps.getWarp(name);
+                if (held != null) {
+                    if (samePlace(held, place)) {
+                        report.counts(Subsystem.SPAWNS).unchangedOnce();
+                    } else {
+                        report.refuse(Subsystem.SPAWNS, group, entry.getValue().raw(),
+                                "Essence already has a warp named '" + name + "' at another location");
+                    }
+                    continue;
+                }
+            } catch (final WarpNotFoundException absent) {
+                // Nothing holds that name yet, which is the ordinary case for a folder being imported.
+            }
+            report.counts(Subsystem.SPAWNS).createdOnce();
+            if (report.dryRun()) {
+                continue;
+            }
+            try {
+                warps.setWarp(name, place);
+            } catch (final Exception refused) {
+                report.refuse(Subsystem.SPAWNS, group, null, "the warp could not be written: " + refused.getMessage());
+            }
+        }
+    }
+
+    /** Reads one spawn entry, as the string form EssentialsX writes or as the section form an older file carries. */
+    private static Location spawnLocation(final CommentedConfigurationNode value) {
+        final String written = value.getString("");
+        if (written != null && written.indexOf(',') > 0) {
+            final String[] parts = written.split(",");
+            final World world = worldNamed(parts[0].trim());
+            if (world == null || parts.length < 4) {
+                return null;
+            }
+            try {
+                return new Location(world, Double.parseDouble(parts[1].trim()), Double.parseDouble(parts[2].trim()),
+                        Double.parseDouble(parts[3].trim()), parts.length > 4 ? Float.parseFloat(parts[4].trim()) : 0F,
+                        parts.length > 5 ? Float.parseFloat(parts[5].trim()) : 0F);
+            } catch (final NumberFormatException notNumbers) {
+                return null;
+            }
+        }
+        // The section form names its world the way warps and jails do, and a file that carries both spellings keeps
+        // the plain one; a file with only `world-name` is still readable rather than refused.
+        World world = worldNamed(value.node("world").getString(""));
+        if (world == null) {
+            world = worldNamed(value.node("world-name").getString(""));
+        }
+        if (world == null) {
+            return null;
+        }
+        return new Location(world, value.node("x").getDouble(0), value.node("y").getDouble(0),
+                value.node("z").getDouble(0), value.node("yaw").getFloat(0), value.node("pitch").getFloat(0));
+    }
+
+    private static World worldNamed(final String name) {
+        if (name == null || name.isEmpty()) {
+            return null;
+        }
+        final World world = Bukkit.getWorld(name);
+        if (world != null) {
+            return world;
+        }
+        for (final World loaded : Bukkit.getWorlds()) {
+            if (loaded.getName().equalsIgnoreCase(name)) {
+                return loaded;
+            }
+        }
+        return null;
+    }
+
+    private static boolean samePlace(final Location left, final Location right) {
+        return left.getWorld() != null && right.getWorld() != null
+                && left.getWorld().getName().equals(right.getWorld().getName())
+                && Double.compare(left.getX(), right.getX()) == 0
+                && Double.compare(left.getY(), right.getY()) == 0
+                && Double.compare(left.getZ(), right.getZ()) == 0
+                && Float.compare(left.getYaw(), right.getYaw()) == 0
+                && Float.compare(left.getPitch(), right.getPitch()) == 0;
     }
 
     private void importJails(final Report report, final File source) {

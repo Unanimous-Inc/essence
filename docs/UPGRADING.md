@@ -95,6 +95,11 @@ What the real run does:
   and reporting the source value it did not take;
 - adds kits, warp files, jail cells and item prices that Essence does not already have; a name that
   exists here with different data is refused, never overwritten;
+- turns the source `spawn.yml` into the warps this build serves spawns from, so `/spawn` and
+  respawning land where they did before the move: each group becomes a warp of the same name and
+  EssentialsX's `default` group becomes the warp named `spawn`. A group whose world this server does
+  not have is refused by name rather than written, because a warp into a missing world answers
+  `/spawn` with another world's location;
 - copies each player record into `userdata/`, adding the keys Essence lacks and keeping every value
   it already holds, and loads the record back through the user map so the last-known name resolves
   for `/pay` and `/seen` before that player has joined;
