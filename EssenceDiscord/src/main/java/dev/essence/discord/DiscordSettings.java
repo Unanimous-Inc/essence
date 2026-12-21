@@ -67,17 +67,13 @@ public class DiscordSettings implements IConf {
     }
 
     public long getGuildId() {
-        final String configured = config.getString("guild", null);
-        if (configured == null || configured.trim().isEmpty()) {
-            return config.getLong("guild", 0);
+        final Object raw = config.get("guild");
+        final long guildId = discordIdOf(raw);
+        if (guildId == 0L && !isBlankDiscordId(raw)) {
+            plugin.getLogger().warning("config.yml: guild '" + raw + "' is not a server ID (a number of 17 to 19"
+                    + " digits), so the plugin reads it as 0 and will not connect");
         }
-        try {
-            return Long.parseLong(configured.trim());
-        } catch (NumberFormatException notAnId) {
-            plugin.getLogger().warning("config.yml: guild '" + configured + "' is not a server ID (a number, from the"
-                    + " server's settings), so the plugin reads it as 0 and will not connect");
-            return 0L;
-        }
+        return guildId;
     }
 
     public String getDiscordUrl() {
@@ -97,17 +93,18 @@ public class DiscordSettings implements IConf {
     }
 
     /**
-     * The channel id a configured value names.
+     * The Discord id a configured value names.
      *
      * <p>A Discord id is a number of 17 to 19 digits, so a value written as text is read only when it is exactly that:
-     * digits and nothing else, of a length a channel id can have. It is one coercion with one predicate, not a parser
-     * that tolerates shapes — a {@code #mention}, a channel name and a digit string of the wrong length are all read as
-     * 0, which the caller reports rather than routing somewhere the operator did not ask for.</p>
+     * digits and nothing else, of a length a channel or server id can have. One coercion with one predicate, shared by
+     * every id this class reads, so {@code guild} and {@code channels.*} cannot drift apart: a {@code #mention}, a name
+     * and a digit string of the wrong length are all read as 0, which the caller reports rather than routing somewhere
+     * the operator did not ask for.</p>
      *
      * @param raw the configured value as the YAML parsed it
      * @return the id it names, or 0 when it names none
      */
-    private static long channelIdOf(final Object raw) {
+    private static long discordIdOf(final Object raw) {
         if (raw instanceof Number) {
             return ((Number) raw).longValue();
         }
@@ -133,14 +130,14 @@ public class DiscordSettings implements IConf {
     /**
      * Whether a value the read answered 0 for is the placeholder the shipped file documents rather than a mistake.
      *
-     * <p>{@code config.yml} gives every channel {@code 000000000000000000} and tells the operator to replace it, so the
-     * zeros mean "not configured" and must not be reported as a wrong id on a fresh install. Nothing else is excused:
-     * an empty value is still a value nobody can use.</p>
+     * <p>{@code config.yml} gives {@code guild} and every channel {@code 000000000000000000} and tells the operator to
+     * replace it, so the zeros mean "not configured" and must not be reported as a wrong id on a fresh install. Nothing
+     * else is excused: an empty value is still a value nobody can use.</p>
      *
      * @param raw the configured value as the YAML parsed it
      * @return true for a zero written as a number or as nothing but zeros
      */
-    private static boolean isBlankChannelId(final Object raw) {
+    private static boolean isBlankDiscordId(final Object raw) {
         if (raw instanceof Number) {
             return ((Number) raw).longValue() == 0L;
         }
@@ -565,11 +562,11 @@ public class DiscordSettings implements IConf {
         channelIdToNamesMap.clear();
         final Map<String, Object> section = ConfigurateUtil.getRawMap(config, "channels");
         for (Map.Entry<String, Object> entry : section.entrySet()) {
-            final long value = channelIdOf(entry.getValue());
+            final long value = discordIdOf(entry.getValue());
             if (value != 0L) {
                 nameToChannelIdMap.put(entry.getKey(), value);
                 channelIdToNamesMap.computeIfAbsent(value, o -> new ArrayList<>()).add(entry.getKey());
-            } else if (!isBlankChannelId(entry.getValue())) {
+            } else if (!isBlankDiscordId(entry.getValue())) {
                 plugin.getLogger().warning("config.yml: channels." + entry.getKey() + " '" + entry.getValue()
                         + "' is not a channel ID (a number of 17 to 19 digits), so the plugin reads it as 0 and falls"
                         + " back to the primary channel");
