@@ -18,10 +18,15 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.ProviderFactory;
 import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.legacy.provider.DamageEventProvider;
+import dev.essence.legacy.provider.Provider;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
+import org.bukkit.event.entity.EntityDamageEvent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -77,6 +82,8 @@ public class KillChargeTest {
         if (!userdata.exists()) {
             userdata.mkdirs();
         }
+
+        this.installDamageProvider();
     }
 
     @AfterAll
@@ -223,6 +230,41 @@ public class KillChargeTest {
         final Map<String, BigDecimal> costs = (Map<String, BigDecimal>) field.get(this.ess.getSettings());
         if (costs != null) {
             costs.remove(command);
+        }
+    }
+
+    /**
+     * Selects a damage provider that fires the event the platform's own provider fires.
+     *
+     * <p>{@code Essence.TESTING} skips {@code ProviderFactory#finalizeRegistration()}, so {@code ess.provider} answers
+     * null for every type and {@code /kill} fails on the provider before reaching the case. The provider installed here
+     * fires a real {@link EntityDamageEvent}, so {@code /kill} can actually kill a MockBukkit player.</p>
+     */
+    @SuppressWarnings("unchecked")
+    private void installDamageProvider() {
+        try {
+            final Field field = ProviderFactory.class.getDeclaredField("providers");
+            field.setAccessible(true);
+            final Map<Class<? extends Provider>, Provider> providers =
+                    (Map<Class<? extends Provider>, Provider>) field.get(this.ess.getProviders());
+            providers.put(DamageEventProvider.class, new EventFiringDamageProvider());
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("ProviderFactory no longer holds its selected providers in a providers field, "
+                    + "so /kill cannot be exercised under MockBukkit", ex);
+        }
+    }
+
+    /**
+     * The damage event the platform's own provider fires, without the platform-specific constructor.
+     */
+    public static final class EventFiringDamageProvider implements DamageEventProvider {
+
+        @Override
+        public EntityDamageEvent callDamageEvent(final Player player, final EntityDamageEvent.DamageCause cause,
+                                                 final double damage) {
+            final EntityDamageEvent event = new EntityDamageEvent(player, cause, damage);
+            player.getServer().getPluginManager().callEvent(event);
+            return event;
         }
     }
 }
