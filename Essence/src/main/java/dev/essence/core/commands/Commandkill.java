@@ -12,8 +12,8 @@ import java.util.List;
 
 public class Commandkill extends EssenceLoopCommand {
 
-    /** Set by a kill another plugin cancelled, so the run throws no charge once the loop is done. */
-    private boolean refusedTarget;
+    /** Set by a kill that landed, so a run in which nothing died ends by declining the gate's charge. */
+    private boolean killedTarget;
 
     public Commandkill() {
         super("kill");
@@ -25,11 +25,12 @@ public class Commandkill extends EssenceLoopCommand {
             throw new NotEnoughArgumentsException();
         }
 
-        this.refusedTarget = false;
+        this.killedTarget = false;
         loopOnlinePlayers(server, sender, true, true, args[0], null);
-        if (this.refusedTarget) {
-            // A cancelled kill killed nobody: the staffer who paid for it paid for a death that a protection plugin
-            // refused, and the sentence they were shown says the kill did not happen.
+        if (!this.killedTarget) {
+            // A cancelled or exempt kill killed nobody: the staffer who paid for it paid for a death that never
+            // happened, and the sentence they were shown says so. The price belongs to the run, so one kill anywhere
+            // in the selector is enough to owe it once.
             throw new NoChargeException();
         }
     }
@@ -45,11 +46,11 @@ public class Commandkill extends EssenceLoopCommand {
         final EntityDamageEvent ede = provider.callDamageEvent(matchPlayer, sender.isPlayer() && sender.getPlayer().getName().equals(matchPlayer.getName()) ? EntityDamageEvent.DamageCause.SUICIDE : EntityDamageEvent.DamageCause.CUSTOM, Float.MAX_VALUE);
         if (ede.isCancelled() && sender.isPlayer() && !ess.getUser(sender.getPlayer()).isAuthorized("essence.kill.force")) {
             sender.sendTl("killCancelled", matchPlayer.getDisplayName());
-            this.refusedTarget = true;
             return;
         }
         ede.getEntity().setLastDamageCause(ede);
         matchPlayer.setHealth(0);
+        this.killedTarget = true;
         sender.sendTl("kill", matchPlayer.getDisplayName());
     }
 
