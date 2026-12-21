@@ -1249,7 +1249,14 @@ public class EssencePlayerListener implements Listener {
         }
     }
 
-    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    /**
+     * Clears the away flag of a player who is fishing, which is what {@code cancel-afk-on-fish} is for.
+     *
+     * <p>Not an {@code ignoreCancelled} handler: a reel-in another plugin refuses — an anti-cheat, a region, a fishing
+     * addon — says nothing about whether the player is at the keyboard, and skipping the record there turned a player
+     * fishing through it away at the timeout and, with {@code auto-afk-kick}, kicked them with the rod in their hand.
+     */
+    @EventHandler(priority = EventPriority.LOW)
     public void onPlayerFishEvent(final PlayerFishEvent event) {
         if (!ess.getSettings().cancelAfkOnFish()) {
             return;
