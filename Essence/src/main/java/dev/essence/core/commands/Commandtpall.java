@@ -6,6 +6,7 @@ import org.bukkit.Location;
 import org.bukkit.Server;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -31,14 +32,23 @@ public class Commandtpall extends EssenceCommand {
     private void teleportAllPlayers(final Server server, final CommandSource sender, final User target, final String label) {
         sender.sendTl("teleportAll");
         final Location loc = target.getLocation();
+        int selected = 0;
+        int teleported = 0;
+        final List<String> skipped = new ArrayList<>();
         for (final User player : ess.getOnlineUsers()) {
             if (target == player) {
                 continue;
             }
+            selected++;
             if (sender.getSender().equals(target.getBase()) && target.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !target.isAuthorized("essence.worlds." + target.getWorld().getName())) {
+                skipped.add(player.getName());
                 continue;
             }
             player.getAsyncTeleport().now(loc, false, TeleportCause.COMMAND, getNewTeleportFuture(player, sender, label));
+            teleported++;
+        }
+        if (!skipped.isEmpty()) {
+            sender.sendTl("teleportAllSkipped", teleported, selected, String.join(", ", skipped));
         }
     }
 
