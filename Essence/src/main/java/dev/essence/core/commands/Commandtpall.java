@@ -40,7 +40,7 @@ public class Commandtpall extends EssenceCommand {
                 continue;
             }
             selected++;
-            if (sender.getSender().equals(target.getBase()) && target.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !target.isAuthorized("essence.worlds." + target.getWorld().getName())) {
+            if (sender.getSender().equals(target.getBase()) && target.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !player.isAuthorized("essence.worlds." + target.getWorld().getName())) {
                 skipped.add(player.getName());
                 continue;
             }
