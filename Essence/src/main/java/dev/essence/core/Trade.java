@@ -232,6 +232,11 @@ public class Trade {
     }
 
     public Map<Integer, ItemStack> pay(final IUser user, final OverflowType type) throws MaxMoneyException {
+        if (!EconomyGuard.isEnabled(ess)) {
+            // A non-null map is this method's refusal answer, and pay(user) reads it as one: the money side of a trade
+            // cannot land while the economy is off, so nothing else about the trade moves either.
+            return Collections.emptyMap();
+        }
         if (getMoney() != null && getMoney().signum() > 0) {
             if (ess.getSettings().isDebug()) {
                 ess.getLogger().log(Level.INFO, "paying user " + user.getName() + " via trade " + getMoney().toPlainString());
@@ -293,6 +298,12 @@ public class Trade {
     }
 
     public void charge(final IUser user, final CompletableFuture<Boolean> future) {
+        if (!EconomyGuard.isEnabled(ess)) {
+            // A buy/sell sign or a trade asks here for its money side: with the economy off the charge is refused
+            // rather than silently skipped, so the clicker reads why and nothing else about the trade moves.
+            future.completeExceptionally(new ChargeException(EconomyGuard.DISABLED_KEY));
+            return;
+        }
         if (ess.getSettings().isDebug()) {
             ess.getLogger().log(Level.INFO, "attempting to charge user " + user.getName());
         }
