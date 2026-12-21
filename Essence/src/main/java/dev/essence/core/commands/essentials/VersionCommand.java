@@ -13,9 +13,15 @@ import org.bukkit.plugin.PluginDescriptionFile;
 import org.bukkit.plugin.PluginManager;
 
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 public class VersionCommand extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.version");
+    }
     private static final List<String> versionPlugins = Arrays.asList(
             "Vault", // API
             "Reserve", // API

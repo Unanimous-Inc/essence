@@ -6,8 +6,16 @@ import dev.essence.core.craftbukkit.Inventories;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import java.util.Collections;
+import java.util.List;
+
 
 public class ItemTestCommand extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Collections.emptyList();
+    }
     public ItemTestCommand() {
         super(new String[]{"itemtest"}, true);
     }

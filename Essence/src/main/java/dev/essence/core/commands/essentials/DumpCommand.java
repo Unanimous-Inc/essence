@@ -38,6 +38,11 @@ import java.util.concurrent.CompletableFuture;
 import static dev.essence.core.I18n.tlLiteral;
 
 public class DumpCommand extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.essence.dump");
+    }
     public DumpCommand() {
         super("dump");
     }

@@ -3,9 +3,16 @@ package dev.essence.core.commands.essence;
 import dev.essence.core.CommandSource;
 import dev.essence.core.commands.EssenceTreeNode;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 public class CommandMapCommand extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.essence.cmd");
+    }
     public CommandMapCommand() {
         super("cmd", "commands");
     }

@@ -16,6 +16,11 @@ import java.util.UUID;
 
 public class CleanupCommand extends EssenceTreeNode {
 
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.essence.cleanup");
+    }
+
     /**
      * Day-scale values for the {@code <days>} argument.
      *

@@ -8,6 +8,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.World;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -17,6 +18,11 @@ import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class HomesCommand extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Arrays.asList("essence.essence.homes.fix", "essence.essence.homes.delete");
+    }
     private static final String HOMES_USAGE = " homes (fix | delete [world])";
 
     public HomesCommand() {

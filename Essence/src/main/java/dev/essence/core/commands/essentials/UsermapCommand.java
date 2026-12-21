@@ -18,6 +18,11 @@ import java.util.logging.Level;
 
 public class UsermapCommand extends EssenceTreeNode {
 
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.usermap");
+    }
+
     public UsermapCommand() {
         super("usermap");
     }

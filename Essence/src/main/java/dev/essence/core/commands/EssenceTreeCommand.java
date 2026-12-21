@@ -32,7 +32,10 @@ public class EssenceTreeCommand extends EssenceCommand {
     protected void registerNode(final EssenceTreeNode node) {
         for (final String name : node.names()) {
             nodes.put(name, node);
-            if (!node.hidden()) {
+            // A node that states no permission is not listed: the tree may only offer words the sender can run, and a
+            // node that inherits visibility by omission is the defect this listing had (main 47c78700f: every node
+            // name was offered to every sender, and each node's own run answered noPerm).
+            if (!node.hidden() && !node.permissions().isEmpty()) {
                 publicNodes.add(name);
             }
         }
@@ -102,7 +105,14 @@ public class EssenceTreeCommand extends EssenceCommand {
     @Override
     protected final List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return publicNodes;
+            final List<String> usable = new ArrayList<>();
+            for (final String name : publicNodes) {
+                final EssenceTreeNode node = nodes.get(name);
+                if (node != null && holdsAny(sender, node.permissions())) {
+                    usable.add(name);
+                }
+            }
+            return usable;
         }
 
         final EssenceTreeNode node = nodes.get(args[0]);
@@ -116,5 +126,21 @@ public class EssenceTreeCommand extends EssenceCommand {
         }
 
         return Collections.emptyList();
+    }
+
+    /**
+     * Whether a sender holds any of a node's permissions, the rule {@link EssenceTreeNode#permissions()} states.
+     *
+     * @param sender the sender the completion is for
+     * @param permissions the node's permission nodes
+     * @return true when the sender holds at least one
+     */
+    private static boolean holdsAny(final CommandSource sender, final List<String> permissions) {
+        for (final String permission : permissions) {
+            if (sender.isAuthorized(permission)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

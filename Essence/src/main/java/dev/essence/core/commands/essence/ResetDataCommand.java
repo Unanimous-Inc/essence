@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -50,6 +51,11 @@ import java.util.logging.Level;
  * writes an op flag or a permission node, and the plugin never asks a permission backend to change anything.</p>
  */
 public class ResetDataCommand extends EssenceTreeNode {
+
+    @Override
+    protected List<String> permissions() {
+        return Collections.singletonList("essence.essence.resetdata");
+    }
     /** Node the form that resets the sender's own data checks. */
     private static final String SELF_NODE = "essence.essence.resetdata";
     /** Node the form that names a player checks; holding {@link #SELF_NODE} does not grant it. */
