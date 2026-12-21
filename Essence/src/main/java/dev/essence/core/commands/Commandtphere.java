@@ -21,7 +21,10 @@ public class Commandtphere extends EssenceCommand {
         if (!player.isTeleportEnabled()) {
             throw new TranslatableException("teleportDisabled", player.getDisplayName());
         }
-        if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + user.getWorld().getName())) {
+        // The node belongs to the player who travels, in the world they are brought into — not to the sender, who is
+        // already standing in it: asking the sender refused everybody whenever they lacked the node for their own world
+        // and admitted everybody whenever they held it, whoever was being brought across.
+        if (user.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !player.isAuthorized("essence.worlds." + user.getWorld().getName())) {
             throw new TranslatableException("noPerm", "essence.worlds." + user.getWorld().getName());
         }
         final CompletableFuture<Boolean> future = getNewTeleportFuture(player, user.getSource(), commandLabel);
