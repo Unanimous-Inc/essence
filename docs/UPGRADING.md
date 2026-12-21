@@ -107,6 +107,9 @@ What the real run does:
   `_<player>` / `_<group>` variants - so the welcome, the rules and the help an operator wrote survive the move; a page
   Essence already has is never overwritten, and a `.txt` that is not one of those pages is named in the report rather
   than copied;
+- copies `items.csv`, the item names an operator added, so `/give <name>` still answers for the names the
+  server's staff have typed for years; a file Essence already has is never overwritten, and one that differs is
+  refused by name;
 - copies every file it replaces into `plugins/Essence/migration-backups/<stamp>/` first;
 - writes the full list of refusals to `plugins/Essence/migration-report.txt`.
 

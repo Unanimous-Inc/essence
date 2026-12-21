@@ -97,7 +97,8 @@ public final class EssentialsMigration {
         SPAWNS("spawn.yml"),
         WORTH("worth"),
         PLAYERS("userdata"),
-        TEXT("text");
+        TEXT("text"),
+        ITEMS("items.csv");
 
         private final String label;
 
@@ -316,6 +317,7 @@ public final class EssentialsMigration {
         this.importWorth(report, source);
         this.importPlayers(report, source);
         this.importText(report, source);
+        this.importItems(report, source);
         if (!dryRun) {
             this.writeReportFile(report);
         }
@@ -565,6 +567,47 @@ public final class EssentialsMigration {
         }
         if (written) {
             ((Warps) this.ess.getWarps()).reloadConfig();
+        }
+    }
+
+    /**
+     * Copies the item names an operator added, so {@code /give <name>} still answers for them after the move.
+     *
+     * <p>{@code items.csv} is read by the same item database that reads everything else, and an EssentialsX operator
+     * with a staff sword or a renamed block has one. Nothing else in this import carries it, so a server moving over
+     * finds that the names its staff have typed for years fall back to "no such item".</p>
+     *
+     * @param report what the run did and could not do
+     * @param source the EssentialsX folder
+     */
+    private void importItems(final Report report, final File source) {
+        final File sourceFile = new File(source, "items.csv");
+        if (!sourceFile.isFile()) {
+            return;
+        }
+        final File target = new File(this.ess.getDataFolder(), "items.csv");
+        if (target.isFile()) {
+            try {
+                if (Arrays.equals(Files.readAllBytes(target.toPath()), Files.readAllBytes(sourceFile.toPath()))) {
+                    report.counts(Subsystem.ITEMS).unchangedOnce();
+                } else {
+                    report.refuse(Subsystem.ITEMS, "items.csv", null,
+                            "Essence already has an items.csv of its own, and this one was not overwritten");
+                }
+            } catch (final IOException unreadable) {
+                report.refuse(Subsystem.ITEMS, "items.csv", null,
+                        "the file could not be read: " + unreadable.getMessage());
+            }
+            return;
+        }
+        report.counts(Subsystem.ITEMS).createdOnce();
+        if (report.dryRun()) {
+            return;
+        }
+        try {
+            Files.copy(sourceFile.toPath(), target.toPath());
+        } catch (final IOException failed) {
+            report.refuse(Subsystem.ITEMS, "items.csv", null, "the file could not be written: " + failed.getMessage());
         }
     }
 
