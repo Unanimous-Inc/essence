@@ -23,6 +23,7 @@ public class HomesCommand extends EssenceTreeNode {
     protected List<String> permissions() {
         return Arrays.asList("essence.essence.homes.fix", "essence.essence.homes.delete");
     }
+
     private static final String HOMES_USAGE = " homes (fix | delete [world])";
 
     public HomesCommand() {

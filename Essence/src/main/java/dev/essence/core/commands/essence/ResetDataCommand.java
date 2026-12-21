@@ -56,6 +56,7 @@ public class ResetDataCommand extends EssenceTreeNode {
     protected List<String> permissions() {
         return Collections.singletonList("essence.essence.resetdata");
     }
+
     /** Node the form that resets the sender's own data checks. */
     private static final String SELF_NODE = "essence.essence.resetdata";
     /** Node the form that names a player checks; holding {@link #SELF_NODE} does not grant it. */
