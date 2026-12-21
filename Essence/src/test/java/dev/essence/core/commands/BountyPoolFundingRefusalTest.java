@@ -52,6 +52,7 @@ public class BountyPoolFundingRefusalTest {
     private static final BigDecimal BALANCE = new BigDecimal("1000");
     private static final BigDecimal BOUNTY = new BigDecimal("500");
     private static final String TARGET = "bountyPoolTarget";
+    private static final String RESTORE_TARGET = "bountyPoolRestoreTarget";
 
     private static ServerMock server;
     private static Essence ess;
@@ -118,11 +119,12 @@ public class BountyPoolFundingRefusalTest {
     public void aPoolThatWasAlreadyThereIsRestoredNotDropped() throws Throwable {
         final PlayerMock senderPlayer = server.addPlayer("bountyPoolRestoreSender");
         final User senderUser = ess.getUser(senderPlayer);
+        ess.getUser(server.addPlayer(RESTORE_TARGET));
         TestTeardown.awaitSettled(server, "the join flow to finish");
         senderUser.setMoney(BALANCE);
-        ess.getBounties().add(TARGET, new BigDecimal("5"));
+        ess.getBounties().add(RESTORE_TARGET, new BigDecimal("5"));
         EssenceConfiguration.flushPendingWrites();
-        assertEquals(0, ess.getBounties().get(TARGET).compareTo(new BigDecimal("5")),
+        assertEquals(0, ess.getBounties().get(RESTORE_TARGET).compareTo(new BigDecimal("5")),
                 "the fixture's existing pool never reached the store, so this case proves nothing");
 
         final File file = userFile(senderUser);
@@ -131,7 +133,7 @@ public class BountyPoolFundingRefusalTest {
             try {
                 final Commandbounty command = new Commandbounty();
                 command.setEssence(ess);
-                command.run(server, senderUser, "bounty", new String[]{TARGET, BOUNTY.toPlainString()});
+                command.run(server, senderUser, "bounty", new String[]{RESTORE_TARGET, BOUNTY.toPlainString()});
                 fail("a bounty whose funding write the file refused was neither refused nor answered");
             } catch (final IllegalStateException bare) {
                 fail("a bounty whose funding write the file refused was raised as a bare "
@@ -144,10 +146,10 @@ public class BountyPoolFundingRefusalTest {
             restoreFile(file);
         }
 
-        assertEquals(0, ess.getBounties().get(TARGET).compareTo(new BigDecimal("5")),
-                "the 5 that was on " + TARGET + " before this attempt is not what the pool holds now (it holds "
-                        + ess.getBounties().get(TARGET) + "): taking the attempt back must put back what was there, not "
-                        + "the attempt's own amount and not nothing");
+        assertEquals(0, ess.getBounties().get(RESTORE_TARGET).compareTo(new BigDecimal("5")),
+                "the 5 that was on " + RESTORE_TARGET + " before this attempt is not what the pool holds now (it holds "
+                        + ess.getBounties().get(RESTORE_TARGET) + "): taking the attempt back must put back what was "
+                        + "there, not the attempt's own amount and not nothing");
     }
 
     private static File userFile(final User user) {
