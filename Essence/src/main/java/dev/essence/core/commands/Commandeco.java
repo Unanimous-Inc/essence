@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.logging.Level;
 
 public class Commandeco extends EssenceLoopCommand {
 
@@ -71,6 +72,15 @@ public class Commandeco extends EssenceLoopCommand {
                 case GIVE: {
                     try {
                         player.giveMoney(amount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                    } catch (final IllegalStateException refused) {
+                        // giveMoney writes the balance through setMoney, which puts it back when the file refuses the
+                        // write: this account is where it was. Letting the refusal out ended the selector with the
+                        // dispatcher's "that command failed" and no name, and every later account went unpaid.
+                        ess.getLogger().log(Level.WARNING, "Could not pay " + amount + " to "
+                                + player.getName() + ", whose user file refused the write: " + refused.getMessage(),
+                                refused);
+                        ess.showError(sender, new TranslatableException("setBalRefused", player.getDisplayName()),
+                                commandLabel);
                     } catch (final MaxMoneyException atTheCap) {
                         // giveMoney writes nothing when the balance would pass the limit, so this account is untouched
                         // and the rest of the selector still has to be offered the amount: one refusal used to end the
@@ -84,7 +94,17 @@ public class Commandeco extends EssenceLoopCommand {
                 }
                 case TAKE: {
                     if (player.getMoney().subtract(amount).compareTo(ess.getSettings().getMinMoney()) >= 0) {
-                        player.takeMoney(amount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                        try {
+                            player.takeMoney(amount, sender, UserBalanceUpdateEvent.Cause.COMMAND_ECO);
+                        } catch (final IllegalStateException refused) {
+                            // Same door as the give above and the same answer: the store put the balance back, so this
+                            // account is untouched and the run has only to say which one it skipped.
+                            ess.getLogger().log(Level.WARNING, "Could not take " + amount + " from "
+                                    + player.getName() + ", whose user file refused the write: " + refused.getMessage(),
+                                    refused);
+                            ess.showError(sender, new TranslatableException("setBalRefused", player.getDisplayName()),
+                                    commandLabel);
+                        }
                     } else {
                         ess.showError(sender, new TranslatableException("minimumBalanceErrorOther",
                                 player.getDisplayName(),
