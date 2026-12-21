@@ -126,6 +126,13 @@ public class EssentialsMigrationTest {
             "lastowner: " + PLAYER,
             "");
 
+    private static final String SPAWNS = String.join("\n",
+            "spawns:",
+            "  default: testWorld,0.5,70.0,0.5,0.0,0.0",
+            "  pvp: testWorld,10.0,80.0,-10.0,90.0,0.0",
+            "  nowhere: aWorldThisServerDoesNotHave,1.0,2.0,3.0,0.0,0.0",
+            "");
+
     private static final String KITS = String.join("\n",
             "kits:",
             "  starter:",
@@ -196,6 +203,19 @@ public class EssentialsMigrationTest {
         assertEquals(60, ((Number) ess.getKits().getKit("starter").get("delay")).intValue(),
                 "the kit arrived without its cooldown: " + said);
         assertTrue(ess.getWarps().getList().contains("spawn"), "the warp is not served: " + said);
+        final Location groupSpawn = ess.getWarps().getWarp("pvp");
+        assertNotNull(groupSpawn, "the group spawn the EssentialsX folder defines is not served as a warp, so /spawn "
+                + "for that group lands wherever the world spawn happens to be: " + said);
+        assertEquals("testWorld", groupSpawn.getWorld().getName(), "the group spawn is in the wrong world");
+        assertEquals(10.0, groupSpawn.getX(), 0.0001, "the group spawn's x did not survive the import");
+        assertEquals(80.0, groupSpawn.getY(), 0.0001, "the group spawn's y did not survive the import");
+        assertEquals(-10.0, groupSpawn.getZ(), 0.0001, "the group spawn's z did not survive the import");
+        assertEquals(90.0f, groupSpawn.getYaw(), 0.0001, "the group spawn's yaw did not survive the import");
+        assertTrue(said.contains("spawn.yml: 1 created, 0 updated, 1 unchanged, 1 refused"),
+                "the sender is not shown what the spawn import did, so a spawn that was left behind reads as one that "
+                        + "was carried over: " + said);
+        assertTrue(said.contains("nowhere"),
+                "the spawn for a world this server does not have was dropped without being named: " + said);
         assertEquals("testWorld", ess.getJails().getJailWorld("default"), "the jail cell is not served: " + said);
         assertEquals(0, new BigDecimal("100.0").compareTo(ess.getWorth().getPrice(ess, new ItemStack(Material.DIAMOND))),
                 "the item price is not served: " + said);
@@ -235,6 +255,8 @@ public class EssentialsMigrationTest {
         final String again = this.text(second);
         assertTrue(again.contains("kits: 0 created, 0 updated, 1 unchanged, 0 refused"),
                 "a second run did not report the kit as already imported: " + again);
+        assertTrue(again.contains("spawn.yml: 0 created, 0 updated, 2 unchanged, 1 refused"),
+                "a second run did not report the spawns as already imported: " + again);
         assertTrue(again.contains("userdata: 0 created, 0 updated, 1 unchanged, 0 refused"),
                 "a second run did not report the player record as already imported: " + again);
         final Map<Path, byte[]> after = this.snapshot();
@@ -253,6 +275,7 @@ public class EssentialsMigrationTest {
         Files.write(new File(source, "config.yml").toPath(), CONFIG.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(userdata, PLAYER + ".yml").toPath(), USERDATA.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(warps, "spawn.yml").toPath(), WARPS.getBytes(StandardCharsets.UTF_8));
+        Files.write(new File(source, "spawn.yml").toPath(), SPAWNS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "kits.yml").toPath(), KITS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "jail.yml").toPath(), JAILS.getBytes(StandardCharsets.UTF_8));
         Files.write(new File(source, "worth.yml").toPath(), WORTH.getBytes(StandardCharsets.UTF_8));
