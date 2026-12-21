@@ -37,6 +37,7 @@ import static dev.essence.core.I18n.tlLiteral;
 public class XMPPManager extends Handler implements MessageListener, ChatManagerListener, IConf {
     private static final Logger logger = EssenceXMPP.getWrappedLogger();
     private static final SimpleFormatter formatter = new SimpleFormatter();
+    private static final int DEFAULT_PORT = 5222;
     private final transient EssenceConfiguration config;
     private final transient Map<String, Chat> chats = Collections.synchronizedMap(new HashMap<>());
     private final transient Set<LogRecord> logrecords = Collections.synchronizedSet(new HashSet<>());
@@ -114,13 +115,46 @@ public class XMPPManager extends Handler implements MessageListener, ChatManager
         }
     }
 
+    /**
+     * The port the connection uses, read from {@code xmpp.port}.
+     *
+     * <p>A value that is not a port used to be replaced with 5222 without a word, so the connection went somewhere the
+     * operator never asked for and the only line logged was the attempt itself. The rejection now names the key, the
+     * value and the port in use instead, and an absent key stays quiet because 5222 is the documented default.</p>
+     *
+     * @return the port the connection uses
+     */
+    int configuredPort() {
+        final String configured = config.getString("xmpp.port", null);
+        if (configured == null || configured.trim().isEmpty()) {
+            return DEFAULT_PORT;
+        }
+        final Integer port = parsedPort(configured.trim());
+        if (port != null) {
+            return port;
+        }
+        logger.warning("config.yml: xmpp.port '" + configured + "' is not a port (a number from 1 to 65535), so the"
+                + " connection uses " + DEFAULT_PORT + " instead");
+        return DEFAULT_PORT;
+    }
+
+    /** The port that text names, or null when it names none: digits only, inside the range a port has. */
+    private static Integer parsedPort(final String text) {
+        try {
+            final int port = Integer.parseInt(text);
+            return port > 0 && port <= 65535 ? port : null;
+        } catch (final NumberFormatException notANumber) {
+            return null;
+        }
+    }
+
     private boolean connect() {
         final String server = config.getString("xmpp.server", null);
         if (server == null || server.equals("example.com")) {
             logger.log(Level.WARNING, tlLiteral("xmppNotConfigured"));
             return false;
         }
-        final int port = config.getInt("xmpp.port", 5222);
+        final int port = configuredPort();
         final String serviceName = config.getString("xmpp.servicename", server);
         final String xmppuser = config.getString("xmpp.user", null);
         final String password = config.getString("xmpp.password", null);
