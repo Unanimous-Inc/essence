@@ -2365,7 +2365,15 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     }
 
     private String _getItemDbType() {
-        return config.getString("item-db-type", "auto");
+        final String value = config.getString("item-db-type", "auto").toLowerCase(Locale.ENGLISH);
+        if (!"auto".equals(value) && !"json".equals(value) && !"csv".equals(value)) {
+            // 'auto' is a real choice here, not a fallback that reads as a fault: the loader takes json to the flat
+            // file and csv to the legacy database, and treats every other word as the version-based choice. Naming
+            // both halves is what tells a typo apart from a decision.
+            this.ess.getLogger().warning("config.yml's 'item-db-type' reads '" + value + "', which is not one of auto, "
+                    + "json or csv; using 'auto' - the flat file on 1.13 and later, the legacy database below that");
+        }
+        return value;
     }
 
     @Override
