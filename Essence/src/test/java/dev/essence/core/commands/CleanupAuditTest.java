@@ -18,6 +18,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
 import org.bukkit.ChatColor;
@@ -77,12 +78,14 @@ public class CleanupAuditTest {
     public void cleanupSaysHowManyRecordsItErasedAndRecordsTheRun() throws Exception {
         final PlayerMock dormant = server.addPlayer("dormantAuditAccount");
         final User user = ess.getUser(dormant);
+        // The quit writes the session's own logout time over whatever the record held, so the stale times are set
+        // after that save has landed; set first, they are replaced by "now" and the account is not dormant at all.
+        dormant.disconnect();
+        TestTeardown.awaitSettled(server, "the quit's save of " + dormant.getName());
         final long stale = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(40L);
         user.setLastLogin(stale);
         user.setLastLogout(stale);
         user.save();
-        dormant.disconnect();
-        server.getScheduler().performTicks(1L);
         EssenceConfiguration.flushPendingWrites();
         final File data = new File(new File(ess.getDataFolder(), "userdata"), dormant.getUniqueId() + ".yml");
         assertTrue(data.isFile(), "the fixture left no userdata file for the account under test: " + data);
