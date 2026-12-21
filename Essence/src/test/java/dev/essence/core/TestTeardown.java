@@ -41,6 +41,18 @@ public final class TestTeardown {
     private static final long SETTLE_TIMEOUT_MS = 10000L;
     private static final long SETTLE_POLL_MS = 10L;
     private static final int IDLE_CHECKS_REQUIRED = 2;
+    /**
+     * How long the scheduler has to stay quiet before a class counts as settled.
+     *
+     * <p>{@code runTaskAsynchronously} hands a one-shot task straight to MockBukkit's pool - the task never enters
+     * the scheduled list {@code getNumberOfQueuedAsyncTasks()} walks - and it appears in {@code getActiveWorkers()}
+     * only once its thread has started. A save submitted in a test's last moments is therefore in neither counter for
+     * a few milliseconds, and two samples taken an instant apart can both read zero while that save is on its way to
+     * a thread: main reddened that way on {@code TeleportWarmupCancelTest} at 75723ab, judged "0 queued, 1 running"
+     * in the same breath. The window is what makes "0 and 0" mean the pool was quiet rather than merely unobserved;
+     * at 5 sleeps of 10 ms it costs the suite ~30 ms per case and still fails a real leak at the full budget.</p>
+     */
+    private static final long QUIET_WINDOW_MS = 50L;
     /** How long {@link #awaitState} waits before it names what never arrived. */
     private static final long AWAIT_TIMEOUT_MS = 10000L;
     /** How long one wait slice is, so the wait rechecks the state instead of sleeping through the bound. */
@@ -117,21 +129,32 @@ public final class TestTeardown {
      * {@code ConcurrentModificationException} from a class that starts no async work and no stack for the leak. The
      * class that left the work behind is the class that has to fail for it.</p>
      *
-     * <p>The scheduler is only one of the queues a class can leave work on: {@link #awaitStaticQueues} follows this
-     * wait with a bounded barrier on every executor the plugin keeps statically, because a task already inside one of
-     * those is invisible to the counters below - and outlives the class that queued it.</p>
+     * <p>The scheduler is only one of the queues a class can leave work on: {@link #awaitStaticQueues} runs before
+     * this wait with a bounded barrier on every executor the plugin keeps statically, because a task already inside
+     * one of those is invisible to the counters below - and outlives the class that queued it. It runs first so that
+     * whatever it flushes into the scheduler is then waited for here, rather than judged in the instant the drain
+     * began.</p>
      *
      * @param server the mock server whose scheduler holds the work
      */
     public static void settleAsyncWork(final ServerMock server) {
+        // The static queues are drained before the wait, not after it. A drain can itself start scheduler work - the
+        // write queue flushing a save hands the snapshot on - and draining afterwards judged a class settled at the
+        // instant the drain began and then re-read the counters and failed it for work that drain had just started.
+        awaitStaticQueues();
         final long deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MS;
-        int idleChecks = 0;
-        while (System.currentTimeMillis() < deadline && idleChecks < IDLE_CHECKS_REQUIRED) {
+        long quietSince = -1L;
+        while (System.currentTimeMillis() < deadline) {
             if (server.getScheduler().getNumberOfQueuedAsyncTasks() == 0
                     && runningWorkers(server) == 0) {
-                idleChecks++;
+                if (quietSince < 0L) {
+                    quietSince = System.currentTimeMillis();
+                }
+                if (System.currentTimeMillis() - quietSince >= QUIET_WINDOW_MS) {
+                    return;
+                }
             } else {
-                idleChecks = 0;
+                quietSince = -1L;
             }
             try {
                 Thread.sleep(SETTLE_POLL_MS);
@@ -140,7 +163,6 @@ public final class TestTeardown {
                 break;
             }
         }
-        awaitStaticQueues();
         final int queued = server.getScheduler().getNumberOfQueuedAsyncTasks();
         final int running = runningWorkers(server);
         if (queued != 0 || running != 0) {
