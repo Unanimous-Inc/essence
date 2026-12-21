@@ -3,6 +3,7 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.User;
 import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.FormatUtil;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.api.events.AfkStatusChangeEvent;
 import org.bukkit.Server;
@@ -44,7 +45,10 @@ public class Commandafk extends EssenceCommand {
         }
     }
 
-    private void toggleAfk(final User sender, final User user, final String message) throws Exception {
+    private void toggleAfk(final User sender, final User user, final String rawMessage) throws Exception {
+        // The words are this player's, but the line they appear on belongs to whoever messages them: the sink converts
+        // legacy colour codes, so an AFK message keeps its text and loses both code families here, at the door.
+        final String message = rawMessage == null ? null : FormatUtil.stripEssenceFormat(FormatUtil.stripFormat(rawMessage));
         if (message != null && sender != null) {
             if (sender.isMuted()) {
                 final String dateDiff = sender.getMuteTimeout() > 0 ? DateUtil.formatDateDiff(sender.getMuteTimeout()) : null;
