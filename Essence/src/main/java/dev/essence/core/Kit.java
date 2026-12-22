@@ -313,6 +313,12 @@ public class Kit {
             if (spew) {
                 user.sendTl("kitInvFull");
             }
+        } catch (final TranslatableException alreadyAnswered) {
+            // A failure that already knows how to be said - a refused payout, say - is not a kit the admin
+            // misconfigured: re-wrapping it here would answer "that kit is improperly defined" to a player whose
+            // file refused a write.
+            user.getBase().updateInventory();
+            throw alreadyAnswered;
         } catch (final Exception e) {
             user.getBase().updateInventory();
             ess.getLogger().log(Level.WARNING, e.getMessage());
