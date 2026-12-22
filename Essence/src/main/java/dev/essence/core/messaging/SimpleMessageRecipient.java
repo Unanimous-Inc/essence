@@ -87,6 +87,10 @@ public class SimpleMessageRecipient implements IMessageRecipient {
         final PrivateMessagePreSendEvent preSendEvent = new PrivateMessagePreSendEvent(parent, recipient, message);
         ess.getServer().getPluginManager().callEvent(preSendEvent);
         if (preSendEvent.isCancelled()) {
+            // A plugin refused the whisper before anyone could receive it, and this is the only place that knows:
+            // the response never reaches the switch below, so without a word here the sender is answered nothing at
+            // all and cannot tell a refusal from a message still in flight.
+            sendTl("cancelledByAPlugin");
             return MessageResponse.EVENT_CANCELLED;
         }
 
