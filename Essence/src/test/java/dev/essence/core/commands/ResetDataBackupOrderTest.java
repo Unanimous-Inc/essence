@@ -75,18 +75,35 @@ public class ResetDataBackupOrderTest {
 
     @BeforeEach
     public void resetFolder() {
-        final File folder = new File(ess.getDataFolder(), BACKUP_FOLDER);
-        if (folder.isFile() && !folder.delete()) {
-            throw new IllegalStateException("the previous case left " + folder + " in place");
-        }
+        clearBackups();
     }
 
     @AfterEach
     public void settle() {
         TestTeardown.settleAsyncWork(server);
+        clearBackups();
+    }
+
+    /**
+     * Removes whatever an earlier case left at the backup path, file or folder alike: one case writes a real backup
+     * there and the next blocks the same path with a file, so a cleanup that only handles the file leaves the second
+     * case failing on the first one's leftovers.
+     */
+    private static void clearBackups() {
         final File folder = new File(ess.getDataFolder(), BACKUP_FOLDER);
-        if (folder.isFile()) {
-            folder.delete();
+        if (!folder.exists()) {
+            return;
+        }
+        final File[] children = folder.isDirectory() ? folder.listFiles() : null;
+        if (children != null) {
+            for (final File child : children) {
+                if (!child.delete() && child.exists()) {
+                    throw new IllegalStateException("the previous case left " + child + " in place");
+                }
+            }
+        }
+        if (!folder.delete() && folder.exists()) {
+            throw new IllegalStateException("the previous case left " + folder + " in place");
         }
     }
 

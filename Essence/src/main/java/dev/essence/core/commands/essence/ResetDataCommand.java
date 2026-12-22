@@ -13,6 +13,7 @@ import dev.essence.core.User;
 import dev.essence.core.Warnings;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.commands.WarpNotFoundException;
+import dev.essence.core.utils.PrimaryThread;
 import dev.essence.core.userstorage.IUserMap;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -21,8 +22,10 @@ import org.spongepowered.configurate.CommentedConfigurationNode;
 import java.io.File;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
+import java.nio.file.StandardOpenOption;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -80,6 +83,15 @@ public class ResetDataCommand extends EssenceTreeNode {
     /** At most one live sequence per sender, keyed by {@link #keyOf(CommandSource)}. */
     private final Map<String, Sequence> sequences = new ConcurrentHashMap<>();
 
+    /**
+     * The senders whose backup is being written right now, keyed the same way.
+     *
+     * <p>A second reset while one is in flight is refused rather than queued: two backups writing into the same
+     * folder and a clear racing the other's write is a corrupt pair, and the sequence that would be ejected is one
+     * whose records are already being erased.</p>
+     */
+    private final Map<String, String> inFlight = new ConcurrentHashMap<>();
+
     public ResetDataCommand() {
         super("resetdata");
     }
@@ -87,6 +99,13 @@ public class ResetDataCommand extends EssenceTreeNode {
     @Override
     protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         final String key = keyOf(sender);
+        final String beingWritten = this.inFlight.get(key);
+        if (beingWritten != null) {
+            // Nothing new is started: the backup that is being written belongs to the reset this sender already
+            // confirmed, and a second one would either queue behind it or race it into the same folder.
+            sender.sendTl("resetDataInFlight", beingWritten);
+            return;
+        }
         final Sequence pending = this.sequences.get(key);
 
         if (args.length == 0) {
@@ -296,7 +315,37 @@ public class ResetDataCommand extends EssenceTreeNode {
         final long now = System.currentTimeMillis();
         final File folder = new File(ess.getDataFolder(), BACKUP_FOLDER);
         final File backup = new File(folder, sequence.targetId + "-" + now + ".json");
-        final String refused = this.writeBackup(folder, backup, sequence, target, now);
+        // The snapshot is taken here, on the thread that owns the stores, and the worker is handed JSON built from
+        // plain values - never the live user, the live stores, or a collection another thread is writing.
+        final JsonObject snapshot = this.backupSnapshot(sequence, target, now);
+        final String key = sequence.key;
+        this.inFlight.put(key, sequence.targetName);
+        ess.runTaskAsynchronously(() -> {
+            final String refused = writeBackupFile(folder, backup, snapshot);
+            PrimaryThread.run(ess, () -> {
+                try {
+                    this.finishErase(sequence, target, backup, refused, now);
+                } finally {
+                    this.inFlight.remove(key);
+                }
+            });
+        });
+    }
+
+    /**
+     * Clears the stores once the backup is on disk, or answers the sender and clears nothing.
+     *
+     * <p>Reached on the primary thread after the worker finished, so every store write and every line to the sender
+     * happens where it belongs. A refused backup returns before the first store is touched.</p>
+     *
+     * @param sequence the sequence that was answered to the end
+     * @param target the player whose data the snapshot was taken from
+     * @param backup the file the backup was written to
+     * @param refused why the backup is not on disk, or null when it is
+     * @param now when the reset was confirmed, for the record of it
+     */
+    private void finishErase(final Sequence sequence, final User target, final File backup, final String refused,
+                             final long now) {
         if (refused != null) {
             this.tell(sequence.sender, "resetDataBackupFailed", sequence.targetName, backup.getAbsolutePath(), refused);
             return;
@@ -321,16 +370,18 @@ public class ResetDataCommand extends EssenceTreeNode {
     }
 
     /**
-     * Writes one player's Essence data to disk as JSON before anything is deleted.
+     * Copies one player's Essence data into JSON on the thread that owns the stores.
      *
-     * @param folder the backup folder, created when it is missing
-     * @param backup the file to write
+     * <p>Every value is read and copied here, on the primary thread, so the worker that writes the file is handed a
+     * document built from plain values: never the live {@link User}, the live stores, or a collection another thread is
+     * writing in.</p>
+     *
      * @param sequence the sequence being completed
      * @param target the player whose record to copy
      * @param now when the reset is happening
-     * @return {@code null} when the backup is on disk, otherwise why it is not
+     * @return the document to write
      */
-    private String writeBackup(final File folder, final File backup, final Sequence sequence, final User target, final long now) {
+    private JsonObject backupSnapshot(final Sequence sequence, final User target, final long now) {
         final JsonObject root = new JsonObject();
         final JsonObject meta = new JsonObject();
         meta.addProperty("created", now);
@@ -346,18 +397,42 @@ public class ResetDataCommand extends EssenceTreeNode {
         root.add("bounty", this.bountyJson(sequence.targetName));
         root.add("warps", this.warpsJson(sequence.targetId));
         root.add("stores", clearedStores());
+        return root;
+    }
 
+    /**
+     * Writes one snapshot to disk on a worker and says whether it is durable.
+     *
+     * <p>A completed write only means the bytes reached the page cache, so the channel is forced before the file is
+     * read back: nothing this command clears depends on a promise. A refused or short write leaves whatever is on
+     * disk where it is, because the sender is told the path and a partial backup is theirs to delete, not something
+     * to swallow.</p>
+     *
+     * @param folder the backup folder, created when it is missing
+     * @param backup the file to write
+     * @param snapshot the JSON taken on the primary thread
+     * @return {@code null} when the backup is on disk and non-empty, otherwise why it is not
+     */
+    private static String writeBackupFile(final File folder, final File backup, final JsonObject snapshot) {
         try {
             if (!folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) {
                 return "the folder " + folder.getAbsolutePath() + " could not be created";
             }
-            final String json = new GsonBuilder().setPrettyPrinting().create().toJson(root);
-            Files.write(backup.toPath(), json.getBytes(StandardCharsets.UTF_8));
+            final byte[] bytes = new GsonBuilder().setPrettyPrinting().create().toJson(snapshot)
+                    .getBytes(StandardCharsets.UTF_8);
+            try (FileChannel channel = FileChannel.open(backup.toPath(), StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                final ByteBuffer buffer = ByteBuffer.wrap(bytes);
+                while (buffer.hasRemaining()) {
+                    channel.write(buffer);
+                }
+                channel.force(true);
+            }
+            if (!backup.isFile() || backup.length() == 0L) {
+                return "the file " + backup.getAbsolutePath() + " is missing or empty after the write";
+            }
             return null;
         } catch (final IOException | RuntimeException unwritable) {
-            if (backup.exists() && !backup.delete()) {
-                ess.getLogger().log(Level.WARNING, "a half-written reset backup was left at " + backup.getAbsolutePath());
-            }
             return String.valueOf(unwritable.getMessage());
         }
     }
