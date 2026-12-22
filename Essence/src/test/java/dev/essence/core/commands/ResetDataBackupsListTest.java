@@ -77,8 +77,8 @@ public class ResetDataBackupsListTest {
     /** The listing names the target's own backups, newest first, and nothing belonging to another uuid. */
     @Test
     public void theListingNamesOnlyTheTargetsBackupsNewestFirst() throws Exception {
-        final PlayerMock target = server.addPlayer("resetListTarget");
-        final PlayerMock stranger = server.addPlayer("resetListStranger");
+        final PlayerMock target = givenPlayer("resetListTarget");
+        final PlayerMock stranger = givenPlayer("resetListStranger");
         final File older = backupFile(target, 1000L);
         final File newer = backupFile(target, 2000L);
         final File foreign = backupFile(stranger, 1500L);
@@ -102,7 +102,7 @@ public class ResetDataBackupsListTest {
     /** A player with no backup yet is told so, rather than shown an empty list or an error. */
     @Test
     public void aPlayerWithNoBackupIsToldSo() throws Exception {
-        final PlayerMock target = server.addPlayer("resetListEmpty");
+        final PlayerMock target = givenPlayer("resetListEmpty");
         final CommandSource console = new CommandSource(ess, server.getConsoleSender());
         drainConsole();
 
@@ -113,6 +113,20 @@ public class ResetDataBackupsListTest {
             "a player with no backup on disk was answered with [" + said + "], which does not say that there is no "
                 + "backup to look at: an empty list reads as a listing that failed, and an error sends the operator "
                 + "looking for a fault that is not there");
+    }
+
+    /**
+     * Adds a player and makes Essence know them by name, the way a join does: the command resolves the name it is
+     * given through the plugin's own user cache, so a player the plugin has never looked up cannot be the subject of a
+     * listing and the case would prove nothing about the reply.
+     *
+     * @param name the player's name
+     * @return the player
+     */
+    private static PlayerMock givenPlayer(final String name) {
+        final PlayerMock player = server.addPlayer(name);
+        ess.getUser(player);
+        return player;
     }
 
     /**
