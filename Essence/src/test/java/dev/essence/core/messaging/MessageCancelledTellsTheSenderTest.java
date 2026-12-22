@@ -18,8 +18,6 @@
 package dev.essence.core.messaging;
 
 import dev.essence.core.Essence;
-import dev.essence.core.TestTeardown;
-import dev.essence.core.User;
 import dev.essence.legacy.api.events.PrivateMessagePreSendEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -28,10 +26,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
-import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,6 +44,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>What the sender is owed is the sentence the rest of the plugin answers a plugin refusal with - "that did
  * nothing: another plugin refused it" - and no delivery line for a message nobody received.</p>
+ *
+ * <p>Both ends are recording stubs rather than players, so the case reads the words the class chose instead of
+ * depending on how a component reaches a mock player's queue.</p>
  */
 public class MessageCancelledTellsTheSenderTest {
 
@@ -67,42 +69,90 @@ public class MessageCancelledTellsTheSenderTest {
         // TESTING stays set across the unmock: Essence#onDisable asks a provider for the server state unless TESTING
         // short-circuits it, and the provider is gone by then.
         Essence.TESTING = true;
-        TestTeardown.settleAsyncWork(server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
 
     @Test
     public void aWhisperAPluginCancelsSaysSoRatherThanClaimingDelivery() {
-        final PlayerMock senderPlayer = server.addPlayer("msgCancelledSender");
-        final PlayerMock recipientPlayer = server.addPlayer("msgCancelledRecipient");
-        final User senderUser = ess.getUser(senderPlayer);
-        final User recipientUser = ess.getUser(recipientPlayer);
-        TestTeardown.awaitSettled(server, "the join flow's save of msgCancelledSender to land");
-        drain(senderPlayer);
-        drain(recipientPlayer);
+        final Recording sender = new Recording("sender");
+        final Recording recipient = new Recording("recipient");
 
-        final IMessageRecipient.MessageResponse response = new SimpleMessageRecipient(ess, senderUser)
-                .sendMessage(new SimpleMessageRecipient(ess, recipientUser), MARKER);
+        final IMessageRecipient.MessageResponse response =
+                new SimpleMessageRecipient(ess, sender).sendMessage(recipient, MARKER);
 
         assertEquals(IMessageRecipient.MessageResponse.EVENT_CANCELLED, response,
                 "the fixture's listener did not cancel the whisper, so this case cannot say what the sender is told");
-        final String said = String.join(" | ", drain(senderPlayer));
-        assertTrue(said.contains("another plugin refused it"), "the sender was not told the whisper was refused by a"
-                + " plugin; what reached them was: " + said);
-        assertFalse(said.contains(MARKER), "the sender was shown the delivery line for a message a plugin cancelled: "
-                + said);
-        assertTrue(drain(recipientPlayer).isEmpty(), "the recipient was shown a message a plugin cancelled");
+        assertTrue(sender.lines.toString().contains("cancelledByAPlugin"),
+                "the sender was not told the whisper was refused by a plugin; what reached them was: "
+                        + sender.lines);
+        assertFalse(sender.lines.toString().contains("msgFormat"),
+                "the sender was shown the delivery line for a message a plugin cancelled: " + sender.lines);
+        assertFalse(sender.lines.toString().contains(MARKER),
+                "the sender was shown the cancelled message as though it had been delivered: " + sender.lines);
+        assertTrue(recipient.lines.isEmpty(), "the recipient was shown a message a plugin cancelled: "
+                + recipient.lines);
     }
 
-    private static List<String> drain(final PlayerMock player) {
-        final List<String> said = new ArrayList<>();
-        String next = player.nextMessage();
-        while (next != null) {
-            said.add(next);
-            next = player.nextMessage();
+    /** Records what a recipient is told, so a case reads the words rather than a mock player's queue. */
+    private static final class Recording implements IMessageRecipient {
+        private final String name;
+        private final List<String> lines = new ArrayList<>();
+
+        private Recording(final String name) {
+            this.name = name;
         }
-        return said;
+
+        @Override
+        public void sendMessage(final String message) {
+            this.lines.add(message);
+        }
+
+        @Override
+        public void sendTl(final String tlKey, final Object... args) {
+            this.lines.add(args.length == 0 ? tlKey : tlKey + Arrays.toString(args));
+        }
+
+        @Override
+        public String tlSender(final String tlKey, final Object... args) {
+            return tlKey;
+        }
+
+        @Override
+        public IMessageRecipient.MessageResponse sendMessage(final IMessageRecipient other, final String message) {
+            this.lines.add(message);
+            return IMessageRecipient.MessageResponse.SUCCESS;
+        }
+
+        @Override
+        public IMessageRecipient.MessageResponse onReceiveMessage(final IMessageRecipient sender, final String message) {
+            this.lines.add(message);
+            return IMessageRecipient.MessageResponse.SUCCESS;
+        }
+
+        @Override
+        public String getName() {
+            return this.name;
+        }
+
+        @Override
+        public String getDisplayName() {
+            return this.name;
+        }
+
+        @Override
+        public boolean isReachable() {
+            return true;
+        }
+
+        @Override
+        public IMessageRecipient getReplyRecipient() {
+            return null;
+        }
+
+        @Override
+        public void setReplyRecipient(final IMessageRecipient recipient) {
+        }
     }
 
     /** Cancels the whisper the case is about, and lets every other message through. */
