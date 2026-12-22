@@ -19,6 +19,7 @@ package dev.essence.core.messaging;
 
 import dev.essence.core.Essence;
 import dev.essence.legacy.api.events.PrivateMessagePreSendEvent;
+import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.junit.jupiter.api.AfterAll;
@@ -151,6 +152,11 @@ public class MessageCancelledTellsTheSenderTest {
 
         @Override
         public void setReplyRecipient(final IMessageRecipient recipient) {
+        }
+
+        @Override
+        public boolean isHiddenFrom(final Player player) {
+            return false;
         }
     }
 
