@@ -96,7 +96,7 @@ public class ResetDataBackupOrderTest {
         final PlayerMock target = givenUserWithData("resetBusyAlpha");
 
         final CommandSource console = new CommandSource(ess, server.getConsoleSender());
-        final ResetDataCommand command = new ResetDataCommand();
+        final EssenceTreeNode command = new ResetDataCommand();
         command.setEssence(ess);
         this.answerAll(command, console, target);
 
@@ -133,7 +133,7 @@ public class ResetDataBackupOrderTest {
         Files.write(blocked.toPath(), "not a folder".getBytes(StandardCharsets.UTF_8));
 
         final CommandSource console = new CommandSource(ess, server.getConsoleSender());
-        final ResetDataCommand command = new ResetDataCommand();
+        final EssenceTreeNode command = new ResetDataCommand();
         command.setEssence(ess);
         this.answerAll(command, console, target);
         TestTeardown.settleAsyncWork(server);
@@ -155,7 +155,7 @@ public class ResetDataBackupOrderTest {
      * @param console the sender
      * @param target the player whose data the sequence erases
      */
-    private void answerAll(final ResetDataCommand command, final CommandSource console, final PlayerMock target) {
+    private void answerAll(final EssenceTreeNode command, final CommandSource console, final PlayerMock target) {
         final String prefix = target.getUniqueId().toString().substring(0, 8);
         drive(command, console, target.getName());
         drive(command, console, "reset");
@@ -171,7 +171,7 @@ public class ResetDataBackupOrderTest {
      * @param console the sender
      * @param argument the single argument
      */
-    private static void drive(final ResetDataCommand command, final CommandSource console, final String argument) {
+    private static void drive(final EssenceTreeNode command, final CommandSource console, final String argument) {
         try {
             Essence.TESTING = false;
             command.run(console, "resetdata", new String[] {argument});
