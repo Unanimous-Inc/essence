@@ -87,6 +87,16 @@ we will review your PR and post a comment on GitHub. You can respond to our revi
 and you can push new changes using `git commit` and `git push`.
 
 
+## Reading a cancelled CI build
+
+`build-pr.yml` gives the build job a wall-clock cap (`timeout-minutes`). A build that runs past it is reported as
+`cancelled`, and the JUnit check can already carry a green report at the same head — so a `cancelled` job whose JUnit
+report succeeded is **not** a failing head.
+
+Before you believe anything about your tree: compare the job's start and end against the cap, and re-run the same sha.
+Do not re-cut the branch. If the runner is loaded, hold new heads until the run in flight finishes, so the next build
+has a chance to come in under the cap.
+
 ## Submitting community translations to Essence
 
 Essence relies on community translations for its messages in other languages. The translated bundles sit next to
