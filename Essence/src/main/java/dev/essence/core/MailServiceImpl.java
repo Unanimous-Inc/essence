@@ -11,6 +11,7 @@ import org.bukkit.plugin.ServicePriority;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.logging.Level;
 
 import static dev.essence.core.I18n.tlLiteral;
 
@@ -45,7 +46,18 @@ public class MailServiceImpl implements MailService {
 
         final ArrayList<MailMessage> messages = recipient.getMailMessages();
         messages.add(0, message);
-        recipient.setMailList(messages);
+        try {
+            recipient.setMailList(messages);
+        } catch (final IllegalStateException refused) {
+            // The refusal stays the caller's to answer - /mail send and /mail sendall report it to their sender and
+            // give the allowance back on it - but the recipient is not online to hear it, so the console is the only
+            // place an operator can see that a message was lost.
+            Essence.getWrappedLogger().log(Level.WARNING, "the mail for " + recipient.getName() + " ("
+                    + recipient.getUUID() + ") was not saved: " + messages.size()
+                    + (messages.size() == 1 ? " message" : " messages")
+                    + " in the mailbox could not be written, so the message is lost", refused);
+            throw refused;
+        }
     }
 
     @Override
