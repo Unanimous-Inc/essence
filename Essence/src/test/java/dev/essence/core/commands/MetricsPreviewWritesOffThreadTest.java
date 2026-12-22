@@ -65,7 +65,6 @@ public class MetricsPreviewWritesOffThreadTest {
 
     private ServerMock server;
 
-
     /** The node's own gate. */
     private static final String NODE = "essence.metrics";
 
