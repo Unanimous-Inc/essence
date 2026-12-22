@@ -55,6 +55,14 @@ public class PluginYmlPermissionsTest {
      */
     private static final String[] TELEPORT_COOLDOWN_BYPASS_NODES = {"essence.teleport.cooldown.bypass.back", "essence.teleport.cooldown.bypass.tpa"};
 
+    /**
+     * The two gates the core assembles from a value the server owns - a world name and a configured random-teleport
+     * location - so no literal scan and no per-command listing saw them. {@code /time} checks
+     * {@code essence.time.world.<world>} (Commandtime) and {@code /tpr} checks {@code essence.tpr.location.<location>}
+     * (Commandtpr).
+     */
+    private static final String[] ASSEMBLED_FAMILY_TEMPLATES = {"essence.time.world.<world-name>", "essence.tpr.location.<location>"};
+
     private static final Pattern CHECK = Pattern.compile(
         "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isOfflinePermissionSet|hasPermission)"
             + "\\s*\\(\\s*\"(essence\\.[^\"]*)\"");
@@ -178,6 +186,36 @@ public class PluginYmlPermissionsTest {
         assertTrue(free.isEmpty(),
             "these teleport cooldown bypass nodes still default to a value a stock player holds, so the cooldown is "
                 + "off by default; they must read op like the rest of the bypass family: " + free);
+    }
+
+    /**
+     * A node the plugin assembles from a world or location name is invisible to both scans above, so an operator
+     * reading {@code plugin.yml} never learns the gate exists and the plugin's own permission listings never show it.
+     * Each family needs a declared template, and that template must grant nothing: the default is {@code false}
+     * because the code decides the gate, and an operator already resolves the node through {@code essence.*}, so
+     * {@code default: op} here would describe an access the code never gave.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void assembledWorldAndLocationGatesAreDeclaredAndGrantNothing() throws IOException {
+        final Map<String, Object> permissions = declaredPermissionDeclarations();
+        final Map<String, String> wrong = new TreeMap<>();
+        for (final String node : ASSEMBLED_FAMILY_TEMPLATES) {
+            final Map<String, Object> declaration = (Map<String, Object>) permissions.get(node);
+            if (declaration == null) {
+                wrong.put(node, "not declared");
+                continue;
+            }
+            final Object declaredDefault = declaration.get("default");
+            if (!"false".equals(String.valueOf(declaredDefault))) {
+                wrong.put(node, "default: " + declaredDefault);
+            }
+        }
+        assertTrue(wrong.isEmpty(),
+            "Commandtime gates /time per world on essence.time.world.<world> and Commandtpr gates /tpr per location on "
+                + "essence.tpr.location.<location>. Both names are assembled, so no literal scan sees them, and each "
+                + "must be declared with default: false so the declaration documents the gate without granting it: "
+                + wrong);
     }
 
     private static void collect(final Pattern pattern, final String code, final Set<String> into) {
