@@ -200,18 +200,16 @@ public class Commandexp extends EssenceLoopCommand {
             }
             return list;
         } else if (args.length == 2) {
-            if (args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("give")) {
-                final String levellessArg = args[1].toLowerCase(Locale.ENGLISH).replace("l", "");
-                if (NumberUtil.isInt(levellessArg)) {
-                    return Lists.newArrayList(levellessArg, args[1] + "l");
-                } else {
-                    return Collections.emptyList();
-                }
-            } else { // even without 'show'
-                return getPlayers(sender);
-            }
-        } else if (args.length == 3 && (args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("give"))) {
+            // A console has no experience of its own: every sub-command that names one reads args[1] as the player,
+            // and "/exp give <amount>" is refused with the usage lines, so the second argument is always a name.
             return getPlayers(sender);
+        } else if (args.length == 3 && !(args[0].equalsIgnoreCase("show") || args[0].equalsIgnoreCase("reset"))) {
+            // args[1] was the player, so this is the amount setExp parses: a name here is refused as a number.
+            final String levellessArg = args[2].toLowerCase(Locale.ENGLISH).replaceAll("l", "");
+            if (NumberUtil.isInt(levellessArg)) {
+                return Lists.newArrayList(levellessArg, levellessArg + "l");
+            }
+            return Lists.newArrayList("1", "10", "100", "1l", "10l", "100l");
         } else {
             return Collections.emptyList();
         }
