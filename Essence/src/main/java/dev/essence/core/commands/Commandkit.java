@@ -75,8 +75,17 @@ public class Commandkit extends EssenceCommand {
 
             final Kit kit = new Kit(kitName, ess);
             kit.checkPerms(userFrom);
-            kit.checkDelay(userTo);
-            kit.checkAffordable(userTo);
+            try {
+                kit.checkDelay(userTo);
+                kit.checkAffordable(userTo);
+            } catch (final NoChargeException refused) {
+                // The receiver reads their own cooldown line; the giver who typed the command read nothing at all,
+                // because NoChargeException is the command's "nothing to say" signal.
+                if (!userFrom.equals(userTo)) {
+                    userFrom.sendTl("kitGiveRefused", kit.getName(), userTo.getDisplayName());
+                }
+                throw refused;
+            }
             kits.add(kit);
         }
 
