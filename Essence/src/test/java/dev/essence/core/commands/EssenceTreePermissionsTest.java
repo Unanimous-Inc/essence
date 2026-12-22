@@ -1250,6 +1250,18 @@ public class EssenceTreePermissionsTest {
         this.dispatchFrom(sender, "resetdata", "essence");
         this.dispatchFrom(sender, "resetdata", target.getUniqueId().toString().substring(0, 8));
         this.dispatchFrom(sender, "resetdata", "confirm");
+        this.settleErase();
+    }
+
+    /**
+     * Waits for the erasure a confirmed reset hands off: the backup is written on a worker and the clear comes back to
+     * the primary thread as a scheduled task, so neither exists at the moment the last answer returns. The wait is the
+     * pool going quiet, then a tick; anything still missing after that reddens the case's own assertions rather than
+     * being read as a missing finish.
+     */
+    private void settleErase() {
+        TestTeardown.settleAsyncWork(this.server);
+        this.server.getScheduler().performTicks(2L);
     }
 
     /** The name of the warp {@link #seed(PlayerMock)} gives a player. */
