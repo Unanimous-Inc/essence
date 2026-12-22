@@ -96,9 +96,11 @@ public class TeleportMainThreadWaitTest {
     public void aTeleportWaitingOnAWedgedMainThreadAnswersInsteadOfWaitingForever() throws Exception {
         final PlayerMock traveller = newPlayer("wedgedTraveller");
         final User user = ess.getUser(traveller);
-        ((Settings) ess.getSettings()).getConfig().setProperty("teleport-passenger-dismount", false);
-        assertFalse(ess.getSettings().isTeleportPassengerDismount(),
-                "the case needs the dismount to be handed to the main thread rather than run where it stands");
+        assertTrue(ess.getSettings().isTeleportPassengerDismount(),
+                "the case needs the dismount itself: with this off the teleport is refused outright and no task is ever"
+                        + " handed to the main thread");
+        assertFalse(ess.getSettings().isForcePassengerTeleport(),
+                "the case needs the passenger taken off before the move rather than carried through it");
 
         final PlayerMock rider = server.addPlayer("wedgedRider");
         traveller.addPassenger(rider);
