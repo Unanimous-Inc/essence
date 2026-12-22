@@ -175,7 +175,10 @@ public class Commandmail extends EssenceCommand {
             if (!user.isAuthorized("essence.mail.sendall")) {
                 throw new TranslatableException("noPerm", "essence.mail.sendall");
             }
-            ess.runTaskAsynchronously(new SendAll(user,
+            // The sender of record is the server, not the staff member who ran the fan-out: SendAll hands this
+            // recipient to every mailbox it writes, so a player here put their own name on a server-wide notice. The
+            // permission and the answer below stay with the invoking player.
+            ess.runTaskAsynchronously(new SendAll(Console.getInstance(),
                     FormatUtil.formatMessage(user, "essence.mail",
                             StringUtil.sanitizeString(FormatUtil.stripFormat(getFinalArg(args, 1)))), 0,
                     refusals -> user.sendTl(refusals == 0 ? "mailSent" : "mailFanOutRefused", refusals)));
@@ -185,7 +188,7 @@ public class Commandmail extends EssenceCommand {
             if (!user.isAuthorized("essence.mail.sendtempall")) {
                 throw new TranslatableException("noPerm", "essence.mail.sendtempall");
             }
-            ess.runTaskAsynchronously(new SendAll(user,
+            ess.runTaskAsynchronously(new SendAll(Console.getInstance(),
                     FormatUtil.formatMessage(user, "essence.mail",
                             StringUtil.sanitizeString(FormatUtil.stripFormat(getFinalArg(args, 2)))), DateUtil.parseDateDiff(args[1], true),
                     refusals -> user.sendTl(refusals == 0 ? "mailSent" : "mailFanOutRefused", refusals)));
