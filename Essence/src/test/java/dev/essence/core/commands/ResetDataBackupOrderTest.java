@@ -80,7 +80,7 @@ public class ResetDataBackupOrderTest {
 
     @AfterEach
     public void settle() {
-        TestTeardown.settleAsyncWork(server);
+        settleErase();
         clearBackups();
     }
 
@@ -153,7 +153,7 @@ public class ResetDataBackupOrderTest {
         final EssenceTreeNode command = new ResetDataCommand();
         command.setEssence(ess);
         this.answerAll(command, console, target);
-        TestTeardown.settleAsyncWork(server);
+        settleErase();
         final String answered = this.drainConsole();
 
         final User afterwards = ess.getUser(target.getUniqueId());
@@ -164,6 +164,15 @@ public class ResetDataBackupOrderTest {
         assertTrue(answered.contains("Nothing was deleted"),
             "the sender was told [" + answered + "], which does not say that nothing was deleted after a backup the"
                 + " disk refused");
+    }
+
+    /**
+     * Waits for the erase a confirmed reset hands off: the backup is written on a worker and the clear comes back to the
+     * primary thread as a scheduled task, so neither has happened when the last answer returns.
+     */
+    private static void settleErase() {
+        TestTeardown.settleAsyncWork(server);
+        server.getScheduler().performTicks(2L);
     }
 
     /**
