@@ -400,6 +400,16 @@ public class Commandmail extends EssenceCommand {
         }
     }
 
+    /**
+     * Writes one message into every mailbox the user map knows, for {@code /mail sendall} and
+     * {@code /mail sendtempall}.
+     *
+     * <p>It honours no ignore: {@code /mail send} and {@code /mail sendtemp} refuse a recipient who ignores the
+     * sender, and a fan-out does not, because a fan-out is the operator speaking to the whole server rather than one
+     * player writing to another. A mass message that did honour ignores would be its own subcommand with its own
+     * sentence for the mailboxes it left out, not a flag on this one — adding the check here would silently shrink
+     * every server-wide notice and report the shrink as nothing.</p>
+     */
     private class SendAll implements Runnable {
         private final IMessageRecipient messageRecipient;
         private final String message;
