@@ -1,5 +1,6 @@
 package dev.essence.core.commands;
 
+import dev.essence.core.ChargeException;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Kit;
 import dev.essence.core.User;
@@ -78,6 +79,16 @@ public class Commandkit extends EssenceCommand {
             try {
                 kit.checkDelay(userTo);
                 kit.checkAffordable(userTo);
+            } catch (final ChargeException refused) {
+                // The charge is the receiver's, so the receiver is the party this refusal is a fact about; the player
+                // who typed the command only needs to know that nothing was given and whose balance refused it. Left
+                // to escape, the ChargeException answered the sender with a bare "not enough money" about their own
+                // balance, and the player who actually could not pay heard nothing at all.
+                userTo.sendTl("kitReceiveUnaffordable", kit.getName());
+                if (!userFrom.equals(userTo)) {
+                    userFrom.sendTl("kitGiveUnaffordable", kit.getName(), userTo.getDisplayName());
+                }
+                throw new NoChargeException();
             } catch (final NoChargeException refused) {
                 // The receiver reads their own cooldown line; the giver who typed the command read nothing at all,
                 // because NoChargeException is the command's "nothing to say" signal.
