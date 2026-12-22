@@ -77,7 +77,7 @@ public class TpdenyCancelledTest {
             userdata.mkdirs();
         }
         this.server.getPluginManager().registerEvents(
-                new RefuseDenyFor("tpdenyRefused", "tpdenyPaying"), this.ess);
+                new RefuseDenyFor("tpdenyRefused", "tpdenyPaying", "tpdenyOnce"), this.ess);
     }
 
     @AfterAll
@@ -115,6 +115,37 @@ public class TpdenyCancelledTest {
                 "a plugin cancelled the deny and the player was told nothing: [" + said + "]");
         assertTrue(target.hasPendingTpaRequests(false, false),
                 "the request was spent even though the deny was refused, so this case cannot say what was told");
+    }
+
+    /**
+     * One refused deny is one sentence. The helper answers the refusal and the caller answered it again, so the player
+     * read the same notice twice and a single refusal looked like a repeated one.
+     *
+     * @throws Exception when the fixture itself fails: the case fails on its own assertion otherwise
+     */
+    @Test
+    public void aCancelledDenyIsAnsweredOnce() throws Exception {
+        final User target = this.user("tpdenyOnce");
+        final User requester = this.user("tpdenyOnceRequester");
+        target.requestTeleport(requester, false);
+
+        this.dispatch("tpdenyOnce", "tpdeny");
+
+        final String said = messages("tpdenyOnce");
+        final int times = occurrences(said, "another plugin refused it");
+        assertEquals(1, times,
+                "the player read the refusal " + times + " times for one cancelled deny, so one refusal is reported"
+                        + " as several: [" + said + "]");
+    }
+
+    private static int occurrences(final String haystack, final String needle) {
+        int seen = 0;
+        int at = haystack.indexOf(needle);
+        while (at >= 0) {
+            seen++;
+            at = haystack.indexOf(needle, at + needle.length());
+        }
+        return seen;
     }
 
     @Test
