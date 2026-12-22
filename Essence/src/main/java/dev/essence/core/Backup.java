@@ -8,12 +8,24 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 
 import static dev.essence.core.I18n.tlLiteral;
 
 public class Backup implements Runnable {
+    /**
+     * How long a backup child process is given before it is stopped.
+     *
+     * `waitFor()` here had no deadline. A `tar` or `rsync` that never returned left
+     * autosave off (this task had dispatched `save-off`), left {@link #getTaskLock()}
+     * incomplete for the life of the process, and therefore left every later backup
+     * refusing to start and shutdown waiting on a future that could not complete.
+     * An hour is longer than a backup this command is configured for, and bounded.
+     */
+    private static final long BACKUP_CHILD_TIMEOUT_MINUTES = 60;
+
     private transient final Server server;
     private transient final IEssence ess;
     private final AtomicBoolean pendingShutdown = new AtomicBoolean(false);
@@ -127,7 +139,12 @@ public class Backup implements Runnable {
                         ess.getLogger().log(Level.SEVERE, "An error occurred while reading backup child process", ex);
                     }
                 });
-                child.waitFor();
+                if (!child.waitFor(BACKUP_CHILD_TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
+                    child.destroyForcibly();
+                    ess.getLogger().log(Level.SEVERE, "The backup command was still running after "
+                            + BACKUP_CHILD_TIMEOUT_MINUTES + " minutes and was stopped, so autosave is being turned back on: "
+                            + command);
+                }
             } catch (final InterruptedException | IOException ex) {
                 ess.getLogger().log(Level.SEVERE, "An error occurred while building the backup child process", ex);
             } finally {

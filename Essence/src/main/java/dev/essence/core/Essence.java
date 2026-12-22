@@ -149,6 +149,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -684,6 +687,28 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         return providerFactory;
     }
 
+    /**
+     * Wait for a running backup, but not forever.
+     *
+     * This was `join()`, which waits with no deadline: a backup whose child process
+     * hung stopped the server from shutting down, and the only thing that ended the
+     * wait was somebody killing the JVM. Five minutes is long enough for a backup
+     * that is merely slow to notice the stop, and short enough that a wedged one is
+     * named here and the shutdown goes ahead.
+     */
+    private void waitForRunningBackup() {
+        try {
+            getBackup().getTaskLock().get(5, TimeUnit.MINUTES);
+        } catch (final TimeoutException ex) {
+            LOGGER.log(Level.SEVERE, "A backup was still running five minutes after shutdown was asked for, so the shutdown is going ahead without it. The backup process may still be running.");
+        } catch (final InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            LOGGER.log(Level.SEVERE, "Interrupted while waiting for a running backup; the shutdown is going ahead.", ex);
+        } catch (final ExecutionException ex) {
+            LOGGER.log(Level.SEVERE, "The running backup failed while shutdown was waiting for it.", ex);
+        }
+    }
+
     @Override
     public void onDisable() {
         if (metrics != null) {
@@ -714,7 +739,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         cleanupOpenInventories();
         if (!TESTING && getBackup().getTaskLock() != null && !getBackup().getTaskLock().isDone()) {
             LOGGER.log(Level.SEVERE, getAdventureFacet().miniToLegacy(tlLiteral("backupInProgress")));
-            getBackup().getTaskLock().join();
+            waitForRunningBackup();
         }
         if (i18n != null) {
             i18n.onDisable();
