@@ -42,8 +42,10 @@ jobs:
   build:
     name: Build and upload
     runs-on: ubuntu-latest
-    # A normal run finishes in about three minutes; the cap only catches a hung build.
-    timeout-minutes: 20
+    # A normal run finishes in about three minutes. The cap still has to catch a hung build, and it has to cover a
+    # slow night on a shared runner: at 20 minutes a real build that ran long was cancelled and read as a failing
+    # head, with its JUnit report already written. 35 keeps the hung-build property and leaves room for the slow case.
+    timeout-minutes: 35
 
     steps:
     - name: Checkout Git repo
