@@ -92,7 +92,7 @@ public class ResetDataCommand extends EssenceTreeNode {
      * folder and a clear racing the other's write is a corrupt pair, and the sequence that would be ejected is one
      * whose records are already being erased.</p>
      */
-    private final Map<String, String> inFlight = new ConcurrentHashMap<>();
+    private final Map<String, InFlight> inFlight = new ConcurrentHashMap<>();
 
     public ResetDataCommand() {
         super("resetdata");
@@ -105,11 +105,13 @@ public class ResetDataCommand extends EssenceTreeNode {
             return;
         }
         final String key = keyOf(sender);
-        final String beingWritten = this.inFlight.get(key);
+        final InFlight beingWritten = this.inFlight.get(key);
         if (beingWritten != null) {
             // Nothing new is started: the backup that is being written belongs to the reset this sender already
-            // confirmed, and a second one would either queue behind it or race it into the same folder.
-            sender.sendTl("resetDataInFlight", beingWritten);
+            // confirmed, and a second one would either queue behind it or race it into the same folder. The figure
+            // tells the sender whether to wait a moment or come back, which "still being written" alone cannot.
+            sender.sendTl("resetDataInFlight", beingWritten.targetName,
+                    elapsedSeconds(beingWritten.startedAt, System.currentTimeMillis()));
             return;
         }
         final Sequence pending = this.sequences.get(key);
@@ -432,7 +434,7 @@ public class ResetDataCommand extends EssenceTreeNode {
         // plain values - never the live user, the live stores, or a collection another thread is writing.
         final JsonObject snapshot = this.backupSnapshot(sequence, target, now);
         final String key = sequence.key;
-        this.inFlight.put(key, sequence.targetName);
+        this.inFlight.put(key, new InFlight(sequence.targetName, System.currentTimeMillis()));
         ess.runTaskAsynchronously(() -> {
             final String refused = writeBackupFile(folder, backup, snapshot);
             PrimaryThread.run(ess, () -> {
@@ -443,6 +445,36 @@ public class ResetDataCommand extends EssenceTreeNode {
                 }
             });
         });
+    }
+
+    /**
+     * How long a reset that is still being written has been running, in whole seconds.
+     *
+     * @param startedAt when the reset started, in epoch milliseconds
+     * @param now the moment the refusal is written, in epoch milliseconds
+     * @return the whole seconds between them, as text so the number reads as counted rather than formatted
+     */
+    static String elapsedSeconds(final long startedAt, final long now) {
+        return String.valueOf(Math.max(0L, (now - startedAt) / 1000L));
+    }
+
+    /** One reset whose backup is being written: whose record it is, and when it started. */
+    private static final class InFlight {
+        /** The name the sender typed the reset for. */
+        private final String targetName;
+        /** When the sender confirmed the reset, in epoch milliseconds. */
+        private final long startedAt;
+
+        /**
+         * Records one reset that is being written.
+         *
+         * @param targetName the name the sender typed the reset for
+         * @param startedAt when the sender confirmed the reset, in epoch milliseconds
+         */
+        private InFlight(final String targetName, final long startedAt) {
+            this.targetName = targetName;
+            this.startedAt = startedAt;
+        }
     }
 
     /**
