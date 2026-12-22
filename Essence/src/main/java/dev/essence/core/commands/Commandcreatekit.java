@@ -5,6 +5,7 @@ import dev.essence.core.User;
 import dev.essence.core.craftbukkit.Inventories;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.PasteUtil;
+import dev.essence.core.utils.PrimaryThread;
 import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.provider.SerializationProvider;
 import org.bukkit.Material;
@@ -121,21 +122,25 @@ public class Commandcreatekit extends EssenceCommand {
                     if (result != null) {
                         final String separator = tlLiteral("createKitSeparator");
                         final String delayFormat = delay <= 0 ? "0" : DateUtil.formatDateDiff(System.currentTimeMillis() + (delay * 1000));
-                        sender.sendMessage(separator);
-                        sender.sendTl("createKitSuccess", kitName, delayFormat, result.getPasteUrl());
-                        sender.sendMessage(separator);
+                        // The paste resolves on PasteUtil's own executor, and these lines go to the sender's
+                        // connection, which belongs to the primary thread.
+                        PrimaryThread.run(ess, () -> {
+                            sender.sendMessage(separator);
+                            sender.sendTl("createKitSuccess", kitName, delayFormat, result.getPasteUrl());
+                            sender.sendMessage(separator);
+                        });
                         if (ess.getSettings().isDebug()) {
                             ess.getLogger().info(sender.getSender().getName() + " created a kit: " + result.getPasteUrl());
                         }
                     }
                 });
                 future.exceptionally(throwable -> {
-                    sender.sendTl("createKitFailed", kitName);
+                    PrimaryThread.run(ess, () -> sender.sendTl("createKitFailed", kitName));
                     ess.getLogger().log(Level.SEVERE, "Error creating kit: ", throwable);
                     return null;
                 });
             } catch (Exception e) {
-                sender.sendTl("createKitFailed", kitName);
+                PrimaryThread.run(ess, () -> sender.sendTl("createKitFailed", kitName));
                 ess.getLogger().log(Level.SEVERE, "Error creating kit: ", e);
             }
         });
