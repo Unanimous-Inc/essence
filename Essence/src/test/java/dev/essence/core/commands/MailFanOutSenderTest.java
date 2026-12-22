@@ -105,7 +105,7 @@ public class MailFanOutSenderTest {
 
         final MailMessage delivered = mailWithBody(recipient, "fan-out-body");
         assertNotNull(delivered, "the fan-out never reached the recipient's mailbox: " + recipient.getMailMessages());
-        assertEquals(Console.getName(), delivered.getSenderUsername(),
+        assertEquals(Console.getInstance().getName(), delivered.getSenderUsername(),
                 "the recipient's mail names " + delivered.getSenderUsername() + " as its author, so a staff member's"
                         + " server-wide notice arrives as a personal message from that member instead of from the"
                         + " server");
