@@ -71,11 +71,13 @@ public class Commandafk extends EssenceCommand {
         }
         user.setDisplayNick();
 
-        final boolean currentStatus = user.isAfk();
-        final boolean afterStatus = user.toggleAfk(AfkStatusChangeEvent.Cause.COMMAND);
-        if (currentStatus == afterStatus) {
-            // toggleAfk leaves the status alone only when another plugin cancelled the change, so this is a refusal, not
-            // a no-op: the player who typed the command hears that it did nothing and is charged nothing for it.
+        // The answer comes from the change itself, not from re-reading the status: the join flow clears the away flag
+        // on the asynchronous pool, so a comparison of the status before and after could report a change that happened
+        // as a plugin's refusal.
+        final boolean afterStatus = !user.isAfk();
+        if (!user.applyAfk(afterStatus, AfkStatusChangeEvent.Cause.COMMAND)) {
+            // The event was cancelled: the player who typed the command hears that it did nothing and is charged
+            // nothing for it.
             final User answered = sender != null ? sender : user;
             answered.sendTl("cancelledByAPlugin");
             throw new NoChargeException();
