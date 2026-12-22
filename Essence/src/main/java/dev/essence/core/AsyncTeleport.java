@@ -23,6 +23,8 @@ import java.util.Calendar;
 import java.util.GregorianCalendar;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.logging.Level;
 
 /**
@@ -55,6 +57,14 @@ public class AsyncTeleport implements IAsyncTeleport {
     private AsyncTimedTeleport timedTeleport;
 
     private TeleportType tpType;
+
+    /**
+     * How long a task handed to the server's main thread is given before the caller stops waiting for it. The task
+     * runs on the next tick, so this is a hundred ticks of a healthy queue: reaching it means the main thread is not
+     * running its own queue at all. Five seconds rather than an hour, because a teleport that waits an hour is an
+     * unbounded wait wearing a deadline.
+     */
+    private static final long MAIN_THREAD_TASK_TIMEOUT_SECONDS = 5;
 
     public AsyncTeleport(final IUser user, final IEssence ess) {
         this.teleportOwner = user;
@@ -165,17 +175,64 @@ public class AsyncTeleport implements IAsyncTeleport {
         paperFuture.exceptionally(future::completeExceptionally);
     }
 
-    private void runOnMain(final Runnable runnable) throws ExecutionException, InterruptedException {
+    /**
+     * Runs a task on the server's main thread from wherever the caller is, and never waits for it without a deadline.
+     *
+     * <p>The task runs on the next tick, so five seconds is a hundred ticks of a healthy queue: an expiry here means
+     * the main thread is not running its own queue at all, which an operator should read as a fault rather than as a
+     * slow moment. The wait this replaced had no deadline, so a caller on any other thread - a plugin teleporting a
+     * player once its async lookup returned - stayed blocked for the life of the process and the teleport's future
+     * never completed, which also stopped the cooldown refund and the charge that read it.</p>
+     *
+     * @param runnable the task to run on the main thread
+     * @param what the task, named in the log line an expiry writes
+     * @param target where the teleport was going, named in the same line
+     * @throws ExecutionException when the task itself failed, with its cause
+     * @throws InterruptedException when the caller was interrupted while waiting
+     * @throws TimeoutException when the main thread had not run the task within its deadline
+     */
+    private void runOnMain(final Runnable runnable, final String what, final ITarget target) throws ExecutionException, InterruptedException, TimeoutException {
         if (Bukkit.isPrimaryThread()) {
             runnable.run();
             return;
         }
         final CompletableFuture<Object> taskLock = new CompletableFuture<>();
         Bukkit.getScheduler().runTask(ess, () -> {
-            runnable.run();
+            try {
+                runnable.run();
+            } catch (final Throwable thrown) {
+                // A task that throws leaves the caller waiting on a lock nothing will ever complete otherwise.
+                taskLock.completeExceptionally(thrown);
+                return;
+            }
             taskLock.complete(new Object());
         });
-        taskLock.get();
+        try {
+            taskLock.get(MAIN_THREAD_TASK_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (final TimeoutException stuck) {
+            ess.getLogger().log(Level.SEVERE, "The teleport for " + teleportOwner.getName() + " to " + describe(target)
+                    + " is not happening: " + what + " never ran on the main thread within "
+                    + MAIN_THREAD_TASK_TIMEOUT_SECONDS + " seconds, so the server's main thread is not running its own"
+                    + " queue.");
+            throw stuck;
+        }
+    }
+
+    /**
+     * Names a teleport target for a log line, without failing the line: a player target who left before the teleport
+     * started cannot be resolved, and that is the state this reports rather than an exception raised while logging.
+     *
+     * @param target where the teleport was going
+     * @return the destination in words
+     */
+    private String describe(final ITarget target) {
+        try {
+            final Location where = target.getLocation();
+            return where.getWorld().getName() + " " + where.getBlockX() + ", " + where.getBlockY() + ", "
+                    + where.getBlockZ();
+        } catch (final RuntimeException unresolvable) {
+            return "a target that can no longer be resolved";
+        }
     }
 
     protected void nowAsync(final IUser teleportee, final ITarget target, final TeleportCause cause, final CompletableFuture<Boolean> future) {
@@ -195,7 +252,12 @@ public class AsyncTeleport implements IAsyncTeleport {
             }
 
             try {
-                runOnMain(() -> teleportee.getBase().eject()); //EntityDismountEvent requires a sync context.
+                runOnMain(() -> teleportee.getBase().eject(), "dismounting a passenger", target); //EntityDismountEvent requires a sync context.
+            } catch (final TimeoutException timedOut) {
+                // The dismount never ran, so the player is still carrying their passenger and has not moved. Answering
+                // the future is what lets the cooldown this teleport stamped be given back and the sender be told.
+                failTeleport(teleportee, future, new TranslatableException(timedOut, "teleportRefused"));
+                return;
             } catch (final ExecutionException | InterruptedException e) {
                 failTeleport(teleportee, future, e);
                 return;
