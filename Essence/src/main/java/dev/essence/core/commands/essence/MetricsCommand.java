@@ -21,6 +21,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.metrics.MetricsWrapper;
+import dev.essence.core.utils.PrimaryThread;
 import org.bukkit.ChatColor;
 
 import java.io.File;
@@ -44,6 +45,9 @@ public final class MetricsCommand extends EssenceTreeNode {
     }
 
     private static final List<String> ACTIONS = Arrays.asList("preview", "status", "enable", "disable", "rotate-id");
+
+    /** The file {@code preview --json} writes, beside the plugin's other data. */
+    private static final String PREVIEW_FILE = "metrics-preview.json";
 
     public MetricsCommand() {
         super("metrics");
@@ -101,13 +105,10 @@ public final class MetricsCommand extends EssenceTreeNode {
         if (json) {
             final String body = toJson(preview);
             sender.sendMessage(body);
-            try {
-                final File file = new File(this.ess.getDataFolder(), "metrics-preview.json");
-                Files.write(file.toPath(), body.getBytes(StandardCharsets.UTF_8));
-                sender.sendMessage(ChatColor.GRAY + "Written to " + file.getPath());
-            } catch (final Exception exception) {
-                sender.sendMessage(ChatColor.RED + "Could not write metrics-preview.json.");
-            }
+            final File file = new File(this.ess.getDataFolder(), PREVIEW_FILE);
+            // The body is built here because the sender is reading it; the write is a diagnostic and the part that
+            // must not spend the tick, so it goes to a worker and the answer comes back to the primary thread.
+            this.ess.runTaskAsynchronously(() -> this.writePreview(sender, file, body));
             return;
         }
         sender.sendMessage(ChatColor.GOLD + "Anonymous metrics preview (" + preview.size() + " charts):");
@@ -117,13 +118,43 @@ public final class MetricsCommand extends EssenceTreeNode {
     }
 
     private void status(final dev.essence.core.CommandSource sender, final MetricsWrapper metrics) {
-        sender.sendMessage(ChatColor.GOLD + "Anonymous metrics status:");
-        sender.sendMessage(ChatColor.GRAY + "Enabled: " + ChatColor.WHITE + metrics.isEnabled());
-        sender.sendMessage(ChatColor.GRAY + "bStats global opt-out: " + ChatColor.WHITE + metrics.isBStatsGloballyDisabled());
-        sender.sendMessage(ChatColor.GRAY + "Install id: " + ChatColor.WHITE + "not configured (Phase B collector disabled)");
+        final boolean enabled = metrics.isEnabled();
         final long last = metrics.getLastSnapshotTime();
-        sender.sendMessage(ChatColor.GRAY + "Last snapshot: " + ChatColor.WHITE
-                + (last == 0L ? "never" : new java.util.Date(last).toString()));
+        // The bStats opt-out is a file read of plugins/bStats/config.yml, which is the same lag as the preview's
+        // write. The four lines are sent from the primary thread as one task so the block stays together.
+        this.ess.runTaskAsynchronously(() -> {
+            final boolean optedOut = metrics.isBStatsGloballyDisabled();
+            PrimaryThread.run(this.ess, () -> {
+                sender.sendMessage(ChatColor.GOLD + "Anonymous metrics status:");
+                sender.sendMessage(ChatColor.GRAY + "Enabled: " + ChatColor.WHITE + enabled);
+                sender.sendMessage(ChatColor.GRAY + "bStats global opt-out: " + ChatColor.WHITE + optedOut);
+                sender.sendMessage(ChatColor.GRAY + "Install id: " + ChatColor.WHITE
+                        + "not configured (Phase B collector disabled)");
+                sender.sendMessage(ChatColor.GRAY + "Last snapshot: " + ChatColor.WHITE
+                        + (last == 0L ? "never" : new java.util.Date(last).toString()));
+            });
+        });
+    }
+
+    /**
+     * Writes the preview file on a worker and answers the sender on the primary thread, whatever the write did.
+     *
+     * @param sender the sender waiting for the answer
+     * @param file the file to write
+     * @param body the preview JSON the sender was already shown
+     */
+    private void writePreview(final dev.essence.core.CommandSource sender, final File file, final String body) {
+        String refusal = null;
+        try {
+            Files.write(file.toPath(), body.getBytes(StandardCharsets.UTF_8));
+        } catch (final Exception refused) {
+            // Answered on the primary thread below; nothing on this one is allowed to touch the sender.
+            refusal = refused.getMessage();
+        }
+        final boolean written = refusal == null;
+        PrimaryThread.run(this.ess, () -> sender.sendMessage(written
+                ? ChatColor.GRAY + "Written to " + file.getPath()
+                : ChatColor.RED + "Could not write metrics-preview.json."));
     }
 
     private static String toJson(final Map<String, String> values) {
