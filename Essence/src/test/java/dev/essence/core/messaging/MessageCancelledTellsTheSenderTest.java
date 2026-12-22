@@ -20,8 +20,6 @@ package dev.essence.core.messaging;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
-import dev.essence.core.commands.IEssenceCommand;
-import dev.essence.core.commands.NoChargeException;
 import dev.essence.legacy.api.events.PrivateMessagePreSendEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -35,16 +33,18 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A whisper a plugin cancels in {@code PrivateMessagePreSendEvent} is answered to its sender as delivered: the
- * cancelled response falls through the same branch as a success, so the sender reads the {@code msgFormat} line for a
- * message that never left, and the social-spy line describes it as delivered too.
+ * A private message a plugin cancels in {@code PrivateMessagePreSendEvent} answers
+ * {@code MessageResponse.EVENT_CANCELLED}, and that value has no branch of its own in
+ * {@code SimpleMessageRecipient#sendMessage}: it falls into the success branch, so the sender is shown the
+ * {@code msgFormat} delivery line for a message that never left and the social-spy line marks it delivered.
  *
- * <p>What the sender is owed is the sentence the rest of the plugin answers a plugin refusal with - "that did nothing:
- * another plugin refused it" - and no delivery line for a message nobody received.</p>
+ * <p>What the sender is owed is the sentence the rest of the plugin answers a plugin refusal with - "that did
+ * nothing: another plugin refused it" - and no delivery line for a message nobody received.</p>
  */
 public class MessageCancelledTellsTheSenderTest {
 
@@ -73,34 +73,26 @@ public class MessageCancelledTellsTheSenderTest {
     }
 
     @Test
-    public void aWhisperAPluginCancelsSaysSoRatherThanClaimingDelivery() throws Exception {
-        final PlayerMock sender = server.addPlayer("msgCancelledSender");
-        final PlayerMock recipient = server.addPlayer("msgCancelledRecipient");
-        final User senderUser = ess.getUser(sender);
+    public void aWhisperAPluginCancelsSaysSoRatherThanClaimingDelivery() {
+        final PlayerMock senderPlayer = server.addPlayer("msgCancelledSender");
+        final PlayerMock recipientPlayer = server.addPlayer("msgCancelledRecipient");
+        final User senderUser = ess.getUser(senderPlayer);
+        final User recipientUser = ess.getUser(recipientPlayer);
         TestTeardown.awaitSettled(server, "the join flow's save of msgCancelledSender to land");
-        drain(sender);
-        drain(recipient);
-        runMsg(senderUser, recipient.getName());
+        drain(senderPlayer);
+        drain(recipientPlayer);
 
-        final List<String> told = drain(sender);
-        final String said = String.join(" | ", told);
+        final IMessageRecipient.MessageResponse response = new SimpleMessageRecipient(ess, senderUser)
+                .sendMessage(new SimpleMessageRecipient(ess, recipientUser), MARKER);
+
+        assertEquals(IMessageRecipient.MessageResponse.EVENT_CANCELLED, response,
+                "the fixture's listener did not cancel the whisper, so this case cannot say what the sender is told");
+        final String said = String.join(" | ", drain(senderPlayer));
         assertTrue(said.contains("another plugin refused it"), "the sender was not told the whisper was refused by a"
                 + " plugin; what reached them was: " + said);
         assertFalse(said.contains(MARKER), "the sender was shown the delivery line for a message a plugin cancelled: "
                 + said);
-        assertTrue(drain(recipient).isEmpty(), "the recipient was shown a message a plugin cancelled");
-    }
-
-    /** Runs {@code /msg} through the charging overload every command is dispatched through, as a server would. */
-    private static void runMsg(final User user, final String target) throws Exception {
-        final IEssenceCommand command = (IEssenceCommand) Essence.class.getClassLoader()
-                .loadClass("dev.essence.core.commands.Commandmsg").getDeclaredConstructor().newInstance();
-        command.setEssence(ess);
-        try {
-            command.run(server, user, "msg", null, new String[]{target, MARKER});
-        } catch (final NoChargeException declined) {
-            // Nothing was delivered, so the command owed nothing: the assertions read what the sender was told.
-        }
+        assertTrue(drain(recipientPlayer).isEmpty(), "the recipient was shown a message a plugin cancelled");
     }
 
     private static List<String> drain(final PlayerMock player) {
