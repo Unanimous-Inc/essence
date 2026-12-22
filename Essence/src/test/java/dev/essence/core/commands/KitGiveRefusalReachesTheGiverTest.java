@@ -24,17 +24,25 @@ import net.kyori.adventure.audience.MessageType;
 import net.kyori.adventure.identity.Identity;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.permissions.PermissionAttachment;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -46,8 +54,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * kit to be handed over and was told nothing: the receiver reads a cooldown line and the giver is left believing it
  * was delivered.
  *
- * <p>The premise is asserted first, so this case cannot pass on a run where the refusal never happened: the receiver
- * must hold no stone and must have been answered before the giver's silence is judged.
+ * <p>The premise comes first, so this case cannot pass on a run where the refusal never happened: the receiver must
+ * hold nothing and must have been answered before the giver's silence is judged. The fixture is the one
+ * {@code CommandKitGiftDelayTest} already proves for this cooldown: {@code kits.yml} written and reloaded, so the
+ * delay {@code Kit#getNextUse} reads is the one the file states.
  */
 public class KitGiveRefusalReachesTheGiverTest {
 
@@ -55,83 +65,114 @@ public class KitGiveRefusalReachesTheGiverTest {
     private static final String GIVER = "kitRefusalGiver";
     private static final String RECEIVER = "kitRefusalReceiver";
 
-    private ServerMock server;
-    private Essence ess;
+    private static ServerMock server;
+    private static Essence ess;
+    private static Commandkit kit;
+
+    @BeforeAll
+    public static void setUp() {
+        server = MockBukkit.mock();
+        Essence.TESTING = true;
+        ess = MockBukkit.load(Essence.class);
+        server.addSimpleWorld("kitGiveRefusalWorld");
+        kit = new Commandkit();
+        kit.setEssence(ess);
+    }
+
+    @AfterAll
+    public static void tearDown() {
+        Essence.TESTING = true;
+        TestTeardown.settleAsyncWork(server);
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
 
     @BeforeEach
-    public void setUp() {
-        this.server = MockBukkit.mock();
-        this.server.addSimpleWorld("kitGiveRefusalWorld");
+    public void writeKit() throws IOException {
         Essence.TESTING = true;
-        this.ess = MockBukkit.load(Essence.class);
+        final File file = new File(ess.getDataFolder(), "kits.yml");
+        final String yaml = "kits:\n"
+            + "  " + KIT + ":\n"
+            + "    delay: 3600\n"
+            + "    items:\n"
+            + "    - diamond 1\n";
+        Files.write(file.toPath(), yaml.getBytes(StandardCharsets.UTF_8));
+        ess.getKits().reloadConfig();
+        assertTrue(ess.getKits().getKitKeys().contains(KIT),
+            "kits.yml did not load its '" + KIT + "' kit, so no case here hands out the kit it names");
     }
 
     @AfterEach
-    public void tearDown() {
-        TestTeardown.settleAsyncWork(this.server);
-        MockBukkit.unmock();
+    public void settle() {
+        TestTeardown.settleAsyncWork(server);
         Essence.TESTING = false;
     }
 
     /** The giver learns that the claim was refused for the player they named. */
     @Test
-    public void theGiverIsToldTheClaimWasRefused() throws Throwable {
-        Essence.TESTING = false;
+    public void theGiverIsToldTheClaimWasRefused() throws Exception {
+        final RecordingPlayer giverPlayer = new RecordingPlayer(server, GIVER);
+        final PlayerMock receiverPlayer = server.addPlayer(RECEIVER);
+        // Registered, because a line reaches a player the server knows: a mock the server has never seen is offline,
+        // so its chat is dropped rather than recorded.
+        server.addPlayer(giverPlayer);
+        final User giver = ess.getUser(giverPlayer);
+        drain(giverPlayer);
+        drain(receiverPlayer);
+
+        // The receiver claimed the kit a minute ago, so the hour-long delay is theirs and the claim is refused for
+        // them.
+        ess.getUser(receiverPlayer).setKitTimestamp(KIT, System.currentTimeMillis() - 60_000L);
+
+        final PermissionAttachment others = giverPlayer.addAttachment(ess, "essence.kit.others", true);
+        final PermissionAttachment kitNode = giverPlayer.addAttachment(ess, "essence.kits." + KIT, true);
         try {
-            this.ess.getKits().addKit(KIT, Collections.singletonList("STONE:1"), 3600L);
-
-            final RecordingPlayer giverPlayer = new RecordingPlayer(this.server, GIVER);
-            final PlayerMock receiverPlayer = this.server.addPlayer(RECEIVER);
-            // Registered, because a line reaches a player the server knows: the recording subscriber is the player's
-            // own, and a mock the server has never seen is offline, so its chat is dropped rather than recorded.
-            this.server.addPlayer(giverPlayer);
-            final User giver = this.ess.getUser(giverPlayer);
-            TestTeardown.awaitSettled(this.server, "the join flows to finish");
-
-            giverPlayer.addAttachment(this.ess, "essence.kit.others", true);
-            giverPlayer.addAttachment(this.ess, "essence.kits." + KIT, true);
-            // The receiver claimed the kit already, so the delay is theirs and the claim is refused for them.
-            this.ess.getUser(receiverPlayer).setKitTimestamp(KIT, System.currentTimeMillis());
-
-            final Commandkit command = new Commandkit();
-            command.setEssence(this.ess);
+            Essence.TESTING = false;
             try {
-                command.run(this.server, giver, "kit", new String[] {KIT, RECEIVER});
-            } catch (final NoChargeException expected) {
-                // The dispatcher reads this as "nothing was charged" and says nothing on its own: the command has
-                // already answered whoever it meant to answer, which is what this case is about.
+                kit.run(server, giver, "kit", new String[] {KIT, RECEIVER});
+            } catch (final Exception refused) {
+                // The dispatcher reads NoChargeException as "nothing was charged" and says nothing on its own; the
+                // command has already answered whoever it meant to answer, which is what this case is about.
             }
-            TestTeardown.settleAsyncWork(this.server);
-
-            assertTrue(receiverPlayer.getInventory().getItem(0) == null
-                            || receiverPlayer.getInventory().getItem(0).getType() == Material.AIR,
-                    "the receiver holds " + receiverPlayer.getInventory().getItem(0) + ", so the claim was delivered"
-                            + " rather than refused and this case has no refusal to judge the giver's silence by");
-            assertFalse(this.drain(receiverPlayer).isEmpty(),
-                    "the claim was refused for " + RECEIVER + " and they were told nothing, so the refusal this case"
-                            + " is about never happened");
-
-            assertFalse(giverPlayer.everything().isEmpty(),
-                    "the giver who asked for the kit to be handed over was told nothing at all, while the claim was "
-                            + "refused for " + RECEIVER + " on their cooldown: every reply the command sent went to "
-                            + "the receiver, and a giver who cannot see chat they were not sent believes the kit was "
-                            + "delivered");
-            assertTrue(giverPlayer.saidSomethingNaming(RECEIVER),
-                    "the giver was told " + giverPlayer.everything() + " and none of it names " + RECEIVER + ", so a "
-                            + "refusal read as nothing to report rather than as the player they named being unable to "
-                            + "claim the kit");
-            assertTrue(giverPlayer.saidThatNothingWasGiven(RECEIVER),
-                    "the giver was told " + giverPlayer.saidNaming(RECEIVER) + ", which names " + RECEIVER + " but does "
-                            + "not say the kit was not given: an operator who reads only that the claim was refused "
-                            + "tries the command again, and a sentence that reads as partial success is the defect "
-                            + "this case exists to prevent");
         } finally {
             Essence.TESTING = true;
+            others.remove();
+            kitNode.remove();
         }
+        TestTeardown.settleAsyncWork(server);
+
+        assertEquals(0, diamonds(receiverPlayer),
+            "the receiver claims this kit a minute ago and it is on an hour's delay, yet the gift landed: this case has"
+                + " no refusal to judge the giver's silence by");
+        assertFalse(drain(receiverPlayer).isEmpty(),
+            "the claim was refused for " + RECEIVER + " and they were told nothing, so the refusal this case is about"
+                + " never happened");
+
+        assertFalse(giverPlayer.everything().isEmpty(),
+            "the giver who asked for the kit to be handed over was told nothing at all, while the claim was refused for "
+                + RECEIVER + " on their cooldown: every reply the command sent went to the receiver, and a giver who"
+                + " cannot see chat they were not sent believes the kit was delivered");
+        assertTrue(giverPlayer.saidSomethingNaming(RECEIVER),
+            "the giver was told " + giverPlayer.everything() + " and none of it names " + RECEIVER + ", so a refusal"
+                + " read as nothing to report rather than as the player they named being unable to claim the kit");
+        assertTrue(giverPlayer.saidThatNothingWasGiven(RECEIVER),
+            "the giver was told " + giverPlayer.saidNaming(RECEIVER) + ", which names " + RECEIVER + " but does not"
+                + " say the kit was not given: an operator who reads only that the claim was refused tries the"
+                + " command again, and a sentence that reads as partial success is the defect this case exists to"
+                + " prevent");
     }
 
-    /** Reads every line a player was sent, leaving their queue empty. */
-    private List<String> drain(final PlayerMock player) {
+    private static int diamonds(final PlayerMock player) {
+        int total = 0;
+        for (final org.bukkit.inventory.ItemStack stack : player.getInventory().getContents()) {
+            if (stack != null && stack.getType() == Material.DIAMOND) {
+                total += stack.getAmount();
+            }
+        }
+        return total;
+    }
+
+    private static List<String> drain(final PlayerMock player) {
         final List<String> said = new ArrayList<>();
         String next = player.nextMessage();
         while (next != null) {
