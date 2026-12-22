@@ -14,6 +14,7 @@ import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.FormatUtil;
 import dev.essence.core.utils.LocationUtil;
 import dev.essence.core.utils.MaterialUtil;
+import dev.essence.core.utils.PrimaryThread;
 import dev.essence.core.utils.VersionUtil;
 import io.papermc.lib.PaperLib;
 import io.papermc.paper.ban.BanListType;
@@ -544,9 +545,14 @@ public class EssencePlayerListener implements Listener {
 
         if (user.isAuthorized("essence.updatecheck")) {
             ess.runTaskAsynchronously(() -> {
-                for (final ComponentHolder component : ess.getUpdateChecker().getVersionMessages(false, false, user.getSource())) {
-                    user.sendComponent(component);
-                }
+                // The fetch is what needs this thread; the notice is written to the joining player's connection, which
+                // belongs to the primary one.
+                final ComponentHolder[] messages = ess.getUpdateChecker().getVersionMessages(false, false, user.getSource());
+                PrimaryThread.run(ess, () -> {
+                    for (final ComponentHolder component : messages) {
+                        user.sendComponent(component);
+                    }
+                });
             });
         }
 
