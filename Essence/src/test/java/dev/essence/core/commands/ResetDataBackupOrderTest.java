@@ -162,6 +162,7 @@ public class ResetDataBackupOrderTest {
         drive(command, console, target.getName());
         drive(command, console, "essence");
         drive(command, console, prefix);
+        drive(command, console, "confirm");
     }
 
     /**
