@@ -31,6 +31,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -133,6 +134,11 @@ public class MessageCancelledTellsTheSenderTest {
         @Override
         public String getName() {
             return this.name;
+        }
+
+        @Override
+        public UUID getUUID() {
+            return new UUID(0L, (long) this.name.hashCode());
         }
 
         @Override
