@@ -7,6 +7,7 @@ import dev.essence.core.economy.EconomyLayers;
 import dev.essence.core.utils.CommandMapUtil;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.PasteUtil;
+import dev.essence.core.utils.PrimaryThread;
 import dev.essence.core.utils.VersionUtil;
 import com.google.common.collect.Lists;
 import com.google.gson.JsonArray;
@@ -181,7 +182,7 @@ public class DumpCommand extends EssenceTreeNode {
                 try {
                     files.add(new PasteUtil.PasteFile("config.yml", new String(Files.readAllBytes(ess.getSettings().getConfigFile().toPath()), StandardCharsets.UTF_8)));
                 } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "config.yml", e.getMessage());
+                    this.answerLater(sender, "dumpErrorUpload", "config.yml", e.getMessage());
                 }
             }
 
@@ -191,14 +192,14 @@ public class DumpCommand extends EssenceTreeNode {
                             new String(Files.readAllBytes(essDiscord.getDataFolder().toPath().resolve("config.yml")), StandardCharsets.UTF_8)
                                     .replaceAll("[A-Za-z\\d]{24}\\.[\\w-]{6}\\.[\\w-]{27}", "<censored token>")));
                 } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "discord-config.yml", e.getMessage());
+                    this.answerLater(sender, "dumpErrorUpload", "discord-config.yml", e.getMessage());
                 }
 
                 try {
                     files.add(new PasteUtil.PasteFile("discord-link-config.yml",
                             new String(Files.readAllBytes(essDiscord.getDataFolder().toPath().resolve("discordlink.yml")), StandardCharsets.UTF_8)));
                 } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "discord-link-config.yml", e.getMessage());
+                    this.answerLater(sender, "dumpErrorUpload", "discord-link-config.yml", e.getMessage());
                 }
             }
 
@@ -206,7 +207,7 @@ public class DumpCommand extends EssenceTreeNode {
                 try {
                     files.add(new PasteUtil.PasteFile("kits.yml", new String(Files.readAllBytes(ess.getKits().getFile().toPath()), StandardCharsets.UTF_8)));
                 } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "kits.yml", e.getMessage());
+                    this.answerLater(sender, "dumpErrorUpload", "kits.yml", e.getMessage());
                 }
             }
 
@@ -216,7 +217,7 @@ public class DumpCommand extends EssenceTreeNode {
                             .replaceAll("(?m)^\\[\\d\\d:\\d\\d:\\d\\d] \\[.+/(?:DEBUG|TRACE)]: .+\\s(?:[A-Za-z.]+:.+\\s(?:\\t.+\\s)*)?\\s*(?:\"[A-Za-z]+\" : .+[\\s}\\]]+)*", "")
                             .replaceAll("(?:[0-9]{1,3}\\.){3}[0-9]{1,3}", "<censored ip address>")));
                 } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "latest.log", e.getMessage());
+                    this.answerLater(sender, "dumpErrorUpload", "latest.log", e.getMessage());
                 }
             }
 
@@ -224,7 +225,7 @@ public class DumpCommand extends EssenceTreeNode {
                 try {
                     files.add(new PasteUtil.PasteFile("worth.yml", new String(Files.readAllBytes(ess.getWorth().getFile().toPath()), StandardCharsets.UTF_8)));
                 } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "worth.yml", e.getMessage());
+                    this.answerLater(sender, "dumpErrorUpload", "worth.yml", e.getMessage());
                 }
             }
 
@@ -232,7 +233,7 @@ public class DumpCommand extends EssenceTreeNode {
                 try {
                     files.add(new PasteUtil.PasteFile("tpr.yml", new String(Files.readAllBytes(ess.getRandomTeleport().getFile().toPath()), StandardCharsets.UTF_8)));
                 } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "tpr.yml", e.getMessage());
+                    this.answerLater(sender, "dumpErrorUpload", "tpr.yml", e.getMessage());
                 }
             }
 
@@ -242,7 +243,7 @@ public class DumpCommand extends EssenceTreeNode {
                     files.add(new PasteUtil.PasteFile("commandmap.json", CommandMapUtil.toJsonPretty(ess, knownCommandsCopy)));
                     files.add(new PasteUtil.PasteFile("commandoverride.json", disabledCommandsCopy.toString()));
                 } catch (IOException e) {
-                    sender.sendTl("dumpErrorUpload", "commands.yml", e.getMessage());
+                    this.answerLater(sender, "dumpErrorUpload", "commands.yml", e.getMessage());
                 }
             }
 
@@ -251,7 +252,7 @@ public class DumpCommand extends EssenceTreeNode {
                 if (result != null) {
                     // pastes.dev is where the dump actually lives, so link straight at it.
                     final String dumpUrl = result.getPasteUrl();
-                    sender.sendTl("dumpUrl", dumpUrl);
+                    this.answerLater(sender, "dumpUrl", dumpUrl);
                     // pastes.dev doesn't support deletion keys
                     //sender.sendTl("dumpDeleteKey", result.getDeletionKey());
                     if (sender.isPlayer()) {
@@ -263,10 +264,24 @@ public class DumpCommand extends EssenceTreeNode {
                 files.clear();
             });
             future.exceptionally(throwable -> {
-                sender.sendTl("dumpError", throwable.getMessage());
+                this.answerLater(sender, "dumpError", throwable.getMessage());
                 return null;
             });
         });
+    }
+
+    /**
+     * Answers the sender from the primary thread.
+     *
+     * <p>This command builds its reply on a worker, and the paste reply on the HTTP executor, so the line naming the
+     * dump would otherwise be written to the sender's connection from a thread that does not own it.</p>
+     *
+     * @param sender the sender waiting for the answer
+     * @param key the message key to send
+     * @param args the arguments for the message
+     */
+    private void answerLater(final CommandSource sender, final String key, final Object... args) {
+        PrimaryThread.run(this.ess, () -> sender.sendTl(key, args));
     }
 
     @Override
