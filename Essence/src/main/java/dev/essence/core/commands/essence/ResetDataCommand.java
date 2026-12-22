@@ -223,7 +223,7 @@ public class ResetDataCommand extends EssenceTreeNode {
             sender.sendTl("resetDataBackupsNone", targetName);
             return;
         }
-        sender.sendTl("resetDataBackupsHeader", targetName, targetId.toString(), String.valueOf(backups.size()));
+        sender.sendTl("resetDataBackupsHeader", targetName, targetId.toString());
         for (final File backup : backups) {
             sender.sendTl("resetDataBackupsLine", Instant.ofEpochMilli(epochOf(backup)).toString(),
                     backup.getAbsolutePath());
