@@ -29,6 +29,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -72,13 +73,15 @@ public class KitMoneyPayoutRefusedTest {
     }
 
     @Test
-    public void aMoneyPayoutTheFileRefusesIsAnsweredAsTheRefusalItIs() {
+    public void aMoneyPayoutTheFileRefusesIsAnsweredAsTheRefusalItIs() throws Exception {
         final PlayerMock player = server.addPlayer("kitPayoutRefused");
         final User user = ess.getUser(player);
         TestTeardown.awaitSettled(server, "the join flow's save of kitPayoutRefused to land");
         ess.getKits().addKit("cashday", Collections.singletonList("$500"), 0L);
         player.addAttachment(ess, "essence.kit", true);
         player.addAttachment(ess, "essence.kits.cashday", true);
+        user.setMoney(BigDecimal.valueOf(1000));
+        final BigDecimal before = user.getMoney();
         final File file = userFile(user);
         final boolean testing = Essence.TESTING;
         replaceWithDirectory(file);
@@ -94,7 +97,8 @@ public class KitMoneyPayoutRefusedTest {
         final String said = String.join(" | ", messages(player));
         assertTrue(said.contains("could not be written"), "the player was not told which write refused the payout;"
                 + " what reached them was: " + said);
-        assertEquals(0, user.getMoney().signum(), "the balance moved for a payout the file refused");
+        assertEquals(0, user.getMoney().compareTo(before), "the balance was " + before + " before the claim and is "
+                + user.getMoney() + " after it: a refused payout moved money instead of leaving the kit all or nothing");
         assertEquals(0L, user.getKitTimestamp("cashday"), "the refused claim used up the cooldown, so the kit cannot be"
                 + " taken again once the file takes writes");
     }

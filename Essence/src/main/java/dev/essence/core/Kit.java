@@ -252,10 +252,30 @@ public class Kit {
 
             // Order is fixed as capacity check -> money -> items -> cooldown stamp: a payout that the cap
             // refuses must fail before an item exists, or the claim keeps its items for free with no stamp.
-            for (final String valueString : moneyQueue) {
-                final BigDecimal value = new BigDecimal(valueString.trim());
-                final Trade t = new Trade(value, ess);
-                t.pay(user, OverflowType.DROP);
+            final List<BigDecimal> paid = new ArrayList<>();
+            try {
+                for (final String valueString : moneyQueue) {
+                    final BigDecimal value = new BigDecimal(valueString.trim());
+                    final Trade t = new Trade(value, ess);
+                    t.pay(user, OverflowType.DROP);
+                    paid.add(value);
+                }
+            } catch (final IllegalStateException refused) {
+                // The payout's credit is a write to the player's file, and Trade#pay declares no throw: without this
+                // the refusal reaches the command's catch-all as an internal error, so the player is told to report a
+                // disk fault instead of being told which write failed. A kit that pays twice and is refused the
+                // second time has already credited the first, so that is taken back before the refusal is reported.
+                for (final BigDecimal back : paid) {
+                    try {
+                        user.takeMoney(back);
+                    } catch (final Exception further) {
+                        Essence.getWrappedLogger().log(Level.SEVERE, "the " + NumberUtil.displayCurrency(back, ess)
+                                + " paid to " + user.getName() + " by kit '" + kitName + "' could not be taken back"
+                                + " after a later payout of the same kit was refused: the player keeps that amount",
+                                further);
+                    }
+                }
+                throw new TranslatableException("errorWithMessage", refused.getMessage());
             }
 
             for (Map.Entry<Integer, ItemStack> itemWithSlot : itemsWithSlot.entrySet()) {
