@@ -1561,6 +1561,9 @@ permissions:
     description: Allows access to set the time with the /time command
   essence.time.world.all:
     description: Allows access to set the time for all worlds with the /time command
+  essence.time.world.<world-name>:
+    description: Allows setting the time for the named world with the /time command
+    default: false
   essence.togglejail:
     description: Allows access to the /togglejail command
   essence.togglejail.offline:
@@ -1609,6 +1612,9 @@ permissions:
     description: Allows access to the /tpr command
   essence.tpr.others:
     description: Allows access to the /tpr command for other players
+  essence.tpr.location.<location>:
+    description: Allows the random teleport to the named location with the /tpr command
+    default: false
   essence.settpr:
     description: Allows access to the /settpr command
   essence.trade:
