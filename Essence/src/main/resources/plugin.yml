@@ -898,6 +898,9 @@ permissions:
   essence.essence.dump:
     description: Allows access to '/essence dump'
     default: op
+  essence.essence.doctor:
+    description: Allows access to '/essence doctor', which reports configuration the plugin is tolerating
+    default: op
   essence.essence.homes.delete:
     description: Allows access to '/essence homes delete', which deletes every home of every user
     default: op

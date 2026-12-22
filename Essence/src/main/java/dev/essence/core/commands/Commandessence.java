@@ -4,6 +4,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.commands.essence.CleanupCommand;
 import dev.essence.core.commands.essence.CommandMapCommand;
 import dev.essence.core.commands.essence.DebugCommand;
+import dev.essence.core.commands.essence.DoctorCommand;
 import dev.essence.core.commands.essence.DumpCommand;
 import dev.essence.core.commands.essence.HomesCommand;
 import dev.essence.core.commands.essence.ItemTestCommand;
@@ -29,6 +30,7 @@ public class Commandessence extends EssenceTreeCommand {
         registerNode(new DebugCommand());
         registerNode(new CommandMapCommand());
         registerNode(new DumpCommand());
+        registerNode(new DoctorCommand());
         registerNode(new ReloadCommand());
         registerNode(new CleanupCommand());
         registerNode(new ResetDataCommand());
