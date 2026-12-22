@@ -70,6 +70,8 @@ public class ResetDataCommand extends EssenceTreeNode {
     private static final String RESET_WORD = "reset";
     private static final String ESSENCE_WORD = "essence";
     private static final String CONFIRM_WORD = "confirm";
+    /** The first argument that asks for the backups of a player instead of starting a reset. */
+    private static final String BACKUPS_WORD = "backups";
     /** The key the console's sequence is held under: the console has no UUID to key by. */
     private static final String CONSOLE_KEY = "console";
     /** Steps in the form that resets the sender, and in the form that names a player. */
@@ -98,6 +100,10 @@ public class ResetDataCommand extends EssenceTreeNode {
 
     @Override
     protected void run(final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+        if (args.length > 0 && BACKUPS_WORD.equalsIgnoreCase(args[0])) {
+            this.listBackups(sender, args.length > 1 ? args[1] : null, commandLabel);
+            return;
+        }
         final String key = keyOf(sender);
         final String beingWritten = this.inFlight.get(key);
         if (beingWritten != null) {
@@ -162,6 +168,113 @@ public class ResetDataCommand extends EssenceTreeNode {
         }
 
         this.start(sender, key, target.getUUID(), target.getName(), true, false);
+    }
+
+    /**
+     * Answers with the reset backups this plugin holds for one player, newest first.
+     *
+     * <p>Listing is a read: nothing here writes, moves, deletes or restores a backup, because restoring one is a
+     * decision with a blast radius of its own. The files are matched by the uuid the reset names them with, so an
+     * operator asking about one player can never be handed another player's record.</p>
+     *
+     * @param sender the sender asking
+     * @param named the player named on the command line, or null for the sender's own backups
+     * @param commandLabel the label the sender used
+     */
+    private void listBackups(final CommandSource sender, final String named, final String commandLabel) {
+        final boolean self = named == null || (sender.isPlayer()
+                && named.equalsIgnoreCase(sender.getPlayer().getName()));
+        if (named == null && !sender.isPlayer()) {
+            sender.sendTl("resetDataUsage", commandLabel);
+            return;
+        }
+        final String node = self ? SELF_NODE : OTHERS_NODE;
+        if (!sender.isAuthorized(node)) {
+            sender.sendTl("noPerm", node);
+            return;
+        }
+
+        final UUID targetId;
+        final String targetName;
+        if (self) {
+            targetId = sender.getPlayer().getUniqueId();
+            targetName = sender.getPlayer().getName();
+        } else {
+            final List<UUID> matches = this.resolve(named);
+            if (matches.isEmpty()) {
+                sender.sendTl("resetDataUnknownPlayer", named);
+                return;
+            }
+            if (matches.size() > 1) {
+                sender.sendTl("resetDataAmbiguousPlayer", named, String.valueOf(matches.size()));
+                return;
+            }
+            targetId = matches.get(0);
+            final User target = ess.getUser(targetId);
+            if (target == null) {
+                sender.sendTl("resetDataUnknownPlayer", named);
+                return;
+            }
+            targetName = target.getName();
+        }
+
+        final List<File> backups = this.backupFilesOf(targetId);
+        if (backups.isEmpty()) {
+            sender.sendTl("resetDataBackupsNone", targetName);
+            return;
+        }
+        sender.sendTl("resetDataBackupsHeader", targetName, targetId.toString());
+        for (final File backup : backups) {
+            sender.sendTl("resetDataBackupsLine", Instant.ofEpochMilli(epochOf(backup)).toString(),
+                    backup.getAbsolutePath());
+        }
+    }
+
+    /**
+     * The backups on disk that belong to one player, newest first.
+     *
+     * <p>Named {@code <uuid>-<epoch-ms>.json} by the reset, so the player is read from the name rather than from the
+     * file's timestamps: a copied or restored folder keeps whose record a file is, which a modification time does
+     * not.</p>
+     *
+     * @param id the player whose backups to collect
+     * @return the files, newest first, empty when there are none
+     */
+    private List<File> backupFilesOf(final UUID id) {
+        final File folder = new File(ess.getDataFolder(), BACKUP_FOLDER);
+        final File[] found = folder.listFiles((dir, name) ->
+                name.startsWith(id + "-") && name.endsWith(".json") && epochOf(name) >= 0L);
+        final List<File> backups = new ArrayList<>();
+        if (found != null) {
+            Collections.addAll(backups, found);
+        }
+        backups.sort((left, right) -> Long.compare(epochOf(right), epochOf(left)));
+        return backups;
+    }
+
+    /**
+     * The moment a reset was confirmed, as its backup's name records it.
+     *
+     * @param file the backup file
+     * @return the epoch in milliseconds, or -1 when the name is not one this command wrote
+     */
+    private static long epochOf(final File file) {
+        return epochOf(file.getName());
+    }
+
+    /**
+     * The moment a reset was confirmed, read from a backup's name.
+     *
+     * @param fileName the backup's name
+     * @return the epoch in milliseconds, or -1 when the name is not one this command wrote
+     */
+    private static long epochOf(final String fileName) {
+        try {
+            // The uuid holds dashes of its own, so the epoch starts after the last one.
+            return Long.parseLong(fileName.substring(fileName.lastIndexOf('-') + 1, fileName.length() - 5));
+        } catch (final NumberFormatException | IndexOutOfBoundsException notABackup) {
+            return -1L;
+        }
     }
 
     /**
