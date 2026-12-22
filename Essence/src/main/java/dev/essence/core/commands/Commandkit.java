@@ -48,8 +48,10 @@ public class Commandkit extends EssenceCommand {
 
             for (final String kitName : args[0].toLowerCase(Locale.ENGLISH).split(",")) {
                 // The player path stays quiet when the claim event cancels a kit, so the console path
-                // must not tell either side that a kit arrived that never did.
+                // must not tell either side that a kit arrived that never did; the console itself has no other
+                // signal, so it is told that nothing was given.
                 if (!new Kit(kitName, ess).expandItems(userTo)) {
+                    sender.sendTl("kitGiveCancelled", kitName, userTo.getDisplayName());
                     continue;
                 }
 
