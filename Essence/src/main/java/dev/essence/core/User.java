@@ -12,6 +12,7 @@ import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.EnumUtil;
 import dev.essence.core.utils.FormatUtil;
 import dev.essence.core.utils.NumberUtil;
+import dev.essence.core.utils.PrimaryThread;
 import dev.essence.core.utils.TriState;
 import dev.essence.core.utils.VersionUtil;
 import com.google.common.collect.Lists;
@@ -446,14 +447,14 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     }
 
     public void dispose() {
-        ess.runTaskAsynchronously(this::_dispose);
-    }
-
-    private void _dispose() {
-        if (!base.isOnline()) {
-            this.base = new OfflinePlayerStub(getConfigUUID(), ess.getServer());
-        }
-        cleanup();
+        // The base swap is a Bukkit object read and replacement, so it belongs to the thread that owns the player; the
+        // save it is followed by is IO and stays on a worker.
+        PrimaryThread.run(ess, () -> {
+            if (!base.isOnline()) {
+                this.base = new OfflinePlayerStub(getConfigUUID(), ess.getServer());
+            }
+            ess.runTaskAsynchronously(this::cleanup);
+        });
     }
 
     @Override
