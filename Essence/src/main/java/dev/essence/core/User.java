@@ -842,10 +842,27 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
 
     @Override
     public void setAfk(final boolean set, final AfkStatusChangeEvent.Cause cause) {
+        applyAfk(set, cause);
+    }
+
+    /**
+     * Applies an AFK change and reports whether it happened.
+     *
+     * <p>{@code AfkStatusChangeEvent} is cancellable, and this used to answer nothing at all: {@code /afk} inferred a
+     * refusal by comparing the status before the toggle with the status after it, which is a read of state a second
+     * writer changes - the join flow clears the away flag on the asynchronous pool while it books the join as
+     * activity - so a change that happened could be reported to the player as a plugin's refusal. The answer here is
+     * the event's own, taken while the change is made, so no other writer can turn it into a lie.</p>
+     *
+     * @param set whether the player is away
+     * @param cause what asked for the change
+     * @return true when the change was applied, false when another plugin cancelled it
+     */
+    public boolean applyAfk(final boolean set, final AfkStatusChangeEvent.Cause cause) {
         final AfkStatusChangeEvent afkEvent = new AfkStatusChangeEvent(this, set, cause);
         ess.getServer().getPluginManager().callEvent(afkEvent);
         if (afkEvent.isCancelled()) {
-            return;
+            return false;
         }
 
         this.getBase().setSleepingIgnored(this.isAuthorized("essence.sleepingignored") || set && ess.getSettings().sleepIgnoresAfkPlayers());
@@ -860,6 +877,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         }
         _setAfk(set);
         updateAfkListName();
+        return true;
     }
 
     private void updateAfkListName() {
