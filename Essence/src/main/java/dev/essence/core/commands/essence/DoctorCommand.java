@@ -91,11 +91,13 @@ public class DoctorCommand extends EssenceTreeNode {
     }
 
     /**
-     * Reports every kit whose price the file holds and the plugin could not read, and answers how many it found.
+     * Reports every kit price the file holds and the plugin could not read, and answers how many it found.
      *
      * <p>{@code Settings} scrubs a {@code command-costs} value and parses it as a number, and drops the key when that
      * fails: the kit is then free, and the only trace is one load-time warning that names neither the key path nor the
-     * consequence. Holding the raw node against the parsed map is what recovers that fact at any later moment.</p>
+     * consequence. Holding the raw node against the parsed map is what recovers that fact at any later moment. The
+     * shared {@code kit-kit} price is checked too, because an unreadable value there makes every kit without its own
+     * price free.</p>
      *
      * @param sender the console or player to answer
      * @return the number of findings this check reported
@@ -108,6 +110,14 @@ public class DoctorCommand extends EssenceTreeNode {
         }
 
         int findings = 0;
+        final CommentedConfigurationNode shared = costs.node("kit-kit");
+        if (!shared.virtual()) {
+            final String written = shared.getString();
+            if (written != null && !written.trim().isEmpty() && !this.readsAsNumber(written)) {
+                sender.sendTl("doctorKitFamilyCostUnreadable", written, "command-costs.kit-kit");
+                findings++;
+            }
+        }
         for (final String kit : ess.getKits().getKitKeys()) {
             final String key = "kit-" + kit.toLowerCase(Locale.ENGLISH);
             final CommentedConfigurationNode node = costs.node(key);
