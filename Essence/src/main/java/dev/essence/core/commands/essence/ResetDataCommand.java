@@ -436,6 +436,8 @@ public class ResetDataCommand extends EssenceTreeNode {
         final String key = sequence.key;
         this.inFlight.put(key, new InFlight(sequence.targetName, System.currentTimeMillis()));
         ess.runTaskAsynchronously(() -> {
+            ess.getLogger().log(Level.INFO, "Essence data reset: writing the backup of " + sequence.targetName
+                    + " (" + sequence.targetId + ") to " + backup.getAbsolutePath());
             final String refused = writeBackupFile(folder, backup, snapshot);
             PrimaryThread.run(ess, () -> {
                 try {
