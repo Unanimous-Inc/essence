@@ -251,6 +251,41 @@ public class CommandPayMaxMoneyTest {
     }
 
     /**
+     * A balance the layer refuses must leave the store where it was and refuse the caller: the store is written
+     * first so a store refusal never reaches the layer, but the layer's own "no" used to be only a warning while the
+     * store kept the new figure and the caller read success. Both places therefore held different balances and the
+     * caller believed the change landed.
+     */
+    @Test
+    public void aSpendTheEconomyLayerRefusesLeavesTheStoreUnchangedAndRefusesTheCaller() throws Exception {
+        final PlayerMock player = newPlayer("layerRefusePlayer", new BigDecimal("100"));
+        final User user = ess.getUser(player);
+        final RecordingLayer layer = new RecordingLayer();
+        layer.seed(player, new BigDecimal("100"));
+        layer.refuseSet();
+        boolean refused = false;
+        try (SelectedLayer selected = new SelectedLayer(layer)) {
+            assertEquals(0, user.getMoney().compareTo(new BigDecimal("100")),
+                "the account reads " + user.getMoney() + " rather than the 100 its layer holds, so this case is not "
+                    + "about the layer");
+            try {
+                user.setMoney(new BigDecimal("40"));
+            } catch (final IllegalStateException expected) {
+                refused = true;
+            }
+            assertEquals(0, layer.getBalance(player).compareTo(new BigDecimal("100")),
+                "the refusing layer moved to " + layer.getBalance(player) + " although its own set refused the write");
+        }
+
+        assertTrue(refused,
+            "the economy layer refused to store 40 and setMoney returned normally: the caller believes 40 was written"
+                + " while the layer still held 100, so the two stores disagree and nothing was said about it");
+        assertEquals(0, user.getMoney().compareTo(new BigDecimal("100")),
+            "with the layer deselected the store reads " + user.getMoney() + " rather than 100: the store kept the 40"
+                + " the layer refused, so /bal and the file hold different balances");
+    }
+
+    /**
      * Selects this case's own economy layer, and puts the selection back to nothing however the case ends.
      *
      * <p>The selection is static, and the public door removes one registration of a name per call, so a list a earlier
@@ -295,6 +330,20 @@ public class CommandPayMaxMoneyTest {
     private static final class RecordingLayer implements EconomyLayer {
 
         private final Map<UUID, BigDecimal> balances = new HashMap<>();
+        private boolean refuseSet;
+
+        /**
+         * Gives the layer a starting balance without going through {@code set}, so a layer that refuses every write
+         * can still hold a figure the store must be put back to.
+         */
+        private void seed(final OfflinePlayer player, final BigDecimal amount) {
+            this.balances.put(player.getUniqueId(), amount);
+        }
+
+        /** Makes every {@code set} answer false from here on. */
+        private void refuseSet() {
+            this.refuseSet = true;
+        }
 
         @Override
         public String getName() {
@@ -357,6 +406,9 @@ public class CommandPayMaxMoneyTest {
 
         @Override
         public boolean set(final OfflinePlayer player, final BigDecimal amount) {
+            if (this.refuseSet) {
+                return false;
+            }
             this.balances.put(player.getUniqueId(), amount);
             return true;
         }
