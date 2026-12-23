@@ -18,11 +18,15 @@
 package dev.essence.core.commands.essence;
 
 import dev.essence.core.CommandSource;
+import dev.essence.core.Settings;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.commands.WarpNotFoundException;
+import dev.essence.core.config.EssenceConfiguration;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Reports configuration the plugin is silently tolerating, one actionable line per finding.
@@ -54,6 +58,8 @@ public class DoctorCommand extends EssenceTreeNode {
 
         checks++;
         findings += this.checkWarps(sender);
+        checks++;
+        findings += this.checkKitCosts(sender);
 
         if (findings == 0) {
             sender.sendTl("doctorClean", String.valueOf(checks), checks == 1 ? "" : "s");
@@ -82,6 +88,66 @@ public class DoctorCommand extends EssenceTreeNode {
             findings++;
         }
         return findings;
+    }
+
+    /**
+     * Reports every kit whose price the file holds and the plugin could not read, and answers how many it found.
+     *
+     * <p>{@code Settings} scrubs a {@code command-costs} value and parses it as a number, and drops the key when that
+     * fails: the kit is then free, and the only trace is one load-time warning that names neither the key path nor the
+     * consequence. Holding the raw node against the parsed map is what recovers that fact at any later moment.</p>
+     *
+     * @param sender the console or player to answer
+     * @return the number of findings this check reported
+     */
+    private int checkKitCosts(final CommandSource sender) throws Exception {
+        final EssenceConfiguration config = ((Settings) ess.getSettings()).getConfig();
+        final CommentedConfigurationNode costs = config.getSection("command-costs");
+        if (costs == null) {
+            return 0;
+        }
+
+        int findings = 0;
+        for (final String kit : ess.getKits().getKitKeys()) {
+            final String key = "kit-" + kit.toLowerCase(Locale.ENGLISH);
+            final CommentedConfigurationNode node = costs.node(key);
+            if (node.virtual()) {
+                continue;
+            }
+            final String written = node.getString();
+            if (written == null || written.trim().isEmpty()) {
+                continue;
+            }
+            if (this.readsAsNumber(written)) {
+                continue;
+            }
+            sender.sendTl("doctorKitCostUnreadable", kit, written, "command-costs." + key);
+            findings++;
+        }
+        return findings;
+    }
+
+    /**
+     * Answers whether {@code Settings} could have parsed this value, by scrubbing it exactly as {@code Settings} does.
+     *
+     * <p>The guard is the parse, not the served cost: a kit the owner priced at zero on purpose parses to zero, and
+     * reporting it would be a false finding about a decision they made. The one thing this reports is a price the
+     * plugin dropped, which is a price nobody can see.</p>
+     *
+     * @param written the value as the file holds it
+     * @return true when {@code Double.parseDouble} accepts the scrubbed value
+     */
+    private boolean readsAsNumber(final String written) {
+        final String scrubbed = written.trim()
+                .replace("$", "")
+                .replace(ess.getSettings().getCurrencySymbol(), "")
+                .replaceAll("\\W", "");
+        try {
+            Double.parseDouble(scrubbed);
+            return true;
+        } catch (final NumberFormatException notANumber) {
+            return false;
+        }
     }
 
     /** Answers whether the warp's recorded location resolves, which is what {@code /warp} needs and the file may not. */

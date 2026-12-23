@@ -97,9 +97,9 @@ public class EssenceDoctorWarpWorldTest {
                 "the doctor did not name the warp and the world it points at: " + said);
         assertTrue(said.toLowerCase(java.util.Locale.ENGLISH).contains("not loaded"),
                 "the doctor named the warp but not the fact that makes it refuse — its world is not loaded: " + said);
-        assertTrue(said.contains("Problems found: 1 (of 1 checks)"),
-                "the count does not name what it counted, or counted the wrong run — one broken warp and one check "
-                        + "should read 'Problems found: 1 (of 1 checks)': " + said);
+        assertTrue(said.contains("Problems found: 1 (of 2 checks)"),
+                "the count does not name what it counted, or counted the wrong run — one broken warp out of two checks "
+                        + "should read 'Problems found: 1 (of 2 checks)': " + said);
     }
 
     /** A warps file whose worlds are all up produces the clean line, not a finding. */
@@ -113,9 +113,9 @@ public class EssenceDoctorWarpWorldTest {
         assertTrue(said.toLowerCase(java.util.Locale.ENGLISH).contains("no configuration problems"),
                 "a healthy warps file produced no clean line, so silence is the only signal a clean config gives: "
                         + said);
-        assertTrue(said.contains("(1 check)"),
+        assertTrue(said.contains("(2 checks)"),
                 "the clean line does not say how many checks ran, so its assurance outgrows the command as checks are "
-                        + "added: " + said);
+                        + "added: the command runs two checks now: " + said);
         assertFalse(said.contains(MISSING_WORLD),
                 "the doctor reported " + MISSING_WORLD + " on a warps file that never named it: " + said);
     }
