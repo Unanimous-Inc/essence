@@ -23,8 +23,9 @@ control — under an independent identity and adds features of its own.
 - **Native target selectors** — `@a`, `@p`, `@r` and `@s`, implemented in
   Essence itself. Selector filters (`[distance=..8,tag=...]`) require Minecraft
   1.13 or newer and are refused on older servers rather than silently ignored.
-  Selector permission nodes default to op, and multi-target commands recheck
-  the command's own `*.multiple` permission.
+  Selector permission nodes default to op, and the command's own permission
+  still applies: there is no separate multi-target gate, so a selector may
+  stand in for a player name against everyone it matches.
 - **Built-in GUI for every command** — `/essence menu` opens configurable
   inventories covering every command the plugin registers, grouped into
   Economy, Moderation, Teleport, Items, Chat, Utilities, World, Fun and Admin
