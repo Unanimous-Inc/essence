@@ -360,6 +360,9 @@ public class CommandPayMaxMoneyTest {
         assertTrue(warned.contains("40") && warned.contains("100"),
             "the WARNING reads [" + warned + "], which does not carry both the 40 that was written and the 100 the"
                 + " store could not be put back to");
+        assertEquals(sentence, warned,
+            "the WARNING and the refusal are two separate sentences that can drift: the WARNING reads [" + warned
+                + "] and the refusal reads [" + sentence + "]");
     }
 
     /**
