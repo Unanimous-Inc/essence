@@ -118,13 +118,36 @@ public class DoctorCommand extends EssenceTreeNode {
             if (written == null || written.trim().isEmpty()) {
                 continue;
             }
-            if (ess.getSettings().getCommandCost(key).signum() != 0) {
+            if (this.readsAsNumber(written)) {
                 continue;
             }
             sender.sendTl("doctorKitCostUnreadable", kit, written, "command-costs." + key);
             findings++;
         }
         return findings;
+    }
+
+    /**
+     * Answers whether {@code Settings} could have parsed this value, by scrubbing it exactly as {@code Settings} does.
+     *
+     * <p>The guard is the parse, not the served cost: a kit the owner priced at zero on purpose parses to zero, and
+     * reporting it would be a false finding about a decision they made. The one thing this reports is a price the
+     * plugin dropped, which is a price nobody can see.</p>
+     *
+     * @param written the value as the file holds it
+     * @return true when {@code Double.parseDouble} accepts the scrubbed value
+     */
+    private boolean readsAsNumber(final String written) {
+        final String scrubbed = written.trim()
+                .replace("$", "")
+                .replace(ess.getSettings().getCurrencySymbol(), "")
+                .replaceAll("\\W", "");
+        try {
+            Double.parseDouble(scrubbed);
+            return true;
+        } catch (final NumberFormatException notANumber) {
+            return false;
+        }
     }
 
     /** Answers whether the warp's recorded location resolves, which is what {@code /warp} needs and the file may not. */
