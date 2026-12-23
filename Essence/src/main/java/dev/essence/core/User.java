@@ -815,8 +815,8 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
                         + " while the economy layer " + layer.getName() + " refused it, and the store could not be put "
                         + "back to " + storedBefore, rollbackRefused);
                 return new IllegalStateException("the balance of " + getName() + " could not be written: the economy "
-                        + "layer " + layer.getName() + " refused it and the balance stayed at " + newBalance,
-                        rollbackRefused);
+                        + "layer " + layer.getName() + " refused it, the balance stayed at " + newBalance
+                        + " and the store could not be put back to " + storedBefore, rollbackRefused);
             }
             return new IllegalStateException("the balance of " + getName() + " could not be written: the economy layer "
                     + layer.getName() + " refused it, so the balance was put back to " + storedBefore);
