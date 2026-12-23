@@ -18,6 +18,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.economy.EconomyLayer;
@@ -40,6 +41,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -283,6 +288,78 @@ public class CommandPayMaxMoneyTest {
         assertEquals(0, user.getMoney().compareTo(new BigDecimal("100")),
             "with the layer deselected the store reads " + user.getMoney() + " rather than 100: the store kept the 40"
                 + " the layer refused, so /bal and the file hold different balances");
+    }
+
+    /**
+     * The last resort when the layer refuses a write and the store cannot be put back: the refusal and the WARNING
+     * both have to say which figures were involved, because the two places now disagree and whoever reads the
+     * console or catches the exception is the only one who can reconcile them.
+     *
+     * <p>The cap is lowered to 50 for the case, so the store accepts 40 and cannot restore 100: the rollback is the
+     * write that refuses, which is the branch this case is about.</p>
+     */
+    @Test
+    public void aLayerRefusalWhoseRollbackTheStoreRefusesNamesBothFigures() throws Exception {
+        final PlayerMock player = newPlayer("layerRollbackPlayer", new BigDecimal("100"));
+        final User user = ess.getUser(player);
+        final RecordingLayer layer = new RecordingLayer();
+        layer.seed(player, new BigDecimal("100"));
+        layer.refuseSet();
+
+        final List<LogRecord> records = new ArrayList<>();
+        final Logger logger = Logger.getLogger(ess.getName());
+        final Handler capture = new Handler() {
+            @Override
+            public void publish(final LogRecord record) {
+                records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        final Field capField = Settings.class.getDeclaredField("maxMoney");
+        capField.setAccessible(true);
+        final BigDecimal originalCap = (BigDecimal) capField.get(ess.getSettings());
+        IllegalStateException refused = null;
+        logger.addHandler(capture);
+        capField.set(ess.getSettings(), new BigDecimal("50"));
+        try (SelectedLayer selected = new SelectedLayer(layer)) {
+            try {
+                user.setMoney(new BigDecimal("40"));
+            } catch (final IllegalStateException expected) {
+                refused = expected;
+            }
+        } finally {
+            capField.set(ess.getSettings(), originalCap);
+            logger.removeHandler(capture);
+        }
+
+        assertTrue(refused != null,
+            "the layer refused 40 and the store then refused the rollback to 100, yet setMoney returned normally:"
+                + " the caller is told a write succeeded that neither place holds");
+        final String sentence = String.valueOf(refused.getMessage());
+        assertTrue(sentence.contains("40") && sentence.contains("100"),
+            "the refusal reads [" + sentence + "], which does not name both the 40 that was refused and the 100 the"
+                + " store could not be put back to");
+
+        String warned = null;
+        for (final LogRecord record : records) {
+            if (Level.WARNING.equals(record.getLevel())
+                    && String.valueOf(record.getMessage()).contains(player.getName())) {
+                warned = String.valueOf(record.getMessage());
+            }
+        }
+        assertTrue(warned != null,
+            "the rollback was refused and no WARNING naming " + player.getName() + " reached the log: the two places"
+                + " hold different figures and the console says nothing about it");
+        assertTrue(warned.contains("40") && warned.contains("100"),
+            "the WARNING reads [" + warned + "], which does not carry both the 40 that was written and the 100 the"
+                + " store could not be put back to");
     }
 
     /**
