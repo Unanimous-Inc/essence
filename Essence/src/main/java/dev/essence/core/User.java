@@ -793,6 +793,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         ess.getServer().getPluginManager().callEvent(updateEvent);
         final BigDecimal newBalance = updateEvent.getNewBalance();
 
+        final BigDecimal storedBefore = super.getMoney();
         try {
             super.setMoney(newBalance, true);
         } catch (final IllegalStateException refused) {
@@ -804,12 +805,21 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         final EconomyLayer layer = EconomyLayers.getSelectedLayer();
         if (layer != null && (layer.hasAccount(getBase()) || layer.createPlayerAccount(getBase()))
                 && !layer.set(getBase(), newBalance)) {
-            // The store holds the new figure and the layer refused it. Undoing the store here would move the ledger
-            // twice for one refusal, so the store wins and the layer is left stale - loudly, because until the next
-            // reconcile the figure a layer-backed server prints is the layer's older one.
-            ess.getLogger().log(Level.WARNING, "the balance of " + getName() + " was written as " + newBalance
-                    + " and the economy layer " + layer.getName() + " refused to take it, so the layer still holds the "
-                    + "figure it had");
+            // The store accepted the figure and the layer refused it; leaving the store at the new figure would make
+            // the ledger disagree with the layer the balance is read from, and the caller would believe the change
+            // landed. Put the store back and refuse the way a refused store write does, so neither side carries it.
+            try {
+                super.setMoney(storedBefore, true);
+            } catch (final IllegalStateException | MaxMoneyException rollbackRefused) {
+                ess.getLogger().log(Level.WARNING, "the balance of " + getName() + " was written as " + newBalance
+                        + " while the economy layer " + layer.getName() + " refused it, and the store could not be put "
+                        + "back to " + storedBefore, rollbackRefused);
+                return new IllegalStateException("the balance of " + getName() + " could not be written: the economy "
+                        + "layer " + layer.getName() + " refused it and the balance stayed at " + newBalance,
+                        rollbackRefused);
+            }
+            return new IllegalStateException("the balance of " + getName() + " could not be written: the economy layer "
+                    + layer.getName() + " refused it, so the balance was put back to " + storedBefore);
         }
         dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.KEY_ECONOMY_TRANSACTIONS);
         Trade.log("Update", "Set", "API", getName(), new Trade(newBalance, ess), null, null, null, newBalance, ess);
