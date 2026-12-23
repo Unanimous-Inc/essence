@@ -22,6 +22,7 @@ import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
 import org.bukkit.ChatColor;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +52,7 @@ public class EssenceDoctorKitCostTest {
 
     private static final String KIT = "costdoctor";
     private static final String COST_KEY = "command-costs.kit-" + KIT;
+    private static final String SHARED_COST_KEY = "command-costs.kit-kit";
     private static final String RAW_PRICE = "100 gems";
 
     private static Essence ess;
@@ -83,6 +85,13 @@ public class EssenceDoctorKitCostTest {
         ess.getKits().reloadConfig();
         assertTrue(ess.getKits().getKitKeys().contains(KIT),
                 "kits.yml did not load its '" + KIT + "' kit, so no case here is reading the kit it names");
+    }
+
+    @AfterEach
+    public void clearSharedPrice() throws Exception {
+        settings().getConfig().removeProperty(SHARED_COST_KEY);
+        settings().getConfig().writeNow();
+        settings().reloadConfig();
     }
 
     /** The broken price is reported with the kit, the value as written and the key to fix. */
@@ -154,6 +163,76 @@ public class EssenceDoctorKitCostTest {
         final String said = this.doctor();
         assertTrue(said.toLowerCase(java.util.Locale.ENGLISH).contains("no configuration problems"),
                 "a kit with no price produced a finding: " + said);
+    }
+
+    /** An unreadable family price is reported once, with the value as written and the key to fix. */
+    @Test
+    public void anUnreadableSharedKitPriceIsReportedForEveryKit() throws Exception {
+        settings().getConfig().removeProperty(COST_KEY);
+        writeSharedPrice(RAW_PRICE);
+
+        // The premise: the family key holds a price, the plugin serves none for it or for the kit that falls back to
+        // it, so every kit without its own price is free.
+        assertEquals(RAW_PRICE, settings().getConfig().getString(SHARED_COST_KEY, null),
+                "the fixture did not leave " + RAW_PRICE + " at " + SHARED_COST_KEY
+                        + ", so there is no unreadable shared price");
+        assertEquals(0, settings().getCommandCost("kit-kit").signum(),
+                "the plugin read " + settings().getCommandCost("kit-kit") + " from " + RAW_PRICE
+                        + ", so that shared price was parsed");
+        assertEquals(0, settings().getCommandCost("kit-" + KIT).signum(),
+                "the fixture's kit has its own served price, so it is not free through the shared price");
+
+        final String said = this.doctor();
+        assertTrue(said.contains(SHARED_COST_KEY),
+                "the doctor did not name the shared price key that holds the unreadable value: " + said);
+        assertTrue(said.contains(RAW_PRICE),
+                "the doctor did not quote the shared price as it was written, so an owner cannot see what to change: "
+                        + said);
+        assertTrue(said.toLowerCase(java.util.Locale.ENGLISH).contains("every kit"),
+                "the doctor did not say that every kit without its own price is free: " + said);
+        assertTrue(said.contains("Problems found: 1 (of 2 checks)"),
+                "the count does not name how many checks ran: one broken shared price out of two checks should read "
+                        + "'Problems found: 1 (of 2 checks)': " + said);
+    }
+
+    /** A shared price the plugin did read is not a finding, and the clean line says how many checks ran. */
+    @Test
+    public void aReadableSharedKitPriceProducesTheCleanLine() throws Exception {
+        settings().getConfig().removeProperty(COST_KEY);
+        writeSharedPrice("50");
+        assertEquals(0, settings().getCommandCost("kit-kit").compareTo(new java.math.BigDecimal("50")),
+                "the fixture's shared price did not reach the plugin, so this direction proves nothing: "
+                        + settings().getCommandCost("kit-kit"));
+
+        final String said = this.doctor();
+        assertTrue(said.toLowerCase(java.util.Locale.ENGLISH).contains("no configuration problems"),
+                "a readable shared price produced a finding, so the command reports noise as problems: " + said);
+        assertTrue(said.contains("(2 checks)"),
+                "the clean line does not say how many checks ran: " + said);
+        assertFalse(said.contains(SHARED_COST_KEY),
+                "the clean line named a key that holds a price the plugin read: " + said);
+    }
+
+    /** A shared price the owner deliberately set to zero is a number, and no finding. */
+    @Test
+    public void aDeliberateZeroSharedPriceIsNotAFinding() throws Exception {
+        settings().getConfig().removeProperty(COST_KEY);
+        writeSharedPrice(0.0);
+        assertEquals(0, settings().getCommandCost("kit-kit").signum(),
+                "the fixture's zero shared price did not reach the plugin, so this direction proves nothing: "
+                        + settings().getCommandCost("kit-kit"));
+
+        final String said = this.doctor();
+        assertFalse(said.contains(SHARED_COST_KEY),
+                "the doctor reported a shared price the owner set to zero on purpose: " + said);
+        assertTrue(said.contains("(2 checks)"),
+                "the clean line does not say how many checks ran: " + said);
+    }
+
+    private void writeSharedPrice(final Object price) throws Exception {
+        settings().getConfig().setProperty(SHARED_COST_KEY, price);
+        settings().getConfig().writeNow();
+        settings().reloadConfig();
     }
 
     private void writeRawPrice(final String price) throws Exception {
