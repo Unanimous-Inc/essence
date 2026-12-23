@@ -217,7 +217,7 @@ public class EssenceDoctorKitCostTest {
     @Test
     public void aDeliberateZeroSharedPriceIsNotAFinding() throws Exception {
         settings().getConfig().removeProperty(COST_KEY);
-        writeSharedPrice(0.0);
+        writeSharedPrice("0");
         assertEquals(0, settings().getCommandCost("kit-kit").signum(),
                 "the fixture's zero shared price did not reach the plugin, so this direction proves nothing: "
                         + settings().getCommandCost("kit-kit"));
@@ -229,7 +229,7 @@ public class EssenceDoctorKitCostTest {
                 "the clean line does not say how many checks ran: " + said);
     }
 
-    private void writeSharedPrice(final Object price) throws Exception {
+    private void writeSharedPrice(final String price) throws Exception {
         settings().getConfig().setProperty(SHARED_COST_KEY, price);
         settings().getConfig().writeNow();
         settings().reloadConfig();
