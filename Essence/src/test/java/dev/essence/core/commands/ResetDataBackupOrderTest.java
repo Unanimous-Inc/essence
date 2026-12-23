@@ -36,9 +36,16 @@ import java.io.File;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -164,6 +171,69 @@ public class ResetDataBackupOrderTest {
         assertTrue(answered.contains("Nothing was deleted"),
             "the sender was told [" + answered + "], which does not say that nothing was deleted after a backup the"
                 + " disk refused");
+    }
+
+    /**
+     * The log names the backup file the moment its write begins, before the erase, so an operator watching a reset
+     * that hangs or that the disk refuses can see which file was being written. The folder is blocked by a file, so
+     * the post-erase success line is never reached and the only line that can carry the path is the start-of-write
+     * one.
+     */
+    @Test
+    public void theStartOfTheBackupWriteIsLoggedWithTheTargetAndPath() throws Exception {
+        final PlayerMock target = givenUserWithData("resetStartLogCharlie");
+        final File blocked = new File(ess.getDataFolder(), BACKUP_FOLDER);
+        Files.write(blocked.toPath(), "not a folder".getBytes(StandardCharsets.UTF_8));
+
+        final List<LogRecord> records = new ArrayList<>();
+        final Logger logger = Logger.getLogger(ess.getName());
+        final Handler capture = new Handler() {
+            @Override
+            public void publish(final LogRecord record) {
+                records.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        logger.addHandler(capture);
+        try {
+            final CommandSource console = new CommandSource(ess, server.getConsoleSender());
+            final EssenceTreeNode command = new ResetDataCommand();
+            command.setEssence(ess);
+            this.answerAll(command, console, target);
+            settleErase();
+        } finally {
+            logger.removeHandler(capture);
+        }
+
+        final String started = startedWriteLine(records);
+        assertNotNull(started, "the backup write began and no INFO line saying which file was being written reached"
+            + " the log; the only line that names a backup is written after the erase succeeds, which a write the"
+            + " disk refuses never reaches. Records: " + records);
+        assertTrue(started.contains(target.getName()) && started.contains(target.getUniqueId().toString()),
+            "the start-of-write line [" + started + "] does not name " + target.getName() + " ("
+                + target.getUniqueId() + "), the record being backed up");
+        assertTrue(started.contains(blocked.getAbsolutePath() + File.separator + target.getUniqueId())
+                && started.contains(".json"),
+            "the start-of-write line [" + started + "] does not name the backup path being written under "
+                + blocked.getAbsolutePath());
+    }
+
+    /** The INFO line that names the backup being written, or null when none reached the log. */
+    private static String startedWriteLine(final List<LogRecord> records) {
+        for (final LogRecord record : records) {
+            if (Level.INFO.equals(record.getLevel())
+                    && String.valueOf(record.getMessage()).contains(BACKUP_FOLDER)) {
+                return String.valueOf(record.getMessage());
+            }
+        }
+        return null;
     }
 
     /**
