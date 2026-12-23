@@ -86,11 +86,12 @@ public class ResetDataCommand extends EssenceTreeNode {
     private final Map<String, Sequence> sequences = new ConcurrentHashMap<>();
 
     /**
-     * The senders whose backup is being written right now, keyed the same way.
+     * The players whose backup is being written right now, keyed by their UUID.
      *
-     * <p>A second reset while one is in flight is refused rather than queued: two backups writing into the same
-     * folder and a clear racing the other's write is a corrupt pair, and the sequence that would be ejected is one
-     * whose records are already being erased.</p>
+     * <p>A second reset of the same player while one is in flight is refused rather than queued, from any sender:
+     * two backups writing into the same folder and a clear racing the other's write is a corrupt pair, and the
+     * sequence that would be ejected is one whose records are already being erased. A reset of a different player is
+     * unaffected.</p>
      */
     private final Map<String, InFlight> inFlight = new ConcurrentHashMap<>();
 
@@ -105,15 +106,6 @@ public class ResetDataCommand extends EssenceTreeNode {
             return;
         }
         final String key = keyOf(sender);
-        final InFlight beingWritten = this.inFlight.get(key);
-        if (beingWritten != null) {
-            // Nothing new is started: the backup that is being written belongs to the reset this sender already
-            // confirmed, and a second one would either queue behind it or race it into the same folder. The figure
-            // tells the sender whether to wait a moment or come back, which "still being written" alone cannot.
-            sender.sendTl("resetDataInFlight", beingWritten.targetName,
-                    elapsedSeconds(beingWritten.startedAt, System.currentTimeMillis()));
-            return;
-        }
         final Sequence pending = this.sequences.get(key);
 
         if (args.length == 0) {
@@ -121,6 +113,9 @@ public class ResetDataCommand extends EssenceTreeNode {
                 if (!sender.isAuthorized(pending.requiredNode())) {
                     this.sequences.remove(key, pending);
                     sender.sendTl("noPerm", pending.requiredNode());
+                    return;
+                }
+                if (this.refuseWhileInFlight(sender, pending.targetId)) {
                     return;
                 }
                 this.start(sender, key, pending.targetId, pending.targetName, pending.named, true);
@@ -134,7 +129,11 @@ public class ResetDataCommand extends EssenceTreeNode {
                 sender.sendTl("noPerm", SELF_NODE);
                 return;
             }
-            this.start(sender, key, sender.getPlayer().getUniqueId(), sender.getPlayer().getName(), false, false);
+            final UUID self = sender.getPlayer().getUniqueId();
+            if (this.refuseWhileInFlight(sender, self)) {
+                return;
+            }
+            this.start(sender, key, self, sender.getPlayer().getName(), false, false);
             return;
         }
 
@@ -169,7 +168,31 @@ public class ResetDataCommand extends EssenceTreeNode {
             return;
         }
 
+        if (this.refuseWhileInFlight(sender, target.getUUID())) {
+            return;
+        }
         this.start(sender, key, target.getUUID(), target.getName(), true, false);
+    }
+
+    /**
+     * Refuses a reset when the player it names already has a backup being written, from any sender.
+     *
+     * <p>Nothing new is started: a second backup for the same player would either queue behind the first write or
+     * race it into the same folder. The refusal names the target and how long the first reset has been running, so
+     * the sender can tell a wait of a moment from a server that is stuck.</p>
+     *
+     * @param sender the sender asking for the reset
+     * @param targetId the player whose records the reset would erase
+     * @return true when the reset was refused
+     */
+    private boolean refuseWhileInFlight(final CommandSource sender, final UUID targetId) {
+        final InFlight beingWritten = this.inFlight.get(targetId.toString());
+        if (beingWritten == null) {
+            return false;
+        }
+        sender.sendTl("resetDataInFlight", beingWritten.targetName,
+                elapsedSeconds(beingWritten.startedAt, System.currentTimeMillis()));
+        return true;
     }
 
     /**
@@ -341,6 +364,10 @@ public class ResetDataCommand extends EssenceTreeNode {
             sender.sendTl("noPerm", sequence.requiredNode());
             return;
         }
+        if (this.refuseWhileInFlight(sender, sequence.targetId)) {
+            this.sequences.remove(key, sequence);
+            return;
+        }
         if (CANCEL_WORD.equalsIgnoreCase(answer)) {
             this.sequences.remove(key, sequence);
             sender.sendTl("resetDataCancelled");
@@ -433,7 +460,7 @@ public class ResetDataCommand extends EssenceTreeNode {
         // The snapshot is taken here, on the thread that owns the stores, and the worker is handed JSON built from
         // plain values - never the live user, the live stores, or a collection another thread is writing.
         final JsonObject snapshot = this.backupSnapshot(sequence, target, now);
-        final String key = sequence.key;
+        final String key = sequence.targetId.toString();
         this.inFlight.put(key, new InFlight(sequence.targetName, System.currentTimeMillis()));
         ess.runTaskAsynchronously(() -> {
             ess.getLogger().log(Level.INFO, "Essence data reset: writing the backup of " + sequence.targetName
