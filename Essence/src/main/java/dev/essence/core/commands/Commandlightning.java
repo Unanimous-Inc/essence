@@ -34,7 +34,10 @@ public class Commandlightning extends EssenceLoopCommand {
         if (args.length > 1) {
             try {
                 power = Integer.parseInt(args[1]);
-            } catch (final NumberFormatException ignored) {
+            } catch (final NumberFormatException ex) {
+                // A word that is not a number left power at 5, so the strike landed with the default damage and the
+                // sender read a success line believing the figure they typed had been used.
+                throw new NotEnoughArgumentsException(ex);
             }
         }
         final int finalPower = power;
