@@ -154,6 +154,8 @@ public class Commandtp extends EssenceCommand {
             moved.thenAccept(success -> this.sendOnPrimaryThread(() -> {
                 if (success) {
                     target.sendTl("teleportAtoB", Console.displayName(), toPlayer.getDisplayName());
+                } else {
+                    sender.sendTl("teleportRefused");
                 }
             }));
         } else if (args.length > 3) {
