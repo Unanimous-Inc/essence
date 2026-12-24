@@ -182,6 +182,11 @@ public class WorldTpRefusedTellsTheOperatorTest {
             if (world.equals(player.getWorld())) {
                 return;
             }
+            // The async teleport steps through the scheduler, which MockBukkit only advances when asked to.
+            this.server.getScheduler().performTicks(1L);
+            if (world.equals(player.getWorld())) {
+                return;
+            }
             try {
                 Thread.sleep(20L);
             } catch (final InterruptedException e) {
