@@ -179,6 +179,10 @@ public class Commandtp extends EssenceCommand {
                         sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
                         target.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
                     });
+                } else {
+                    // The moved player reads teleportRefused from the future; the operator who typed the command is
+                    // told teleporting only on success, so a refusal left them with silence.
+                    this.sendOnPrimaryThread(() -> sender.sendTl("teleportRefused"));
                 }
             });
         } else {
