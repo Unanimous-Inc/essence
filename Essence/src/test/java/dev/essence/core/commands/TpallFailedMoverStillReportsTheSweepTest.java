@@ -61,7 +61,9 @@ public class TpallFailedMoverStillReportsTheSweepTest {
         this.server = MockBukkit.mock();
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
-        this.failingWorld = this.server.addWorld(new FailingChunkWorld("tpallFailWorld"));
+        final FailingChunkWorld world = new FailingChunkWorld("tpallFailWorld");
+        this.server.addWorld(world);
+        this.failingWorld = world;
         this.command = new Commandtpall();
         this.command.setEssence(this.ess);
     }
