@@ -9,6 +9,7 @@ import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
 import java.util.Collections;
+import java.util.concurrent.CompletableFuture;
 import java.util.List;
 
 public class Commandback extends EssenceCommand {
@@ -67,16 +68,27 @@ public class Commandback extends EssenceCommand {
             }
         }
 
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(user, sender, commandLabel);
+        if (!sender.equals(user.getSource())) {
+            // The teleportee reads teleportRefused from the future; the operator who typed /back <player> has
+            // nothing else telling them the move was refused, only the announcement that it was attempted.
+            future.thenAccept(success -> {
+                if (!success) {
+                    this.sendOnPrimaryThread(() -> sender.sendTl("teleportRefused"));
+                }
+            });
+        }
+
         if (requester == null) {
-            user.getAsyncTeleport().back(null, null, getNewTeleportFuture(user, sender, commandLabel));
+            user.getAsyncTeleport().back(null, null, future);
         } else if (!requester.equals(user)) {
             final Trade charge = new Trade(this.getName(), this.ess);
             charge.isAffordableFor(requester);
-            user.getAsyncTeleport().back(requester, charge, getNewTeleportFuture(user, sender, commandLabel));
+            user.getAsyncTeleport().back(requester, charge, future);
         } else {
             final Trade charge = new Trade(this.getName(), this.ess);
             charge.isAffordableFor(user);
-            user.getAsyncTeleport().back(charge, getNewTeleportFuture(user, sender, commandLabel));
+            user.getAsyncTeleport().back(charge, future);
         }
         MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "back");
         throw new NoChargeException();
