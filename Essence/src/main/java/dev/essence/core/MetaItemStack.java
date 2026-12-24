@@ -735,10 +735,10 @@ public class MetaItemStack {
 
             final BannerMeta meta = (BannerMeta) stack.getItemMeta();
             if (split[0].equalsIgnoreCase("basecolor")) {
-                final Color color = Color.fromRGB(Integer.parseInt(split[1]));
+                final Color color = Color.fromRGB(bannerColour(split[1]));
                 ess.provider(BannerDataProvider.class).setBaseColor(stack, DyeColor.getByColor(color));
             } else if (patternType != null) {
-                final DyeColor color = DyeColor.getByColor(Color.fromRGB(Integer.parseInt(split[1])));
+                final DyeColor color = DyeColor.getByColor(Color.fromRGB(bannerColour(split[1])));
                 final org.bukkit.block.banner.Pattern pattern = new org.bukkit.block.banner.Pattern(color, patternType);
                 meta.addPattern(pattern);
             }
@@ -757,16 +757,26 @@ public class MetaItemStack {
             final BlockStateMeta meta = (BlockStateMeta) stack.getItemMeta();
             final Banner banner = (Banner) meta.getBlockState();
             if (split[0].equalsIgnoreCase("basecolor")) {
-                final Color color = Color.fromRGB(Integer.parseInt(split[1]));
+                final Color color = Color.fromRGB(bannerColour(split[1]));
                 banner.setBaseColor(DyeColor.getByColor(color));
             } else if (patternType != null) {
-                final DyeColor color = DyeColor.getByColor(Color.fromRGB(Integer.parseInt(split[1])));
+                final DyeColor color = DyeColor.getByColor(Color.fromRGB(bannerColour(split[1])));
                 final org.bukkit.block.banner.Pattern pattern = new org.bukkit.block.banner.Pattern(color, patternType);
                 banner.addPattern(pattern);
             }
             banner.update();
             meta.setBlockState(banner);
             stack.setItemMeta(meta);
+        }
+    }
+
+    private static int bannerColour(final String raw) throws TranslatableException {
+        try {
+            return Integer.parseInt(raw);
+        } catch (final NumberFormatException ex) {
+            // A bare parse left the command as a raw NumberFormatException, so the dispatcher answered with its
+            // internal-error line and filed a crash report for a colour the meta could not read.
+            throw new TranslatableException(ex, "invalidBanner");
         }
     }
 
