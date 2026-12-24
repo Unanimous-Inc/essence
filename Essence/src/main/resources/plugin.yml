@@ -1097,14 +1097,38 @@ permissions:
     description: Allows the bearer to spawn items with author metadata
   essence.itemspawn.meta-book:
     description: Allows the bearer to spawn items with pre-filled content from book.txt
+  essence.itemspawn.meta-custom-model-data:
+    description: Allows the bearer to spawn items with custom model data
+    default: op
   essence.itemspawn.meta-firework:
     description: Allows the bearer to spawn items with firework metadata
+  essence.itemspawn.meta-firework-multiple:
+    description: Allows the bearer to spawn firework items with more than one effect
+    default: op
+  essence.itemspawn.meta-firework-power:
+    description: Allows the bearer to spawn firework items with a power
+    default: op
   essence.itemspawn.meta-head:
     description: Allows the bearer to spawn items with head metadata
+  essence.itemspawn.meta-itemflags:
+    description: Allows the bearer to spawn items with item flags
+    default: op
   essence.itemspawn.meta-lore:
     description: Allows the bearer to spawn items with lore metadata
+  essence.itemspawn.meta-name:
+    description: Allows the bearer to spawn items with a display name
+    default: op
+  essence.itemspawn.meta-page:
+    description: Allows the bearer to spawn books with page metadata
+    default: op
   essence.itemspawn.meta-title:
     description: Allows the bearer to spawn items with title metadata
+  essence.itemspawn.meta-unbreakable:
+    description: Allows the bearer to spawn unbreakable items
+    default: op
+  essence.itemspawn.meta-vanilla:
+    description: Allows the bearer to spawn items with vanilla NBT and component metadata
+    default: op
   essence.itemlore:
     description: Allows access to the /itemlore command
   essence.itemlore.bypass:
@@ -1327,6 +1351,9 @@ permissions:
     description: Allows access to the /potion command for a specific potion effect
   essence.potions.<potion-name>:
     description: Legacy alias of essence.potion.<potion-name>, still accepted for existing grants
+  essence.potions.multiple:
+    description: Allows the bearer to spawn items with more than one potion effect
+    default: op
   essence.potion.apply:
     description: Allows access to the /potion apply command
   essence.powertool:
