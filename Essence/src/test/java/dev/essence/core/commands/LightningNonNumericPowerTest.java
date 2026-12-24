@@ -20,13 +20,16 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.LightningStrike;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockito.Mockito;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -65,9 +68,14 @@ public class LightningNonNumericPowerTest {
         final PlayerMock moderator = server.addPlayer("lightningPowerSender");
         final PlayerMock target = server.addPlayer("lightningPowerTarget");
         final World world = server.getWorld("lightningPowerWorld");
+        // The mock world has no lightning: it throws on a strike, so the strike is scripted through a spy. Without it
+        // the unfixed run died on the harness instead of on the answer this case is about.
         //noinspection ConstantConditions
-        target.teleport(world.getSpawnLocation());
-        moderator.teleport(world.getSpawnLocation());
+        final World striking = Mockito.spy(world);
+        final LightningStrike bolt = Mockito.mock(LightningStrike.class);
+        Mockito.doReturn(bolt).when(striking).strikeLightningEffect(Mockito.any(Location.class));
+        target.teleport(new Location(striking, 0.0, 64.0, 0.0));
+        moderator.teleport(new Location(striking, 0.0, 64.0, 0.0));
         target.setHealth(20.0);
         moderator.addAttachment(ess, "essence.lightning.others", true);
 
