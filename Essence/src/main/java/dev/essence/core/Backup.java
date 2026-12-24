@@ -97,12 +97,21 @@ public class Backup implements Runnable {
 
     @Override
     public void run() {
+        this.start();
+    }
+
+    /**
+     * Starts a backup when none is running, and reports whether this call started one.
+     *
+     * @return true when this call started a backup, false when one was already in progress or none is configured
+     */
+    public boolean start() {
         if (active) {
-            return;
+            return false;
         }
         final String command = ess.getSettings().getBackupCommand();
         if (command == null || "".equals(command)) {
-            return;
+            return false;
         }
         active = true;
         taskLock = new CompletableFuture<>();
@@ -111,7 +120,7 @@ public class Backup implements Runnable {
             server.dispatchCommand(cs, "save-all");
             active = false;
             taskLock.complete(new Object());
-            return;
+            return true;
         }
         ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(tlLiteral("backupStarted")));
         final CommandSender cs = server.getConsoleSender();
@@ -166,5 +175,6 @@ public class Backup implements Runnable {
                 }
             }
         });
+        return true;
     }
 }
