@@ -69,6 +69,12 @@ public class Commandeco extends EssenceLoopCommand {
             throw new NotEnoughArgumentsException(ex);
         }
 
+        if (cmd == EcoCommands.RESET && args.length > 2) {
+            // A reset reads no amount, so a figure typed after the name was dropped in silence while the account
+            // went to the starting balance: the usage line is the answer, and no balance moves.
+            throw new NotEnoughArgumentsException();
+        }
+
         loopOfflinePlayersConsumer(server, sender, false, true, args[1], player -> {
             switch (cmd) {
                 case GIVE: {
