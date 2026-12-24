@@ -137,7 +137,7 @@ commands:
     aliases: [edisposal,trash,etrash]
   eco:
     description: Manages the server economy.
-    usage: /<command> <give|take|set|reset> <player> <amount>
+    usage: /<command> <give|take|set> <player> <amount> | /<command> reset <player>
     aliases: [eeco,economy,eeconomy]
   enchant:
     description: Enchants the item the user is holding.
