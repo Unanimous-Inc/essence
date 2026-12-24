@@ -97,10 +97,13 @@ public class BackOtherRefusalTellsTheOperatorTest {
     public void aRefusedBackForANamedPlayerTellsTheOperator() throws Exception {
         final PlayerMock operator = this.server.addPlayer("backOperator");
         operator.addAttachment(this.ess, "essence.back.others", true);
+        operator.addAttachment(this.ess, "essence.back.into.backOtherWorld", true);
         final User operatorUser = this.ess.getUser(operator);
         final PlayerMock target = this.server.addPlayer("backTarget");
         final User targetUser = this.ess.getUser(target);
+        this.world.loadChunk(0, 0);
         this.world.loadChunk(4, 4);
+        target.teleport(new Location(this.world, 0.5, 64.0, 0.5));
         targetUser.setLastLocation(new Location(this.world, 40.5, 64.0, 40.5));
         final Location before = target.getLocation();
         this.teleports.refuse(target.getName());
