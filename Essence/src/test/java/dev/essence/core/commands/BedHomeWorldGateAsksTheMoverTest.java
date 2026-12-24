@@ -21,8 +21,12 @@ import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.legacy.api.events.UserTeleportHomeEvent;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -55,6 +59,7 @@ public class BedHomeWorldGateAsksTheMoverTest {
     private World here;
     private World elsewhere;
     private Commandhome command;
+    private HomeWatch watch;
     private final List<PlayerMock> created = new ArrayList<>();
     private final List<PermissionAttachment> attachments = new ArrayList<>();
 
@@ -68,11 +73,16 @@ public class BedHomeWorldGateAsksTheMoverTest {
         ((Settings) this.ess.getSettings()).getConfig().setProperty("world-home-permissions", true);
         this.command = new Commandhome();
         this.command.setEssence(this.ess);
+        this.watch = new HomeWatch();
+        this.server.getPluginManager().registerEvents(this.watch, this.ess);
     }
 
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        if (this.watch != null) {
+            HandlerList.unregisterAll(this.watch);
+        }
         TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
@@ -81,6 +91,7 @@ public class BedHomeWorldGateAsksTheMoverTest {
     @BeforeEach
     public void allowRealPermissions() {
         Essence.TESTING = false;
+        this.watch.cleared();
     }
 
     @AfterEach
@@ -111,9 +122,9 @@ public class BedHomeWorldGateAsksTheMoverTest {
         }
 
         final String said = this.drain(player);
-        assertFalse(said.contains("Teleporting to bed"),
-                "the player ran /home bed with world-home-permissions on and was sent to a bed in another world they"
-                        + " hold no node for: [" + said + "]");
+        assertTrue(this.watch.seen().isEmpty(),
+                "the player ran /home bed with world-home-permissions on and a bedding event was requested for a bed in"
+                        + " another world they hold no node for: [" + said + "]");
         assertTrue(said.contains("essence.worlds." + this.elsewhere.getName()),
                 "the player ran /home bed with a bed in another world they hold no node for and was told nothing about"
                         + " that node, so they cannot tell what to ask an admin for: [" + said + "]");
@@ -137,6 +148,8 @@ public class BedHomeWorldGateAsksTheMoverTest {
         final String said = this.drain(player);
         assertFalse(said.contains("essence.worlds." + this.elsewhere.getName()),
                 "the player ran /home bed holding the destination node and the move was refused: [" + said + "]");
+        assertFalse(this.watch.seen().isEmpty(),
+                "the player ran /home bed holding the destination node and the bed path never ran: [" + said + "]");
     }
 
     private PlayerMock online(final String name, final World world) {
@@ -144,6 +157,24 @@ public class BedHomeWorldGateAsksTheMoverTest {
         player.teleport(new Location(world, 0.5, 64.0, 0.5));
         this.created.add(player);
         return player;
+    }
+
+    /** Records every bed-home teleport the command asks for. */
+    private static final class HomeWatch implements Listener {
+        private final List<UserTeleportHomeEvent> events = new ArrayList<>();
+
+        @EventHandler
+        public void onHome(final UserTeleportHomeEvent event) {
+            this.events.add(event);
+        }
+
+        private void cleared() {
+            this.events.clear();
+        }
+
+        private List<UserTeleportHomeEvent> seen() {
+            return this.events;
+        }
     }
 
     private String drain(final PlayerMock player) {
