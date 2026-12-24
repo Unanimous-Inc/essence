@@ -38,6 +38,10 @@ public abstract class EssenceToggleCommand extends EssenceCommand {
             // The sender named a player they may not toggle. Falling through toggled the sender's own flag
             // and said nothing about the player named, which is the one thing the usage line promises.
             throw new TranslatableException("noPerm", othersPermission);
+        } else if (args.length > 2) {
+            // The command reads a player and at most its toggle word, so a third argument matches no shape it
+            // accepts: falling through flipped the sender's own flag while the command named someone else.
+            throw new NotEnoughArgumentsException();
         } else {
             togglePlayer(user.getSource(), user, null);
         }
@@ -55,6 +59,10 @@ public abstract class EssenceToggleCommand extends EssenceCommand {
     protected void toggleOtherPlayers(final Server server, final CommandSource sender, final String[] args) throws PlayerNotFoundException, NotEnoughArgumentsException {
         if (args.length < 1 || args[0].trim().length() < 2) {
             throw new PlayerNotFoundException();
+        }
+        if (args.length > 2) {
+            // A third word used to be dropped in silence, so the console read a toggle as if it had been asked for.
+            throw new NotEnoughArgumentsException();
         }
 
         final boolean skipHidden = sender.isPlayer() && !ess.getUser(sender.getPlayer()).canInteractVanished();
