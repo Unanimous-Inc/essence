@@ -17,6 +17,7 @@
  */
 package dev.essence.core.commands;
 
+import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.I18n;
 import dev.essence.core.TestTeardown;
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.command.ConsoleCommandSenderMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.ArrayList;
@@ -191,6 +193,35 @@ public class CommandWarpOthersTest {
         }
     }
 
+    /**
+     * The console form of {@code /warp <warp> <player>} answers a refused move in the log the console operator reads.
+     */
+    @Test
+    public void aRefusedConsoleWarpTellsTheConsoleSender() throws Exception {
+        this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+        final PlayerMock target = this.server.addPlayer("warpConsoleTarget");
+        this.ess.getUser(target);
+        this.recorder.refuse(true);
+        this.drain(target);
+        this.drainConsole();
+
+        final Commandwarp command = new Commandwarp();
+        command.setEssence(this.ess);
+
+        try {
+            command.run(this.server, new CommandSource(this.ess, this.server.getConsoleSender()), "warp",
+                    new String[]{"market", "warpConsoleTarget"});
+        } catch (final NoChargeException ignored) {
+            // the console form defers its charge to the teleport, which is what the assertions read
+        } finally {
+            this.recorder.refuse(false);
+        }
+        final String consoleHeard = this.drainConsole();
+        assertTrue(consoleHeard.contains("did not happen"),
+                "the console typed /warp <warp> <player> and the move was refused, yet the console was told nothing,"
+                        + " so the operator cannot tell it from a move that worked: [" + consoleHeard + "]");
+    }
+
     /** The wording an admin reads for a translation key, rendered the way a sender renders it. */
     private String expected(final String key, final Object... args) {
         return plain(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
@@ -207,6 +238,17 @@ public class CommandWarpOthersTest {
         while (message != null) {
             said.append(plain(message)).append('\n');
             message = player.nextMessage();
+        }
+        return said.toString();
+    }
+
+    private String drainConsole() {
+        final StringBuilder said = new StringBuilder();
+        final ConsoleCommandSenderMock console = (ConsoleCommandSenderMock) this.server.getConsoleSender();
+        String message = console.nextMessage();
+        while (message != null) {
+            said.append(plain(message)).append('\n');
+            message = console.nextMessage();
         }
         return said.toString();
     }
