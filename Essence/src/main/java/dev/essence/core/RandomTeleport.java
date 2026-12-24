@@ -407,7 +407,15 @@ public class RandomTeleport implements IConf {
             final int findAttempts = current.findAttempts;
             final double minRange = this.getMinRange(current, name);
             final double maxRange = this.getMaxRange(current, name);
-            attemptRandomLocation(findAttempts, center, minRange, maxRange).thenAccept(future::complete);
+            attemptRandomLocation(findAttempts, center, minRange, maxRange).whenComplete((location, failure) -> {
+                // A calculation that failed used to be dropped here, leaving the named lookup - /tpr <location> and
+                // the other-player form - unresolved so no caller could ever be told the teleport did not happen.
+                if (failure != null) {
+                    future.completeExceptionally(failure);
+                } else {
+                    future.complete(location);
+                }
+            });
         } else {
             future.complete(cached.poll());
         }
