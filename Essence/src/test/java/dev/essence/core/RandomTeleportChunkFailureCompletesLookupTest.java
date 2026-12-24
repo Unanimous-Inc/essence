@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 /**
@@ -67,9 +67,7 @@ public class RandomTeleportChunkFailureCompletesLookupTest {
 
     @Test
     public void aFailedChunkLoadCompletesTheLookupExceptionally() throws Exception {
-        final World world = mock(World.class);
-        when(world.getMaxHeight()).thenReturn(256);
-        when(world.getEnvironment()).thenReturn(World.Environment.NORMAL);
+        final World world = spy(this.server.addSimpleWorld("tprChunkFailureWorld"));
         final CompletableFuture<Chunk> failedChunk = new CompletableFuture<>();
         failedChunk.completeExceptionally(new IllegalStateException("chunk load refused"));
         when(world.getChunkAtAsync(anyInt(), anyInt(), anyBoolean())).thenReturn(failedChunk);
