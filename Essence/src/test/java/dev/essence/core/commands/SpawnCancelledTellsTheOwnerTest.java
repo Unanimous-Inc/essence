@@ -22,6 +22,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.legacy.api.events.teleport.PreTeleportEvent;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.event.EventHandler;
@@ -68,6 +69,7 @@ public class SpawnCancelledTellsTheOwnerTest {
     private World world;
     private Commandspawn command;
     private RefusingSpawnTeleports refusals;
+    private RefusingPreTeleports preRefusals;
     private final List<PermissionAttachment> attachments = new ArrayList<>();
 
     @BeforeAll
@@ -86,6 +88,8 @@ public class SpawnCancelledTellsTheOwnerTest {
         this.command.setEssence(this.ess);
         this.refusals = new RefusingSpawnTeleports();
         this.server.getPluginManager().registerEvents(this.refusals, this.ess);
+        this.preRefusals = new RefusingPreTeleports();
+        this.server.getPluginManager().registerEvents(this.preRefusals, this.ess);
     }
 
     @AfterAll
@@ -93,6 +97,9 @@ public class SpawnCancelledTellsTheOwnerTest {
         Essence.TESTING = true;
         if (this.refusals != null) {
             HandlerList.unregisterAll(this.refusals);
+        }
+        if (this.preRefusals != null) {
+            HandlerList.unregisterAll(this.preRefusals);
         }
         TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
@@ -103,6 +110,7 @@ public class SpawnCancelledTellsTheOwnerTest {
     public void allowTheCommandItsNode() {
         Essence.TESTING = false;
         this.refusals.clear();
+        this.preRefusals.clear();
     }
 
     @AfterEach
@@ -165,6 +173,41 @@ public class SpawnCancelledTellsTheOwnerTest {
                         + " tell a refused teleport from one that happened. Said: [" + said + "]");
     }
 
+    /** A teleport another plugin refuses still tells the operator who typed {@code /spawn <player>}. */
+    @Test
+    public void aRefusedSpawnOfAnotherPlayerTellsTheOperator() throws Exception {
+        final PlayerMock target = this.server.addPlayer("spawnRefusedTarget");
+        target.teleport(new Location(this.world, 30.5, 64.0, 30.5));
+        final PlayerMock operator = this.server.addPlayer("spawnRefusedOperator");
+        this.attachments.add(operator.addAttachment(this.ess, "essence.spawn.others", true));
+        final User operatorUser = this.ess.getUser(operator);
+        this.preRefusals.refuse(target.getName());
+        this.drain(target);
+        this.drain(operator);
+
+        Essence.TESTING = false;
+        try {
+            try {
+                this.command.run(this.server, operatorUser, "spawn", new String[] {target.getName()});
+            } catch (final NoChargeException endsTheCommand) {
+                // /spawn always ends by throwing this; the dispatcher swallows it.
+            }
+            assertEquals(30.5, target.getLocation().getX(), 0.001,
+                    "the harness never refused the teleport - the player moved - so this case cannot show what a "
+                            + "refused /spawn <player> says");
+            final String targetHeard = this.drain(target);
+            assertTrue(targetHeard.contains("did not happen"),
+                    "the moved player was not told that the spawn teleport was refused: [" + targetHeard + "]");
+            final String operatorHeard = this.drain(operator);
+            assertTrue(operatorHeard.contains("did not happen"),
+                    "the operator typed /spawn <player> and the move was refused, yet the operator was told nothing, "
+                            + "so they cannot tell it from a move that worked: [" + operatorHeard + "]");
+        } finally {
+            Essence.TESTING = true;
+            this.preRefusals.clear();
+        }
+    }
+
     private String drain(final ConsoleCommandSenderMock console) {
         final StringBuilder said = new StringBuilder();
         String next = console.nextMessage();
@@ -210,6 +253,27 @@ public class SpawnCancelledTellsTheOwnerTest {
         private void clear() {
             this.refused.clear();
             this.events = 0;
+        }
+    }
+
+    /** Refuses the named player's teleport at the pre-teleport seam, the way any protection plugin does. */
+    private static final class RefusingPreTeleports implements Listener {
+        private final Set<String> refused = new HashSet<>();
+
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void onPreTeleport(final PreTeleportEvent event) {
+            if (event.getTeleportee() != null && event.getTeleportee().getBase() != null
+                    && this.refused.contains(event.getTeleportee().getBase().getName())) {
+                event.setCancelled(true);
+            }
+        }
+
+        private void refuse(final String playerName) {
+            this.refused.add(playerName);
+        }
+
+        private void clear() {
+            this.refused.clear();
         }
     }
 }
