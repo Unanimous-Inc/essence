@@ -271,7 +271,18 @@ public class MetaItemStack {
             stack.setItemMeta(meta);
         } else if ((split[0].equalsIgnoreCase("custom-model-data") || split[0].equalsIgnoreCase("cmd")) && hasMetaPermission(sender, "custom-model-data", false, true, ess)) {
             if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_14_R01)) {
-                final int value = split.length <= 1 ? 0 : Integer.parseInt(split[1]);
+                final int value;
+                if (split.length <= 1) {
+                    value = 0;
+                } else {
+                    try {
+                        value = Integer.parseInt(split[1]);
+                    } catch (final NumberFormatException ex) {
+                        // A bare parse left the command as a raw NumberFormatException, so the dispatcher answered
+                        // with its internal-error line and filed a crash report for a typo.
+                        throw new TranslatableException(ex, "invalidNumber");
+                    }
+                }
                 final ItemMeta meta = stack.getItemMeta();
                 meta.setCustomModelData(value);
                 stack.setItemMeta(meta);
