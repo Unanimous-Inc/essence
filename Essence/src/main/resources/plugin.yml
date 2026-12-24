@@ -1413,7 +1413,7 @@ permissions:
   essence.repair.all:
     description: Allows access to the /repair all command
   essence.repair.armor:
-    description: Allows access to the /repair armor command
+    description: Allows /repair all to repair the player's armor as well
   essence.repair.enchanted:
     description: Allows access to use the /repair command on enchanted items
   essence.rest:
