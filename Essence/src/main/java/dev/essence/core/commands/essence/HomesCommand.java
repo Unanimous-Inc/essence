@@ -183,7 +183,13 @@ public class HomesCommand extends EssenceTreeNode {
             PrimaryThread.run(ess, () -> sender.sendTl("errorWithMessage", refused.getMessage()));
             return false;
         } catch (final Exception notARefusal) {
-            ess.getLogger().info("Unable to delete home " + home + " for " + user.getName());
+            // The caller suppresses fixedHomes once a home is refused, so a failure answered only in the log leaves
+            // the operator with "Deleting invalid homes..." and nothing naming the home that is still there.
+            ess.getLogger().log(Level.INFO, "Unable to delete home " + home + " for " + user.getName(), notARefusal);
+            final String reason = notARefusal.getMessage() == null
+                    ? notARefusal.getClass().getSimpleName() : notARefusal.getMessage();
+            PrimaryThread.run(ess, () -> sender.sendTl("errorWithMessage",
+                    "Could not delete home " + home + " of " + user.getName() + ": " + reason));
             return false;
         }
     }
