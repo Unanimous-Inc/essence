@@ -26,9 +26,14 @@ public class Commandrepair extends EssenceCommand {
 
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length == 0 || args[0].equalsIgnoreCase("hand") || !user.isAuthorized("essence.repair.all")) {
+        if (args.length == 0 || args[0].equalsIgnoreCase("hand")) {
             repairHand(user);
         } else if (args[0].equalsIgnoreCase("all")) {
+            if (!user.isAuthorized("essence.repair.all")) {
+                // The missing node used to be folded into the hand branch, so /repair all repaired the held item and
+                // answered with the hand line while the player believed every item had been repaired.
+                throw new TranslatableException("noPerm", "essence.repair.all");
+            }
             final Trade charge = new Trade("repair-all", ess);
             charge.isAffordableFor(user);
             if (!repairAllIfAny(user)) {
