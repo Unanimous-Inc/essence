@@ -56,9 +56,9 @@ public class Commandbalancetop extends EssenceCommand {
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (ess.getSettings().isEcoDisabled()) {
-            // The ranking's worker returns as soon as it sees this, and a worker cannot answer a sender: the operator
-            // read no line at all, which is what a command that never ran looks like. The worker keeps its own guard
-            // for the config that is switched off after this point, where silence is still the safe answer.
+            // Answering on the calling thread keeps the refusal in the same place as every other guard in the
+            // command; a config switched off after this point is answered by the worker's own guard, which sends the
+            // sender the same line.
             throw new TranslatableException("ecoDisabled");
         }
         int page = 0;
@@ -120,6 +120,9 @@ public class Commandbalancetop extends EssenceCommand {
                 if (ess.getSettings().isDebug()) {
                     ess.getLogger().info("Internal economy functions disabled, aborting baltop.");
                 }
+                // The sender may already have read orderBalances, and the ranking this worker will never build is
+                // the list they are waiting for: answer with the same line the synchronous guard throws.
+                Commandbalancetop.this.sendOnPrimaryThread(() -> this.sender.sendTl("ecoDisabled"));
                 return;
             }
 
