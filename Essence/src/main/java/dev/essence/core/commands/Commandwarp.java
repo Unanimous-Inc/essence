@@ -60,7 +60,15 @@ public class Commandwarp extends EssenceCommand {
             throw new NoChargeException();
         }
         final User otherUser = getPlayer(server, args, 1, true, false);
-        otherUser.getAsyncTeleport().warp(otherUser, args[0], null, TeleportCause.COMMAND, getNewTeleportFuture(otherUser, sender, commandLabel));
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(otherUser, sender, commandLabel);
+        future.thenAccept(success -> {
+            if (!success) {
+                // The future tells the teleportee; the console operator who typed the command reads the log and was
+                // left with no line to tell a refused move from one that worked.
+                this.sendOnPrimaryThread(() -> sender.sendTl("teleportRefused"));
+            }
+        });
+        otherUser.getAsyncTeleport().warp(otherUser, args[0], null, TeleportCause.COMMAND, future);
         throw new NoChargeException();
     }
 
