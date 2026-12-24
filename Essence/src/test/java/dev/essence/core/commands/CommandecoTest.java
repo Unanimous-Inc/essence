@@ -206,16 +206,15 @@ public class CommandecoTest {
     }
 
     @Test
-    public void aResetWithAPercentAmountStillResetsToTheStartingBalance() throws Exception {
+    public void aResetWithAPercentAmountIsRefusedAsAnExtraArgument() throws Exception {
         final User target = newUser("steve9");
         target.setMoney(new BigDecimal("25"));
 
-        eco("reset", target.getName(), "10%");
-
-        assertEquals(0, target.getMoney().compareTo(ess.getSettings().getStartingBalance()),
-                "reset ignores its amount argument and writes the starting balance, so the percent guard has to stay "
-                        + "scoped to give, take and set: refusing reset's ignored argument would be a new refusal in a "
-                        + "command that never read it");
+        assertThrows(NotEnoughArgumentsException.class, () -> eco("reset", target.getName(), "10%"),
+                "reset reads no amount, so a value typed after the name is refused with the usage line instead of "
+                        + "being dropped while the balance goes to the starting balance");
+        assertEquals(0, target.getMoney().compareTo(new BigDecimal("25")),
+                "the refused reset leaves the balance at 25 rather than moving it to the starting balance");
     }
 
     @Test

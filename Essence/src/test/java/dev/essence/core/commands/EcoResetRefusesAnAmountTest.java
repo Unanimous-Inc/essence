@@ -106,7 +106,7 @@ public class EcoResetRefusesAnAmountTest {
     /** Whether any line the sender read names the reset shape the usage line publishes. */
     private static boolean namesResetShape(final List<String> lines) {
         for (final String line : lines) {
-            if (line.contains("reset <player>")) {
+            if (line.replaceAll("§.", "").contains("reset <player>")) {
                 return true;
             }
         }
