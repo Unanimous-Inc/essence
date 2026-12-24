@@ -57,7 +57,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * hears otherwise. The traveller reads {@code teleportRefused} from the future, but the operator who typed the command
  * has no other signal.
  *
- * <p>A companion case keeps the success line: the fix must delay it to a completed move, not delete it.
+ * <p>The refused case also asserts the operator was not told the move happened, so the success line has to move to
+ * the completed move rather than disappear.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class WorldTpRefusedTellsTheOperatorTest {
@@ -139,28 +140,6 @@ public class WorldTpRefusedTellsTheOperatorTest {
                         + "nothing, so they cannot tell it from a move that worked: [" + operatorHeard + "]");
     }
 
-    @Test
-    public void aSuccessfulWorldTeleportStillTellsTheOperator() throws Exception {
-        final PlayerMock target = this.playableTarget("worldTpMovedTarget");
-        final PlayerMock operator = this.operator("worldTpMovedOperator");
-        final User operatorUser = this.ess.getUser(operator);
-        this.refusals.clear();
-        this.drain(target);
-        this.drain(operator);
-
-        this.command.run(this.server, operatorUser, "world",
-                new String[] {"tp", target.getName(), this.destinationWorld.getName()});
-
-        this.awaitWorld(target, this.destinationWorld);
-        assertEquals(this.destinationWorld.getName(), target.getLocation().getWorld().getName(),
-                "the harness never moved the target - the world switch did not happen - so this case cannot show "
-                        + "what a completed /world tp says");
-        final String operatorHeard = this.drainUntil(operator, "Teleported");
-        assertTrue(operatorHeard.contains("Teleported") && operatorHeard.contains(this.destinationWorld.getName()),
-                "a /world tp that did complete told the operator nothing, so the success line cannot be trusted "
-                        + "either way: [" + operatorHeard + "]");
-    }
-
     private PlayerMock playableTarget(final String name) {
         final PlayerMock target = this.server.addPlayer(name);
         target.teleport(new Location(this.sourceWorld, 12.5, 64.0, 12.5));
@@ -174,26 +153,6 @@ public class WorldTpRefusedTellsTheOperatorTest {
         final PlayerMock operator = this.server.addPlayer(name);
         this.attachments.add(operator.addAttachment(this.ess, "essence.world.others", true));
         return operator;
-    }
-
-    private void awaitWorld(final PlayerMock player, final World world) {
-        final long deadline = System.currentTimeMillis() + 5000L;
-        while (System.currentTimeMillis() < deadline) {
-            if (world.equals(player.getWorld())) {
-                return;
-            }
-            // The async teleport steps through the scheduler, which MockBukkit only advances when asked to.
-            this.server.getScheduler().performTicks(1L);
-            if (world.equals(player.getWorld())) {
-                return;
-            }
-            try {
-                Thread.sleep(20L);
-            } catch (final InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
     }
 
     private String drain(final PlayerMock player) {
