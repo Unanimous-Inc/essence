@@ -80,7 +80,9 @@ public class Commandexp extends EssenceLoopCommand {
                     // A named player is not the sender's to reset. Falling through reset the sender's own
                     // experience while announcing the name that was typed, so a moderator lost their own levels.
                     throw new TranslatableException("noPerm", "essence.exp.reset.others");
-                } else if (user != null) {
+                } else if (user != null && args.length == 1) {
+                    // Without the length guard a third argument (/exp reset Steve 5000) fell into this branch and
+                    // wiped the sender's own levels while the operator was resetting another account.
                     setExp(sender, user, "0", false);
                 } else {
                     throw new NotEnoughArgumentsException();
@@ -94,7 +96,8 @@ public class Commandexp extends EssenceLoopCommand {
                     // A named player's experience is not the sender's to read. Falling through printed the sender's
                     // own figure under the name that was typed, a well-formed answer about somebody else's account.
                     throw new TranslatableException("noPerm", "essence.exp.others");
-                } else if (user != null) {
+                } else if (user != null && args.length == 1) {
+                    // The same fall-through as the reset: a longer list printed the sender's own figure.
                     showExp(sender, user);
                 } else {
                     throw new NotEnoughArgumentsException();
