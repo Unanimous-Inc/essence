@@ -97,7 +97,8 @@ public class DoctorCommand extends EssenceTreeNode {
      * fails: the kit is then free, and the only trace is one load-time warning that names neither the key path nor the
      * consequence. Holding the raw node against the parsed map is what recovers that fact at any later moment. The
      * shared {@code kit-kit} price is checked too, because an unreadable value there makes every kit without its own
-     * price free.</p>
+     * price free. A key written with a leading slash is reported as well: {@code Settings} stores it under the slash
+     * key while the lookup never reads it, so the price is lost.</p>
      *
      * @param sender the console or player to answer
      * @return the number of findings this check reported
@@ -110,6 +111,14 @@ public class DoctorCommand extends EssenceTreeNode {
         }
 
         int findings = 0;
+        for (final Object rawKey : costs.childrenMap().keySet()) {
+            final String writtenKey = String.valueOf(rawKey);
+            if (!writtenKey.startsWith("/")) {
+                continue;
+            }
+            sender.sendTl("doctorKitCostSlashKey", writtenKey, writtenKey.substring(1));
+            findings++;
+        }
         final CommentedConfigurationNode shared = costs.node("kit-kit");
         if (!shared.virtual()) {
             final String written = shared.getString();

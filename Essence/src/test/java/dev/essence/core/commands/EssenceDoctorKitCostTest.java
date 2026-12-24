@@ -53,6 +53,7 @@ public class EssenceDoctorKitCostTest {
     private static final String KIT = "costdoctor";
     private static final String COST_KEY = "command-costs.kit-" + KIT;
     private static final String SHARED_COST_KEY = "command-costs.kit-kit";
+    private static final String SLASH_COST_KEY = "command-costs./kit-" + KIT;
     private static final String RAW_PRICE = "100 gems";
 
     private static Essence ess;
@@ -88,8 +89,9 @@ public class EssenceDoctorKitCostTest {
     }
 
     @AfterEach
-    public void clearSharedPrice() throws Exception {
+    public void clearExtraPrices() throws Exception {
         settings().getConfig().removeProperty(SHARED_COST_KEY);
+        settings().getConfig().removeProperty(SLASH_COST_KEY);
         settings().getConfig().writeNow();
         settings().reloadConfig();
     }
@@ -227,6 +229,34 @@ public class EssenceDoctorKitCostTest {
                 "the doctor reported a shared price the owner set to zero on purpose: " + said);
         assertTrue(said.contains("(2 checks)"),
                 "the clean line does not say how many checks ran: " + said);
+    }
+
+    /** A price key the plugin never reads because the owner wrote a leading slash is reported with the fix. */
+    @Test
+    public void aSlashPrefixedPriceKeyIsReported() throws Exception {
+        settings().getConfig().removeProperty(COST_KEY);
+        settings().getConfig().removeProperty(SHARED_COST_KEY);
+        writeSlashPrice("100");
+
+        assertEquals("100", settings().getConfig().getString(SLASH_COST_KEY, null),
+                "the fixture did not leave 100 at " + SLASH_COST_KEY + ", so there is no slash-prefixed key");
+        assertEquals(0, settings().getCommandCost("kit-" + KIT).signum(),
+                "the kit is not free, so the slash-prefixed price was read");
+
+        final String said = this.doctor();
+        assertTrue(said.contains("/kit-" + KIT),
+                "the doctor did not name the slash-prefixed key as written so the owner can find it: " + said);
+        assertTrue(said.contains("use kit-" + KIT),
+                "the doctor did not name the key the owner should use instead: " + said);
+        assertTrue(said.contains("Problems found: 1 (of 2 checks)"),
+                "the count does not name how many checks ran: one slash-prefixed key out of two checks should read "
+                        + "'Problems found: 1 (of 2 checks)': " + said);
+    }
+
+    private void writeSlashPrice(final String price) throws Exception {
+        settings().getConfig().setProperty(SLASH_COST_KEY, price);
+        settings().getConfig().writeNow();
+        settings().reloadConfig();
     }
 
     private void writeSharedPrice(final String price) throws Exception {
