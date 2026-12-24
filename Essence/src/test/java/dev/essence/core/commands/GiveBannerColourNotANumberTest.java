@@ -25,6 +25,7 @@ import dev.essence.legacy.api.TranslatableException;
 import dev.essence.legacy.provider.PatternTypeProvider;
 import dev.essence.legacy.provider.Provider;
 import org.bukkit.Material;
+import org.bukkit.block.banner.PatternType;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -98,7 +99,12 @@ public class GiveBannerColourNotANumberTest {
         providers.setAccessible(true);
         final Map<Class<? extends Provider>, Provider> map =
                 (Map<Class<? extends Provider>, Provider>) providers.get(ess.getProviders());
-        map.put(PatternTypeProvider.class, identifier -> null);
+        map.put(PatternTypeProvider.class, new PatternTypeProvider() {
+            @Override
+            public PatternType getPatternTypeByIdentifier(final String identifier) {
+                return null;
+            }
+        });
     }
 
     /** The banner in the player's inventory, or null when none was given. */
