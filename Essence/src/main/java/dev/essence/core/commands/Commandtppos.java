@@ -68,15 +68,16 @@ public class Commandtppos extends EssenceCommand {
         final double y = coordinate(args[2], user.getLocation().getY());
         final double z = coordinate(args[3], user.getLocation().getZ());
         final Location loc = new Location(user.getWorld(), x, y, z, user.getLocation().getYaw(), user.getLocation().getPitch());
+        // The node is the mover's: the console /tppos <player> ... <world> form resolved the world without asking it.
         if (args.length == 5) {
-            loc.setWorld(this.getWorld(args[4]));
+            loc.setWorld(this.getWorld(user, args[4]));
         }
         if (args.length > 5) {
             loc.setYaw((angle(args[4]) + 360) % 360);
             loc.setPitch(angle(args[5]));
         }
         if (args.length > 6) {
-            loc.setWorld(this.getWorld(args[6]));
+            loc.setWorld(this.getWorld(user, args[6]));
         }
         if (Double.isNaN(x) || Double.isNaN(y) || Double.isNaN(z)
                 || x > 30000000 || y > 30000000 || z > 30000000 || x < -30000000 || y < -30000000 || z < -30000000) {
