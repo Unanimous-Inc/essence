@@ -202,8 +202,11 @@ public class Commandtogglejail extends EssenceCommand {
                 if (player.getBase().isOnline()) {
                     final CompletableFuture<Boolean> future = getNewTeleportFuture(player, sender, commandLabel);
                     future.thenAccept(success -> this.runOnPrimaryThread(() -> {
-                        if (success) {
-                            sender.sendTl("jailReleased", player.getName());
+                        // The release is a fact whether or not the ride home happens: the moderator reads it first,
+                        // then that the move they were not told about did not happen.
+                        sender.sendTl("jailReleased", player.getName());
+                        if (!success) {
+                            sender.sendTl("teleportRefused");
                         }
                     }));
                     if (ess.getSettings().getTeleportWhenFreePolicy() == ISettings.TeleportWhenFreePolicy.BACK) {
