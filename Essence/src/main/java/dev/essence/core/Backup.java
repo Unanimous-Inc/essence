@@ -106,6 +106,20 @@ public class Backup implements Runnable {
      * @return true when this call started a backup, false when one was already in progress or none is configured
      */
     public boolean start() {
+        return this.start(null);
+    }
+
+    /**
+     * Starts a backup when none is running, and tells {@code requester} when the script cannot be launched.
+     *
+     * <p>The child process is built on a worker, so a script that cannot exec fails after the command has already
+     * answered: the requester is the only party that believes a backup is running, and it is the one told otherwise.
+     * Scheduled runs pass no requester and stay in the log.</p>
+     *
+     * @param requester the operator who asked for the backup, or null for a scheduled run
+     * @return true when this call started a backup, false when one was already in progress or none is configured
+     */
+    public boolean start(final CommandSource requester) {
         if (active) {
             return false;
         }
@@ -156,6 +170,10 @@ public class Backup implements Runnable {
                 }
             } catch (final InterruptedException | IOException ex) {
                 ess.getLogger().log(Level.SEVERE, "An error occurred while building the backup child process", ex);
+                if (requester != null) {
+                    final String reason = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                    ess.scheduleSyncDelayedTask(() -> requester.sendTl("backupStartFailed", reason));
+                }
             } finally {
                 class BackupEnableSaveTask implements Runnable {
                     @Override

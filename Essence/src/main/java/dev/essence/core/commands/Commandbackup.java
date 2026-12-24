@@ -20,7 +20,7 @@ public class Commandbackup extends EssenceCommand {
         if (command == null || "".equals(command) || "save-all".equalsIgnoreCase(command)) {
             throw new TranslatableException("backupDisabled");
         }
-        if (!backup.start()) {
+        if (!backup.start(sender)) {
             // A backup already running is left alone: telling the operator another one started leaves them counting
             // two where the guard started one.
             sender.sendTl("backupAlreadyRunning");
