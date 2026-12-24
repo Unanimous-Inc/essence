@@ -447,8 +447,17 @@ public class RandomTeleport implements IConf {
                 if (isValidRandomLocation(location)) {
                     future.complete(location);
                 } else {
-                    attemptRandomLocation(attempts - 1, center, minRange, maxRange).thenAccept(future::complete);
+                    attemptRandomLocation(attempts - 1, center, minRange, maxRange)
+                            .thenAccept(future::complete)
+                            .exceptionally(failure -> {
+                                future.completeExceptionally(failure);
+                                return null;
+                            });
                 }
+            }).exceptionally(failure -> {
+                // A calculation that failed used to leave this future unresolved, so the lookup never answered.
+                future.completeExceptionally(failure);
+                return null;
             });
         } else {
             future.complete(center);
@@ -502,6 +511,11 @@ public class RandomTeleport implements IConf {
                 location.setY(center.getWorld().getHighestBlockYAt(location) + HIGHEST_BLOCK_Y_OFFSET);
             }
             future.complete(location);
+        }).exceptionally(failure -> {
+            // A chunk load that failed used to leave this future unresolved, so no caller could tell the teleport
+            // did not happen.
+            future.completeExceptionally(failure);
+            return null;
         });
         return future;
     }
