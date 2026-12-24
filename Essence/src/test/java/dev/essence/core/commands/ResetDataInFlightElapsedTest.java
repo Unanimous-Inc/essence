@@ -37,6 +37,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
@@ -108,6 +109,66 @@ public class ResetDataInFlightElapsedTest {
             "the refusal read [" + said + "], which says a reset is being written but not since when: a person who "
                 + "typed the command twice cannot tell a wait of a moment from a server that is stuck, and the line "
                 + "has to name how long ago the first reset started");
+    }
+
+    /** A second operator resetting the same player while the first backup is being written is refused too. */
+    @Test
+    public void aSecondOperatorResettingTheSamePlayerIsRefused() throws Exception {
+        final PlayerMock target = server.addPlayer("resetGuardShared");
+        final User user = ess.getUser(target);
+        drainOf(target);
+        user.setHome("home", new Location(server.getWorld("resetElapsedWorld"), 1, 65, 1));
+        user.setMoney(new BigDecimal("250"));
+
+        final CommandSource console = new CommandSource(ess, server.getConsoleSender());
+        final EssenceTreeNode command = new ResetDataCommand();
+        command.setEssence(ess);
+        this.answerAll(command, console, target);
+        drainConsole();
+
+        final PlayerMock second = server.addPlayer("resetGuardOperator");
+        second.addAttachment(ess, "essence.essence.resetdata.others", true);
+        second.addAttachment(ess, "essence.essence.resetdata", true);
+        drainOf(second);
+        final CommandSource secondSource = new CommandSource(ess, second);
+
+        drive(command, secondSource, target.getName());
+        final String said = drainOf(second);
+
+        assertTrue(said.toLowerCase(java.util.Locale.ENGLISH).contains("still being written"),
+                "the second operator's reset of the same player was not refused while the first backup was still "
+                        + "being written: " + said);
+        assertTrue(said.contains(target.getName()),
+                "the refusal did not name the player whose reset was being written, so the operator cannot tell which "
+                        + "reset blocked theirs: " + said);
+        assertTrue(said.toLowerCase(java.util.Locale.ENGLISH).contains("seconds ago"),
+                "the refusal did not say how long the first reset had been running: " + said);
+    }
+
+    /** A different player can still be reset from the same sender while one backup is being written. */
+    @Test
+    public void aDifferentPlayerFromTheSameSenderIsNotRefused() throws Exception {
+        final PlayerMock first = server.addPlayer("resetGuardFirst");
+        final PlayerMock second = server.addPlayer("resetGuardSecond");
+        final User firstUser = ess.getUser(first);
+        drainOf(first);
+        drainOf(second);
+        firstUser.setMoney(new BigDecimal("250"));
+
+        final CommandSource console = new CommandSource(ess, server.getConsoleSender());
+        final EssenceTreeNode command = new ResetDataCommand();
+        command.setEssence(ess);
+        this.answerAll(command, console, first);
+        drainConsole();
+
+        drive(command, console, second.getName());
+        final String said = drainConsole();
+        assertFalse(said.toLowerCase(java.util.Locale.ENGLISH).contains("still being written"),
+                "a reset of a different player was refused because another player's backup was still being written: "
+                        + said);
+        assertTrue(said.contains("step 1/5"),
+                "the reset of a different player did not start its first step, so the guard refused the wrong "
+                        + "target: " + said);
     }
 
     /** The figure in that sentence is read from the marker's start, so two spans cannot answer the same. */
@@ -184,11 +245,15 @@ public class ResetDataInFlightElapsedTest {
         }
     }
 
-    /** Empties a player's queue so an earlier join notice is not read as part of the answer. */
-    private static void drainOf(final PlayerMock player) {
-        while (player.nextMessage() != null) {
-            // draining
+    /** Empties a player's queue so an earlier join notice is not read as part of the answer, and answers what was in it. */
+    private static String drainOf(final PlayerMock player) {
+        final StringBuilder said = new StringBuilder();
+        String next = player.nextMessage();
+        while (next != null) {
+            said.append(org.bukkit.ChatColor.stripColor(next)).append('\n');
+            next = player.nextMessage();
         }
+        return said.toString();
     }
 
     /** Reads everything the console was told since the last read. */
