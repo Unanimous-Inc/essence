@@ -218,6 +218,44 @@ public class PluginYmlPermissionsTest {
                 + wrong);
     }
 
+    /**
+     * {@code MetaItemStack} assembles its meta gate as {@code "essence.itemspawn.meta-" + metaPerm} and the
+     * potion multiple-effect gate as {@code "essence.potions.multiple"}, so the literal scan above cannot see
+     * those nodes. Every literal gate the method passes must still be declared in {@code plugin.yml}.
+     */
+    @Test
+    public void itemSpawnMetaNodesAreDeclared() throws IOException {
+        final Set<String> declared = declaredPermissions();
+        final File source = new File(coreSourceRoot(), "MetaItemStack.java");
+        assertTrue(source.isFile(), "missing " + source);
+        final String code = stripComments(new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8));
+
+        final Set<String> assembled = new TreeSet<>();
+        final Matcher itemSpawn = Pattern.compile(
+                "hasMetaPermission\\s*\\(\\s*sender\\s*,\\s*\"([A-Za-z0-9-]+)\"\\s*,[^,]+,\\s*true\\s*,\\s*ess\\s*\\)")
+                .matcher(code);
+        while (itemSpawn.find()) {
+            assembled.add("essence.itemspawn.meta-" + itemSpawn.group(1));
+        }
+        final Matcher base = Pattern.compile(
+                "hasMetaPermission\\s*\\(\\s*sender\\s*,\\s*\"([A-Za-z0-9.]+)\"\\s*,[^,]+,\\s*false\\s*,\\s*ess\\s*\\)")
+                .matcher(code);
+        while (base.find()) {
+            assembled.add("essence." + base.group(1));
+        }
+
+        assertTrue(assembled.contains("essence.itemspawn.meta-vanilla"),
+                "expected MetaItemStack to gate vanilla meta on essence.itemspawn.meta-vanilla, found " + assembled);
+        final Set<String> undeclared = new TreeSet<>();
+        for (final String node : assembled) {
+            if (!declared.contains(node)) {
+                undeclared.add(node);
+            }
+        }
+        assertTrue(undeclared.isEmpty(),
+                "MetaItemStack gates these assembled permissions but plugin.yml does not declare them: " + undeclared);
+    }
+
     private static void collect(final Pattern pattern, final String code, final Set<String> into) {
         final Matcher matcher = pattern.matcher(code);
         while (matcher.find()) {
