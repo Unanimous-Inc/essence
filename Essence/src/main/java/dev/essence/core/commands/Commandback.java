@@ -55,13 +55,15 @@ public class Commandback extends EssenceCommand {
 
         final String lastWorldName = user.getLastLocation().getWorld().getName();
 
+        // The node belongs to the player who would move, so the gate is asked whoever typed the command: a console
+        // /back <player> used to skip it along with the operator's own node.
+        if (user.getWorld() != user.getLastLocation().getWorld() && this.ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + lastWorldName)) {
+            throw new TranslatableException("noPerm", "essence.worlds." + lastWorldName);
+        }
+
         User requester = null;
         if (sender.isPlayer()) {
             requester = ess.getUser(sender.getPlayer());
-
-            if (user.getWorld() != user.getLastLocation().getWorld() && this.ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + lastWorldName)) {
-                throw new TranslatableException("noPerm", "essence.worlds." + lastWorldName);
-            }
 
             if (!requester.isAuthorized("essence.back.into." + lastWorldName)) {
                 throw new TranslatableException("noPerm", "essence.back.into." + lastWorldName);
