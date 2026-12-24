@@ -151,6 +151,7 @@ public class WorldTpRefusedTellsTheOperatorTest {
         this.command.run(this.server, operatorUser, "world",
                 new String[] {"tp", target.getName(), this.destinationWorld.getName()});
 
+        this.awaitWorld(target, this.destinationWorld);
         assertEquals(this.destinationWorld.getName(), target.getLocation().getWorld().getName(),
                 "the harness never moved the target - the world switch did not happen - so this case cannot show "
                         + "what a completed /world tp says");
@@ -173,6 +174,21 @@ public class WorldTpRefusedTellsTheOperatorTest {
         final PlayerMock operator = this.server.addPlayer(name);
         this.attachments.add(operator.addAttachment(this.ess, "essence.world.others", true));
         return operator;
+    }
+
+    private void awaitWorld(final PlayerMock player, final World world) {
+        final long deadline = System.currentTimeMillis() + 5000L;
+        while (System.currentTimeMillis() < deadline) {
+            if (world.equals(player.getWorld())) {
+                return;
+            }
+            try {
+                Thread.sleep(20L);
+            } catch (final InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     private String drain(final PlayerMock player) {

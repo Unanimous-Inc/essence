@@ -44,6 +44,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 /**
@@ -285,9 +286,17 @@ public class Commandworld extends EssenceCommand {
         } else {
             location = world.getSpawnLocation();
         }
-        target.getAsyncTeleport().teleport(location, new Trade(this.getName(), ess), TeleportCause.COMMAND,
-                getNewTeleportFuture(target, sender, "world"));
-        sender.sendTl("worldTpDone", target.getName(), world.getName());
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(target, sender, "world");
+        future.thenAccept(success -> {
+            if (success) {
+                this.sendOnPrimaryThread(() -> sender.sendTl("worldTpDone", target.getName(), world.getName()));
+            } else if (!sender.isPlayer() || !sender.getUser().equals(target)) {
+                // The traveller reads teleportRefused from the future; the operator who typed /world tp has no other
+                // signal that the player stayed where they were.
+                this.sendOnPrimaryThread(() -> sender.sendTl("teleportRefused"));
+            }
+        });
+        target.getAsyncTeleport().teleport(location, new Trade(this.getName(), ess), TeleportCause.COMMAND, future);
     }
 
     private void load(final CommandSource sender, final String[] args) throws Exception {
