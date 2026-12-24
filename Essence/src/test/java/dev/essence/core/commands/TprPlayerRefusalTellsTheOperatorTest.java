@@ -127,7 +127,12 @@ public class TprPlayerRefusalTellsTheOperatorTest {
         this.drain(target);
         this.drain(operator);
 
-        this.command.run(this.server, operatorUser, "tpr", new String[] {"wild", target.getName()});
+        try {
+            this.command.run(this.server, operatorUser, "tpr", new String[] {"wild", target.getName()});
+        } catch (final NoChargeException endsTheCommand) {
+            // /tpr always ends by throwing this; the dispatcher swallows it, and a test that calls run directly has
+            // to do the same or it reports the command's normal exit as a failure.
+        }
 
         assertEquals(30.5, target.getLocation().getX(), 0.001,
                 "the harness never refused the teleport - the target moved - so this case cannot show what a refused "
