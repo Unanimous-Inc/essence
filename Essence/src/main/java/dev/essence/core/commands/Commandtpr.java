@@ -71,25 +71,36 @@ public class Commandtpr extends EssenceCommand {
 
         target.sendTl("tprSuccess");
 
-        (event.isModified() ? randomTeleport.getRandomLocation(event.getCenter(), event.getMinRange(), event.getMaxRange()) : randomTeleport.getRandomLocation(randomLocationName))
-                .thenAccept(location -> {
-                    final CompletableFuture<Boolean> future = getNewTeleportFuture(target, user.getSource(), commandLabel);
-                    future.thenAccept(success -> {
-                        if (success) {
-                            this.sendOnPrimaryThread(() -> {
-                                target.sendTl("tprSuccessDone");
-                                if (target != user) {
-                                    user.sendTl("tprOtherUser", target.getDisplayName());
-                                }
-                            });
-                        } else if (target != user) {
-                            // The traveller reads teleportRefused from the future; the operator who typed /tpr has no
-                            // other signal that the player stayed where they were.
-                            this.sendOnPrimaryThread(() -> user.sendTl("teleportRefused"));
+        final CompletableFuture<Location> lookup = event.isModified() ? randomTeleport.getRandomLocation(event.getCenter(), event.getMinRange(), event.getMaxRange()) : randomTeleport.getRandomLocation(randomLocationName);
+        lookup.thenAccept(location -> {
+            final CompletableFuture<Boolean> future = getNewTeleportFuture(target, user.getSource(), commandLabel);
+            future.thenAccept(success -> {
+                if (success) {
+                    this.sendOnPrimaryThread(() -> {
+                        target.sendTl("tprSuccessDone");
+                        if (target != user) {
+                            user.sendTl("tprOtherUser", target.getDisplayName());
                         }
                     });
-                    target.getAsyncTeleport().teleport(location, charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
-                });
+                } else if (target != user) {
+                    // The traveller reads teleportRefused from the future; the operator who typed /tpr has no
+                    // other signal that the player stayed where they were.
+                    this.sendOnPrimaryThread(() -> user.sendTl("teleportRefused"));
+                }
+            });
+            target.getAsyncTeleport().teleport(location, charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
+        });
+        lookup.exceptionally(failure -> {
+            // The traveller already read tprSuccess: without this the lookup would end in silence, and the operator
+            // who named the player would hear nothing either.
+            this.sendOnPrimaryThread(() -> {
+                target.sendTl("tprSignFailed");
+                if (target != user) {
+                    user.sendTl("tprSignFailed");
+                }
+            });
+            return null;
+        });
         throw new NoChargeException();
     }
 
@@ -120,23 +131,31 @@ public class Commandtpr extends EssenceCommand {
         }
 
         userToTeleport.sendTl("tprSuccess");
-        (event.isModified() ? randomTeleport.getRandomLocation(event.getCenter(), event.getMinRange(), event.getMaxRange()) : randomTeleport.getRandomLocation(potentialLocation))
-                .thenAccept(location -> {
-                    final CompletableFuture<Boolean> future = getNewTeleportFuture(userToTeleport, sender, commandLabel);
-                    future.thenAccept(success -> {
-                        if (success) {
-                            this.sendOnPrimaryThread(() -> {
-                                userToTeleport.sendTl("tprSuccessDone");
-                                sender.sendTl("tprOtherUser", userToTeleport.getDisplayName());
-                            });
-                        } else {
-                            // The traveller reads teleportRefused from the future; the console that typed /tpr has no
-                            // other signal that the player stayed where they were.
-                            this.sendOnPrimaryThread(() -> sender.sendTl("teleportRefused"));
-                        }
+        final CompletableFuture<Location> lookup = event.isModified() ? randomTeleport.getRandomLocation(event.getCenter(), event.getMinRange(), event.getMaxRange()) : randomTeleport.getRandomLocation(potentialLocation);
+        lookup.thenAccept(location -> {
+            final CompletableFuture<Boolean> future = getNewTeleportFuture(userToTeleport, sender, commandLabel);
+            future.thenAccept(success -> {
+                if (success) {
+                    this.sendOnPrimaryThread(() -> {
+                        userToTeleport.sendTl("tprSuccessDone");
+                        sender.sendTl("tprOtherUser", userToTeleport.getDisplayName());
                     });
-                    userToTeleport.getAsyncTeleport().now(location, false, PlayerTeleportEvent.TeleportCause.COMMAND, future);
-                });
+                } else {
+                    // The traveller reads teleportRefused from the future; the console that typed /tpr has no
+                    // other signal that the player stayed where they were.
+                    this.sendOnPrimaryThread(() -> sender.sendTl("teleportRefused"));
+                }
+            });
+            userToTeleport.getAsyncTeleport().now(location, false, PlayerTeleportEvent.TeleportCause.COMMAND, future);
+        });
+        lookup.exceptionally(failure -> {
+            // The traveller and the console already read tprSuccess: without this the lookup would end in silence.
+            this.sendOnPrimaryThread(() -> {
+                userToTeleport.sendTl("tprSignFailed");
+                sender.sendTl("tprSignFailed");
+            });
+            return null;
+        });
     }
 
     @Override
