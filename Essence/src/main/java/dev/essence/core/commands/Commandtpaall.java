@@ -36,7 +36,11 @@ public class Commandtpaall extends EssenceCommand {
             if (!player.isTeleportEnabled()) {
                 continue;
             }
-            if (sender.getSender().equals(target.getBase()) && target.getWorld() != player.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !player.isAuthorized("essence.worlds." + target.getWorld().getName())) {
+            // The node belongs to the player the request would move, in the world they would enter, whoever typed the
+            // command: the gate used to run only when the sender was the destination player, so an operator's
+            // /tpaall <player> skipped it for everyone.
+            if (ess.getSettings().isWorldTeleportPermissions() && target.getWorld() != player.getWorld()
+                    && !player.isAuthorized("essence.worlds." + target.getWorld().getName())) {
                 continue;
             }
 
