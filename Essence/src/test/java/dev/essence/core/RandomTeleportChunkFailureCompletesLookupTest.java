@@ -54,6 +54,7 @@ public class RandomTeleportChunkFailureCompletesLookupTest {
         this.server = MockBukkit.mock();
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
+        this.ess.getRandomTeleport().reloadConfig();
     }
 
     @AfterAll
