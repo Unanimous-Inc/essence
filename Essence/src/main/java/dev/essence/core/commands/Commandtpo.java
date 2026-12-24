@@ -46,6 +46,10 @@ public class Commandtpo extends EssenceCommand {
                 future.thenAccept(success -> {
                     if (success) {
                         target.sendTl("teleportAtoB", user.getDisplayName(), toPlayer.getDisplayName());
+                    } else {
+                        // The moved player reads teleportRefused from the future; the operator who typed /tpo has no
+                        // other signal that the player stayed where they were.
+                        this.sendOnPrimaryThread(() -> user.sendTl("teleportRefused"));
                     }
                 });
                 break;

@@ -149,6 +149,39 @@ public class TpoOthersGateAsksTheMovedPlayerTest {
                         + this.teleports.attempted());
     }
 
+    /**
+     * A refused move tells the operator too, not only the player who stayed where they were: the operator who typed
+     * {@code /tpo <player> <toPlayer>} has no other signal that the move did not happen.
+     */
+    @Test
+    public void aRefusedMoveTellsTheOperatorAsWellAsTheMovedPlayer() throws Exception {
+        final PlayerMock operator = this.operator("tpoRefusedOperator", true);
+        final PlayerMock moved = this.online("tpoRefusedMoved", this.from, true);
+        final PlayerMock toPlayer = this.online("tpoRefusedDest", this.destination, false);
+        drain(operator);
+        drain(moved);
+
+        this.runTpo(operator, moved, toPlayer);
+
+        final String movedHeard = drain(moved);
+        assertTrue(movedHeard.contains("did not happen"),
+            "the moved player was not told that the teleport was refused: [" + movedHeard + "]");
+        final String operatorHeard = drain(operator);
+        assertTrue(operatorHeard.contains("did not happen"),
+            "the operator typed /tpo and the move was refused, yet the operator was told nothing, so they cannot tell"
+                + " it from a move that worked: [" + operatorHeard + "]");
+    }
+
+    private static String drain(final PlayerMock player) {
+        final StringBuilder said = new StringBuilder();
+        String next = player.nextMessage();
+        while (next != null) {
+            said.append(next.replaceAll("\u00a7.", "")).append('\n');
+            next = player.nextMessage();
+        }
+        return said.toString();
+    }
+
     private void runTpo(final PlayerMock operator, final PlayerMock moved, final PlayerMock toPlayer) throws Exception {
         final Commandtpo command = new Commandtpo();
         command.setEssence(this.ess);
