@@ -54,6 +54,13 @@ public class Commandhome extends EssenceCommand {
                 PaperLib.getBedSpawnLocationAsync(player.getBase(), true).thenAccept(location -> {
                     final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
                     if (location != null) {
+                        // The bed path moved a player across worlds without asking the mover for the destination's
+                        // node, where the named-home path in goHome refuses the same move.
+                        if (user.getWorld() != location.getWorld() && ess.getSettings().isWorldHomePermissions()
+                                && !user.isAuthorized("essence.worlds." + location.getWorld().getName())) {
+                            showError(user.getBase(), new TranslatableException("noPerm", "essence.worlds." + location.getWorld().getName()), commandLabel);
+                            return;
+                        }
                         final UserTeleportHomeEvent event = new UserTeleportHomeEvent(user, "bed", location, UserTeleportHomeEvent.HomeType.BED);
                         server.getPluginManager().callEvent(event);
                         if (event.isCancelled()) {
