@@ -83,7 +83,15 @@ public class Commandspawn extends EssenceCommand {
         if (isSpawnTeleportCancelled(otherUser, null)) {
             sender.sendTl("cancelledByAPlugin");
         } else {
-            otherUser.getAsyncTeleport().warp(otherUser, SPAWN_WARP, null, TeleportCause.COMMAND, getNewTeleportFuture(otherUser, sender, commandLabel));
+            final CompletableFuture<Boolean> future = getNewTeleportFuture(otherUser, sender, commandLabel);
+            future.thenAccept(success -> {
+                if (!success) {
+                    // The traveller reads teleportRefused from the future; the console that typed /spawn <player>
+                    // has no other signal that the player stayed where they were.
+                    this.sendOnPrimaryThread(() -> sender.sendTl("teleportRefused"));
+                }
+            });
+            otherUser.getAsyncTeleport().warp(otherUser, SPAWN_WARP, null, TeleportCause.COMMAND, future);
         }
         throw new NoChargeException();
     }
