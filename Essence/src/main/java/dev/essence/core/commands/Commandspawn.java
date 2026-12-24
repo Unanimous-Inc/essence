@@ -31,6 +31,7 @@ import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Teleports to the warp named {@code spawn}.
@@ -177,7 +178,15 @@ public class Commandspawn extends EssenceCommand {
         if (ess.getSettings().getPerWarpPermission() && !owner.isAuthorized("essence.warps." + warpName)) {
             throw new TranslatableException("warpUsePermission");
         }
-        owner.getAsyncTeleport().warp(user, warpName, charge, TeleportCause.COMMAND, getNewTeleportFuture(user, user.getSource(), commandLabel));
+        final CompletableFuture<Boolean> future = getNewTeleportFuture(user, owner.getSource(), commandLabel);
+        future.thenAccept(success -> {
+            if (!success && !owner.equals(user)) {
+                // The traveller reads teleportRefused from the future; the operator who typed /spawn <player> has no
+                // other signal that the player stayed where they were.
+                this.sendOnPrimaryThread(() -> owner.sendTl("teleportRefused"));
+            }
+        });
+        owner.getAsyncTeleport().warp(user, warpName, charge, TeleportCause.COMMAND, future);
         MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "spawn");
     }
 }
