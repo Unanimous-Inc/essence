@@ -20,21 +20,18 @@ package dev.essence.core;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.WorldCreator;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.world.WorldMock;
 
 import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.when;
 
 /**
  * Pins that a random location lookup whose chunk load failed completes rather than hanging forever.
@@ -67,14 +64,8 @@ public class RandomTeleportChunkFailureCompletesLookupTest {
 
     @Test
     public void aFailedChunkLoadCompletesTheLookupExceptionally() throws Exception {
-        final World world = spy(this.server.addSimpleWorld("tprChunkFailureWorld"));
-        final CompletableFuture<Chunk> failedChunk = new CompletableFuture<>();
-        failedChunk.completeExceptionally(new IllegalStateException("chunk load refused"));
-        when(world.getChunkAtAsync(anyInt(), anyInt(), anyBoolean())).thenReturn(failedChunk);
-        when(world.getChunkAtAsync(anyInt(), anyInt(), anyBoolean(), anyBoolean())).thenReturn(failedChunk);
-        when(world.getChunkAtAsync(anyInt(), anyInt())).thenReturn(failedChunk);
-        when(world.getChunkAtAsync(any(Location.class))).thenReturn(failedChunk);
-        when(world.getChunkAtAsync(any(Location.class), anyBoolean())).thenReturn(failedChunk);
+        final World world = new FailingChunkWorld("tprChunkFailureWorld");
+        this.server.addWorld((WorldMock) world);
 
         final CompletableFuture<Location> lookup = this.ess.getRandomTeleport()
                 .getRandomLocation(new Location(world, 0.5, 64.0, 0.5), 10.0, 20.0);
@@ -87,5 +78,19 @@ public class RandomTeleportChunkFailureCompletesLookupTest {
                 "a chunk load that failed left the random location lookup unresolved, so no caller - /tpr among them "
                         + "- can ever be told the teleport did not happen: isDone=" + lookup.isDone()
                         + ", isCancelled=" + lookup.isCancelled());
+    }
+
+    /** A real mock world whose chunk load fails, so the failure path is the one the lookup takes. */
+    private static final class FailingChunkWorld extends WorldMock {
+        FailingChunkWorld(final String name) {
+            super(WorldCreator.name(name));
+        }
+
+        @Override
+        public CompletableFuture<Chunk> getChunkAtAsync(final int x, final int z, final boolean shouldGenerate, final boolean urgent) {
+            final CompletableFuture<Chunk> failed = new CompletableFuture<>();
+            failed.completeExceptionally(new IllegalStateException("chunk load refused"));
+            return failed;
+        }
     }
 }
