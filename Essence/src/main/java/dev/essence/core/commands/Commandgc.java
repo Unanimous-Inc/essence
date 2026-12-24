@@ -50,6 +50,7 @@ public class Commandgc extends EssenceCommand {
             }
 
             int tileEntities = 0;
+            String tileCountFailure = null;
 
             try {
                 for (final Chunk chunk : w.getLoadedChunks()) {
@@ -57,9 +58,15 @@ public class Commandgc extends EssenceCommand {
                 }
             } catch (final java.lang.ClassCastException ex) {
                 ess.getLogger().log(Level.SEVERE, "Corrupted chunk data on world " + w, ex);
+                tileCountFailure = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
             }
 
             sender.sendTl("gcWorld", worldType, w.getName(), w.getLoadedChunks().length, w.getEntities().size(), tileEntities);
+            if (tileCountFailure != null) {
+                // The figure above stops at the chunk that threw, so the sender has to hear that it is not a count of
+                // the world rather than read it as one.
+                sender.sendTl("gcTileCountFailed", w.getName(), tileCountFailure);
+            }
         }
     }
 }
