@@ -19,8 +19,11 @@ package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
+import dev.essence.core.ProviderFactory;
 import dev.essence.core.TestTeardown;
 import dev.essence.legacy.api.TranslatableException;
+import dev.essence.legacy.provider.PatternTypeProvider;
+import dev.essence.legacy.provider.Provider;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterAll;
@@ -29,6 +32,9 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.lang.reflect.Field;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -69,6 +75,7 @@ public class GiveBannerColourNotANumberTest {
         final Commandgive command = new Commandgive();
         command.setEssence(ess);
 
+        stubPatternTypes();
         final TranslatableException thrown = assertThrows(TranslatableException.class,
                 () -> command.run(server, console, "give",
                         new String[] {target.getName(), "yellow_banner", "1", "basecolor:abc"}),
@@ -79,6 +86,19 @@ public class GiveBannerColourNotANumberTest {
                 "the refusal names the banner colour it could not read rather than reaching the dispatcher as a crash");
         assertNull(bannerOf(target),
                 "the refused give still put a banner into the target's inventory");
+    }
+
+    /**
+     * The mock server has no usable banner pattern registry, so the identifier lookup is stubbed to miss: a word like
+     * {@code basecolor} is not a pattern, and the case must reach the colour parse instead of dying on the lookup.
+     */
+    @SuppressWarnings("unchecked")
+    private static void stubPatternTypes() throws Exception {
+        final Field providers = ProviderFactory.class.getDeclaredField("providers");
+        providers.setAccessible(true);
+        final Map<Class<? extends Provider>, Provider> map =
+                (Map<Class<? extends Provider>, Provider>) providers.get(ess.getProviders());
+        map.put(PatternTypeProvider.class, identifier -> null);
     }
 
     /** The banner in the player's inventory, or null when none was given. */
