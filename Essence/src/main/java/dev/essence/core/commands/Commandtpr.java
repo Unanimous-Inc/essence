@@ -70,16 +70,22 @@ public class Commandtpr extends EssenceCommand {
         }
 
         target.sendTl("tprSuccess");
-        if (target != user) {
-            user.sendTl("tprOtherUser", target.getDisplayName());
-        }
 
         (event.isModified() ? randomTeleport.getRandomLocation(event.getCenter(), event.getMinRange(), event.getMaxRange()) : randomTeleport.getRandomLocation(randomLocationName))
                 .thenAccept(location -> {
                     final CompletableFuture<Boolean> future = getNewTeleportFuture(target, user.getSource(), commandLabel);
                     future.thenAccept(success -> {
                         if (success) {
-                            target.sendTl("tprSuccessDone");
+                            this.sendOnPrimaryThread(() -> {
+                                target.sendTl("tprSuccessDone");
+                                if (target != user) {
+                                    user.sendTl("tprOtherUser", target.getDisplayName());
+                                }
+                            });
+                        } else if (target != user) {
+                            // The traveller reads teleportRefused from the future; the operator who typed /tpr has no
+                            // other signal that the player stayed where they were.
+                            this.sendOnPrimaryThread(() -> user.sendTl("teleportRefused"));
                         }
                     });
                     target.getAsyncTeleport().teleport(location, charge, PlayerTeleportEvent.TeleportCause.COMMAND, future);
