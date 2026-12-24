@@ -66,7 +66,9 @@ public class Commandtpall extends EssenceCommand {
      * the last move settles, so each number in it is a fact about this run.</p>
      */
     private void recount(final int selected, final List<String> skipped, final List<String> travelled, final List<CompletableFuture<Boolean>> moves, final CommandSource sender) {
-        CompletableFuture.allOf(moves.toArray(new CompletableFuture[0])).thenRun(() -> sendOnPrimaryThread(() -> {
+        // handle() rather than thenRun(): a mover whose teleport future fails exceptionally leaves allOf failed, and a
+        // thenRun continuation would never run, so the sweep would report nothing about anyone.
+        CompletableFuture.allOf(moves.toArray(new CompletableFuture[0])).handle((ignored, failure) -> null).thenRun(() -> sendOnPrimaryThread(() -> {
             final List<String> refused = new ArrayList<>();
             int teleported = 0;
             for (int index = 0; index < moves.size(); index++) {
