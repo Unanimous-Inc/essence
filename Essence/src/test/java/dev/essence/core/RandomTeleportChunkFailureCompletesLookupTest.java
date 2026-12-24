@@ -30,6 +30,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -70,7 +71,11 @@ public class RandomTeleportChunkFailureCompletesLookupTest {
         when(world.getEnvironment()).thenReturn(World.Environment.NORMAL);
         final CompletableFuture<Chunk> failedChunk = new CompletableFuture<>();
         failedChunk.completeExceptionally(new IllegalStateException("chunk load refused"));
+        when(world.getChunkAtAsync(anyInt(), anyInt(), anyBoolean())).thenReturn(failedChunk);
         when(world.getChunkAtAsync(anyInt(), anyInt(), anyBoolean(), anyBoolean())).thenReturn(failedChunk);
+        when(world.getChunkAtAsync(anyInt(), anyInt())).thenReturn(failedChunk);
+        when(world.getChunkAtAsync(any(Location.class))).thenReturn(failedChunk);
+        when(world.getChunkAtAsync(any(Location.class), anyBoolean())).thenReturn(failedChunk);
 
         final CompletableFuture<Location> lookup = this.ess.getRandomTeleport()
                 .getRandomLocation(new Location(world, 0.5, 64.0, 0.5), 10.0, 20.0);
