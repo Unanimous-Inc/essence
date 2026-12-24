@@ -21,6 +21,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.economy.EconomyLayer;
 import dev.essence.core.economy.EconomyLayers;
 import dev.essence.legacy.api.MaxMoneyException;
@@ -34,6 +35,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.command.MessageTarget;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.io.File;
 import java.math.BigDecimal;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -200,6 +202,25 @@ public class CommandPayMaxMoneyTest {
         return false;
     }
 
+    /** The file this account's balance is written to. */
+    private static File userFile(final User user) {
+        return new File(new File(ess.getDataFolder(), "userdata"), user.getConfigUUID() + ".yml");
+    }
+
+    /** Stands a directory where the player's data file goes, so every write to it is refused. */
+    private static void replaceWithDirectory(final File file) {
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(), "the file under test could not be removed: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+    }
+
+    /** Removes that directory so the next case reads a server without it. */
+    private static void restoreFile(final File file) {
+        assertTrue(!file.exists() || file.delete(),
+            "the directory standing in for the data file could not be removed: " + file);
+        EssenceConfiguration.flushPendingWrites();
+    }
+
     /** Empties what the plugin announced before the case, so only the command's own lines are read. */
     private static void drainConsole() {
         final MessageTarget target = (MessageTarget) server.getConsoleSender();
@@ -363,6 +384,62 @@ public class CommandPayMaxMoneyTest {
         assertEquals(sentence, warned,
             "the WARNING and the refusal are two separate sentences that can drift: the WARNING reads [" + warned
                 + "] and the refusal reads [" + sentence + "]");
+    }
+
+    /**
+     * {@code /eco set} refused by the player's own file leaves the Vault-backed balance alone: the store is written
+     * first, so a store refusal never reaches the layer.
+     */
+    @Test
+    public void anEcoSetTheStoreRefusesLeavesTheEconomyLayerUntouched() throws Exception {
+        assertEcoRefusalLeavesLayerUntouched("layerSetRefused", new String[]{"eco", "set", "layerSetRefused", "250"});
+    }
+
+    /**
+     * {@code /eco reset} refused by the player's own file leaves the Vault-backed balance alone, the same way a set
+     * does.
+     */
+    @Test
+    public void anEcoResetTheStoreRefusesLeavesTheEconomyLayerUntouched() throws Exception {
+        assertEcoRefusalLeavesLayerUntouched("layerResetRefused", new String[]{"eco", "reset", "layerResetRefused"});
+    }
+
+    /**
+     * Runs one {@code /eco} command against an account whose user file refuses every write and reads the layer
+     * afterwards.
+     *
+     * @param name the account to run it against
+     * @param command the command, as the pieces the dispatcher would receive
+     */
+    private void assertEcoRefusalLeavesLayerUntouched(final String name, final String[] command) throws Exception {
+        final PlayerMock player = newPlayer(name, new BigDecimal("100"));
+        final User user = ess.getUser(player);
+        final RecordingLayer layer = new RecordingLayer();
+        layer.seed(player, new BigDecimal("100"));
+        final File file = userFile(user);
+        EssenceConfiguration.flushPendingWrites();
+        try {
+            try (SelectedLayer selected = new SelectedLayer(layer)) {
+                assertEquals(0, user.getMoney().compareTo(new BigDecimal("100")),
+                    "the account reads " + user.getMoney() + " rather than the 100 its layer holds, so this case is "
+                        + "not about the layer");
+                replaceWithDirectory(file);
+                drainConsole();
+                assertTrue(server.dispatchCommand(server.getConsoleSender(), String.join(" ", command)),
+                    "/" + String.join(" ", command) + " did not dispatch to the plugin at all, so this case proves "
+                        + "nothing");
+                final BigDecimal moved = layer.getBalance(player);
+                assertEquals(0, moved.compareTo(new BigDecimal("100")),
+                    "the economy layer holds " + moved + " rather than the 100 it held before '/"
+                        + String.join(" ", command) + "' was refused by the player's own file: the layer was written "
+                        + "ahead of a store that refused, so the balance every Vault plugin and /bal read moved while "
+                        + "the file kept the old figure");
+                assertTrue(names(console(), name),
+                    "the sender is told nothing that names " + name + " when the store refuses the write");
+            }
+        } finally {
+            restoreFile(file);
+        }
     }
 
     /**
