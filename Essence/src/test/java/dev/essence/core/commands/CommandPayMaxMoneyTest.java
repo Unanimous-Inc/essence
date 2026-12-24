@@ -221,6 +221,17 @@ public class CommandPayMaxMoneyTest {
         EssenceConfiguration.flushPendingWrites();
     }
 
+    /** Reads everything a player was sent since the last read. */
+    private static String drainOf(final PlayerMock player) {
+        final StringBuilder said = new StringBuilder();
+        String next = player.nextMessage();
+        while (next != null) {
+            said.append(org.bukkit.ChatColor.stripColor(next)).append('\n');
+            next = player.nextMessage();
+        }
+        return said.toString();
+    }
+
     /** Empties what the plugin announced before the case, so only the command's own lines are read. */
     private static void drainConsole() {
         final MessageTarget target = (MessageTarget) server.getConsoleSender();
@@ -387,6 +398,48 @@ public class CommandPayMaxMoneyTest {
     }
 
     /**
+     * A payment that leaves the payer's balance, cannot be credited and cannot be given back: the receiver's layer
+     * refuses the credit and then refuses the payer's reversal. The payer reads that the money is lost, with the
+     * amount and the receiver they named, and the receiver's balance never moves.
+     */
+    @Test
+    public void aPaymentThatCannotBeCreditedOrReversedTellsThePayerTheMoneyIsLost() throws Exception {
+        final PlayerMock payer = newPlayer("payLostPayer", new BigDecimal("100"));
+        final PlayerMock receiver = newPlayer("payLostReceiver", new BigDecimal("100"));
+        final User payerUser = ess.getUser(payer);
+        final User receiverUser = ess.getUser(receiver);
+        final RecordingLayer layer = new RecordingLayer();
+        layer.seed(payer, new BigDecimal("100"));
+        layer.seed(receiver, new BigDecimal("100"));
+        layer.acceptOnly(1);
+        try (SelectedLayer selected = new SelectedLayer(layer)) {
+            drainOf(payer);
+            drainOf(receiver);
+            final Commandpay command = new Commandpay();
+            command.setEssence(ess);
+            command.run(server, payerUser, "pay", new String[]{"payLostReceiver", "40"});
+
+            assertEquals(0, layer.getBalance(payer).compareTo(new BigDecimal("60")),
+                "the payer's layer holds " + layer.getBalance(payer) + " instead of the 60 its debit left: the"
+                    + " payment did not reach the state this case is about");
+            assertEquals(0, layer.getBalance(receiver).compareTo(new BigDecimal("100")),
+                "the receiver's layer holds " + layer.getBalance(receiver) + " rather than 100 although its credit"
+                    + " was refused: the refused credit was written to the layer anyway");
+        }
+
+        assertEquals(0, receiverUser.getMoney().compareTo(new BigDecimal("100")),
+            "the receiver's store reads " + receiverUser.getMoney() + " rather than 100 although its credit was"
+                + " refused");
+        final String said = drainOf(payer);
+        assertTrue(said.contains("payLostReceiver") && said.contains("40"),
+            "the payer was told [" + said.trim() + "], which does not name both the receiver and the 40 that left"
+                + " their balance");
+        assertTrue(said.contains("never arrived") && said.contains("could not be given back"),
+            "the payer was told [" + said.trim() + "], which does not say the money left the balance, never arrived"
+                + " and could not be given back, so the payer reads it as a payment that may still settle");
+    }
+
+    /**
      * {@code /eco set} refused by the player's own file leaves the Vault-backed balance alone: the store is written
      * first, so a store refusal never reaches the layer.
      */
@@ -488,6 +541,14 @@ public class CommandPayMaxMoneyTest {
 
         private final Map<UUID, BigDecimal> balances = new HashMap<>();
         private boolean refuseSet;
+        private int setsAllowed = Integer.MAX_VALUE;
+        private int setsAccepted;
+
+        /** Accepts this many sets from here on and refuses every one after them. */
+        private void acceptOnly(final int sets) {
+            this.setsAllowed = sets;
+            this.setsAccepted = 0;
+        }
 
         /**
          * Gives the layer a starting balance without going through {@code set}, so a layer that refuses every write
@@ -563,9 +624,10 @@ public class CommandPayMaxMoneyTest {
 
         @Override
         public boolean set(final OfflinePlayer player, final BigDecimal amount) {
-            if (this.refuseSet) {
+            if (this.refuseSet || this.setsAccepted >= this.setsAllowed) {
                 return false;
             }
+            this.setsAccepted++;
             this.balances.put(player.getUniqueId(), amount);
             return true;
         }
