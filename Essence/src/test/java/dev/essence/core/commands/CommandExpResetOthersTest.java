@@ -139,6 +139,75 @@ public class CommandExpResetOthersTest {
         }
     }
 
+    /**
+     * {@code /exp reset <player> <amount>} names an account the reset never touches, and the operator who typed it loses
+     * their own levels: the shape is not one the command accepts, so it has to be refused rather than fall through.
+     */
+    @Test
+    public void aResetCarryingAnAmountIsRefusedRatherThanResettingTheSender() throws Exception {
+        final PlayerMock sender = this.server.addPlayer("expResetAmountSender");
+        final User user = this.ess.getUser(sender);
+        final PlayerMock target = this.server.addPlayer("expResetAmountTarget");
+        this.ess.getUser(target);
+
+        SetExpFix.setTotalExperience(sender, 1000);
+        final int senderExpBefore = SetExpFix.getTotalExperience(sender);
+        SetExpFix.setTotalExperience(target, 500);
+        final int targetExpBefore = SetExpFix.getTotalExperience(target);
+
+        sender.addAttachment(this.ess, "essence.exp.reset", true);
+        sender.addAttachment(this.ess, "essence.exp.reset.others", true);
+        this.drain(sender);
+
+        final Commandexp command = new Commandexp();
+        command.setEssence(this.ess);
+
+        Essence.TESTING = false;
+        try {
+            assertThrows(NotEnoughArgumentsException.class,
+                    () -> command.run(this.server, user, "exp", new String[]{"reset", target.getName(), "5000"}),
+                    "/exp reset " + target.getName() + " 5000 was accepted: the reset named a player and the account "
+                            + "it wiped was the sender's own, which is the fall-through the refused form must not reach");
+            assertEquals(senderExpBefore, SetExpFix.getTotalExperience(sender),
+                    "/exp reset " + target.getName() + " 5000 left the sender's own experience at "
+                            + SetExpFix.getTotalExperience(sender) + " rather than " + senderExpBefore + ": the reset "
+                            + "the operator asked for named another account");
+            assertEquals(targetExpBefore, SetExpFix.getTotalExperience(target),
+                    "/exp reset " + target.getName() + " 5000 touched the named player's experience even though the "
+                            + "shape is refused");
+            assertNull(sender.nextMessage(),
+                    "the refused /exp reset still announced a reset, and the reset it announced was the sender's own");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    /**
+     * {@code /exp show <player> <extra>} printed the sender's own figure instead of refusing the argument it does not
+     * read: the one thing an operator reading a figure must not get is a different account's number without a word.
+     */
+    @Test
+    public void aShowCarryingAnExtraArgumentIsRefusedRatherThanShowingTheSender() throws Exception {
+        final PlayerMock sender = this.server.addPlayer("expShowExtraSender");
+        final User user = this.ess.getUser(sender);
+        final PlayerMock target = this.server.addPlayer("expShowExtraTarget");
+        this.ess.getUser(target);
+
+        SetExpFix.setTotalExperience(sender, 1000);
+        SetExpFix.setTotalExperience(target, 500);
+        this.drain(sender);
+
+        final Commandexp command = new Commandexp();
+        command.setEssence(this.ess);
+
+        assertThrows(NotEnoughArgumentsException.class,
+                () -> command.run(this.server, user, "exp", new String[]{"show", target.getName(), "extra"}),
+                "/exp show " + target.getName() + " extra was accepted: the figure printed was the sender's own, so "
+                        + "the operator read a number about an account nobody asked for");
+        assertNull(sender.nextMessage(),
+                "the refused /exp show still printed a figure, and the figure was the sender's own");
+    }
+
     /** The wording an admin reads for a translation key, rendered the way a sender renders it. */
     private String expected(final String key, final Object... args) {
         return plain(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
