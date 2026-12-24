@@ -273,7 +273,11 @@ public class Commandworld extends EssenceCommand {
         if (world == null) {
             throw new TranslatableException("worldNotFound", args[1]);
         }
-        this.requireWorldAccess(sender, world);
+        // The node belongs to the player who would travel, not to whoever typed the command: /world tp <player>
+        // <world> asked the operator's grant instead of the mover's.
+        if (ess.getSettings().isWorldTeleportPermissions() && !target.isAuthorized("essence.worlds." + world.getName())) {
+            throw new TranslatableException("noPerm", "essence.worlds." + world.getName());
+        }
 
         final Location location;
         if (args.length >= 5) {
