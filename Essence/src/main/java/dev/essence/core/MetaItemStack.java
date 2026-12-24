@@ -655,7 +655,9 @@ public class MetaItemStack {
                 try {
                     level = Integer.parseInt(split[1]);
                 } catch (final NumberFormatException ex) {
-                    level = -1;
+                    // -1 is the "no level typed" sentinel above: reading a word as the same sentinel clamped it to the
+                    // maximum and handed out the item with the level the operator never asked for.
+                    throw new TranslatableException(ex, "invalidNumber");
                 }
             }
 
