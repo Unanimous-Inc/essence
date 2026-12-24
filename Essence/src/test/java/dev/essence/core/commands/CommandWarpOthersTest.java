@@ -153,6 +153,44 @@ public class CommandWarpOthersTest {
         }
     }
 
+    /**
+     * A refused warp tells the operator who typed it too, not only the player who stayed where they were.
+     */
+    @Test
+    public void aRefusedWarpTellsTheOperatorWhoTypedIt() throws Exception {
+        this.ess.getWarps().setWarp("market", this.at(10.5, 64.0, -30.5));
+        final PlayerMock sender = this.server.addPlayer("warpRefusedSender");
+        final User user = this.ess.getUser(sender);
+        final PlayerMock target = this.server.addPlayer("warpRefusedTarget");
+        this.ess.getUser(target);
+        sender.addAttachment(this.ess, "essence.warp.others", true);
+        this.recorder.refuse(true);
+        this.drain(sender);
+        this.drain(target);
+
+        final Commandwarp command = new Commandwarp();
+        command.setEssence(this.ess);
+
+        Essence.TESTING = false;
+        try {
+            try {
+                command.run(this.server, user, "warp", new String[]{"market", "warpRefusedTarget"});
+            } catch (final NoChargeException ignored) {
+                // the command defers its charge to the teleport, which is what the assertions read
+            }
+            final String targetHeard = this.drain(target);
+            assertTrue(targetHeard.contains("did not happen"),
+                "the moved player was not told that the warp was refused: [" + targetHeard + "]");
+            final String operatorHeard = this.drain(sender);
+            assertTrue(operatorHeard.contains("did not happen"),
+                "the operator typed /warp and the move was refused, yet the operator was told nothing, so they cannot"
+                    + " tell it from a move that worked: [" + operatorHeard + "]");
+        } finally {
+            Essence.TESTING = true;
+            this.recorder.refuse(false);
+        }
+    }
+
     /** The wording an admin reads for a translation key, rendered the way a sender renders it. */
     private String expected(final String key, final Object... args) {
         return plain(this.ess.getAdventureFacet().miniToLegacy(I18n.tlLiteral(key, args)));
@@ -163,11 +201,14 @@ public class CommandWarpOthersTest {
         return text == null ? "" : text.replaceAll("\u00a7.", "");
     }
 
-    private void drain(final PlayerMock player) {
+    private String drain(final PlayerMock player) {
+        final StringBuilder said = new StringBuilder();
         String message = player.nextMessage();
         while (message != null) {
+            said.append(plain(message)).append('\n');
             message = player.nextMessage();
         }
+        return said.toString();
     }
 
     private Location at(final double x, final double y, final double z) {
@@ -186,10 +227,18 @@ public class CommandWarpOthersTest {
     /** Records the teleport targets {@code AsyncTeleport} resolves, so a case can name who was moved and where. */
     public static class TeleportRecorder implements Listener {
         private final List<PreTeleportEvent> preTeleports = Collections.synchronizedList(new ArrayList<PreTeleportEvent>());
+        private volatile boolean refuse;
 
         @EventHandler
         public void onPreTeleport(final PreTeleportEvent event) {
             this.preTeleports.add(event);
+            if (this.refuse) {
+                event.setCancelled(true);
+            }
+        }
+
+        public void refuse(final boolean refuse) {
+            this.refuse = refuse;
         }
 
         public void clear() {
