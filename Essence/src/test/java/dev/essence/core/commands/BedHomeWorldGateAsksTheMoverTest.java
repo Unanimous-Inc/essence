@@ -123,7 +123,7 @@ public class BedHomeWorldGateAsksTheMoverTest {
 
         final String said = this.drain(player);
         assertTrue(this.watch.seen().isEmpty(),
-                "the player ran /home bed with world-home-permissions on and a bedding event was requested for a bed in"
+                "the player ran /home bed with world-home-permissions on and a bed-home teleport was requested for a bed in"
                         + " another world they hold no node for: [" + said + "]");
         assertTrue(said.contains("essence.worlds." + this.elsewhere.getName()),
                 "the player ran /home bed with a bed in another world they hold no node for and was told nothing about"
