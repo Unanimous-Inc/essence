@@ -37,6 +37,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -140,10 +141,15 @@ public class TpacceptHereGateAsksTheDestinationWorldTest {
                 () -> this.accept(accepter),
                 "accepting a /tpahere was allowed although the accepter holds no node for the world they would "
                         + "enter, because the gate asked about the world they were already in");
-        assertEquals("noPendingRequest", refused.getTlKey(),
-                "the refusal came back as something other than the pending-request refusal: " + refused.getTlKey());
+        assertEquals("noPerm", refused.getTlKey(),
+                "the accepter holds no node for the world they would enter, so the refusal must name that node rather "
+                        + "than claim there is no pending request: " + refused.getTlKey());
+        assertEquals(1, refused.getArgs().length,
+                "the refusal names no node for the accepter to ask for: " + Arrays.toString(refused.getArgs()));
+        assertEquals(REQUESTER_WORLD_NODE, refused.getArgs()[0],
+                "the refusal names a node other than the requester's world: " + refused.getArgs()[0]);
         assertFalse(this.messages(accepter).contains("Teleport request accepted"),
-                "the refusal is the pending-request answer, but the accept had already been announced: ["
+                "the refusal is not an acceptance, but the accept had already been announced: ["
                         + this.messages(accepter) + "]");
     }
 

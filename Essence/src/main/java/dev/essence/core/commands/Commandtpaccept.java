@@ -85,8 +85,13 @@ public class Commandtpaccept extends EssenceCommand {
             throw new TranslatableException("noPendingRequest");
         }
 
-        if (request.isHere() && ((!requester.isAuthorized("essence.tpahere") && !requester.isAuthorized("essence.tpaall")) || (user.getWorld() != requester.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + requester.getWorld().getName())))) {
+        if (request.isHere() && !requester.isAuthorized("essence.tpahere") && !requester.isAuthorized("essence.tpaall")) {
             throw new TranslatableException("noPendingRequest");
+        }
+
+        // The pending request is real; telling the accepter there is none hid which world node refused them.
+        if (request.isHere() && user.getWorld() != requester.getWorld() && ess.getSettings().isWorldTeleportPermissions() && !user.isAuthorized("essence.worlds." + requester.getWorld().getName())) {
+            throw new TranslatableException("noPerm", "essence.worlds." + requester.getWorld().getName());
         }
 
         // A plain /tpa request is accepted by the player who was asked, and it is the requester who travels into the
