@@ -45,6 +45,16 @@ public abstract class EssenceTreeNode {
     }
 
     /**
+     * Whether the feature behind this node is switched on, so {@code /essence} does not offer a node whose module is
+     * disabled and the node refuses to run one.
+     *
+     * @return true unless the node's module is off
+     */
+    protected boolean isAvailable() {
+        return true;
+    }
+
+    /**
      * The permission nodes a sender must hold for {@code /essence}'s completion to offer this node.
      *
      * <p>A node is offered when the sender holds <strong>any</strong> of them: {@code homes} is a word for two

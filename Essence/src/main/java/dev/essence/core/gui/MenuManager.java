@@ -53,6 +53,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionAttachmentInfo;
+import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -148,6 +149,7 @@ public final class MenuManager {
     private final Set<String> definedPermissions = new HashSet<>();
     private final ConfigBrowser configBrowser;
     private PermissionEditor permissionEditor;
+    private BukkitTask expiryTask;
 
     public MenuManager(final Essence ess) {
         this.ess = ess;
@@ -156,12 +158,35 @@ public final class MenuManager {
         for (final Permission permission : ess.getDescription().getPermissions()) {
             definedPermissions.add(permission.getName().toLowerCase(Locale.ENGLISH));
         }
-        Bukkit.getScheduler().runTaskTimer(ess, new Runnable() {
+        startExpiryTask();
+    }
+
+    private void startExpiryTask() {
+        if (this.expiryTask != null) {
+            return;
+        }
+        this.expiryTask = Bukkit.getScheduler().runTaskTimer(ess, new Runnable() {
             @Override
             public void run() {
                 expireInputs();
             }
         }, 20L, 20L);
+    }
+
+    /**
+     * Starts or stops the repeating input-expiry task with the {@code gui} module toggle.
+     *
+     * @param active whether the module is enabled
+     */
+    public void setExpiryTaskActive(final boolean active) {
+        if (active) {
+            startExpiryTask();
+            return;
+        }
+        if (this.expiryTask != null) {
+            this.expiryTask.cancel();
+            this.expiryTask = null;
+        }
     }
 
     /**

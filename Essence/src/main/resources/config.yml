@@ -21,6 +21,107 @@
 
 ############################################################
 # +------------------------------------------------------+ #
+# |                       Modules                        | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Every feature module can be switched off on its own. A disabled module registers nothing: its commands answer as
+# disabled and stay out of tab completion and the help list, its listeners stop hearing events and its scheduled tasks
+# stop running. '/essence reload' applies a change without a restart. A module with no entry here stays enabled.
+modules:
+  # Homes: /home, /sethome, /delhome, /renamehome and the home limits.
+  homes:
+    enabled: true
+  # Warps: /warp, /setwarp, /delwarp, /warpinfo.
+  warps:
+    enabled: true
+  # Spawn: /spawn, /setspawn, spawn-on-join and respawn handling.
+  spawn:
+    enabled: true
+  # Kits: /kit, /createkit, /delkit, /showkit, /kitreset and kits.yml.
+  kits:
+    enabled: true
+  # Teleport: /tp, /tpa and the other teleport commands, /back, /top, /bottom and /jump.
+  teleport:
+    enabled: true
+  # Random teleport: /tpr and /settpr.
+  random-teleport:
+    enabled: true
+  # Economy: /balance, /balancetop, /pay and /eco.
+  economy:
+    enabled: true
+  # Worth: /worth, /sell and /setworth.
+  worth:
+    enabled: true
+  # Bounties: /bounty and the death listener that pays them out.
+  bounties:
+    enabled: true
+  # Trading: /trade and the trade window.
+  trade:
+    enabled: true
+  # Boss bars: /bossbar, bossbars.yml and the rainbow animation task.
+  bossbar:
+    enabled: true
+  # Jails: /jails, /setjail, /deljail, /togglejail and /jailedplayers.
+  jails:
+    enabled: true
+  # Warnings: /warn and warn.yml.
+  warnings:
+    enabled: true
+  # Moderation: bans and kicks, /mute, /sudo, /socialspy and /vanish.
+  moderation:
+    enabled: true
+  # Chat: chat formatting, /msg, /r, /broadcast, /me, /ignore and /x.
+  chat:
+    enabled: true
+  # Mail: /mail and the inbox notifications.
+  mail:
+    enabled: true
+  # AFK: /afk and the automatic away status.
+  afk:
+    enabled: true
+  # Backup: /backup and the scheduled backup task.
+  backup:
+    enabled: true
+  # Worlds: /world, worlds.yml and the per-world settings listener.
+  worlds:
+    enabled: true
+  # Signs: shop and trade signs and /editsign.
+  signs:
+    enabled: true
+  # Items: /give, /item, /enchant, /repair, /invsee and the other item commands.
+  items:
+    enabled: true
+  # Mobs: /spawnmob and /spawner.
+  mobs:
+    enabled: true
+  # Utilities: /heal, /feed, /fly, /gamemode, /time, /weather, /exp, /nick and the open-menu commands.
+  utilities:
+    enabled: true
+  # Fun: /fireball, /lightning, /nuke and the other playful commands.
+  fun:
+    enabled: true
+  # Help: /help, /info, /motd and /rules.
+  help:
+    enabled: true
+  # GUI: /essence menu, /menu, gui.yml and the menu listeners.
+  gui:
+    enabled: true
+  # Target selectors: @a, @p, @r and @s expansion in Essence commands.
+  selectors:
+    enabled: true
+  # Protection: the protect section of this file and its listeners.
+  protect:
+    enabled: true
+  # AntiBuild: the build and use restrictions and their listeners.
+  antibuild:
+    enabled: true
+  # GeoIP: geoip.yml and the country lookups for player joins.
+  geoip:
+    enabled: true
+
+############################################################
+# +------------------------------------------------------+ #
 # |                 Essence (Global)                 | #
 # +------------------------------------------------------+ #
 ############################################################
