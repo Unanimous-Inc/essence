@@ -139,6 +139,9 @@ public final class ModuleRegistry {
      * @return the owning module id, or null
      */
     public String commandOwner(final String command) {
+        if (command == null) {
+            return null;
+        }
         return this.commandOwners.get(command.toLowerCase(Locale.ENGLISH));
     }
 
@@ -149,7 +152,7 @@ public final class ModuleRegistry {
      * @return true when the command is available
      */
     public boolean isCommandEnabled(final String command) {
-        return this.isEnabled(this.commandOwners.get(command.toLowerCase(Locale.ENGLISH)));
+        return this.isEnabled(this.commandOwner(command));
     }
 
     /**

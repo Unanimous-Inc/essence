@@ -49,7 +49,11 @@ public final class MenuNode extends EssenceTreeNode {
 
     @Override
     protected boolean isAvailable() {
-        return ((Essence) ess).getModules().isEnabled(CoreModule.GUI);
+        // A tree built without a plugin behind it (the node-tree tests) has nothing to consult and stays offerable.
+        if (!(this.ess instanceof Essence)) {
+            return true;
+        }
+        return ((Essence) this.ess).getModules().isEnabled(CoreModule.GUI);
     }
 
     @Override
