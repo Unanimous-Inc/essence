@@ -51,7 +51,9 @@ public class Commandbounty extends EssenceCommand {
             list(sender);
             return;
         }
-        if (args.length < 2) {
+        if (args.length != 2) {
+            // A word past the amount used to be dropped in silence while the pool was posted and the sender debited,
+            // so the sender believed the whole line they typed had been read.
             throw new NotEnoughArgumentsException();
         }
         if (!sender.isPlayer()) {
