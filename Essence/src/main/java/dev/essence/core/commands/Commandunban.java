@@ -20,7 +20,9 @@ public class Commandunban extends EssenceCommand {
 
     @Override
     public void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
+        if (args.length != 1) {
+            // A word past the name used to be dropped in silence while the ban was lifted, so the moderator believed
+            // the whole line they typed had been read.
             throw new NotEnoughArgumentsException();
         }
 
