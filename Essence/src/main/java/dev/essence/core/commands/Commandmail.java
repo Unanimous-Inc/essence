@@ -106,13 +106,7 @@ public class Commandmail extends EssenceCommand {
                 throw new TranslatableException("noPerm", "essence.mail.send");
             }
 
-            if (user.isMuted()) {
-                final String dateDiff = user.getMuteTimeout() > 0 ? DateUtil.formatDateDiff(user.getMuteTimeout()) : null;
-                if (dateDiff == null) {
-                    throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReason" : "voiceSilenced", user.getMuteReason());
-                }
-                throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReasonTime" : "voiceSilencedTime", dateDiff, user.getMuteReason());
-            }
+            refuseIfMuted(user);
 
             final User u;
             try {
@@ -141,13 +135,7 @@ public class Commandmail extends EssenceCommand {
                 throw new TranslatableException("noPerm", "essence.mail.sendtemp");
             }
 
-            if (user.isMuted()) {
-                final String dateDiff = user.getMuteTimeout() > 0 ? DateUtil.formatDateDiff(user.getMuteTimeout()) : null;
-                if (dateDiff == null) {
-                    throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReason" : "voiceSilenced", user.getMuteReason());
-                }
-                throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReasonTime" : "voiceSilencedTime", dateDiff, user.getMuteReason());
-            }
+            refuseIfMuted(user);
 
             final User u;
             try {
@@ -175,6 +163,7 @@ public class Commandmail extends EssenceCommand {
             if (!user.isAuthorized("essence.mail.sendall")) {
                 throw new TranslatableException("noPerm", "essence.mail.sendall");
             }
+            refuseIfMuted(user);
             // The sender of record is the server, not the staff member who ran the fan-out: SendAll hands this
             // recipient to every mailbox it writes, so a player here put their own name on a server-wide notice. The
             // permission and the answer below stay with the invoking player.
@@ -188,6 +177,7 @@ public class Commandmail extends EssenceCommand {
             if (!user.isAuthorized("essence.mail.sendtempall")) {
                 throw new TranslatableException("noPerm", "essence.mail.sendtempall");
             }
+            refuseIfMuted(user);
             ess.runTaskAsynchronously(new SendAll(Console.getInstance(),
                     FormatUtil.formatMessage(user, "essence.mail",
                             StringUtil.sanitizeString(FormatUtil.stripFormat(getFinalArg(args, 2)))), DateUtil.parseDateDiff(args[1], true),
@@ -574,6 +564,16 @@ public class Commandmail extends EssenceCommand {
             }
             final int count = refusals;
             ess.scheduleSyncDelayedTask(() -> this.answered.accept(count));
+        }
+    }
+
+    private static void refuseIfMuted(final User user) throws TranslatableException {
+        if (user.isMuted()) {
+            final String dateDiff = user.getMuteTimeout() > 0 ? DateUtil.formatDateDiff(user.getMuteTimeout()) : null;
+            if (dateDiff == null) {
+                throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReason" : "voiceSilenced", user.getMuteReason());
+            }
+            throw new TranslatableException(user.hasMuteReason() ? "voiceSilencedReasonTime" : "voiceSilencedTime", dateDiff, user.getMuteReason());
         }
     }
 }
