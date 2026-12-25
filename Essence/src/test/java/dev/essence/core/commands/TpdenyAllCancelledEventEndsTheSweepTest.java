@@ -38,7 +38,9 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -103,22 +105,17 @@ public class TpdenyAllCancelledEventEndsTheSweepTest {
         assertTrue(invitedUser.hasPendingTpaRequests(false, false),
                 "the request was never queued on the invited player, so this case cannot show the sweep loop");
 
+        this.cancels.reset();
         final Commandtpdeny deny = new Commandtpdeny();
         deny.setEssence(this.ess);
-        final Thread sweep = new Thread(() -> {
-            try {
-                deny.run(this.server, invitedUser, "tpdeny", new String[] {"*"});
-            } catch (final Exception ignored) {
-                // whatever the command throws once it returns is not what this case measures
-            }
-        }, "tpdeny-all-sweep");
-        sweep.setDaemon(true);
-        sweep.start();
-        sweep.join(2000L);
+        deny.run(this.server, invitedUser, "tpdeny", new String[] {"*"});
 
-        assertTrue(!sweep.isAlive(),
-                "/tpdeny * never returned while a plugin cancelled the TeleportRequestResponseEvent: the request is"
-                        + " left pending, so the sweep selects it again and the server thread spins on it");
+        assertEquals(1, this.cancels.count(),
+                "/tpdeny * asked the same pending request more than once after a plugin cancelled the answer: the"
+                        + " cancelled request stays pending, so the sweep picks it again and spins on it instead of"
+                        + " ending");
+        assertTrue(invitedUser.hasPendingTpaRequests(false, false),
+                "a cancelled answer must leave the request pending for the player to answer again");
     }
 
     private PlayerMock online(final String name) {
@@ -128,11 +125,24 @@ public class TpdenyAllCancelledEventEndsTheSweepTest {
         return player;
     }
 
-    /** Refuses every answer, the plugin cancellation the sweep has to survive. */
+    /** Refuses the answers a plugin refuses; the budget keeps a spinning sweep from running away. */
     private static final class CancellingResponses implements Listener {
+        private static final int BUDGET = 2;
+        private final AtomicInteger seen = new AtomicInteger();
+
         @EventHandler
         public void onResponse(final TeleportRequestResponseEvent event) {
-            event.setCancelled(true);
+            if (this.seen.incrementAndGet() <= BUDGET) {
+                event.setCancelled(true);
+            }
+        }
+
+        private void reset() {
+            this.seen.set(0);
+        }
+
+        private int count() {
+            return this.seen.get();
         }
     }
 }
