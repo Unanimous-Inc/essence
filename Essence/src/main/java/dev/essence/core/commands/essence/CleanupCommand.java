@@ -63,7 +63,7 @@ public class CleanupCommand extends EssenceTreeNode {
 
         final long daysArg = Long.parseLong(args[0]);
         final double moneyArg = args.length >= 2 ? parseMoneyArg(args[1]) : 0;
-        final int homesArg = args.length >= 3 && NumberUtil.isInt(args[2]) ? Integer.parseInt(args[2]) : 0;
+        final int homesArg = args.length >= 3 ? parseHomesArg(args[2]) : 0;
 
         sender.sendTl("cleaning");
 
@@ -185,6 +185,24 @@ public class CleanupCommand extends EssenceTreeNode {
         } catch (final NumberFormatException ex) {
             throw new TranslatableException(ex, "invalidNumber");
         }
+    }
+
+    /**
+     * The homes threshold as the sender typed it.
+     *
+     * <p>A word where the homes threshold belongs used to fall through to {@code 0}, which kept the sweep's
+     * {@code homes <= 0} filter: the run started and the figure the sender typed was dropped with no word about it.
+     * It is refused the same way the money threshold already is.</p>
+     *
+     * @param arg the threshold as typed
+     * @return the threshold the sender asked for
+     * @throws TranslatableException when the argument is not a number
+     */
+    private static int parseHomesArg(final String arg) throws TranslatableException {
+        if (!NumberUtil.isInt(arg)) {
+            throw new TranslatableException("invalidNumber");
+        }
+        return Integer.parseInt(arg);
     }
 
     @Override
