@@ -51,14 +51,16 @@ public class Commandtpaccept extends EssenceCommand {
         int count = 0;
         while ((request = user.getNextTpaRequest(true, true, true)) != null) {
             try {
-                if (this.handleTeleport(user, request, commandLabel, false)) {
-                    count++;
+                if (!this.handleTeleport(user, request, commandLabel, false)) {
+                    // A cancelled answer ends the sweep: the request it refused stays pending, as it does on a
+                    // cancelled single /tpaccept, and asking the same request again would never move past it.
+                    break;
                 }
+                count++;
             } catch (Exception e) {
                 ess.showError(user.getSource(), e, commandLabel);
-            } finally {
-                user.removeTpaRequest(request.getName());
             }
+            user.removeTpaRequest(request.getName());
         }
         user.sendTl("requestAcceptedAll", count);
     }
