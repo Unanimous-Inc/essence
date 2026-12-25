@@ -105,7 +105,7 @@ public class JumpLockWordTest {
 
     @Test
     public void aLockWordWithoutTheNodeIsRefusedRatherThanJumping() {
-        final User user = this.player("jumpLockless", true);
+        final User user = this.player("jumpLockless", false);
 
         Essence.TESTING = false;
         final TranslatableException refused;
