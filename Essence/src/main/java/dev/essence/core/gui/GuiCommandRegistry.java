@@ -234,6 +234,7 @@ public final class GuiCommandRegistry {
         "getpos|[player]",
         "depth",
         "gc",
+        "hologram|list|hologram",
         "toggleshout",
         "@utilities",
         "exp|give <amount>",
