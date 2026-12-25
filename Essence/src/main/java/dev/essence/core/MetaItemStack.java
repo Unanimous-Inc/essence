@@ -349,7 +349,12 @@ public class MetaItemStack {
             meta.setPages(pages);
             stack.setItemMeta(meta);
         } else if (split.length > 1 && split[0].equalsIgnoreCase("power") && MaterialUtil.isFirework(stack.getType()) && hasMetaPermission(sender, "firework-power", false, true, ess)) {
-            final int power = NumberUtil.isInt(split[1]) ? Integer.parseInt(split[1]) : 0;
+            if (!NumberUtil.isInt(split[1])) {
+                // A word that is not a number used to become power 0 in silence: the rocket went out with no flight
+                // and the operator read a success line.
+                throw new TranslatableException("invalidNumber");
+            }
+            final int power = Integer.parseInt(split[1]);
             final FireworkMeta meta = (FireworkMeta) stack.getItemMeta();
             meta.setPower(power > 3 ? 4 : power);
             stack.setItemMeta(meta);
