@@ -39,11 +39,10 @@ public class Commandnear extends EssenceCommand {
                 // the sender with their own neighbours, so the name they typed was ignored without a word.
                 otherUser = getPlayer(server, user, args, 0);
             }
-            if (args.length > 1 && otherUser != null) {
-                try {
-                    radius = Long.parseLong(args[1]);
-                } catch (final NumberFormatException ignored) {
-                }
+            if (args.length > 1) {
+                // A radius that is not a number used to be swallowed, so the listing came back at the server
+                // default radius with no word about the radius the sender typed.
+                radius = parseRadius(args[1]);
             }
         }
 
@@ -73,12 +72,17 @@ public class Commandnear extends EssenceCommand {
         final User otherUser = getPlayer(server, args, 0, true, false);
         long radius = 200;
         if (args.length > 1) {
-            try {
-                radius = Long.parseLong(args[1]);
-            } catch (final NumberFormatException ignored) {
-            }
+            radius = parseRadius(args[1]);
         }
         sender.sendTl("nearbyPlayers", AdventureUtil.parsed(getLocal(sender, otherUser, radius)));
+    }
+
+    private static long parseRadius(final String raw) throws NotEnoughArgumentsException {
+        try {
+            return Long.parseLong(raw);
+        } catch (final NumberFormatException ex) {
+            throw new NotEnoughArgumentsException(ex);
+        }
     }
 
     private String getLocal(final CommandSource source, final User user, final long radius) {
