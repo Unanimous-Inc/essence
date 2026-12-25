@@ -20,7 +20,7 @@ package dev.essence.core.commands;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
-import dev.essence.legacy.api.events.teleport.TeleportRequestResponseEvent;
+import dev.essence.api.v2.events.TeleportRequestResponseEvent;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.event.EventHandler;
