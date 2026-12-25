@@ -44,6 +44,15 @@ control — under an independent identity and adds features of its own.
   run a command (or several, separated by `|`), while `c:<message>` makes them
   send a chat message. `-s` suppresses the staff confirmation. Exempt players
   can only be overridden with `essence.sudo.bypass`.
+- **Holograms** — `/hologram create <id> <text...>` places floating text where
+  you stand; `addline`, `setline`, `removeline`, `move`, `delete`, `permission`,
+  `list`, `info` and `reload` edit it in game. Every line takes `&` or
+  `&#rrggbb` colour codes, `%online%`/`%max_players%` and PlaceholderAPI
+  placeholders, re-rendered by a refresh task. Definitions live in
+  `holograms.yml` (world, x/y/z, lines, optional per-hologram `permission`),
+  survive restarts and are re-read by `/essence reload holograms.yml`; a player
+  without a hologram's permission does not see it. The whole feature sits behind
+  the `holograms` module toggle and `essence.hologram`/`essence.hologram.admin`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -69,8 +78,8 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `gui`, `selectors`, `protect`, `antibuild` and
-`geoip`. A module that has no entry in the file stays enabled, and a value
+`utilities`, `fun`, `help`, `holograms`, `gui`, `selectors`, `protect`,
+`antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
 the update check, anonymous metrics and crash reporting already have their

@@ -159,6 +159,31 @@ public class HologramModuleTest {
     }
 
     @Test
+    public void placeholdersAndHexColoursAreRendered() {
+        this.server.addPlayer("holo_placeholder");
+        writeHolograms("holograms:\n"
+                + "  placeholders:\n"
+                + "    world: hologramworld\n"
+                + "    x: 0.5\n"
+                + "    y: 72.0\n"
+                + "    z: 0.5\n"
+                + "    lines:\n"
+                + "      - 'Online: %online% of %max_players%'\n"
+                + "      - '&#ff0000Red'\n");
+
+        this.ess.reload();
+
+        final List<ArmorStand> stands = topDown(stands());
+        assertEquals(2, stands.size(), "the placeholder hologram did not render");
+        assertEquals("Online: " + this.server.getOnlinePlayers().size() + " of " + this.server.getMaxPlayers(),
+                stands.get(0).getCustomName(), "the built-in placeholders were not replaced on the line");
+        assertFalse(stands.get(1).getCustomName().contains("&"),
+                "the line still carries raw '&' codes instead of being translated: " + stands.get(1).getCustomName());
+        assertEquals(FormatUtil.replaceFormat("&#ff0000Red"), stands.get(1).getCustomName(),
+                "the hex colour code was not translated on the line");
+    }
+
+    @Test
     public void aHologramWithAPermissionIsHiddenFromPlayersWithoutIt() {
         final PlayerMock allowed = this.server.addPlayer("holo_allowed");
         final PlayerMock denied = this.server.addPlayer("holo_denied");

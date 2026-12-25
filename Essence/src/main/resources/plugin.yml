@@ -215,6 +215,10 @@ commands:
     description: Message online admins.
     usage: /<command> <message>
     aliases: [ac,eac,amsg,eamsg,ehelpop]
+  hologram:
+    description: Creates and edits the floating-text holograms.
+    usage: /<command> <create|delete|move|addline|setline|removeline|permission|list|info|reload>
+    aliases: [holograms, holo, ehologram]
   home:
     description: Teleport to your home.
     usage: /<command> [player:][name]
@@ -1049,6 +1053,11 @@ permissions:
     description: Allows access to the /helpop command
   essence.helpop.receive:
     description: Allows the bearer to receive helpop messages
+  essence.hologram:
+    description: Allows access to the /hologram command
+  essence.hologram.admin:
+    description: Allows creating, editing, moving and deleting holograms
+    default: op
   essence.kill:
     description: Allows access to the /kill command
   essence.kill.exempt:

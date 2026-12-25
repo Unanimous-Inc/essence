@@ -104,6 +104,9 @@ modules:
   # Help: /help, /info, /motd and /rules.
   help:
     enabled: true
+  # Holograms: /hologram and the floating text lines from holograms.yml.
+  holograms:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1591,6 +1594,27 @@ sentry:
   enabled: false
   # The Sentry project the reports go to, for example https://<key>@o12345.ingest.sentry.io/1234567.
   dsn: ""
+
+############################################################
+# +------------------------------------------------------+ #
+# |                      Holograms                       | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Floating-text holograms are stored in holograms.yml, one entry per hologram with its world, x/y/z, the lines to show
+# and an optional permission node a player must hold to see it. A line may use '&' or '&#rrggbb' colour codes and
+# the placeholders %online% and %max_players%, plus any PlaceholderAPI placeholder while PlaceholderAPI is installed.
+# '/hologram' creates and edits them in game, and '/essence reload holograms.yml' re-reads the file. The whole feature
+# is switched by 'modules.holograms.enabled' above; these keys tune how the lines are drawn.
+
+holograms:
+  # The distance in blocks between two stacked lines of the same hologram.
+  line-spacing: 0.25
+  # The most lines one hologram may hold; '/hologram addline' refuses past this.
+  max-lines: 10
+  # How often, in seconds, the placeholder text on every hologram is re-rendered. Set to 0 to render only when the
+  # hologram is created, edited or reloaded.
+  refresh-seconds: 5
 
 ############################################################
 # +------------------------------------------------------+ #

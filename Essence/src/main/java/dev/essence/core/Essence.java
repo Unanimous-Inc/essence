@@ -217,6 +217,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.config.edit.ConfigEditor configEditor;
     private transient UpdateChecker updateChecker;
     private transient AdventureFacet adventureFacet;
+    private transient dev.essence.core.holograms.Holograms holograms;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -398,6 +399,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             bossBars = new dev.essence.core.bossbar.BossBars(this);
             confList.add(bossBars);
+
+            holograms = new dev.essence.core.holograms.Holograms(this);
+            confList.add(holograms);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -630,6 +634,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new NativeSelectors(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.HOLOGRAMS)) {
+            pm.registerEvents(new dev.essence.core.holograms.HologramListener(this), this);
+        }
+
         // Chat handling used to live in the EssenceChat addon.
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHAT)) {
             if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_5_R01) && VersionUtil.isPaper() && getSettings().isUsePaperChatEvent()) {
@@ -712,6 +720,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (this.backup != null) {
             this.backup.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.BACKUP));
+        }
+        if (this.holograms != null) {
+            this.holograms.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.HOLOGRAMS));
         }
     }
 
@@ -819,6 +830,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         PasteUtil.shutdownExecutor();
         if (configWatcher != null) {
             configWatcher.stop();
+        }
+        if (holograms != null) {
+            holograms.shutdown();
         }
         getServer().getScheduler().cancelTasks(this);
 
@@ -1034,6 +1048,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("warn.yml", warnings::readCandidate, warnings::applyCandidate);
         configReload.register("bounties.yml", bounties::readCandidate, bounties::applyCandidate);
         configReload.register("bossbars.yml", bossBars::readCandidate, bossBars::applyCandidate);
+        configReload.register("holograms.yml", holograms::readCandidate, holograms::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1449,6 +1464,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     public dev.essence.core.trade.TradeManager getTrades() {
         return trades;
+    }
+
+    /**
+     * The hologram store: the floating-text definitions in {@code holograms.yml} and the stands rendering them.
+     *
+     * @return the store
+     */
+    public dev.essence.core.holograms.Holograms getHolograms() {
+        return this.holograms;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {
