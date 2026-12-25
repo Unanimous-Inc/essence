@@ -53,11 +53,11 @@ public class CleanupCommand extends EssenceTreeNode {
             return;
         }
 
-        if (args.length < 1 || !NumberUtil.isInt(args[0])) {
-            sender.sendMessage("This sub-command will delete users who haven't logged in in the last <days> days.");
-            sender.sendMessage("Optional parameters define the minimum amount required to prevent deletion.");
-            sender.sendMessage("Unless you define larger default values, this command will ignore people who have more than 0 money/homes.");
-            sender.sendMessage("/" + commandLabel + " cleanup <days> [money] [homes]");
+        if (args.length < 1 || !NumberUtil.isInt(args[0]) || Long.parseLong(args[0]) < 0) {
+            // A negative day count makes the millisecond threshold negative, so timeDiff < milliDays never holds:
+            // the sweep erased every dormant account holding nothing though the admin typed a count the command
+            // cannot mean, and the same usage line already answers a days argument it cannot read.
+            sendCleanupUsage(sender, commandLabel);
             return;
         }
 
@@ -127,6 +127,13 @@ public class CleanupCommand extends EssenceTreeNode {
                 sender.sendTl("cleanedCount", Integer.toString(erased.get()));
             });
         });
+    }
+
+    private static void sendCleanupUsage(final CommandSource sender, final String commandLabel) {
+        sender.sendMessage("This sub-command will delete users who haven't logged in in the last <days> days.");
+        sender.sendMessage("Optional parameters define the minimum amount required to prevent deletion.");
+        sender.sendMessage("Unless you define larger default values, this command will ignore people who have more than 0 money/homes.");
+        sender.sendMessage("/" + commandLabel + " cleanup <days> [money] [homes]");
     }
 
     /**
