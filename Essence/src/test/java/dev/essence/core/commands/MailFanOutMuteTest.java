@@ -21,6 +21,7 @@ import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.legacy.api.TranslatableException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins that a muted player cannot fan mail out to every mailbox.
@@ -70,14 +72,11 @@ public class MailFanOutMuteTest {
         final User bystander = this.bystander("mailMutedSendAllWitness");
         final int before = mailCount(bystander);
 
-        Essence.TESTING = false;
-        try {
-            command().run(server, sender, "mail", new String[] {"sendall", "a notice for everyone"});
-        } finally {
-            Essence.TESTING = true;
-        }
+        final String key = this.refusalKey(sender, new String[] {"sendall", "a notice for everyone"});
         TestTeardown.settleAsyncWork(server);
 
+        assertTrue(key.startsWith("voiceSilenced"),
+                "a muted sender was refused with " + key + " rather than the silence wording /mail send uses");
         assertEquals(before, mailCount(bystander),
                 "a muted player holding essence.mail.sendall still put a notice in every mailbox: /mail sendall "
                         + "does not ask whether the sender is muted, unlike /mail send");
@@ -89,14 +88,12 @@ public class MailFanOutMuteTest {
         final User bystander = this.bystander("mailMutedSendTempAllWitness");
         final int before = mailCount(bystander);
 
-        Essence.TESTING = false;
-        try {
-            command().run(server, sender, "mail", new String[] {"sendtempall", "1h", "a timed notice for everyone"});
-        } finally {
-            Essence.TESTING = true;
-        }
+        final String key = this.refusalKey(sender,
+                new String[] {"sendtempall", "1h", "a timed notice for everyone"});
         TestTeardown.settleAsyncWork(server);
 
+        assertTrue(key.startsWith("voiceSilenced"),
+                "a muted sender was refused with " + key + " rather than the silence wording /mail sendtemp uses");
         assertEquals(before, mailCount(bystander),
                 "a muted player holding essence.mail.sendtempall still put a timed notice in every mailbox: "
                         + "/mail sendtempall does not ask whether the sender is muted, unlike /mail sendtemp");
@@ -124,6 +121,18 @@ public class MailFanOutMuteTest {
             // discard whatever the join flow queued
         }
         return user;
+    }
+
+    private String refusalKey(final User sender, final String[] args) throws Exception {
+        Essence.TESTING = false;
+        try {
+            command().run(server, sender, "mail", args);
+            return "no refusal";
+        } catch (final TranslatableException refused) {
+            return refused.getTlKey();
+        } finally {
+            Essence.TESTING = true;
+        }
     }
 
     private static int mailCount(final User user) {
