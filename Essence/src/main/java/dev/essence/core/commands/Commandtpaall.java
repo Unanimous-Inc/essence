@@ -29,6 +29,7 @@ public class Commandtpaall extends EssenceCommand {
 
     private void tpaAll(final CommandSource sender, final User target) {
         sender.sendTl("teleportAAll");
+        boolean requested = false;
         for (final User player : ess.getOnlineUsers()) {
             if (target == player) {
                 continue;
@@ -59,9 +60,15 @@ public class Commandtpaall extends EssenceCommand {
                 if (ess.getSettings().getTpaAcceptCancellation() != 0) {
                     player.sendTl("teleportRequestTimeoutInfo", ess.getSettings().getTpaAcceptCancellation());
                 }
+                requested = true;
             } catch (final Exception ex) {
                 ess.showError(sender, ex, getName());
             }
+        }
+        if (requested) {
+            // /tpa and /tpahere both tell the requester how to withdraw the request; a sweep that asked at least one
+            // player has requests to withdraw, and one that asked nobody has none to name.
+            sender.sendTl("typeTpacancel");
         }
     }
 
