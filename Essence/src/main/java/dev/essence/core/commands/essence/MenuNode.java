@@ -22,6 +22,7 @@ import dev.essence.core.User;
 import dev.essence.core.commands.EssenceTreeNode;
 import dev.essence.core.gui.GuiCommandRegistry;
 import dev.essence.core.gui.MenuHolder;
+import dev.essence.core.modules.CoreModule;
 import org.bukkit.ChatColor;
 
 import java.util.ArrayList;
@@ -47,7 +48,16 @@ public final class MenuNode extends EssenceTreeNode {
     }
 
     @Override
+    protected boolean isAvailable() {
+        return ((Essence) ess).getModules().isEnabled(CoreModule.GUI);
+    }
+
+    @Override
     protected void run(final User user, final String commandLabel, final String[] args) {
+        if (!isAvailable()) {
+            user.sendTl("commandDisabled", commandLabel);
+            return;
+        }
         if (!user.getSource().isPlayer()) {
             user.sendTl("onlyPlayers", commandLabel);
             return;
@@ -121,6 +131,9 @@ public final class MenuNode extends EssenceTreeNode {
 
     @Override
     protected List<String> tabComplete(final User user, final String commandLabel, final String[] args) {
+        if (!isAvailable()) {
+            return Collections.emptyList();
+        }
         final List<String> completions = new ArrayList<>(TYPES);
         completions.addAll(GuiCommandRegistry.CATEGORIES);
         if (user.isAuthorized("essence.reload")) {

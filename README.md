@@ -47,6 +47,35 @@ control — under an independent identity and adds features of its own.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
+## Modules
+
+Every feature is a module that can be switched off in `config.yml` under
+`modules:`. A disabled module does not register its commands, listeners or
+scheduled tasks: its commands answer as disabled, stay out of tab completion
+and the help list, its listeners stop hearing events and its tasks stop
+running. All modules ship enabled, so a default config behaves as before.
+
+To turn a module off, set its `enabled` switch to `false` and run
+`/essence reload`:
+
+```yaml
+modules:
+  bounties:
+    enabled: false
+  # every other module has the same entry; see config.yml for the full list
+```
+
+The shipped `config.yml` lists each module with its id and what it owns:
+`homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
+`worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
+`chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
+`utilities`, `fun`, `help`, `gui`, `selectors`, `protect`, `antibuild` and
+`geoip`. A module that has no entry in the file stays enabled, and a value
+that is not `true` or `false` is reported on the console and ignored. Core
+plumbing (`/essence` itself, permissions, user storage) is not a module;
+the update check, anonymous metrics and crash reporting already have their
+own top-level switches in `config.yml` and `sentry.enabled`.
+
 ## Crash reporting
 
 Essence can report its own crashes to Sentry. It is **off by default**: with the shipped

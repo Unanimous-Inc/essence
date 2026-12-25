@@ -108,7 +108,7 @@ public class EssenceTreeCommand extends EssenceCommand {
             final List<String> usable = new ArrayList<>();
             for (final String name : publicNodes) {
                 final EssenceTreeNode node = nodes.get(name);
-                if (node != null && holdsAny(sender, node.permissions())) {
+                if (node != null && node.isAvailable() && holdsAny(sender, node.permissions())) {
                     usable.add(name);
                 }
             }

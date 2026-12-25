@@ -38,13 +38,34 @@ public class Backup implements Runnable {
     public Backup(final IEssence ess) {
         this.ess = ess;
         server = ess.getServer();
-        if (!ess.getOnlinePlayers().isEmpty() || ess.getSettings().isAlwaysRunBackup()) {
+        if (moduleEnabled() && (!ess.getOnlinePlayers().isEmpty() || ess.getSettings().isAlwaysRunBackup())) {
             ess.runTaskAsynchronously(this::startTask);
         }
     }
 
     public void onPlayerJoin() {
+        if (!moduleEnabled()) {
+            return;
+        }
         startTask();
+    }
+
+    /**
+     * Starts or stops the scheduled backup task with the {@code backup} module toggle.
+     *
+     * @param active whether the module is enabled
+     */
+    public void setTaskActive(final boolean active) {
+        if (active) {
+            applyReloadedInterval();
+            return;
+        }
+        stopTask();
+    }
+
+    private boolean moduleEnabled() {
+        return !(this.ess instanceof Essence)
+                || ((Essence) this.ess).getModules().isEnabled(dev.essence.core.modules.CoreModule.BACKUP);
     }
 
     public synchronized void stopTask() {

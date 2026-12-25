@@ -292,6 +292,22 @@ public final class BossBars implements dev.essence.core.IConf {
         }, RAINBOW_PERIOD_TICKS, RAINBOW_PERIOD_TICKS);
     }
 
+    /**
+     * Starts or stops the rainbow tick task with the {@code bossbar} module toggle.
+     *
+     * @param active whether the module is enabled
+     */
+    public void setTaskActive(final boolean active) {
+        if (active) {
+            startRainbowTask();
+            return;
+        }
+        if (this.rainbowTask != null) {
+            this.rainbowTask.cancel();
+            this.rainbowTask = null;
+        }
+    }
+
     private static boolean hexSupported() {
         return !VersionUtil.getServerBukkitVersion().isLowerThan(VersionUtil.v1_16_1_R01);
     }

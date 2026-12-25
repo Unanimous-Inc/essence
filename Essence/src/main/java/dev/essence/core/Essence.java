@@ -217,6 +217,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.config.edit.ConfigEditor configEditor;
     private transient UpdateChecker updateChecker;
     private transient AdventureFacet adventureFacet;
+    private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
         EconomyLayers.init();
@@ -225,6 +226,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     @Override
     public ISettings getSettings() {
         return settings;
+    }
+
+    /**
+     * The module registry: which feature modules exist and which are switched on in {@code config.yml}.
+     *
+     * @return the registry
+     */
+    public dev.essence.core.modules.ModuleRegistry getModules() {
+        return this.modules;
     }
 
     @Override
@@ -507,6 +517,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             // DB, but it depends on the item DB, so we need to reload it again here:
             ((Settings) settings)._lateLoadItemSpawnBlacklist();
             backup = new Backup(this);
+            applyModuleTasks();
             permissionsHandler = new PermissionsHandler(this, settings.useBukkitPermissions());
             alternativeCommandsHandler = new AlternativeCommandsHandler(this);
 
@@ -591,14 +602,16 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         final EssenceBlockListener blockListener = new EssenceBlockListener(this);
         pm.registerEvents(blockListener, this);
 
-        final SignBlockListener signBlockListener = new SignBlockListener(this);
-        pm.registerEvents(signBlockListener, this);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.SIGNS)) {
+            final SignBlockListener signBlockListener = new SignBlockListener(this);
+            pm.registerEvents(signBlockListener, this);
 
-        final SignPlayerListener signPlayerListener = new SignPlayerListener(this);
-        pm.registerEvents(signPlayerListener, this);
+            final SignPlayerListener signPlayerListener = new SignPlayerListener(this);
+            pm.registerEvents(signPlayerListener, this);
 
-        final SignEntityListener signEntityListener = new SignEntityListener(this);
-        pm.registerEvents(signEntityListener, this);
+            final SignEntityListener signEntityListener = new SignEntityListener(this);
+            pm.registerEvents(signEntityListener, this);
+        }
 
         final EssenceEntityListener entityListener = new EssenceEntityListener(this);
         pm.registerEvents(entityListener, this);
@@ -606,34 +619,46 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         final EssenceWorldListener worldListener = new EssenceWorldListener(this);
         pm.registerEvents(worldListener, this);
 
-        pm.registerEvents(new dev.essence.core.worlds.WorldSettingsListener(this), this);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.WORLDS)) {
+            pm.registerEvents(new dev.essence.core.worlds.WorldSettingsListener(this), this);
+        }
 
         final EssenceServerListener serverListener = new EssenceServerListener(this);
         pm.registerEvents(serverListener, this);
 
-        pm.registerEvents(new NativeSelectors(this), this);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.SELECTORS)) {
+            pm.registerEvents(new NativeSelectors(this), this);
+        }
 
         // Chat handling used to live in the EssenceChat addon.
-        if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_5_R01) && VersionUtil.isPaper() && getSettings().isUsePaperChatEvent()) {
-            new dev.essence.core.chat.processing.PaperChatHandler(this).registerListeners(pm);
-        } else {
-            new dev.essence.core.chat.processing.ChatHandler(this).registerListeners(pm);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHAT)) {
+            if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_5_R01) && VersionUtil.isPaper() && getSettings().isUsePaperChatEvent()) {
+                new dev.essence.core.chat.processing.PaperChatHandler(this).registerListeners(pm);
+            } else {
+                new dev.essence.core.chat.processing.ChatHandler(this).registerListeners(pm);
+            }
         }
 
         // Build protection used to live in the EssenceAntiBuild addon.
-        final dev.essence.core.antibuild.AntiBuild antiBuild = new dev.essence.core.antibuild.AntiBuild(this);
-        antiBuild.registerListeners(pm);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.ANTIBUILD)) {
+            final dev.essence.core.antibuild.AntiBuild antiBuild = new dev.essence.core.antibuild.AntiBuild(this);
+            antiBuild.registerListeners(pm);
+        }
 
         // World protection used to live in the EssenceProtect addon.
-        final dev.essence.core.protect.Protect protect = new dev.essence.core.protect.Protect(this);
-        protect.registerListeners(pm);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.PROTECT)) {
+            final dev.essence.core.protect.Protect protect = new dev.essence.core.protect.Protect(this);
+            protect.registerListeners(pm);
+        }
 
         // Geolocation used to live in the EssenceGeoIP addon.
-        if (geoIP != null) {
+        if (geoIP != null && this.modules.isEnabled(dev.essence.core.modules.CoreModule.GEOIP)) {
             pm.registerEvents(geoIP, this);
         }
 
-        registerSpawnListeners(pm);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.SPAWN)) {
+            registerSpawnListeners(pm);
+        }
 
         if (menus == null) {
             menus = new dev.essence.core.gui.MenuManager(this);
@@ -642,21 +667,52 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         // reload, so the menu listeners have to be registered again even when the manager
         // itself already exists. Registering them only while the manager was being created
         // left the menus open but deaf after the first /essence reload.
-        pm.registerEvents(new dev.essence.core.gui.MenuListener(menus), this);
-        pm.registerEvents(new dev.essence.core.gui.MenuInputListener(menus), this);
-        pm.registerEvents(new dev.essence.core.gui.GuiSignListener(menus, this), this);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.GUI)) {
+            pm.registerEvents(new dev.essence.core.gui.MenuListener(menus), this);
+            pm.registerEvents(new dev.essence.core.gui.MenuInputListener(menus), this);
+            pm.registerEvents(new dev.essence.core.gui.GuiSignListener(menus, this), this);
+        }
 
-        pm.registerEvents(tntListener, this);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.FUN)) {
+            pm.registerEvents(tntListener, this);
+        }
 
         if (recipeBookEventProvider != null) {
             pm.registerEvents(recipeBookEventProvider, this);
         }
 
-        pm.registerEvents(new BountyListener(this), this);
-        pm.registerEvents(new dev.essence.core.trade.TradeListener(trades), this);
-        pm.registerEvents(new dev.essence.core.bossbar.BossBarListener(bossBars), this);
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.BOUNTIES)) {
+            pm.registerEvents(new BountyListener(this), this);
+        }
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.TRADE)) {
+            pm.registerEvents(new dev.essence.core.trade.TradeListener(trades), this);
+        }
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.BOSSBAR)) {
+            pm.registerEvents(new dev.essence.core.bossbar.BossBarListener(bossBars), this);
+        }
 
-        jails.resetListener();
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.JAILS)) {
+            jails.resetListener();
+        }
+    }
+
+    /**
+     * Starts or stops the repeating tasks whose module may have been switched on or off.
+     *
+     * <p>Listeners follow the toggle through {@link #registerListeners(PluginManager)}, which drops every listener of
+     * this plugin and re-registers the enabled modules on each reload. A repeating task is handed to the scheduler
+     * once, so it has to be started or cancelled here as well, or a module turned off keeps ticking until restart.</p>
+     */
+    private void applyModuleTasks() {
+        if (this.bossBars != null) {
+            this.bossBars.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.BOSSBAR));
+        }
+        if (this.menus != null) {
+            this.menus.setExpiryTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.GUI));
+        }
+        if (this.backup != null) {
+            this.backup.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.BACKUP));
+        }
     }
 
     /**
@@ -872,6 +928,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         // The server swallows a listener's failure after logging it, so the reporting executor is the only place that
         // sees it. It re-registers the same listeners with the same settings and calls the original executor.
         SentryReporter.wrapListeners(this);
+        applyModuleTasks();
 
         // The watch list is one of the settings a reload applies, so the watcher is rebuilt from it rather than left
         // as it was: a file added to the list starts being watched, a file taken out stops, and the start replaces the
@@ -1028,6 +1085,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     public List<String> onTabCompleteEssence(final CommandSender cSender, final Command command, final String commandLabel, final String[] args,
                                                 final ClassLoader classLoader, final String commandPath, final String permissionPrefix,
                                                 final IEssenceModule module) {
+        if (!this.modules.isCommandEnabled(command.getName())) {
+            return Collections.emptyList();
+        }
         if (!getSettings().isCommandOverridden(command.getName()) && (!commandLabel.startsWith("e") || commandLabel.equalsIgnoreCase(command.getName()))) {
             final Command pc = alternativeCommandsHandler.getAlternative(commandLabel);
             if (pc instanceof PluginCommand) {
@@ -1061,7 +1121,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
                         return Collections.emptyList();
                     }
                 }
-                final Command newCmd = provider(KnownCommandsProvider.class).getKnownCommands().get(commandLabel);
+                final KnownCommandsProvider knownCommandsProvider = provider(KnownCommandsProvider.class);
+                final Command newCmd = knownCommandsProvider == null ? null : knownCommandsProvider.getKnownCommands().get(commandLabel);
                 if (newCmd != null && (!(newCmd instanceof PluginIdentifiableCommand) || ((PluginIdentifiableCommand) newCmd).getPlugin() != this)) {
                     return newCmd.tabComplete(cSender, commandLabel, args);
                 }
@@ -1114,6 +1175,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     @Override
     public boolean onCommandEssence(final CommandSender cSender, final Command command, final String commandLabel, final String[] args, final ClassLoader classLoader, final String commandPath, final String permissionPrefix, final IEssenceModule module) {
+        if (!this.modules.isCommandEnabled(command.getName())) {
+            new CommandSource(this, cSender).sendTl("commandDisabled", commandLabel);
+            return true;
+        }
         // Allow plugins to override the command via onCommand
         if (!getSettings().isCommandOverridden(command.getName()) && (!commandLabel.startsWith("e") || commandLabel.equalsIgnoreCase(command.getName()))) {
             if (getSettings().isDebug()) {
@@ -1174,7 +1239,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             // Check for disabled commands
             if (getSettings().isCommandDisabled(commandLabel)) {
-                final Command newCmd = provider(KnownCommandsProvider.class).getKnownCommands().get(commandLabel);
+                final KnownCommandsProvider knownCommandsProvider = provider(KnownCommandsProvider.class);
+                final Command newCmd = knownCommandsProvider == null ? null : knownCommandsProvider.getKnownCommands().get(commandLabel);
                 if (newCmd != null && (!(newCmd instanceof PluginIdentifiableCommand) || !isEssencePlugin(((PluginIdentifiableCommand) newCmd).getPlugin()))) {
                     return newCmd.execute(cSender, commandLabel, args);
                 }

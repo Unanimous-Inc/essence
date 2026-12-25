@@ -412,6 +412,9 @@ public class Settings implements dev.essence.legacy.api.ISettings {
         for (final String c : config.getList("disabled-commands", String.class)) {
             disCommands.add(c.toLowerCase(Locale.ENGLISH));
         }
+        if (this.ess instanceof Essence) {
+            disCommands.addAll(((Essence) this.ess).getModules().disabledCommands());
+        }
         for (final String c : config.getKeys()) {
             if (c.startsWith("disable-")) {
                 disCommands.add(c.substring(8).toLowerCase(Locale.ENGLISH));
@@ -1067,6 +1070,11 @@ public class Settings implements dev.essence.legacy.api.ISettings {
      * swap a node it parsed and validated without reading the file a second time.
      */
     private void applyLoadedConfig() {
+        // The module toggles are read before the disabled-command set is built, because a command whose module is off
+        // is reported as disabled by the same lookup the help list and tab completion already read.
+        if (this.ess instanceof Essence) {
+            ((Essence) this.ess).getModules().load(config.getRootNode());
+        }
         watchedConfigFiles = config.getList("watched-config-files", String.class);
         noGodWorlds = new HashSet<>(config.getList("no-god-in-worlds", String.class));
         enabledSigns = _getEnabledSigns();
