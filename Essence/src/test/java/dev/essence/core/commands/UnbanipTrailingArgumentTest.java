@@ -27,6 +27,8 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 
+import java.util.Date;
+
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,7 +61,8 @@ public class UnbanipTrailingArgumentTest {
 
     @Test
     public void aTrailingWordIsRefusedRatherThanPardoningWithItDropped() throws Exception {
-        server.getBanList(BanList.Type.IP).addBan(ADDRESS, "fixture ban", null, null);
+        server.getBanList(BanList.Type.IP).addBan(ADDRESS, "fixture ban",
+                new Date(System.currentTimeMillis() + 3_600_000L), null);
         assertTrue(server.getBanList(BanList.Type.IP).isBanned(ADDRESS),
                 "the fixture could not ban " + ADDRESS + ", so this case would prove nothing");
         final CommandSource console = new CommandSource(ess, server.getConsoleSender());
