@@ -21,13 +21,22 @@ public class Commandjump extends EssenceCommand {
 
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
-        if (args.length > 0 && args[0].contains("lock") && user.isAuthorized("essence.jump.lock")) {
-            // Tab completion offers lock and unlock as the two states, so each word sets its own state:
-            // both of them toggling left "unlock" turning right-click jump on for a player who had it off.
-            final boolean enable = !args[0].toLowerCase(Locale.ENGLISH).startsWith("un");
-            user.setRightClickJump(enable);
-            user.sendTl(enable ? "jumpEasterEnable" : "jumpEasterDisable");
-            return;
+        if (args.length > 0) {
+            final String word = args[0].toLowerCase(Locale.ENGLISH);
+            if ("lock".equals(word) || "unlock".equals(word)) {
+                if (!user.isAuthorized("essence.jump.lock")) {
+                    // Falling through jumped the player instead of naming the node the word needs.
+                    throw new TranslatableException("noPerm", "essence.jump.lock");
+                }
+                // Tab completion offers lock and unlock as the two states, so each word sets its own state:
+                // both of them toggling left "unlock" turning right-click jump on for a player who had it off.
+                final boolean enable = "lock".equals(word);
+                user.setRightClickJump(enable);
+                user.sendTl(enable ? "jumpEasterEnable" : "jumpEasterDisable");
+                return;
+            }
+            // Any word containing "lock" flipped the setting, so /jump block changed it instead of being refused.
+            throw new NotEnoughArgumentsException();
         }
 
         final Location loc;
