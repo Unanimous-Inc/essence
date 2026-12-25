@@ -54,6 +54,8 @@ public class Commandtpaall extends EssenceCommand {
                 player.requestTeleport(target, true);
                 player.sendTl("teleportHereRequest", target.getDisplayName());
                 player.sendTl("typeTpaccept");
+                // The invitee is told how to accept and, like /tpa and /tpahere send it, how to decline.
+                player.sendTl("typeTpdeny");
                 if (ess.getSettings().getTpaAcceptCancellation() != 0) {
                     player.sendTl("teleportRequestTimeoutInfo", ess.getSettings().getTpaAcceptCancellation());
                 }
