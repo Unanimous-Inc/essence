@@ -14,7 +14,9 @@ public class Commandburn extends EssenceCommand {
 
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 2) {
+        if (args.length != 2) {
+            // A word past the duration used to be dropped in silence while the target was set alight, so the sender
+            // believed the whole line they typed had been read.
             throw new NotEnoughArgumentsException();
         }
 
