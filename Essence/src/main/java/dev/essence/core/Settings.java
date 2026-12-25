@@ -716,7 +716,7 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             configFormat = configFormat.replace("{MESSAGE}", "%2$s");
             configFormat = configFormat.replace("{GROUP}", "{0}");
             configFormat = configFormat.replace("{WORLD}", "{1}");
-            configFormat = configFormat.replace("{WORLDNAME}", "{1}");
+            configFormat = configFormat.replace("{WORLDNAME}", "{10}");
             configFormat = configFormat.replace("{SHORTWORLDNAME}", "{2}");
             configFormat = configFormat.replace("{TEAMPREFIX}", "{3}");
             configFormat = configFormat.replace("{TEAMSUFFIX}", "{4}");

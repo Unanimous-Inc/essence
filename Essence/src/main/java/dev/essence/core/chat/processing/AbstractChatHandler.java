@@ -95,6 +95,7 @@ public abstract class AbstractChatHandler {
         final ChatType chatType = chat.getType();
         String format = ess.getSettings().getChatFormat(group, chat.getRadius() > 0 && chatType == ChatType.UNKNOWN ? ChatType.LOCAL : chatType);
         format = format.replace("{0}", group.replace("%", "%%"));
+        format = format.replace("{10}", world.replace("%", "%%"));
         format = format.replace("{1}", ess.getSettings().getWorldAlias(world).replace("%", "%%"));
         format = format.replace("{2}", world.substring(0, 1).toUpperCase(Locale.ENGLISH).replace("%", "%%"));
         format = format.replace("{3}", team == null ? "" : team.getPrefix().replace("%", "%%"));

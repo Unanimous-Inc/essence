@@ -1140,8 +1140,7 @@ chat:
   # {SUFFIX} - The sender's suffix, supplied by a permissions plugin.
   # {GROUP} - The sender's primary group name, supplied by a permissions plugin.
   # {WORLD} - The world alias of the sender's current world. See the world-aliases section below for details.
-  # {WORLDNAME} - The same world alias: a chat format has no slot for the full world name, so this placeholder has
-  #               always resolved to {WORLD}. See issue #520 for adding one.
+  # {WORLDNAME} - The full name of the sender's current world, as opposed to the alias {WORLD} shows.
   # {SHORTWORLDNAME} - The first character of the sender's current world.
   # {TEAMNAME} - The sender's scoreboard team name.
   # {TEAMPREFIX} - The sender's scoreboard team prefix.
