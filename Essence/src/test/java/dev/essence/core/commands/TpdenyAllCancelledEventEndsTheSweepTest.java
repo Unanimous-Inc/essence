@@ -26,6 +26,7 @@ import org.bukkit.World;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -58,6 +59,7 @@ public class TpdenyAllCancelledEventEndsTheSweepTest {
     private World world;
     private CancellingResponses cancels;
     private final List<PlayerMock> created = new ArrayList<>();
+    private final List<PermissionAttachment> attachments = new ArrayList<>();
 
     @BeforeAll
     public void loadServerAndPlugin() {
@@ -86,6 +88,10 @@ public class TpdenyAllCancelledEventEndsTheSweepTest {
     @AfterEach
     public void resetState() {
         Essence.TESTING = true;
+        for (final PermissionAttachment attachment : this.attachments) {
+            attachment.remove();
+        }
+        this.attachments.clear();
         for (final PlayerMock player : this.created) {
             player.disconnect();
         }
@@ -98,6 +104,8 @@ public class TpdenyAllCancelledEventEndsTheSweepTest {
         final PlayerMock requester = this.online("tpdenyAllRequester");
         final User invitedUser = this.ess.getUser(invited);
         final User requesterUser = this.ess.getUser(requester);
+        this.attachments.add(invited.addAttachment(this.ess, "essence.tpaccept", true));
+        this.attachments.add(requester.addAttachment(this.ess, "essence.tpa", true));
 
         final Commandtpa tpa = new Commandtpa();
         tpa.setEssence(this.ess);
