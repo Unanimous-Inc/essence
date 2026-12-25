@@ -22,6 +22,11 @@ public class Commandfeed extends EssenceLoopCommand {
         }
 
         if (args.length > 0) {
+            if (args.length != 1) {
+                // A word past the target name used to be dropped in silence while the target was fed, so the sender
+                // believed the whole line they typed had been read.
+                throw new NotEnoughArgumentsException();
+            }
             if (!user.isAuthorized("essence.feed.others")) {
                 // Falling through fed the sender: a player who typed /feed SomeoneElse was fed themselves and told
                 // nothing about the target the command was about.
@@ -37,7 +42,7 @@ public class Commandfeed extends EssenceLoopCommand {
 
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
+        if (args.length != 1) {
             throw new NotEnoughArgumentsException();
         }
 
