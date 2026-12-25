@@ -17,6 +17,11 @@ public class Commandgetpos extends EssenceCommand {
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
         if (args.length > 0) {
+            if (args.length != 1) {
+                // A word past the target name used to be dropped in silence while the target's position was printed,
+                // so the sender believed the whole line they typed had been read.
+                throw new NotEnoughArgumentsException();
+            }
             if (!user.isAuthorized("essence.getpos.others")) {
                 // Falling through printed the sender's own coordinates under the name that was typed: a well-formed
                 // answer about somebody else is worse than a refusal, because the moderator believes it.
@@ -31,7 +36,7 @@ public class Commandgetpos extends EssenceCommand {
 
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
-        if (args.length < 1) {
+        if (args.length != 1) {
             throw new NotEnoughArgumentsException();
         }
         final User user = getPlayer(server, args, 0, true, false);
