@@ -382,10 +382,7 @@ public class MetaItemStack {
                 final LeatherArmorMeta meta = (LeatherArmorMeta) stack.getItemMeta();
                 final String input = color[0];
                 if (input.startsWith("#")) { // Hex
-                    meta.setColor(Color.fromRGB(
-                        Integer.valueOf(input.substring(1, 3), 16),
-                        Integer.valueOf(input.substring(3, 5), 16),
-                        Integer.valueOf(input.substring(5, 7), 16)));
+                    meta.setColor(hexColour(input));
                 } else { // Int
                     meta.setColor(Color.fromRGB(Integer.parseInt(input)));
                 }
@@ -767,6 +764,22 @@ public class MetaItemStack {
             banner.update();
             meta.setBlockState(banner);
             stack.setItemMeta(meta);
+        }
+    }
+
+    private static Color hexColour(final String input) throws TranslatableException {
+        if (input.length() != 7) {
+            // A hex shorter than six digits used to reach substring(5, 7) and leave as a raw index exception: the
+            // dispatcher answered with its internal-error line and filed a crash report for a colour typo.
+            throw new TranslatableException("invalidNumber");
+        }
+        try {
+            return Color.fromRGB(
+                Integer.valueOf(input.substring(1, 3), 16),
+                Integer.valueOf(input.substring(3, 5), 16),
+                Integer.valueOf(input.substring(5, 7), 16));
+        } catch (final NumberFormatException ex) {
+            throw new TranslatableException(ex, "invalidNumber");
         }
     }
 
