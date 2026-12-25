@@ -67,7 +67,9 @@ public class Commandtpdeny extends EssenceCommand {
             final User player = ess.getUser(request.getRequesterUuid());
 
             if (sendEvent(user, player, request)) {
-                continue;
+                // The cancelled answer leaves the request pending, and getNextTpaRequest picks that same request
+                // again, so the sweep has to stop here instead of asking it for ever.
+                break;
             }
 
             if (player != null && player.getBase().isOnline()) {
