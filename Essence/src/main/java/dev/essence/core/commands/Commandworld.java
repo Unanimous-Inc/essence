@@ -300,7 +300,14 @@ public class Commandworld extends EssenceCommand {
                 this.sendOnPrimaryThread(() -> sender.sendTl("teleportRefused"));
             }
         });
-        target.getAsyncTeleport().teleport(location, new Trade(this.getName(), ess), TeleportCause.COMMAND, future);
+        if (sender.isPlayer()) {
+            // The account that asks for the move pays for it: the trade used to ride on the moved player's own
+            // AsyncTeleport, whose affordability check and charge both ran against that player, so an operator's
+            // request emptied the traveller's balance. A console move is free, as it is for /spawn.
+            sender.getUser().getAsyncTeleport().teleportPlayer(target, location, new Trade(this.getName(), ess), TeleportCause.COMMAND, future);
+        } else {
+            target.getAsyncTeleport().teleport(location, null, TeleportCause.COMMAND, future);
+        }
     }
 
     private void load(final CommandSource sender, final String[] args) throws Exception {
