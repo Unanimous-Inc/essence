@@ -47,18 +47,23 @@ public class Commandtpaccept extends EssenceCommand {
     }
 
     private void acceptAllRequests(final User user, final String commandLabel) throws Exception {
-        IUser.TpaRequest request;
         int count = 0;
-        while ((request = user.getNextTpaRequest(true, true, true)) != null) {
+        for (final String name : new ArrayList<>(user.getPendingTpaKeys())) {
+            final IUser.TpaRequest request = user.getOutstandingTpaRequest(name, false);
+            if (request == null || request.isHere()) {
+                continue;
+            }
             try {
-                if (this.handleTeleport(user, request, commandLabel, false)) {
-                    count++;
+                if (!this.handleTeleport(user, request, commandLabel, false)) {
+                    // A cancelled answer leaves its request pending, as it does on a single /tpaccept, and the sweep
+                    // still walks the requests behind it instead of asking this one again.
+                    continue;
                 }
+                count++;
             } catch (Exception e) {
                 ess.showError(user.getSource(), e, commandLabel);
-            } finally {
-                user.removeTpaRequest(request.getName());
             }
+            user.removeTpaRequest(request.getName());
         }
         user.sendTl("requestAcceptedAll", count);
     }
