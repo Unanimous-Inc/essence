@@ -113,6 +113,9 @@ modules:
   # NPCs: /npc and the NPCs in npcs.yml.
   npcs:
     enabled: true
+  # Stats: /stats and /stats top for kills, deaths, playtime and blocks mined.
+  stats:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1662,6 +1665,30 @@ npcs:
   default-type: VILLAGER
   # The shortest time in milliseconds between two clicks on the same NPC by one player. Set to 0 to allow every click.
   click-cooldown-ms: 500
+
+############################################################
+# +------------------------------------------------------+ #
+# |                        Stats                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Player statistics are counted as they happen and stored in stats.yml, one entry per player UUID with the player's
+# name and counters. '/stats' shows your own, '/stats <player>' shows another player's (essence.stats.others) and
+# '/stats top <kills|deaths|playtime|blocks-mined>' lists the leaderboard. The whole feature is switched by
+# 'modules.stats.enabled' above; the keys below tune what is counted and how long a leaderboard runs.
+
+stats:
+  # Which counters are kept. A counter switched off here is neither recorded nor ranked.
+  track:
+    kills: true
+    deaths: true
+    playtime: true
+    blocks-mined: true
+  # The most entries '/stats top <metric>' lists, from 1 to 100.
+  leaderboard-size: 10
+  # How often, in seconds, the playtime of every online player is written to stats.yml. Playtime is also written
+  # when a player leaves and when the plugin shuts down.
+  playtime-flush-seconds: 300
 
 ############################################################
 # +------------------------------------------------------+ #

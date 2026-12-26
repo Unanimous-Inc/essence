@@ -72,6 +72,13 @@ control — under an independent identity and adds features of its own.
   `/essence reload auction-house.yml`. The whole feature sits behind the
   `auction-house` module toggle and `essence.auctionhouse.use`/
   `essence.auctionhouse.sell`/`essence.auctionhouse.admin`.
+- **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
+  `/stats <player>` prints another player's (`essence.stats.others`) and
+  `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
+  Counters are kept in `stats.yml`, served only after they are written, flushed
+  for playtime on leave and shutdown, and re-read by `/essence reload stats.yml`.
+  The whole feature sits behind the `stats` module toggle, and `stats.track.*` in
+  `config.yml` picks which counters are recorded.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -97,8 +104,8 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `gui`, `selectors`, `protect`,
-`antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `gui`, `selectors`,
+`protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
 the update check, anonymous metrics and crash reporting already have their
