@@ -28,6 +28,8 @@ import org.bukkit.Server;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
+import java.util.logging.Level;
 
 /** Claims the player's daily login reward, one per cooldown, growing with the streak. */
 public class Commanddaily extends EssenceCommand {
@@ -51,13 +53,28 @@ public class Commanddaily extends EssenceCommand {
             sender.sendTl("rewardsDailyCooldown", DateUtil.formatDateDiff(System.currentTimeMillis() + claim.getRemainingMillis()));
             return;
         }
+        final UUID id = user.getBase().getUniqueId();
         try {
             user.giveMoney(claim.getAmount());
         } catch (final MaxMoneyException refused) {
-            rewards.revert(user.getBase().getUniqueId(), claim.getPrevious());
+            revert(rewards, id, claim.getPrevious(), user.getName());
             throw new TranslatableException("rewardsDailyNoRoom", claim.getAmount().toPlainString());
+        } catch (final RuntimeException failed) {
+            Essence.getWrappedLogger().log(Level.WARNING, "the daily reward for " + user.getName()
+                    + " could not be paid, so the claim was put back: " + failed.getMessage(), failed);
+            revert(rewards, id, claim.getPrevious(), user.getName());
+            throw new TranslatableException("rewardsDailyFailed");
         }
         sender.sendTl("rewardsDailyClaimed", claim.getStreak(), claim.getAmount().toPlainString());
+    }
+
+    private static void revert(final Rewards rewards, final UUID id, final Rewards.Entry previous, final String name) {
+        try {
+            rewards.revert(id, previous);
+        } catch (final RuntimeException refused) {
+            Essence.getWrappedLogger().log(Level.SEVERE, "rewards.yml refused to put back " + name
+                    + "'s record after an unpaid claim: " + refused.getMessage(), refused);
+        }
     }
 
     @Override

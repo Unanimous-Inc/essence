@@ -28,6 +28,8 @@ import org.bukkit.Server;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
+import java.util.logging.Level;
 
 /** Shows a player's vote count, and credits a vote reward for a voting plugin to call. */
 public class Commandvotes extends EssenceCommand {
@@ -47,12 +49,18 @@ public class Commandvotes extends EssenceCommand {
                 throw new NotEnoughArgumentsException();
             }
             final User target = getPlayer(server, sender, args, 1);
-            final Rewards.VoteReward vote = rewards.recordVote(target.getBase().getUniqueId(), target.getName());
+            final UUID targetId = target.getBase().getUniqueId();
+            final Rewards.VoteReward vote = rewards.recordVote(targetId, target.getName());
             try {
                 target.giveMoney(vote.getAmount());
             } catch (final MaxMoneyException refused) {
-                rewards.revert(target.getBase().getUniqueId(), vote.getPrevious());
+                revert(rewards, targetId, vote.getPrevious(), target.getName());
                 throw new TranslatableException("rewardsVoteNoRoom", target.getName());
+            } catch (final RuntimeException failed) {
+                Essence.getWrappedLogger().log(Level.WARNING, "the vote reward for " + target.getName()
+                        + " could not be paid, so the vote was put back: " + failed.getMessage(), failed);
+                revert(rewards, targetId, vote.getPrevious(), target.getName());
+                throw new TranslatableException("rewardsVoteFailed", target.getName());
             }
             sender.sendTl("rewardsVoteRewarded", target.getName(), vote.getAmount().toPlainString());
             return;
@@ -73,6 +81,15 @@ public class Commandvotes extends EssenceCommand {
             target = this.ess.getUser(sender.getPlayer());
         }
         sender.sendTl("votesCount", target.getName(), rewards.get(target.getBase().getUniqueId()).getVotes());
+    }
+
+    private static void revert(final Rewards rewards, final UUID id, final Rewards.Entry previous, final String name) {
+        try {
+            rewards.revert(id, previous);
+        } catch (final RuntimeException refused) {
+            Essence.getWrappedLogger().log(Level.SEVERE, "rewards.yml refused to put back " + name
+                    + "'s record after an unpaid vote: " + refused.getMessage(), refused);
+        }
     }
 
     @Override
