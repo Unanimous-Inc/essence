@@ -1,5 +1,6 @@
 package dev.essence.core;
 
+import dev.essence.core.modules.CoreModule;
 import dev.essence.core.adventure.AdventureUtil;
 import dev.essence.core.adventure.ComponentHolder;
 import dev.essence.core.commands.IEssenceCommand;
@@ -1073,6 +1074,10 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     }
 
     public void updateActivity(final boolean broadcast, final AfkStatusChangeEvent.Cause cause) {
+        if (!((Essence) this.ess).getModules().isEnabled(CoreModule.AFK)) {
+            // The module owns the automatic away status, so its switch off stops both the marking and the clearing.
+            return;
+        }
         if (isAfk()) {
             setAfk(false, cause);
             if (broadcast && !isHidden() && !isAfk()) {
