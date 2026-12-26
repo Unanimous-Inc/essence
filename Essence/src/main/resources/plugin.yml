@@ -527,6 +527,10 @@ commands:
     description: Enable/disable thunder.
     usage: /<command> <true/false> [duration]
     aliases: [ethunder]
+  stats:
+    description: Shows your statistics or the leaderboard for one of them.
+    usage: /<command> [player] | /<command> top <kills|deaths|playtime|blocks-mined>
+    aliases: [estats, statistics]
   time:
     description: Display/Change the world time. Defaults to current world.
     usage: /<command> [set|add] [day|night|dawn|17:30|4pm|4000ticks] [worldname|all]
@@ -1542,6 +1546,10 @@ permissions:
     description: Allows access to the /spawn command
   essence.spawn.others:
     description: Allows access to the /spawn command for other players
+  essence.stats:
+    description: Allows access to the /stats command
+  essence.stats.others:
+    description: Allows access to the /stats command for other players
   essence.spawn-on-join.exempt:
     default: false
     description: Bypass spawn teleportation on join when spawn-on-join is true
