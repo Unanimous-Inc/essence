@@ -62,6 +62,16 @@ control — under an independent identity and adds features of its own.
   `command` and `permission`), survive restarts and are re-read by
   `/essence reload npcs.yml`. The whole feature sits behind the `npcs` module
   toggle and `essence.npc`/`essence.npc.admin`.
+- **Auction house** — `/ah sell <price>` lists the item in your hand; `/ah
+  browse`, `buy <id>`, `cancel <id>`, `claim`, `info <id>` and `reload` work the
+  listings in game. A sale pays the seller through the user economy and hands
+  the item over; a listing that runs out of time moves its item to the seller's
+  claim box. Listings live in `auction-house.yml` through `auction-house:`
+  config keys (`max-lots-per-player`, `listing-fee-percent`, `sale-tax-percent`,
+  `default-duration-hours`, `expire-check-seconds`), re-read by
+  `/essence reload auction-house.yml`. The whole feature sits behind the
+  `auction-house` module toggle and `essence.auctionhouse.use`/
+  `essence.auctionhouse.sell`/`essence.auctionhouse.admin`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -85,7 +95,7 @@ modules:
 
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
-`worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
+`auction-house`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `gui`, `selectors`, `protect`,
 `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value

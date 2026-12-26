@@ -219,6 +219,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient AdventureFacet adventureFacet;
     private transient dev.essence.core.holograms.Holograms holograms;
     private transient dev.essence.core.npcs.Npcs npcs;
+    private transient dev.essence.core.auction.AuctionHouse auctionHouse;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -406,6 +407,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             npcs = new dev.essence.core.npcs.Npcs(this);
             confList.add(npcs);
+
+            auctionHouse = new dev.essence.core.auction.AuctionHouse(this);
+            confList.add(auctionHouse);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -735,6 +739,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.npcs != null) {
             this.npcs.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.NPCS));
         }
+        if (this.auctionHouse != null) {
+            this.auctionHouse.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.AUCTION_HOUSE));
+        }
     }
 
     /**
@@ -847,6 +854,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (npcs != null) {
             npcs.shutdown();
+        }
+        if (auctionHouse != null) {
+            auctionHouse.shutdown();
         }
         getServer().getScheduler().cancelTasks(this);
 
@@ -1064,6 +1074,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("bossbars.yml", bossBars::readCandidate, bossBars::applyCandidate);
         configReload.register("holograms.yml", holograms::readCandidate, holograms::applyCandidate);
         configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
+        configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1497,6 +1508,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.npcs.Npcs getNpcs() {
         return this.npcs;
+    }
+
+    /**
+     * The auction-house store: the listings in {@code auction-house.yml} and the items waiting to be claimed.
+     *
+     * @return the store
+     */
+    public dev.essence.core.auction.AuctionHouse getAuctionHouse() {
+        return this.auctionHouse;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {

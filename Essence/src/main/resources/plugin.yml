@@ -12,6 +12,10 @@ commands:
     description: Marks you as away-from-keyboard.
     usage: /<command> [player/message...]
     aliases: [eafk,away,eaway]
+  ah:
+    description: Sells, buys and cancels auction-house listings.
+    usage: /<command> <sell|browse|buy|cancel|claim|info|reload>
+    aliases: [auction,auctionhouse]
   antioch:
     description: 'A little surprise for operators.'
     usage: /<command> [message]
@@ -706,6 +710,13 @@ permissions:
     description: Players with this permission will be set to afk after a period of inaction as defined in the config file
   essence.afk.kickexempt:
     description: Players with this permission will not be kicked for being AFK
+  essence.auctionhouse.use:
+    description: Allows browsing, buying, cancelling and claiming auction-house listings
+  essence.auctionhouse.sell:
+    description: Allows listing the item in hand in the auction house
+  essence.auctionhouse.admin:
+    description: Allows reloading the auction house
+    default: op
   essence.antioch:
     description: Allows access to the /antioch command
   essence.back:

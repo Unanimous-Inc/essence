@@ -38,6 +38,7 @@ public enum CoreModule implements FeatureModule {
             "tpauto", "tptoggle", "tphere", "tpo", "tpohere", "tpoffline", "tppos", "top", "bottom", "jump", "near"),
     RANDOM_TELEPORT("random-teleport", "tpr", "settpr"),
     ECONOMY("economy", "balance", "balancetop", "pay", "paytoggle", "payconfirmtoggle", "eco"),
+    AUCTION_HOUSE("auction-house", "ah"),
     WORTH("worth", "worth", "sell", "setworth"),
     BOUNTIES("bounties", "bounty"),
     TRADE("trade", "trade"),
