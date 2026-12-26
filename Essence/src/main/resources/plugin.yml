@@ -339,6 +339,10 @@ commands:
     description: Lists the players near by or around a player.
     usage: /<command> [playername] [radius]
     aliases: [enear,nearby,enearby]
+  npc:
+    description: Creates and edits the NPCs.
+    usage: /<command> <create|delete|move|rename|command|permission|list|info|reload>
+    aliases: [npcs, enpc]
   nick:
     description: Change your nickname or that of another player.
     usage: /<command> [player] <nickname|off>
@@ -1336,6 +1340,11 @@ permissions:
     description: Allows the bearer to use all commands without cost
   essence.nocommandcost.<command>:
     description: Allows the bearer to use the specified command without cost
+  essence.npc:
+    description: Allows access to the /npc command
+  essence.npc.admin:
+    description: Allows creating, editing, moving and deleting NPCs
+    default: op
   essence.nuke:
     description: Allows access to the /nuke command
   essence.oversizedstacks:

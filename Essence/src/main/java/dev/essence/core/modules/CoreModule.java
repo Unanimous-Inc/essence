@@ -66,6 +66,7 @@ public enum CoreModule implements FeatureModule {
             "thunder", "suicide", "tree", "kill", "burn"),
     HELP("help", "help", "info", "motd", "rules"),
     HOLOGRAMS("holograms", "hologram"),
+    NPCS("npcs", "npc"),
     GUI("gui"),
     SELECTORS("selectors"),
     PROTECT("protect"),
