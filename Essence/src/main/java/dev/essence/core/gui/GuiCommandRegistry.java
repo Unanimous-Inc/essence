@@ -63,7 +63,9 @@ public final class GuiCommandRegistry {
         // to nobody while /unmute answered a holder of essence.mute.
         "unmute|essence.mute",
         "player:unmute|essence.mute",
-        "player:exp|essence.exp.give"
+        "player:exp|essence.exp.give",
+        // /ah browse reads the auction-house use node, so the row must not fall back to the undeclared essence.ah.
+        "ah browse|essence.auctionhouse.use"
     };
 
     /**
