@@ -125,6 +125,7 @@ public class HomeBedLookupFailureTest {
     private PlayerMock player(final String name, final boolean bedNode) {
         final PlayerMock player = this.server.addPlayer(name);
         player.teleport(new Location(this.world, 0.5, 64.0, 0.5));
+        player.addAttachment(this.ess, "essence.home", true);
         if (bedNode) {
             player.addAttachment(this.ess, "essence.home.bed", true);
         }
