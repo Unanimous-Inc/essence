@@ -50,6 +50,9 @@ modules:
   # Economy: /balance, /balancetop, /pay and /eco.
   economy:
     enabled: true
+  # Auction house: /ah and the listings in auction-house.yml.
+  auction-house:
+    enabled: true
   # Worth: /worth, /sell and /setworth.
   worth:
     enabled: true
@@ -1096,6 +1099,29 @@ sell-multipliers:
   default: 1.0
   double: 2.0
   triple: 3.0
+
+############################################################
+# +------------------------------------------------------+ #
+# |                    Auction house                     | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Listings are stored in auction-house.yml, one entry per listing with its seller, item, asking price and expiry.
+# '/ah sell <price>' lists the item in your hand, '/ah buy <id>' pays the seller and hands the item over, '/ah cancel
+# <id>' returns it, '/ah claim' collects items that expired, and '/essence reload auction-house.yml' re-reads the
+# file. The whole feature is switched by 'modules.auction-house.enabled' above; these keys tune the prices and timing.
+
+auction-house:
+  # The most lots one player may have listed at once.
+  max-lots-per-player: 5
+  # The percent of the asking price taken from the seller when an item is listed. Set to 0 for no fee.
+  listing-fee-percent: 0.0
+  # The percent of the sale price taken from the seller when a listing sells. Set to 0 for no tax.
+  sale-tax-percent: 0.0
+  # How long a listing stays up before its item moves to the seller's claim box, in hours.
+  default-duration-hours: 48
+  # How often, in seconds, the expiry task looks for listings that have run out of time. Set to 0 to never run it.
+  expire-check-seconds: 60
 
 ############################################################
 # +------------------------------------------------------+ #
