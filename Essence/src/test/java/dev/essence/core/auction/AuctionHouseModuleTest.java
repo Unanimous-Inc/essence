@@ -196,6 +196,54 @@ public class AuctionHouseModuleTest {
         }
     }
 
+    @Test
+    public void aRefusedWriteLeavesTheItemAndTheFeeWithTheSeller() throws Exception {
+        final PlayerMock seller = addSeller("ah_seller_five");
+        seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 3));
+        granted(seller);
+        writeConfigNumber("auction-house.listing-fee-percent", 10.0D);
+        this.ess.reload();
+        replaceAuctionFileWithDirectory();
+
+        Essence.TESTING = false;
+        try {
+            dispatch(seller, "ah sell 100");
+            assertEquals(Material.DIAMOND, seller.getInventory().getItemInMainHand().getType(),
+                    "a refused listing write took the item out of the seller's hand");
+            assertEquals(0, sellerMoney(seller).compareTo(new BigDecimal("1000")),
+                    "a refused listing write took the listing fee anyway: " + sellerMoney(seller));
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aRefusedRemoveLeavesTheBuyersBalanceUntouched() throws Exception {
+        final PlayerMock seller = addSeller("ah_seller_six");
+        final PlayerMock buyer = addBuyer("ah_buyer_six");
+        seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 3));
+        granted(seller);
+        granted(buyer);
+
+        Essence.TESTING = false;
+        try {
+            dispatch(seller, "ah sell 250");
+            final List<String> ids = listingIds();
+            assertEquals(1, ids.size(), "the fixture never listed the item, so this case proves nothing");
+            replaceAuctionFileWithDirectory();
+
+            dispatch(buyer, "ah buy " + ids.get(0));
+
+            assertEquals(0, buyerMoney(buyer).compareTo(new BigDecimal("1000")),
+                    "a refused listing removal charged the buyer anyway: " + buyerMoney(buyer));
+            assertEquals(0, sellerMoney(seller).compareTo(new BigDecimal("1000")),
+                    "a refused listing removal paid the seller anyway: " + sellerMoney(seller));
+            assertEquals(0, countDiamonds(buyer), "a refused listing removal handed the item over anyway");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
     private PlayerMock addSeller(final String name) throws Exception {
         final PlayerMock player = this.server.addPlayer(name);
         this.ess.getUser(player).setMoney(new BigDecimal("1000"));
@@ -271,6 +319,27 @@ public class AuctionHouseModuleTest {
             Files.write(new File(this.ess.getDataFolder(), "config.yml").toPath(), this.shippedConfig);
         } catch (final IOException ex) {
             throw new AssertionError("could not restore config.yml", ex);
+        }
+    }
+
+    private void replaceAuctionFileWithDirectory() {
+        final File file = auctionFile();
+        if (file.exists()) {
+            file.delete();
+        }
+        if (!file.mkdir()) {
+            throw new AssertionError("could not stand a directory where auction-house.yml goes");
+        }
+    }
+
+    private void writeConfigNumber(final String path, final double value) {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set(path, value);
+        try {
+            config.save(file);
+        } catch (final IOException ex) {
+            throw new AssertionError("could not write " + file + " for the case", ex);
         }
     }
 
