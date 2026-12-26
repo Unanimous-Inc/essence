@@ -25,6 +25,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
+import org.bukkit.block.Chest;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.block.Action;
@@ -153,7 +154,7 @@ public class ChestShopsModuleTest {
                     "the owner was credited something other than the price minus the 5% tax: " + money(owner));
             assertEquals(1, countIn(buyer.getInventory(), Material.DIAMOND),
                     "the buyer did not receive the bought item");
-            assertEquals(1, countIn(chest.getInventory(), Material.DIAMOND),
+            assertEquals(1, countIn(chestInventory(chest), Material.DIAMOND),
                     "the chest did not lose exactly one item");
         } finally {
             Essence.TESTING = true;
@@ -186,7 +187,7 @@ public class ChestShopsModuleTest {
                     "the owner was paid for a sale that did not complete: " + money(owner));
             assertEquals(0, countIn(buyer.getInventory(), Material.DIAMOND),
                     "the buyer received the item without paying for it");
-            assertEquals(2, countIn(chest.getInventory(), Material.DIAMOND),
+            assertEquals(2, countIn(chestInventory(chest), Material.DIAMOND),
                     "the refused sale took stock out of the chest");
         } finally {
             Essence.TESTING = true;
@@ -215,7 +216,7 @@ public class ChestShopsModuleTest {
             interact(buyer, chest);
             assertEquals(0, money(buyer).compareTo(new BigDecimal("1000")),
                     "a sale ran while the chest-shops module was switched off: " + money(buyer));
-            assertEquals(2, countIn(chest.getInventory(), Material.DIAMOND),
+            assertEquals(2, countIn(chestInventory(chest), Material.DIAMOND),
                     "a sale took stock while the chest-shops module was switched off");
 
             writeModuleEnabled("chest-shops", true);
@@ -249,7 +250,11 @@ public class ChestShopsModuleTest {
     }
 
     private static void stock(final Block chest, final Material material, final int amount) {
-        chest.getInventory().addItem(new ItemStack(material, amount));
+        chestInventory(chest).addItem(new ItemStack(material, amount));
+    }
+
+    private static Inventory chestInventory(final Block chest) {
+        return ((Chest) chest.getState()).getInventory();
     }
 
     private PlayerInteractEvent interact(final PlayerMock player, final Block chest) {
