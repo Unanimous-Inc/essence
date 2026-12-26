@@ -51,13 +51,7 @@ public class Commandhome extends EssenceCommand {
                 if (!player.getBase().isOnline() || player.getBase() instanceof OfflinePlayerStub) {
                     throw new TranslatableException("bedOffline");
                 }
-                PaperLib.getBedSpawnLocationAsync(player.getBase(), true).whenComplete((location, failure) -> {
-                    if (failure != null) {
-                        // A lookup that failed exceptionally never reached the thenAccept, so the player was told
-                        // nothing at all about the bed they asked for.
-                        showError(user.getBase(), failure, commandLabel);
-                        return;
-                    }
+                PaperLib.getBedSpawnLocationAsync(player.getBase(), true).thenAccept(location -> {
                     final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
                     if (location != null) {
                         // The bed path moved a player across worlds without asking the mover for the destination's
@@ -136,8 +130,7 @@ public class Commandhome extends EssenceCommand {
                 message.complete(null);
                 return;
             }
-            PaperLib.getBedSpawnLocationAsync(player.getBase(), true).whenComplete(
-                    (bed, failure) -> message.complete(failure == null ? bed : null));
+            PaperLib.getBedSpawnLocationAsync(player.getBase(), true).thenAccept(message::complete);
         }
         throw new NoChargeException();
     }
