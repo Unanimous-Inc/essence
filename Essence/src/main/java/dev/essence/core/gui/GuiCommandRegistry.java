@@ -235,6 +235,7 @@ public final class GuiCommandRegistry {
         "depth",
         "gc",
         "hologram|list|hologram",
+        "npc|list|npc",
         "toggleshout",
         "@utilities",
         "exp|give <amount>",

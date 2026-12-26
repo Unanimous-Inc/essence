@@ -25,6 +25,7 @@ import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
+import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
@@ -238,7 +239,8 @@ public class NpcModuleTest {
     private List<LivingEntity> npcs() {
         final List<LivingEntity> found = new ArrayList<>();
         for (final Entity entity : this.world.getEntities()) {
-            if (entity instanceof LivingEntity && !entity.getScoreboardTags().contains("essence_hologram")) {
+            if (entity instanceof LivingEntity && !(entity instanceof Player)
+                    && !entity.getScoreboardTags().contains("essence_hologram")) {
                 found.add((LivingEntity) entity);
             }
         }

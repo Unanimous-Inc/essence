@@ -53,6 +53,15 @@ control — under an independent identity and adds features of its own.
   survive restarts and are re-read by `/essence reload holograms.yml`; a player
   without a hologram's permission does not see it. The whole feature sits behind
   the `holograms` module toggle and `essence.hologram`/`essence.hologram.admin`.
+- **NPCs** — `/npc create <id> <name...>` places a right-clickable NPC where
+  you stand; `rename`, `move`, `command`, `permission`, `delete`, `list`, `info`
+  and `reload` manage it in game. An NPC runs its `command` as the player who
+  clicks it (`%player%` expands to their name), takes `&`/`&#rrggbb` colour
+  codes in its name, and can require a `permission` to be seen and clicked.
+  Definitions live in `npcs.yml` (world, x/y/z, name, `type`, optional
+  `command` and `permission`), survive restarts and are re-read by
+  `/essence reload npcs.yml`. The whole feature sits behind the `npcs` module
+  toggle and `essence.npc`/`essence.npc.admin`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -78,7 +87,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `gui`, `selectors`, `protect`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `gui`, `selectors`, `protect`,
 `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

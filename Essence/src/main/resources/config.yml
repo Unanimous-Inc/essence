@@ -107,6 +107,9 @@ modules:
   # Holograms: /hologram and the floating text lines from holograms.yml.
   holograms:
     enabled: true
+  # NPCs: /npc and the NPCs in npcs.yml.
+  npcs:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1615,6 +1618,24 @@ holograms:
   # How often, in seconds, the placeholder text on every hologram is re-rendered. Set to 0 to render only when the
   # hologram is created, edited or reloaded.
   refresh-seconds: 5
+
+############################################################
+# +------------------------------------------------------+ #
+# |                         NPCs                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# NPCs are stored in npcs.yml, one entry per NPC with its world, x/y/z, the display name (taking '&' and '&#rrggbb'
+# colour codes), the entity type it spawns as, an optional command it runs when right-clicked as the clicking player
+# (%player% expands to their name) and an optional permission node a player must hold to see and click it. '/npc'
+# creates and edits them in game, and '/essence reload npcs.yml' re-reads the file. The whole feature is switched by
+# 'modules.npcs.enabled' above; these keys tune how the NPCs spawn and behave.
+
+npcs:
+  # The entity type an NPC spawns as when its entry names none, for example VILLAGER or ZOMBIE.
+  default-type: VILLAGER
+  # The shortest time in milliseconds between two clicks on the same NPC by one player. Set to 0 to allow every click.
+  click-cooldown-ms: 500
 
 ############################################################
 # +------------------------------------------------------+ #

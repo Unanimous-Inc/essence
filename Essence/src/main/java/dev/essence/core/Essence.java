@@ -218,6 +218,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient UpdateChecker updateChecker;
     private transient AdventureFacet adventureFacet;
     private transient dev.essence.core.holograms.Holograms holograms;
+    private transient dev.essence.core.npcs.Npcs npcs;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -402,6 +403,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             holograms = new dev.essence.core.holograms.Holograms(this);
             confList.add(holograms);
+
+            npcs = new dev.essence.core.npcs.Npcs(this);
+            confList.add(npcs);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -638,6 +642,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.holograms.HologramListener(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.NPCS)) {
+            pm.registerEvents(new dev.essence.core.npcs.NpcListener(this), this);
+        }
+
         // Chat handling used to live in the EssenceChat addon.
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHAT)) {
             if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_5_R01) && VersionUtil.isPaper() && getSettings().isUsePaperChatEvent()) {
@@ -723,6 +731,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (this.holograms != null) {
             this.holograms.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.HOLOGRAMS));
+        }
+        if (this.npcs != null) {
+            this.npcs.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.NPCS));
         }
     }
 
@@ -833,6 +844,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (holograms != null) {
             holograms.shutdown();
+        }
+        if (npcs != null) {
+            npcs.shutdown();
         }
         getServer().getScheduler().cancelTasks(this);
 
@@ -1049,6 +1063,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("bounties.yml", bounties::readCandidate, bounties::applyCandidate);
         configReload.register("bossbars.yml", bossBars::readCandidate, bossBars::applyCandidate);
         configReload.register("holograms.yml", holograms::readCandidate, holograms::applyCandidate);
+        configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1473,6 +1488,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.holograms.Holograms getHolograms() {
         return this.holograms;
+    }
+
+    /**
+     * The NPC store: the NPC definitions in {@code npcs.yml} and the entities they spawn.
+     *
+     * @return the store
+     */
+    public dev.essence.core.npcs.Npcs getNpcs() {
+        return this.npcs;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {
