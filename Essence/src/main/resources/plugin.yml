@@ -527,6 +527,14 @@ commands:
     description: Enable/disable thunder.
     usage: /<command> <true/false> [duration]
     aliases: [ethunder]
+  daily:
+    description: Claims your daily login reward.
+    usage: /<command>
+    aliases: [edaily]
+  votes:
+    description: Shows your vote count, and credits a vote reward.
+    usage: /<command> [player] | /<command> give <player>
+    aliases: [evotes]
   stats:
     description: Shows your statistics or the leaderboard for one of them.
     usage: /<command> [player] | /<command> top <kills|deaths|playtime|blocks-mined>
@@ -1546,6 +1554,15 @@ permissions:
     description: Allows access to the /spawn command
   essence.spawn.others:
     description: Allows access to the /spawn command for other players
+  essence.daily:
+    description: Allows access to the /daily command
+  essence.votes:
+    description: Allows access to the /votes command
+  essence.votes.others:
+    description: Allows access to the /votes command for other players
+  essence.votes.give:
+    description: Allows crediting a vote reward to a player
+    default: op
   essence.stats:
     description: Allows access to the /stats command
   essence.stats.others:

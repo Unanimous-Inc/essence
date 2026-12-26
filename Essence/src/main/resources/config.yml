@@ -113,6 +113,9 @@ modules:
   # Stats: /stats and /stats top for kills, deaths, playtime and blocks mined.
   stats:
     enabled: true
+  # Rewards: /daily and /votes, with their payouts in rewards.yml.
+  rewards:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1663,6 +1666,31 @@ stats:
   # How often, in seconds, the playtime of every online player is written to stats.yml. Playtime is also written
   # when a player leaves and when the plugin shuts down.
   playtime-flush-seconds: 300
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       Rewards                        | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Daily login and vote rewards. '/daily' pays a player once per cooldown and grows with the consecutive days they
+# claim, '/votes' shows a player's vote count and '/votes give <player>' is the hook a voting plugin calls to credit
+# one vote and pay for it. Each player's last claim, streak and vote count live in rewards.yml. The whole feature is
+# switched by 'modules.rewards.enabled' above; the keys below set the payouts.
+
+rewards:
+  daily:
+    # Money paid for the first day of a streak; every counted day of the streak pays this again, up to the cap.
+    money-per-day: 100
+    # The most consecutive days that raise the payout; day 8 of a streak still pays day 7's amount.
+    max-streak-days: 7
+    # Hours that must pass between two claims.
+    cooldown-hours: 24
+    # Hours after the cooldown that still count as a consecutive day; a claim later than this starts a new streak.
+    grace-hours: 12
+  vote:
+    # Money paid for one vote credited by '/votes give <player>'.
+    money: 100
 
 ############################################################
 # +------------------------------------------------------+ #

@@ -69,6 +69,13 @@ control — under an independent identity and adds features of its own.
   for playtime on leave and shutdown, and re-read by `/essence reload stats.yml`.
   The whole feature sits behind the `stats` module toggle, and `stats.track.*` in
   `config.yml` picks which counters are recorded.
+- **Rewards** — `/daily` pays a login reward once per cooldown, growing with
+  the consecutive days claimed and capped by `rewards.daily.max-streak-days`;
+  `/votes` shows a player's vote count and `/votes give <player>` is the hook a
+  voting plugin calls to credit one vote and pay `rewards.vote.money`. Records
+  live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
+  feature sits behind the `rewards` module toggle and
+  `essence.daily`/`essence.votes`/`essence.votes.give`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -94,8 +101,8 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `gui`, `selectors`,
-`protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `gui`,
+`selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
 the update check, anonymous metrics and crash reporting already have their
