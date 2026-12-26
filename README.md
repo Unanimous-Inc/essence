@@ -91,7 +91,11 @@ and the help list, its listeners stop hearing events and its tasks stop
 running. All modules ship enabled, so a default config behaves as before.
 
 To turn a module off, set its `enabled` switch to `false` and run
-`/essence reload`:
+`/essence reload`, or open `/essence menu` and click **Modules**: the screen
+lists every module with its live on/off state, writes and reloads
+`config.yml` through the same validated editor as the configs page, and
+refuses with the store's reason when the write fails. It is gated on
+`essence.config.config.yml`.
 
 ```yaml
 modules:
