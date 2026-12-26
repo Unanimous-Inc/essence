@@ -97,12 +97,17 @@ public class Commandah extends EssenceCommand {
                         NumberUtil.displayCurrency(fee, this.ess));
             }
             final ItemStack listed = hand.clone();
+            final AuctionEntry entry;
+            try {
+                entry = house.create(player.getUniqueId(), player.getName(), listed, price,
+                        System.currentTimeMillis());
+            } catch (final IllegalStateException refused) {
+                throw new TranslatableException("ahWriteRefused", refused.getMessage());
+            }
             player.getInventory().setItemInMainHand(new ItemStack(Material.AIR));
             if (fee.signum() > 0) {
                 user.takeMoney(fee, null, UserBalanceUpdateEvent.Cause.SPECIAL);
             }
-            final AuctionEntry entry = house.create(player.getUniqueId(), player.getName(), listed, price,
-                    System.currentTimeMillis());
             sender.sendTl("ahListed", entry.getId(), describe(listed), format(price));
             return;
         }
@@ -126,11 +131,15 @@ public class Commandah extends EssenceCommand {
             final User seller = this.ess.getUser(entry.getSeller());
             final BigDecimal tax = taxOf(house, entry.getPrice());
             final BigDecimal net = entry.getPrice().subtract(tax);
+            try {
+                house.remove(entry.getId());
+            } catch (final IllegalStateException refused) {
+                throw new TranslatableException("ahWriteRefused", refused.getMessage());
+            }
             buyer.payUser(seller, net, UserBalanceUpdateEvent.Cause.COMMAND_SELL);
             if (tax.signum() > 0) {
                 buyer.takeMoney(tax, null, UserBalanceUpdateEvent.Cause.SPECIAL);
             }
-            house.remove(entry.getId());
             player.getInventory().addItem(entry.getItem());
             sender.sendTl("ahBought", entry.getId(), describe(entry.getItem()), format(entry.getPrice()),
                     entry.getSellerName());
