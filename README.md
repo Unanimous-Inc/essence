@@ -147,6 +147,14 @@ sentry:
 - Java 8 or newer at runtime.
 - Vault is recommended for prefixes, suffixes and group support; LuckPerms is
   the recommended permissions plugin.
+- [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) is **strongly
+  recommended** and should be installed alongside Essence. It exposes
+  Essence's `%essence_*%` placeholders — balance, homes, warps, kits, AFK,
+  vanish, jails, mutes, warnings and more — to scoreboards, chat, tab lists and
+  any other PlaceholderAPI plugin, and lets holograms and the Discord addon
+  render placeholders from every installed PlaceholderAPI expansion. Install it
+  from its official Modrinth page (or [placeholderapi.com](https://placeholderapi.com/),
+  which links there).
 
 ## Building
 
@@ -178,8 +186,12 @@ Pick a `v*` release for a tested build; the `latest` release is a rolling
 development build of `main` and may be unstable. Drop `Essence-<version>.jar`
 and any addons you want into your server's `plugins/` directory and restart.
 **Java 8 or newer** is required at runtime, and the server versions covered are
-listed under [Supported servers](#supported-servers). The assets are attached
-by [release.yml](.github/workflows/release.yml) on each `v*` tag.
+listed under [Supported servers](#supported-servers). Also install
+[PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) — it is strongly
+recommended: it unlocks Essence's `%essence_*%` placeholders for scoreboards,
+chat and other plugins, and lets holograms and the Discord addon render
+PlaceholderAPI placeholders. The assets are attached by
+[release.yml](.github/workflows/release.yml) on each `v*` tag.
 
 ## Upgrading from EssentialsX
 
