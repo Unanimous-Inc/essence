@@ -55,7 +55,7 @@ public class Commandhome extends EssenceCommand {
                     if (failure != null) {
                         // A lookup that failed exceptionally never reached the thenAccept, so the player was told
                         // nothing at all about the bed they asked for.
-                        showError(user.getBase(), failure, commandLabel);
+                        showError(user.getBase(), new TranslatableException(failure, "errorWithMessage", failure.getMessage()), commandLabel);
                         return;
                     }
                     final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
