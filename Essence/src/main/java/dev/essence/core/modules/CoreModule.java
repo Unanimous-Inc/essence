@@ -83,6 +83,7 @@ public enum CoreModule implements FeatureModule {
     TIMEDRANKS("timedranks", "ranks"),
     DEATH("death", "death"),
     BLOCKLOG("blocklog", "blocklog"),
+    QUESTS("quests", "quests", "achievements"),
     GUI("gui"),
     SELECTORS("selectors"),
     PROTECT("protect"),
