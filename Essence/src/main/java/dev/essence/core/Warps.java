@@ -115,6 +115,78 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
         return recorded.world();
     }
 
+    /**
+     * The category a warp was filed under, or an empty string when it names none.
+     *
+     * @param warp the warp name
+     * @return the category
+     */
+    public String getWarpCategory(final String warp) {
+        final EssenceConfiguration conf = this.warpPoints.get(new StringIgnoreCase(warp));
+        if (conf == null) {
+            return "";
+        }
+        final String category = conf.getString("category", "");
+        return category == null ? "" : category;
+    }
+
+    /**
+     * The permission node a warp names, or an empty string when it has none of its own.
+     *
+     * @param warp the warp name
+     * @return the node
+     */
+    public String getWarpPermission(final String warp) {
+        final EssenceConfiguration conf = this.warpPoints.get(new StringIgnoreCase(warp));
+        if (conf == null) {
+            return "";
+        }
+        final String permission = conf.getString("permission", "");
+        return permission == null ? "" : permission;
+    }
+
+    /**
+     * Sets or clears the category a warp is filed under.
+     *
+     * @param warp     the warp name
+     * @param category the category, or an empty string to clear it
+     * @return true when the warp exists
+     * @throws IllegalStateException when the warp file refused the write
+     */
+    public boolean setWarpCategory(final String warp, final String category) {
+        return this.writeWarpField(warp, "category", category);
+    }
+
+    /**
+     * Sets or clears the permission node required to use a warp.
+     *
+     * @param warp       the warp name
+     * @param permission the node, or an empty string to clear it
+     * @return true when the warp exists
+     * @throws IllegalStateException when the warp file refused the write
+     */
+    public boolean setWarpPermission(final String warp, final String permission) {
+        return this.writeWarpField(warp, "permission", permission);
+    }
+
+    private boolean writeWarpField(final String warp, final String field, final String value) {
+        final EssenceConfiguration conf = this.warpPoints.get(new StringIgnoreCase(warp));
+        if (conf == null) {
+            return false;
+        }
+        final CommentedConfigurationNode held = conf.getRootNode().copy();
+        final String trimmed = value == null ? "" : value.trim();
+        conf.setProperty(field, trimmed.isEmpty() ? null : trimmed);
+        try {
+            conf.writeNow();
+        } catch (final ConfigurateException refused) {
+            conf.swap(held);
+            throw new IllegalStateException("the warp file for " + warp + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
+        return true;
+    }
+
     @Override
     public void setWarp(final String name, final Location loc) throws Exception {
         setWarp(null, name, loc);
