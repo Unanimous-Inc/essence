@@ -258,7 +258,7 @@ public class MobStackModuleTest {
     }
 
     @Test
-    public void theSpawnerAdminNodeGuardsTheCustomSpawnerCommands() {
+    public void theSpawnerAdminNodeGuardsTheCustomSpawnerCommands() throws Exception {
         final PlayerMock player = addPlayer("stack_player_three");
         Essence.TESTING = false;
         try {
