@@ -696,6 +696,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.market.MarketListener(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.WARPS)) {
+            pm.registerEvents(new dev.essence.core.warps.WarpMenuListener(this), this);
+        }
+
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATS)) {
             pm.registerEvents(new dev.essence.core.stats.StatsListener(this), this);
         }

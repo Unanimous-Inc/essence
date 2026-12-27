@@ -94,6 +94,10 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return user == null ? "" : String.join(", ", user.getHomes());
             case "warp_count":
                 return String.valueOf(plugin.getWarps().getCount());
+            case "warps":
+                return visibleWarps(user, null);
+            case "warp_categories":
+                return visibleWarps(user, Boolean.TRUE);
             case "warp_list":
                 return String.join(", ", plugin.getWarps().getList());
             case "kit_count":
@@ -183,6 +187,17 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             }
         }
         return String.valueOf(count);
+    }
+
+    private String visibleWarps(final User user, final Boolean categoriesOnly) {
+        if (!plugin.getModules().isEnabled(CoreModule.WARPS)) {
+            return "";
+        }
+        final java.util.Map<String, java.util.List<String>> visible =
+                new dev.essence.core.warps.WarpCategories(plugin).visible(user);
+        return String.join(", ", Boolean.TRUE.equals(categoriesOnly)
+                ? visible.keySet() : visible.values().stream()
+                        .flatMap(java.util.List::stream).collect(java.util.stream.Collectors.toList()));
     }
 
     private Crates crates() {

@@ -28,6 +28,9 @@ import java.util.logging.Level;
 import static dev.essence.core.I18n.tlLiteral;
 
 public class Warps implements IConf, dev.essence.legacy.api.IWarps {
+    /** The category a warp is filed under when its file names none. */
+    public static final String DEFAULT_CATEGORY = "default";
+
     private Map<StringIgnoreCase, EssenceConfiguration> warpPoints = new HashMap<>();
     private final File warpsFolder;
 
@@ -96,6 +99,78 @@ public class Warps implements IConf, dev.essence.legacy.api.IWarps {
             throw new WarpNotFoundException();
         }
         return loc;
+    }
+
+    /**
+     * The category a warp is filed under, or {@code default} when its file names none.
+     *
+     * @param warp the warp name
+     * @return the category id in lower case
+     */
+    public String getCategory(final String warp) {
+        final String value = this.meta(warp, "category");
+        if (value == null || value.trim().isEmpty()) {
+            return DEFAULT_CATEGORY;
+        }
+        return value.trim().toLowerCase(Locale.ENGLISH);
+    }
+
+    /**
+     * The material name a warp's icon is drawn with.
+     *
+     * @param warp the warp name
+     * @return the material name, or null when the warp's file names none
+     */
+    public String getIcon(final String warp) {
+        final String value = this.meta(warp, "icon");
+        return value == null || value.trim().isEmpty() ? null : value.trim().toUpperCase(Locale.ENGLISH);
+    }
+
+    /**
+     * The title a warp is shown under in the menu.
+     *
+     * @param warp the warp name
+     * @return the title, or null when the warp's file names none
+     */
+    public String getTitle(final String warp) {
+        final String value = this.meta(warp, "title");
+        return value == null || value.isEmpty() ? null : value;
+    }
+
+    /**
+     * Writes a warp's category, icon and title into the warp's own file.
+     *
+     * <p>The file is written before the store reports the change, and a refused write puts the file's previous
+     * contents back, so a category the disk would not keep never becomes the one the plugin serves.</p>
+     *
+     * @param warp the warp name
+     * @param category the category id, or null to clear it
+     * @param icon the material name, or null to clear it
+     * @param title the displayed title, or null to clear it
+     * @throws IllegalArgumentException when no warp has that name
+     * @throws IllegalStateException when the warp's file refused the write
+     */
+    public void setWarpMeta(final String warp, final String category, final String icon, final String title) {
+        final EssenceConfiguration conf = this.warpPoints.get(new StringIgnoreCase(warp));
+        if (conf == null) {
+            throw new IllegalArgumentException("no warp is named " + warp);
+        }
+        final CommentedConfigurationNode held = conf.getRootNode().copy();
+        conf.setProperty("category", category);
+        conf.setProperty("icon", icon);
+        conf.setProperty("title", title);
+        try {
+            conf.writeNow();
+        } catch (final ConfigurateException refused) {
+            conf.swap(held);
+            throw new IllegalStateException("the warp file for " + warp + " could not be written: "
+                    + refused.getMessage(), refused);
+        }
+    }
+
+    private String meta(final String warp, final String key) {
+        final EssenceConfiguration conf = this.warpPoints.get(new StringIgnoreCase(warp));
+        return conf == null ? null : conf.getString(key, null);
     }
 
     @Override

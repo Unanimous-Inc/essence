@@ -100,6 +100,10 @@ commands:
     description: Creates, inspects and removes chest shops.
     usage: /<command> <create|remove|info|list|reload>
     aliases: [cshop]
+  warps:
+    description: Opens the warp category menu, edits warp categories and binds warp signs.
+    usage: /<command> <browse|list|categories|info|category|icon|title|sign|reload>
+    aliases: [warpmenu]
   market:
     description: Browses the player market, lists items and buys listings.
     usage: /<command> <browse|sell|buy|cancel|claim|mine|permission|reload>
@@ -666,7 +670,7 @@ commands:
   warp:
     description: List all warps or warp to the specified location.
     usage: /<command> <pagenumber|warp> [player]
-    aliases: [ewarp,warps,ewarps]
+    aliases: [ewarp,ewarps]
   warpinfo:
     description: Finds location information for a specified warp.
     usage: /<command> <warp>
@@ -1845,6 +1849,11 @@ permissions:
     description: Allows buying market listings and claiming expired items
   essence.market.admin:
     description: Allows removing any listing and reloading market.yml
+    default: op
+  essence.warps:
+    description: Allows opening the /warps category menu and listing the warps you may use
+  essence.warps.admin:
+    description: Allows editing a warp's category, icon and title and binding warp signs
     default: op
   essence.grindstone:
     description: Allows access to the /grindstone command
