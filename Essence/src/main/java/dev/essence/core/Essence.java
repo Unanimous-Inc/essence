@@ -230,6 +230,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.claims.Claims claims;
     private transient dev.essence.core.crates.Crates crates;
     private transient dev.essence.core.events.Events events;
+    private transient dev.essence.core.perworld.WorldSpawns worldSpawns;
     private transient dev.essence.core.enchants.Enchants enchants;
     private transient dev.essence.core.itemfactory.ItemFactory itemFactory;
     private transient dev.essence.core.reports.Reports reports;
@@ -461,6 +462,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             events = new dev.essence.core.events.Events(this);
             confList.add(events);
+
+            worldSpawns = new dev.essence.core.perworld.WorldSpawns(this);
+            confList.add(worldSpawns);
 
             enchants = new dev.essence.core.enchants.Enchants(this);
             confList.add(enchants);
@@ -737,6 +741,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CRATES)) {
             pm.registerEvents(new dev.essence.core.crates.CrateListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.PERWORLD)) {
+            pm.registerEvents(new dev.essence.core.perworld.PerWorldListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.ENCHANTS)) {
@@ -1210,6 +1218,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("claims.yml", claims::readCandidate, claims::applyCandidate);
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
         configReload.register("events.yml", events::readCandidate, events::applyCandidate);
+        configReload.register("perworld.yml", worldSpawns::readCandidate, worldSpawns::applyCandidate);
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
         configReload.register("items.yml", itemFactory::readCandidate, itemFactory::applyCandidate);
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
@@ -1693,6 +1702,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.punishments.Punishments getPunishments() {
         return this.punishments;
+    }
+
+    /**
+     * The per-world spawn store: each world's spawn point in {@code perworld.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.perworld.WorldSpawns getWorldSpawns() {
+        return this.worldSpawns;
     }
 
     /**
