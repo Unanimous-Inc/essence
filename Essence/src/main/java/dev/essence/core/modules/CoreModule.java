@@ -68,6 +68,7 @@ public enum CoreModule implements FeatureModule {
     FUN("fun", "antioch", "beezooka", "bigtree", "break", "fireball", "ice", "kittycannon", "lightning", "nuke",
             "thunder", "suicide", "tree", "kill", "burn"),
     HELP("help", "help", "info", "motd", "rules"),
+    CHANNELS("channels", "channel"),
     HOLOGRAMS("holograms", "hologram"),
     NPCS("npcs", "npc"),
     STATS("stats", "stats"),

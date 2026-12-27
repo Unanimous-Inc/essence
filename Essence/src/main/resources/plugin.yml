@@ -40,6 +40,10 @@ commands:
     description: Gets the top balance values.
     usage: /<command> [page|force]
     aliases: [ebalancetop,baltop,ebaltop]
+  channel:
+    description: Lists the chat channels or switches which channel you speak in.
+    usage: /<command> [name]
+
   ban:
     description: Bans a player.
     usage: /<command> <player> [reason]
@@ -693,6 +697,15 @@ commands:
     aliases: [eprice,price,eworth]
 
 permissions:
+  essence.channel:
+    description: Allows listing and switching chat channels.
+    default: true
+  essence.channel.local:
+    description: Allows speaking in the local channel.
+    default: true
+  essence.channel.trade:
+    description: Allows speaking in the trade channel.
+    default: true
   essence.selectors.use:
     description: Allows the use of target selectors in Essence commands
     default: op

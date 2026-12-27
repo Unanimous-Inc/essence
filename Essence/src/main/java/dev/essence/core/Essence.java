@@ -218,6 +218,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient UpdateChecker updateChecker;
     private transient AdventureFacet adventureFacet;
     private transient dev.essence.core.holograms.Holograms holograms;
+
+    private transient dev.essence.core.channels.Channels channels;
     private transient dev.essence.core.npcs.Npcs npcs;
     private transient dev.essence.core.auction.AuctionHouse auctionHouse;
     private transient dev.essence.core.market.Market market;
@@ -235,6 +237,18 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     @Override
     public ISettings getSettings() {
         return settings;
+    }
+
+    /**
+     * The chat channels store: which channel each player speaks in and the pacing that guards each line.
+     *
+     * @return the store
+     */
+    public dev.essence.core.channels.Channels getChannels() {
+        if (this.channels == null) {
+            this.channels = new dev.essence.core.channels.Channels(this);
+        }
+        return this.channels;
     }
 
     /**
@@ -688,6 +702,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CRATES)) {
             pm.registerEvents(new dev.essence.core.crates.CrateListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHANNELS)) {
+            pm.registerEvents(new dev.essence.core.channels.ChannelChatListener(this), this);
         }
 
         // Chat handling used to live in the EssenceChat addon.
