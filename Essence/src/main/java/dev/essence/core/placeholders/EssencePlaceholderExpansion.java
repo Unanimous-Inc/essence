@@ -198,7 +198,8 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             case "reports_open":
                 return PlaceholderSupport.reports(plugin, player, identifier);
             default:
-                return questPlaceholder(player, identifier);
+                final String quest = questPlaceholder(player, identifier);
+                return quest != null ? quest : PlaceholderSupport.bank(plugin, player, identifier);
         }
     }
 
