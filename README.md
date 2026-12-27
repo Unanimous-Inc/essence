@@ -124,6 +124,16 @@ control — under an independent identity and adds features of its own.
   the config editor; `%essence_daily_streak%`, `%essence_votes%` and
   `%essence_daily_ready%` expose the streak, vote count and readiness to
   PlaceholderAPI.
+- **Claims** — `/claim wand` gives a stick that selects two corners, and
+  `/claim create <name>` protects the area between them for
+  `claims.price-per-block` times its block count, up to `claims.max-area`.
+  `delete`, `info`, `list`, `trust <player> [build|containers]`, `untrust`,
+  `flag <build|containers|pvp> <true|false>`, `sell <price>` and `buy <claim>`
+  manage the claim; untrusted players cannot build, open containers or fight
+  inside it, and a sale moves the claim and the asking price through the user
+  economy. Claims live in `claims.yml`, re-read by `/essence reload claims.yml`.
+  The whole feature sits behind the `claims` module toggle and
+  `essence.claim` (plus `essence.claim.admin`/`essence.claim.bypass`).
 - **Crates** — crate keys and weighted loot boxes. `/crates` lists the crates,
   `/crates preview <crate>` opens a GUI showing every drop with its chance,
   `/crates give <player> <crate> [amount]` issues keys, and `/crates set <crate>`
@@ -184,6 +194,13 @@ click command, permission and per-NPC click cooldown changed, moved or
 deleted. Each edit writes the module's own file through the same store the
 commands use, so its messages and its refusal on a failed write are the same.
 
+The same right-click opens **kits** (`essence.createkit`) and **warps**
+(`essence.setwarp`): a kit's items and cooldown can be created, changed,
+added, removed and deleted, and a warp can be created at your position with
+its category, permission node, position and deletion edited there. A warp's
+own permission node, when set, is the node `/warp` checks instead of
+`essence.warps.<name>`.
+
 ```yaml
 modules:
   bounties:
@@ -195,7 +212,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `crates`, `enchants`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `crates`, `enchants`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

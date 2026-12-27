@@ -366,6 +366,152 @@ public class Kits implements IConf {
     }
 
     /**
+     * The delay in seconds a kit was stored with.
+     *
+     * @param name the kit name
+     * @return the delay, or 0 when the kit or its delay is missing
+     */
+    public long kitDelay(final String name) {
+        final Map<String, Object> kit = getKit(name);
+        if (kit == null) {
+            return 0L;
+        }
+        final Object raw = kit.get("delay");
+        return raw instanceof Number ? ((Number) raw).longValue() : 0L;
+    }
+
+    /**
+     * The item lines a kit was stored with.
+     *
+     * @param name the kit name
+     * @return the lines, empty when the kit or its items are missing
+     */
+    public List<String> kitItems(final String name) {
+        final List<String> items = new ArrayList<>();
+        final Map<String, Object> kit = getKit(name);
+        if (kit == null) {
+            return items;
+        }
+        final Object raw = kit.get("items");
+        if (raw instanceof List) {
+            for (final Object entry : (List<?>) raw) {
+                items.add(entry instanceof String ? (String) entry : String.valueOf(entry));
+            }
+        }
+        return items;
+    }
+
+    /**
+     * Changes the delay in seconds of an existing kit.
+     *
+     * @param name  the kit name
+     * @param delay the new delay
+     * @return true when the kit exists
+     * @throws IllegalStateException when kits.yml refused the write
+     */
+    public boolean setKitDelay(final String name, final long delay) {
+        final String kitName = this.matchKit(name);
+        if (kitName == null) {
+            return false;
+        }
+        this.writeExistingKit(kitName, this.kitItems(kitName), delay);
+        return true;
+    }
+
+    /**
+     * Appends one item line to an existing kit.
+     *
+     * @param name the kit name
+     * @param line the item line
+     * @return true when the kit exists
+     * @throws IllegalStateException when kits.yml refused the write
+     */
+    public boolean addKitLine(final String name, final String line) {
+        final String kitName = this.matchKit(name);
+        if (kitName == null) {
+            return false;
+        }
+        final List<String> items = new ArrayList<>(this.kitItems(kitName));
+        items.add(line);
+        this.writeExistingKit(kitName, items, this.kitDelay(kitName));
+        return true;
+    }
+
+    /**
+     * Replaces one item line of an existing kit.
+     *
+     * @param name  the kit name
+     * @param index the zero-based item index
+     * @param line  the new item line
+     * @return true when the kit and index exist
+     * @throws IllegalStateException when kits.yml refused the write
+     */
+    public boolean setKitLine(final String name, final int index, final String line) {
+        final String kitName = this.matchKit(name);
+        if (kitName == null) {
+            return false;
+        }
+        final List<String> items = new ArrayList<>(this.kitItems(kitName));
+        if (index < 0 || index >= items.size()) {
+            return false;
+        }
+        items.set(index, line);
+        this.writeExistingKit(kitName, items, this.kitDelay(kitName));
+        return true;
+    }
+
+    /**
+     * Removes one item line from an existing kit, refusing the last remaining line.
+     *
+     * @param name  the kit name
+     * @param index the zero-based item index
+     * @return true when the line was removed
+     * @throws IllegalStateException when kits.yml refused the write
+     */
+    public boolean removeKitLine(final String name, final int index) {
+        final String kitName = this.matchKit(name);
+        if (kitName == null) {
+            return false;
+        }
+        final List<String> items = new ArrayList<>(this.kitItems(kitName));
+        if (index < 0 || index >= items.size() || items.size() <= 1) {
+            return false;
+        }
+        items.remove(index);
+        this.writeExistingKit(kitName, items, this.kitDelay(kitName));
+        return true;
+    }
+
+    private void writeExistingKit(final String kitName, final List<String> items, final long delay) {
+        final EssenceConfiguration config = this.snapshot.sources.get(kitName);
+        if (config == null) {
+            throw new IllegalStateException("cannot edit kit " + kitName + ": it has no configuration");
+        }
+        final CommentedConfigurationNode kits = config.getSection("kits");
+        if (kits == null) {
+            throw new IllegalStateException("cannot edit kit " + kitName + ": the config has no kits section");
+        }
+        String configuredKey = kitName;
+        for (final Object key : kits.childrenMap().keySet()) {
+            if (normaliseKitKey(String.valueOf(key)).equals(kitName)) {
+                configuredKey = String.valueOf(key);
+                break;
+            }
+        }
+        final CommentedConfigurationNode stored = kits.copy();
+        config.setProperty("kits." + configuredKey + ".delay", delay);
+        config.setProperty("kits." + configuredKey + ".items", items);
+        try {
+            config.writeNow();
+        } catch (final ConfigurateException refused) {
+            kits.from(stored);
+            throw new IllegalStateException("kits.yml refused the write of kit " + kitName + ": "
+                    + refused.getMessage(), refused);
+        }
+        this.parseKits();
+    }
+
+    /**
      * Removes a kit, ignoring a name that matches none.
      *
      * <p>This is the 1.0.5 signature. {@link #removeKitIfPresent(String)} is the same removal and says
