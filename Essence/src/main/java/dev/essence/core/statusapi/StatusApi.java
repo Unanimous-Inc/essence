@@ -22,6 +22,7 @@ import dev.essence.core.IConf;
 import dev.essence.core.Settings;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitTask;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.IOException;
@@ -57,6 +58,7 @@ public final class StatusApi implements IConf {
     private volatile boolean active;
     private volatile MiniHttpServer server;
     private volatile long startedAtMillis;
+    private BukkitTask sampleTask;
 
     /**
      * Reads the {@code statusapi} section from the plugin configuration.
@@ -185,6 +187,7 @@ public final class StatusApi implements IConf {
         this.server = listener;
         this.startedAtMillis = System.currentTimeMillis();
         Essence.getWrappedLogger().info("statusapi listening on " + current.host() + ":" + listener.boundPort());
+        scheduleSampling();
     }
 
     private void stopListener() {
@@ -193,6 +196,21 @@ public final class StatusApi implements IConf {
         if (current != null) {
             current.stop();
         }
+        final BukkitTask task = this.sampleTask;
+        this.sampleTask = null;
+        if (task != null) {
+            task.cancel();
+        }
+    }
+
+    private void scheduleSampling() {
+        final BukkitTask previous = this.sampleTask;
+        if (previous != null) {
+            previous.cancel();
+        }
+        final long periodTicks = Math.max(1L, this.settings.sampleSeconds()) * 20L;
+        this.sampleTask = Bukkit.getScheduler().runTaskTimer(this.ess, () -> this.recordTpsSample(this.currentTps()),
+                periodTicks, periodTicks);
     }
 
     private MiniHttpServer.Response handle(final MiniHttpServer.Request request) {
