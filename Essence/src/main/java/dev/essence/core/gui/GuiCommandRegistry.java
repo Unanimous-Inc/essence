@@ -248,6 +248,7 @@ public final class GuiCommandRegistry {
         "npc|list|npc",
         "stats|[player]|stats",
         "ranks|[player]",
+        "events|list|events",
         "daily",
         "votes|[player]",
         "claim list|list|claim",

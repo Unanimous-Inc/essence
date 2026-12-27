@@ -224,6 +224,18 @@ control — under an independent identity and adds features of its own.
   (`essence.ranks.give`). `%essence_rank_expiry%` exposes the remaining time
   through PlaceholderAPI. The whole feature sits behind the `timedranks`
   module toggle and `essence.ranks`/`essence.ranks.others`/`essence.ranks.give`.
+
+- **Random events** — `events.yml` defines random events, each an `airdrop`
+  or a `meteor` with a `type`, an optional `permission`, a `weight`, the
+  landing `radius`, `fall-seconds`, `despawn-seconds`, a `flare-message`
+  (`{world}`, `{x}`, `{y}`, `{z}`) and a weighted `rewards` table of materials
+  with an amount range. `/events` lists them, `/events start <id>`
+  (`essence.events.start`) runs one now, and `settings.interval-seconds` /
+  `settings.chance-percent` drive the automatic roll, which only runs while
+  the `events` module is on. The flare is announced to players holding the
+  event's permission, the chest lands after the fall time with loot drawn
+  from the table and is removed after the despawn time. The whole feature sits
+  behind the `events` module toggle and `essence.events`/`essence.events.start`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -268,7 +280,8 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`,
+`events`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
