@@ -8,6 +8,7 @@ import dev.essence.core.textreader.SimpleTextPager;
 import dev.essence.core.textreader.SimpleTranslatableText;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.core.utils.FormatUtil;
+import dev.essence.core.utils.MailItemCodec;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.core.utils.StringUtil;
 import com.google.common.collect.Lists;
@@ -15,13 +16,19 @@ import dev.essence.legacy.api.TranslatableException;
 import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.core.metrics.MetricsAccess;
 import dev.essence.core.metrics.MetricsCatalog;
+import org.bukkit.Material;
 import org.bukkit.Server;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.ListIterator;
 import java.util.Map;
 import java.util.UUID;
@@ -101,6 +108,13 @@ public class Commandmail extends EssenceCommand {
             storeMail(() -> user.setMailList(mail));
             return;
         }
+        if (args.length >= 1 && "claim".equalsIgnoreCase(args[0])) {
+            if (!user.isAuthorized("essence.mail.claim")) {
+                throw new TranslatableException("noPerm", "essence.mail.claim");
+            }
+            claimAttachments(user);
+            return;
+        }
         if (args.length >= 3 && "send".equalsIgnoreCase(args[0])) {
             if (!user.isAuthorized("essence.mail.send")) {
                 throw new TranslatableException("noPerm", "essence.mail.send");
@@ -115,7 +129,63 @@ public class Commandmail extends EssenceCommand {
                 throw new TranslatableException("playerNeverOnServer", args[1]);
             }
 
-            final String msg = FormatUtil.formatMessage(user, "essence.mail", StringUtil.sanitizeString(FormatUtil.stripFormat(getFinalArg(args, 2))));
+            final String raw = getFinalArg(args, 2);
+            final String[] parts = raw.trim().isEmpty() ? new String[0] : raw.trim().split("\\s+");
+            String attachmentItem = null;
+            BigDecimal attachmentMoney = null;
+            int bodyEnd = parts.length;
+            if (parts.length >= 2 && "-item".equalsIgnoreCase(parts[parts.length - 1])) {
+                if (!user.isAuthorized("essence.mail.attach.item")) {
+                    throw new TranslatableException("noPerm", "essence.mail.attach.item");
+                }
+                if (!ess.getSettings().isMailAttachmentsEnabled() || !ess.getSettings().isMailItemAttachmentEnabled()) {
+                    throw new TranslatableException("mailAttachmentDisabled");
+                }
+                final ItemStack hand = user.getBase().getInventory().getItemInMainHand();
+                if (hand == null || hand.getType() == Material.AIR) {
+                    throw new TranslatableException("mailAttachmentNoItem");
+                }
+                try {
+                    attachmentItem = MailItemCodec.encode(hand);
+                } catch (final IOException refused) {
+                    throw new TranslatableException("mailAttachmentItemInvalid");
+                }
+                bodyEnd = parts.length - 1;
+            } else if (parts.length >= 3 && "-money".equalsIgnoreCase(parts[parts.length - 2])) {
+                if (!user.isAuthorized("essence.mail.attach.money")) {
+                    throw new TranslatableException("noPerm", "essence.mail.attach.money");
+                }
+                if (!ess.getSettings().isMailAttachmentsEnabled() || !ess.getSettings().isMailMoneyAttachmentEnabled()) {
+                    throw new TranslatableException("mailAttachmentDisabled");
+                }
+                try {
+                    attachmentMoney = NumberUtil.parseStringToBDecimalStrict(parts[parts.length - 1], Locale.getDefault());
+                } catch (final Exception invalid) {
+                    throw new TranslatableException("mailAttachmentInvalidMoney");
+                }
+                if (attachmentMoney.signum() <= 0) {
+                    throw new TranslatableException("mailAttachmentInvalidMoney");
+                }
+                final BigDecimal most = ess.getSettings().getMaxMailMoneyAttachment();
+                if (attachmentMoney.compareTo(most) > 0) {
+                    throw new TranslatableException("mailAttachmentMoneyMaximum", NumberUtil.displayCurrency(most, ess));
+                }
+                if (user.getMoney().compareTo(attachmentMoney) < 0) {
+                    throw new TranslatableException("mailAttachmentNotEnoughMoney");
+                }
+                bodyEnd = parts.length - 2;
+            }
+            final StringBuilder body = new StringBuilder();
+            for (int i = 0; i < bodyEnd; i++) {
+                if (i > 0) {
+                    body.append(' ');
+                }
+                body.append(parts[i]);
+            }
+            if (body.length() == 0) {
+                throw new TranslatableException("mailAttachmentNoMessage");
+            }
+            final String msg = FormatUtil.formatMessage(user, "essence.mail", StringUtil.sanitizeString(FormatUtil.stripFormat(body.toString())));
             if (msg.length() > 1000) {
                 throw new TranslatableException("mailTooLong");
             }
@@ -123,8 +193,20 @@ public class Commandmail extends EssenceCommand {
             // Refused before the per-minute allowance is spent and before the sender is told anything was delivered:
             // the ignore check used to wrap only the delivery, so "Mail sent" went out for a mail that was dropped.
             refuseIfIgnoring(u, user);
-            deliver(user.getUUID(), () -> u.sendMail(user, msg));
+            final String deliverItem = attachmentItem;
+            final BigDecimal deliverMoney = attachmentMoney;
+            if (deliverItem != null || deliverMoney != null) {
+                deliver(user.getUUID(), () -> u.sendMail(user, msg, 0L, deliverItem, deliverMoney));
+            } else {
+                deliver(user.getUUID(), () -> u.sendMail(user, msg));
+            }
             MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
+            if (deliverItem != null) {
+                user.getBase().getInventory().setItemInMainHand(null);
+            }
+            if (deliverMoney != null) {
+                user.takeMoney(deliverMoney);
+            }
 
             user.sendTl("mailSentTo", u.getDisplayName(), u.getName());
             user.sendMessage(msg);
@@ -439,6 +521,9 @@ public class Commandmail extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
         if (args.length == 1) {
             final List<String> options = Lists.newArrayList("read", "clear");
+            if (user.isAuthorized("essence.mail.claim")) {
+                options.add("claim");
+            }
             if (user.isAuthorized("essence.mail.send")) {
                 options.add("send");
             }
@@ -505,6 +590,54 @@ public class Commandmail extends EssenceCommand {
             return COMMON_DATE_DIFFS;
         }
         return Collections.emptyList();
+    }
+
+    private void claimAttachments(final User user) throws TranslatableException {
+        final ArrayList<MailMessage> mail = user.getMailMessages();
+        if (mail == null || mail.isEmpty()) {
+            user.sendTl("mailClaimNothing");
+            return;
+        }
+        MailMessage target = null;
+        int index = -1;
+        for (int i = 0; i < mail.size(); i++) {
+            final MailMessage candidate = mail.get(i);
+            if (!candidate.isExpired() && candidate.hasAttachment()) {
+                target = candidate;
+                index = i;
+                break;
+            }
+        }
+        if (target == null) {
+            user.sendTl("mailClaimNothing");
+            return;
+        }
+        final ArrayList<MailMessage> updated = new ArrayList<>(mail);
+        updated.set(index, new MailMessage(true, target.isLegacy(), target.getSenderUsername(), target.getSenderUUID(),
+                target.getTimeSent(), target.getTimeExpire(), target.getMessage(), null, null));
+        if (target.getAttachmentMoney() != null) {
+            storeMail(() -> user.setMailList(updated));
+            try {
+                user.giveMoney(target.getAttachmentMoney());
+            } catch (final dev.essence.legacy.api.MaxMoneyException refused) {
+                throw new TranslatableException("mailAttachmentClaimMoneyLimit");
+            }
+            user.sendTl("mailAttachmentClaimedMoney", NumberUtil.displayCurrency(target.getAttachmentMoney(), ess));
+            return;
+        }
+        final ItemStack item;
+        try {
+            item = MailItemCodec.decode(target.getAttachmentItem());
+        } catch (final IOException refused) {
+            throw new TranslatableException("mailAttachmentItemInvalid");
+        }
+        final PlayerInventory inventory = user.getBase().getInventory();
+        if (inventory.firstEmpty() == -1) {
+            throw new TranslatableException("mailClaimInventoryFull");
+        }
+        storeMail(() -> user.setMailList(updated));
+        inventory.addItem(item);
+        user.sendTl("mailAttachmentClaimedItem", MailItemCodec.label(item), item.getAmount());
     }
 
     /**
