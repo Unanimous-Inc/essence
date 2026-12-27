@@ -64,6 +64,7 @@ items:
   main-warnings: PAPER
   main-worlds: GRASS_BLOCK
   main-modules: LEVER
+  main-quests: BOOK
   module-on: LIME_DYE
   module-off: GRAY_DYE
   main-rewards: SUNFLOWER
