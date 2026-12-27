@@ -341,6 +341,17 @@ control — under an independent identity and adds features of its own.
   and a holder of `essence.pvp.bypass` still hits. `%essence_pvp_<world>%`
   exposes a world's state through PlaceholderAPI. The feature sits behind the
   `pvp` module toggle.
+- **Status API** — a small read-only HTTP server for uptime monitors.
+  `/status` answers TPS, online count, max players and uptime, `/players`
+  the online names and their count, and `/status/sparkline` the recent TPS
+  samples kept in a ring buffer. It binds `127.0.0.1` only by default
+  (`statusapi.host` and `statusapi.port`, with `statusapi.sample-seconds`
+  and `statusapi.sparkline-capacity` for the series); to reach it from
+  another machine set `statusapi.host: 0.0.0.0` (or put a reverse proxy in
+  front of the loopback port) and open `statusapi.port`, then request
+  `curl http://127.0.0.1:8099/status`. Setting `statusapi.token` requires
+  `Authorization: Bearer <token>` on every request. The listener follows the
+  `statusapi` module toggle and stops on reload or shutdown.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -412,7 +423,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`, `mobstack`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `hud`, `pvp`, `tickets`, `gui`, `banks`,
+`events`, `blocklog`, `perworld`, `hud`, `pvp`, `tickets`, `statusapi`, `gui`, `banks`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
