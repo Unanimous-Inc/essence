@@ -62,6 +62,9 @@ modules:
   # Punishment history: /punishments and the entries in punishments.yml.
   punishments:
     enabled: true
+  # Mob stacking and custom spawners: the merged count names and the spawners in spawners.yml.
+  mobstack:
+    enabled: true
   # Worth: /worth, /sell and /setworth.
   worth:
     enabled: true
@@ -1269,6 +1272,27 @@ punishments:
   history-limit: 50
   # Whether applying a template needs the word 'confirm' after the target player.
   confirm-apply: true
+
+############################################################
+# +------------------------------------------------------+ #
+# |                   Mob stacking                       | #
+# +------------------------------------------------------+ #
+############################################################
+
+# A mob that spawns within 'radius' blocks of a stack of its own type joins that stack until it holds 'max-stack'
+# mobs; the stack shows its count on the mob's name in 'name-format'. Custom spawners are blocks registered with
+# '/spawner set <mob> [ticks]', stored in spawners.yml and spawned on their interval by a task that only runs while
+# 'modules.mobstack.enabled' above is on.
+
+mobstack:
+  # The most mobs one stack holds. Set to 1 to stop stacking.
+  max-stack: 10
+  # How far, in blocks, a newly spawned mob looks for a stack of its own type.
+  radius: 6.0
+  # How a stack's name reads; {type} is the mob and {count} the mobs in the stack.
+  name-format: '{type} x{count}'
+  # The ticks between spawns for a custom spawner registered without an interval of its own.
+  spawner-interval: 200
 
 ############################################################
 # +------------------------------------------------------+ #
