@@ -101,6 +101,9 @@ public class Commandtogglejail extends EssenceCommand {
                         this.refuse(sender, player, refused);
                         return;
                     }
+                    dev.essence.core.punishments.PunishmentRecorder.record((dev.essence.core.Essence) ess, sender,
+                            dev.essence.core.punishments.PunishmentType.JAIL, player, jailName,
+                            sentence > 0 ? sentence : 0L);
                     dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "jail");
                     player.sendTl("userJailed");
 
@@ -170,6 +173,9 @@ public class Commandtogglejail extends EssenceCommand {
                 this.refuse(sender, player, refused);
                 return;
             }
+            dev.essence.core.punishments.PunishmentRecorder.record((dev.essence.core.Essence) ess, sender,
+                    dev.essence.core.punishments.PunishmentType.JAIL, player, player.getJail(),
+                    Math.max(now, player.getJailTimeout()) + duration);
             // formatDateDiff reads its argument as an instant, so a length is rendered by putting it after now.
             final String total = DateUtil.formatDateDiff(now + sentenceTotal);
             sender.sendTl("jailSentenceExtended", total);

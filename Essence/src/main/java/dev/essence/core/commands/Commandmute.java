@@ -98,6 +98,10 @@ public class Commandmute extends EssenceCommand {
             }
             if (muted && !isUnmute) {
                 dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "mute");
+                dev.essence.core.punishments.PunishmentRecorder.record((dev.essence.core.Essence) ess, sender,
+                        muteTimestamp > 0 ? dev.essence.core.punishments.PunishmentType.TEMP_MUTE
+                                : dev.essence.core.punishments.PunishmentType.MUTE,
+                        user, reason, muteTimestamp);
             }
             final String muteTime = DateUtil.formatDateDiff(muteTimestamp);
 
