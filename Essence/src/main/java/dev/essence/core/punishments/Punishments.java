@@ -299,8 +299,7 @@ public final class Punishments implements IConf {
     }
 
     private CommentedConfigurationNode heldSection() {
-        final CommentedConfigurationNode section = this.config.getSection("punishments");
-        return section == null ? null : section.copy();
+        return this.config.getRootNode().copy();
     }
 
     private void removeNode(final Object... path) {
@@ -315,9 +314,8 @@ public final class Punishments implements IConf {
         try {
             this.config.writeNow();
         } catch (final ConfigurateException refused) {
-            final CommentedConfigurationNode section = this.config.getSection("punishments");
-            if (section != null && held != null) {
-                section.from(held);
+            if (held != null) {
+                this.config.swap(held);
             }
             throw new IllegalStateException(FILE_NAME + " refused the write: " + refused.getMessage(), refused);
         }

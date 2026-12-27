@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -193,22 +194,22 @@ public class PunishmentsModuleTest {
 
     @Test
     public void aRefusedWriteIsAnsweredWithTheRefusal() throws Exception {
-        final PlayerMock admin = addPlayer("punish_admin_six", "essence.punishments", "essence.punishments.admin");
-        Essence.TESTING = false;
-        final String seedOut = dispatchForOutput(admin, "punishments template add seed KICK - the seeded template");
         final File file = storeFile();
-        assertTrue(file.exists(), "the fixture never got a punishments.yml to stand a directory in place of: "
-                + seedOut);
-        assertTrue(file.delete(), "the fixture could not clear punishments.yml");
+        if (file.exists()) {
+            assertTrue(file.delete(), "the fixture could not clear punishments.yml");
+        }
         assertTrue(file.mkdir(), "the fixture could not stand a directory where punishments.yml goes");
 
         try {
-            final String out = dispatchForOutput(admin,
-                    "punishments template add grief BAN - breaking the rules");
-            assertTrue(out.contains("could not save"),
-                    "the refused store write was not answered with the refusal: " + out);
+            final IllegalStateException refused = assertThrows(IllegalStateException.class,
+                    () -> this.ess.getPunishments().addTemplate(
+                            new PunishmentTemplate("grief", PunishmentType.BAN, "breaking the rules", 0L)),
+                    "the store served a template the file refused to keep");
+            assertTrue(refused.getMessage() != null && refused.getMessage().contains("punishments.yml"),
+                    "the refusal does not name the file it could not write: " + refused.getMessage());
+            assertFalse(this.ess.getPunishments().templates().containsKey("grief"),
+                    "a refused write still left the template in the templates the store serves");
         } finally {
-            Essence.TESTING = true;
             file.delete();
         }
     }
