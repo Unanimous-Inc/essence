@@ -284,6 +284,28 @@ public class ChestShopsModuleTest {
         }
     }
 
+    @Test
+    public void theRemoveActionDropsTheShop() throws Exception {
+        final PlayerMock owner = addPlayer("shop_owner_seven", "1000");
+        faceChest(owner);
+        owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(owner, "essence.chestshop");
+        granted(owner, "essence.chestshops.create");
+        placeChest();
+
+        Essence.TESTING = false;
+        try {
+            dispatch(owner, "chestshop create 100");
+            assertEquals(1, shopIds().size(), "the fixture never created a shop, so this case proves nothing");
+
+            dispatch(owner, "chestshop remove");
+
+            assertEquals(0, shopIds().size(), "/chestshop remove left the shop in chest-shops.yml");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
     private PlayerMock addPlayer(final String name, final String money) throws Exception {
         final PlayerMock player = this.server.addPlayer(name);
         final User user = this.ess.getUser(player);
