@@ -1877,6 +1877,11 @@ crates:
   # Most keys '/crates give' issues in one command.
   max-give-amount: 64
 
+# Timed ranks: '/ranks' lists the ranks a player holds and '/ranks give' hands one out. Rank definitions live in
+# timedranks.yml; the duration here is used when a rank definition does not set its own duration-hours.
+timedranks:
+  default-duration-hours: 24
+
 ############################################################
 # +------------------------------------------------------+ #
 # |                      Enchantments                    | #

@@ -197,11 +197,7 @@ public final class TimedRanks implements IConf {
         final long expiresAt = now + Math.max(1L, duration);
         synchronized (this.writeLock) {
             final CommentedConfigurationNode stored = storedGrants();
-            try {
-                this.config.setProperty("grants." + uuid + "." + id, expiresAt);
-            } catch (final IllegalStateException impossible) {
-                throw impossible;
-            }
+            this.config.setProperty("grants." + uuid + "." + id, expiresAt);
             writeOrRestore(stored);
             publishGrants();
         }
