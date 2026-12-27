@@ -144,6 +144,9 @@ modules:
   # Timed ranks: /ranks and temporary permissions whose ranks live in timedranks.yml.
   timedranks:
     enabled: true
+  # Random events: /events, the automatic roll and the air drops and meteors in events.yml.
+  events:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
