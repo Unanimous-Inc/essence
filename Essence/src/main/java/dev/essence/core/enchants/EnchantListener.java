@@ -20,6 +20,7 @@ package dev.essence.core.enchants;
 import dev.essence.core.Essence;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.RegistryUtil;
+import org.bukkit.entity.Damageable;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
@@ -147,7 +148,9 @@ public final class EnchantListener implements Listener {
             for (final EnchantEffect effect : definition.getEffects()) {
                 switch (effect.getType()) {
                     case DAMAGE:
-                        victim.damage(effect.scaledAmount(level), attacker);
+                        if (victim instanceof Damageable) {
+                            ((Damageable) victim).damage(effect.scaledAmount(level), attacker);
+                        }
                         break;
                     case IGNITE:
                         victim.setFireTicks(Math.max(victim.getFireTicks(),
