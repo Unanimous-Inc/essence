@@ -135,9 +135,37 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             case "vote_count":
             case "daily_ready":
                 return PlaceholderSupport.reward(plugin, player, identifier);
+            case "market_listings":
+                return marketListings(player);
+            case "market_lots":
+                return market() == null ? "0" : String.valueOf(market().lotsOf(player.getUniqueId()));
+            case "market_cooldown":
+                return market() == null ? "0" : String.valueOf(market().cooldownRemaining(player.getUniqueId()));
             default:
                 return null;
         }
+    }
+
+    private dev.essence.core.market.Market market() {
+        if (!plugin.getModules().isEnabled(CoreModule.MARKET)) {
+            return null;
+        }
+        return plugin.getMarket();
+    }
+
+    private String marketListings(final OfflinePlayer player) {
+        final dev.essence.core.market.Market store = market();
+        if (store == null) {
+            return "0";
+        }
+        final Player online = player.isOnline() ? player.getPlayer() : null;
+        int count = 0;
+        for (final dev.essence.core.market.MarketEntry entry : store.all().values()) {
+            if (online == null ? entry.getPermission().isEmpty() : entry.isVisibleTo(online)) {
+                count++;
+            }
+        }
+        return String.valueOf(count);
     }
 
     private Crates crates() {
