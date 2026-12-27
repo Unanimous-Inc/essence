@@ -114,6 +114,13 @@ click command, permission and per-NPC click cooldown changed, moved or
 deleted. Each edit writes the module's own file through the same store the
 commands use, so its messages and its refusal on a failed write are the same.
 
+The same right-click opens **kits** (`essence.createkit`) and **warps**
+(`essence.setwarp`): a kit's items and cooldown can be created, changed,
+added, removed and deleted, and a warp can be created at your position with
+its category, permission node, position and deletion edited there. A warp's
+own permission node, when set, is the node `/warp` checks instead of
+`essence.warps.<name>`.
+
 ```yaml
 modules:
   bounties:
