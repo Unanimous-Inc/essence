@@ -79,6 +79,7 @@ public enum CoreModule implements FeatureModule {
     EVENTS("events", "events"),
     ENCHANTS("enchants", "customenchants"),
     TIMEDRANKS("timedranks", "ranks"),
+    BLOCKLOG("blocklog", "blocklog"),
     GUI("gui"),
     SELECTORS("selectors"),
     PROTECT("protect"),
