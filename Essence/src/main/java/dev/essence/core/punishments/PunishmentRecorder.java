@@ -20,8 +20,8 @@ package dev.essence.core.punishments;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Console;
 import dev.essence.core.Essence;
+import dev.essence.core.User;
 import dev.essence.core.modules.CoreModule;
-import dev.essence.legacy.api.IUser;
 
 import java.util.UUID;
 
@@ -48,7 +48,7 @@ public final class PunishmentRecorder {
      * @param until when it ends in milliseconds, or 0 for a permanent one
      */
     public static void record(final Essence ess, final CommandSource sender, final PunishmentType type,
-                              final IUser target, final String reason, final long until) {
+                              final User target, final String reason, final long until) {
         if (ess == null || target == null || ess.getPunishments() == null
                 || !ess.getModules().isEnabled(CoreModule.PUNISHMENTS)) {
             return;
