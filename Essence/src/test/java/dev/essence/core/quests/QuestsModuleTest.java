@@ -467,6 +467,107 @@ public class QuestsModuleTest {
         }
     }
 
+    @Test
+    public void placeholdersReportQuestAndAchievementProgress() {
+        final PlayerMock player = this.server.addPlayer("quest_placeholder");
+        this.ess.getUser(player);
+        writeQuestsFile(DEFINITIONS);
+        grant(player, "essence.quests");
+
+        Essence.TESTING = false;
+        try {
+            breakBlock(player, "STONE", 0);
+            drain(player);
+            final Quests quests = this.ess.getQuests();
+            assertEquals("1", quests.placeholder(player.getUniqueId(), "quests_progress_mine-stone"),
+                    "the per-quest progress placeholder did not report one block of three");
+            assertEquals("3", quests.placeholder(player.getUniqueId(), "quests_total"),
+                    "the quests_total placeholder did not report the three configured quests");
+            assertEquals("0", quests.placeholder(player.getUniqueId(), "quests_completed"),
+                    "an unfinished quest was counted as completed");
+            assertEquals("2", quests.placeholder(player.getUniqueId(), "achievements_total"),
+                    "the achievements_total placeholder did not report the two configured achievements");
+            assertEquals("false", quests.placeholder(player.getUniqueId(), "achievements_first-steps"),
+                    "a locked achievement did not report false");
+
+            breakBlock(player, "STONE", 1);
+            breakBlock(player, "STONE", 2);
+            drain(player);
+            assertEquals("1", quests.placeholder(player.getUniqueId(), "quests_completed"),
+                    "a completed quest was not counted by quests_completed");
+            assertEquals("3", quests.placeholder(player.getUniqueId(), "quests_progress_mine-stone"),
+                    "the per-quest progress placeholder did not report the completed quest's target");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void anAdminCanResetAPlayersProgress() {
+        final PlayerMock player = this.server.addPlayer("quest_reset");
+        this.ess.getUser(player);
+        writeQuestsFile(DEFINITIONS);
+        grant(player, "essence.quests");
+
+        Essence.TESTING = false;
+        try {
+            breakBlock(player, "STONE", 0);
+            drain(player);
+            assertEquals("1", this.ess.getQuests().placeholder(player.getUniqueId(), "quests_progress_mine-stone"),
+                    "the fixture did not record the first block before the reset case");
+            this.server.dispatchCommand(this.server.getConsoleSender(), "quests reset quest_reset");
+            final String file = readQuestDataFile();
+            assertFalse(file.contains(player.getUniqueId().toString()),
+                    "the reset left the player's progress in quest-data.yml: [" + file + "]");
+            final String told = plain(drain(player));
+            assertTrue(told.contains("cleared"),
+                    "the player was not told their progress was cleared: [" + told + "]");
+
+            breakBlock(player, "STONE", 1);
+            assertEquals("1", this.ess.getQuests().placeholder(player.getUniqueId(), "quests_progress_mine-stone"),
+                    "a block broken after the reset did not start the quest again from one");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void theConfigCanSwitchAchievementAnnouncementsOff() throws Exception {
+        final PlayerMock player = this.server.addPlayer("quest_quiet");
+        final PlayerMock watcher = this.server.addPlayer("quest_quiet_watcher");
+        this.ess.getUser(player);
+        this.ess.getUser(watcher);
+        writeQuestsFile(DEFINITIONS);
+        grant(player, "essence.quests");
+        grant(watcher, "essence.quests.notify");
+        writeConfigValue("quests.announce-achievements", Boolean.FALSE);
+        this.ess.reload();
+
+        Essence.TESTING = false;
+        try {
+            breakBlock(player, "DIRT", 0);
+            assertTrue(plain(drain(player)).contains("First Steps"),
+                    "the achievement did not unlock for the player, so the announcement case proves nothing");
+            final String watcherSaid = plain(drain(watcher));
+            assertFalse(watcherSaid.contains("First Steps"),
+                    "an achievement was announced even though quests.announce-achievements is false: ["
+                            + watcherSaid + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    private void writeConfigValue(final String path, final Object value) {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set(path, value);
+        try {
+            config.save(file);
+        } catch (final IOException ex) {
+            throw new AssertionError("could not write " + file + " for the case", ex);
+        }
+    }
+
     private void failBalanceWritesFor(final PlayerMock player) {
         final Listener failing = new Listener() {
             @EventHandler
