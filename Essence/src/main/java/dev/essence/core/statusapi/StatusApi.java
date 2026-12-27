@@ -79,14 +79,14 @@ public final class StatusApi implements IConf {
         final int sampleSeconds = Math.max(1, node.node("sample-seconds").getInt(DEFAULT_SAMPLE_SECONDS));
         final int capacity = Math.max(1, node.node("sparkline-capacity").getInt(DEFAULT_SPARKLINE_CAPACITY));
         final String token = node.node("token").getString("");
+        final SettingsSnapshot previous = this.settings;
         this.settings = new SettingsSnapshot(host, port, sampleSeconds, capacity, token == null ? "" : token.trim());
         this.sparkline.setCapacity(capacity);
         synchronized (this.lifecycle) {
-            if (this.server != null) {
+            if (this.server != null && this.active
+                    && (!previous.host().equals(host) || previous.port() != port)) {
                 stopListener();
-                if (this.active) {
-                    startListener();
-                }
+                startListener();
             }
         }
     }
