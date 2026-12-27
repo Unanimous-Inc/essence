@@ -251,6 +251,7 @@ public final class GuiCommandRegistry {
         "claim list|list|claim",
         "claim wand|wand|claim",
         "crates|preview <crate>",
+        "customenchants|give <player> <enchant> [level]",
         "toggleshout",
         "@utilities",
         "exp|give <amount>",

@@ -563,6 +563,10 @@ commands:
     description: Lists crates, previews loot, gives crate keys and binds crate blocks.
     usage: /<command> [preview <crate> | give <player> <crate> [amount] | set <crate> | remove]
     aliases: [ecrates, crate]
+  customenchants:
+    description: Lists custom enchantments, gives enchanted books and applies enchantments.
+    usage: /<command> [give <player> <enchant> [level] | apply <enchant> [level] | set <enchant> <chance>]
+    aliases: [cenchant, enchants]
   stats:
     description: Shows your statistics or the leaderboard for one of them.
     usage: /<command> [player] | /<command> top <kills|deaths|playtime|blocks-mined>
@@ -1630,6 +1634,18 @@ permissions:
     default: op
   essence.crates.set:
     description: Allows binding and unbinding crate blocks with /crates set and /crates remove
+    default: op
+  essence.customenchants:
+    description: Allows access to the /customenchants command
+    default: true
+  essence.enchants.give:
+    description: Allows giving enchanted books with /customenchants give
+    default: op
+  essence.enchants.apply:
+    description: Allows applying a custom enchantment to the held item
+    default: true
+  essence.enchants.admin:
+    description: Allows changing an enchantment chance with /customenchants set
     default: op
   essence.rewards.multiplier.<multiplier>:
     description: Applies the named rewards payout multiplier to the bearer's daily and vote rewards
