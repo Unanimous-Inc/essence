@@ -263,6 +263,8 @@ public final class GuiCommandRegistry {
         "blocklog rollback|rollback <player> <minutes>|blocklog||true",
         "crates|preview <crate>",
         "customenchants|give <player> <enchant> [level]",
+        "quests|[player]|quests",
+        "achievements|[player]|achievements",
         "toggleshout",
         "@utilities",
         "exp|give <amount>",
