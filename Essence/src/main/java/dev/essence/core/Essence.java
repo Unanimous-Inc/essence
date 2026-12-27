@@ -1824,7 +1824,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.mobstack.SpawnerRunner getSpawnerRunner() {
         return this.spawnerRunner;
+    }
 
+    /**
      * The bank store: the secondary currencies and every wallet, in {@code banks.yml}.
      *
      * @return the store
