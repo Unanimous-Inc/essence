@@ -1613,6 +1613,8 @@ permissions:
   essence.enchants.admin:
     description: Allows changing an enchantment chance with /customenchants set
     default: op
+  essence.rewards.multiplier.<multiplier>:
+    description: Applies the named rewards payout multiplier to the bearer's daily and vote rewards
   essence.stats:
     description: Allows access to the /stats command
   essence.stats.others:

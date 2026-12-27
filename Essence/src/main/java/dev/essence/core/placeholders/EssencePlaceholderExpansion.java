@@ -139,6 +139,11 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return enchants() == null ? "0" : String.valueOf(enchants().all().size());
             case "enchant_list":
                 return enchants() == null ? "" : String.join(", ", enchants().all().keySet());
+            case "daily_streak":
+            case "votes":
+            case "vote_count":
+            case "daily_ready":
+                return PlaceholderSupport.reward(plugin, player, identifier);
             default:
                 return null;
         }

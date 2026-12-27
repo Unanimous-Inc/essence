@@ -1747,6 +1747,12 @@ rewards:
   vote:
     # Money paid for one vote credited by '/votes give <player>'.
     money: 100
+    # The most entries '/votes top' lists, from 1 to 100.
+    leaderboard-size: 10
+  # Per-player payout multipliers: a player holding 'essence.rewards.multiplier.<name>' is paid the highest value
+  # declared here for their daily and vote rewards. A value of 1 leaves the base payout alone.
+  multipliers:
+    default: 1
 
 ############################################################
 # +------------------------------------------------------+ #

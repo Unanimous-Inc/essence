@@ -97,7 +97,13 @@ control — under an independent identity and adds features of its own.
   voting plugin calls to credit one vote and pay `rewards.vote.money`. Records
   live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
   feature sits behind the `rewards` module toggle and
-  `essence.daily`/`essence.votes`/`essence.votes.give`.
+  `essence.daily`/`essence.votes`/`essence.votes.give`. `/votes top [limit]`
+  lists the top voters; a player holding `essence.rewards.multiplier.<name>`
+  is paid the matching `rewards.multipliers.<name>` on both payouts; `/essence
+  menu` has a **Rewards** screen that edits the daily and vote settings through
+  the config editor; `%essence_daily_streak%`, `%essence_votes%` and
+  `%essence_daily_ready%` expose the streak, vote count and readiness to
+  PlaceholderAPI.
 - **Crates** — crate keys and weighted loot boxes. `/crates` lists the crates,
   `/crates preview <crate>` opens a GUI showing every drop with its chance,
   `/crates give <player> <crate> [amount]` issues keys, and `/crates set <crate>`

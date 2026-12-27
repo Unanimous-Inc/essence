@@ -20,12 +20,19 @@ package dev.essence.core.rewards;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.gui.MenuHolder;
+import dev.essence.core.metrics.MetricsRegistry;
+import dev.essence.core.metrics.MetricsWrapper;
+import dev.essence.core.placeholders.PlaceholderSupport;
 import dev.essence.legacy.api.events.UserBalanceUpdateEvent;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.permissions.PermissionAttachment;
+import org.mockito.Mockito;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -37,6 +44,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Field;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -69,6 +77,20 @@ public class RewardsModuleTest {
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
         this.shippedConfig = readConfigFile();
+        stubMetrics();
+    }
+
+    /** A TESTING load skips the metrics wrapper, and every menu open counts through it. */
+    private void stubMetrics() {
+        final MetricsWrapper metrics = Mockito.mock(MetricsWrapper.class);
+        Mockito.when(metrics.getRegistry()).thenReturn(new MetricsRegistry());
+        try {
+            final Field field = Essence.class.getDeclaredField("metrics");
+            field.setAccessible(true);
+            field.set(this.ess, metrics);
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("Essence no longer holds its metrics wrapper in a metrics field", ex);
+        }
     }
 
     @AfterAll
@@ -343,6 +365,161 @@ public class RewardsModuleTest {
         };
         this.server.getPluginManager().registerEvents(failing, this.ess);
         this.failListeners.add(failing);
+    }
+
+    @Test
+    public void theStreakVotesAndReadinessAreReadableAsPlaceholders() throws Exception {
+        final PlayerMock player = this.server.addPlayer("reward_place");
+        final PlayerMock staff = this.server.addPlayer("reward_place_staff");
+        final User user = this.ess.getUser(player);
+        user.setMoney(BigDecimal.ZERO);
+        this.ess.getUser(staff);
+        grant(player, "essence.daily");
+        grant(staff, "essence.votes", "essence.votes.give");
+        Essence.TESTING = false;
+        try {
+            assertEquals("true", placeholder(player, "daily_ready"),
+                    "a player who has never claimed was not offered their daily reward");
+            send(player, "daily");
+            drain(player);
+            assertEquals("1", placeholder(player, "daily_streak"),
+                    "%essence_daily_streak% did not read the streak the claim wrote");
+            assertEquals("false", placeholder(player, "daily_ready"),
+                    "%essence_daily_ready% still offered a claim inside the cooldown");
+
+            send(staff, "votes give reward_place");
+            drain(staff);
+            assertEquals("1", placeholder(player, "votes"),
+                    "%essence_votes% did not read the credited vote");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void theVoteLeaderboardRanksByVotes() {
+        final PlayerMock first = this.server.addPlayer("reward_top_first");
+        final PlayerMock second = this.server.addPlayer("reward_top_second");
+        final PlayerMock viewer = this.server.addPlayer("reward_top_viewer");
+        this.ess.getUser(first);
+        this.ess.getUser(second);
+        this.ess.getUser(viewer);
+        grant(viewer, "essence.votes");
+        writeRewardsFile("players:\n"
+                + "  " + first.getUniqueId() + ":\n"
+                + "    name: reward_top_first\n"
+                + "    last-daily: 0\n"
+                + "    streak: 0\n"
+                + "    votes: 4\n"
+                + "  " + second.getUniqueId() + ":\n"
+                + "    name: reward_top_second\n"
+                + "    last-daily: 0\n"
+                + "    streak: 0\n"
+                + "    votes: 7\n");
+        this.ess.reload();
+
+        Essence.TESTING = false;
+        try {
+            send(viewer, "votes top");
+            final String top = plain(drain(viewer));
+            assertTrue(top.contains("reward_top_second"), "the leaderboard never named the top voter: [" + top + "]");
+            assertTrue(top.indexOf("reward_top_second") < top.indexOf("reward_top_first"),
+                    "/votes top did not rank 7 votes above 4: [" + top + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aMultiplierPermissionScalesTheDailyAndVotePayouts() throws Exception {
+        final PlayerMock player = this.server.addPlayer("reward_multiplier");
+        final PlayerMock staff = this.server.addPlayer("reward_multiplier_staff");
+        final User user = this.ess.getUser(player);
+        user.setMoney(BigDecimal.ZERO);
+        this.ess.getUser(staff);
+        grant(player, "essence.daily", "essence.rewards.multiplier.vip");
+        grant(staff, "essence.votes", "essence.votes.give");
+        writeMultiplier("vip", 2);
+        this.ess.reload();
+
+        Essence.TESTING = false;
+        try {
+            send(player, "daily");
+            drain(player);
+            assertTrue(user.getMoney().compareTo(new BigDecimal("200")) == 0,
+                    "a vip multiplier of 2 paid " + user.getMoney() + " for the 100 daily instead of 200");
+
+            send(staff, "votes give reward_multiplier");
+            drain(staff);
+            assertTrue(user.getMoney().compareTo(new BigDecimal("400")) == 0,
+                    "a vip multiplier of 2 paid a vote reward that left the balance at " + user.getMoney()
+                            + " instead of 400");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void theRewardsScreenEditsASettingThroughTheConfigEditor() throws Exception {
+        final PlayerMock admin = this.server.addPlayer("reward_admin");
+        this.ess.getUser(admin);
+        grant(admin, "essence.essence", "essence.gui.use", "essence.reload", "essence.config.config.yml");
+
+        Essence.TESTING = false;
+        try {
+            this.ess.getMenus().open(admin, MenuHolder.Type.MAIN, 0);
+            this.clickEntry(admin, "rewards");
+            final MenuHolder page = this.holder(admin);
+            assertTrue(page.getEntries().contains("rewards.daily.money-per-day"),
+                    "the rewards screen does not offer the daily payout: " + page.getEntries());
+
+            final int index = page.getEntries().indexOf("rewards.daily.money-per-day");
+            this.ess.getMenus().handleClick(admin, page, index % MenuHolder.PAGE_SIZE, ClickType.LEFT);
+            assertTrue(this.ess.getMenus().handleChat(admin, "250"),
+                    "clicking the daily payout did not leave a prompt to answer");
+            this.server.getScheduler().performTicks(5L);
+
+            assertEquals(250, YamlConfiguration.loadConfiguration(this.configFile())
+                            .getInt("rewards.daily.money-per-day"),
+                    "the value answered on the rewards screen did not reach config.yml");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    /** Reads one %essence_*% reward placeholder, which the expansion resolves through this seam. */
+    private String placeholder(final PlayerMock player, final String identifier) {
+        return PlaceholderSupport.reward(this.ess, player, identifier);
+    }
+
+    private void writeMultiplier(final String name, final int value) {
+        final File file = this.configFile();
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set("rewards.multipliers." + name, Integer.valueOf(value));
+        try {
+            config.save(file);
+        } catch (final IOException ex) {
+            throw new AssertionError("could not write " + file + " for the case", ex);
+        }
+    }
+
+    private void clickEntry(final PlayerMock player, final String entry) {
+        final MenuHolder holder = this.holder(player);
+        final int index = holder.getEntries().indexOf(entry);
+        assertTrue(index >= 0, "the page does not offer " + entry + ": " + holder.getEntries());
+        this.ess.getMenus().handleClick(player, holder, index % MenuHolder.PAGE_SIZE, ClickType.LEFT);
+    }
+
+    private MenuHolder holder(final PlayerMock player) {
+        final InventoryView view = player.getOpenInventory();
+        assertTrue(view != null && view.getTopInventory() != null
+                        && view.getTopInventory().getHolder() instanceof MenuHolder,
+                "expected an Essence menu for " + player.getName());
+        return (MenuHolder) view.getTopInventory().getHolder();
+    }
+
+    private File configFile() {
+        return new File(this.ess.getDataFolder(), "config.yml");
     }
 
     private void grant(final PlayerMock player, final String... nodes) {
