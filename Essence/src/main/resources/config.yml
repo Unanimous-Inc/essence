@@ -84,6 +84,9 @@ modules:
   # Chat: chat formatting, /msg, /r, /broadcast, /me, /ignore and /x.
   chat:
     enabled: true
+  # Channels: /channel and the per-channel chat formats, permissions and pacing in chat.channels.
+  channels:
+    enabled: true
   # Mail: /mail and the inbox notifications.
   mail:
     enabled: true
@@ -1265,6 +1268,31 @@ chat:
     #admins:
     #  question: '{WORLDNAME} &4{DISPLAYNAME}&7:&r {MESSAGE}'
     #  shout: '{WORLDNAME} &c[{GROUP}]&r &4{DISPLAYNAME}&7:&c {MESSAGE}'
+
+  # Chat channels: '/channel <name>' switches which channel the sender speaks in. Each channel sets its own
+  # format (the placeholders {CHANNEL}, {DISPLAYNAME}, {MESSAGE}, {WORLD} and {GROUP} work as in chat.format;
+  # an empty format keeps the message's configured chat.format), an optional permission node, a talking
+  # cooldown in seconds, and a repeat window in seconds during which the same words cannot be repeated.
+  # A local channel reaches only players in the sender's world.
+  channels:
+    global:
+      format: ''
+      permission: ''
+      cooldown-seconds: 0
+      repeat-window-seconds: 0
+      local: false
+    local:
+      format: '&7[{CHANNEL}]&r {DISPLAYNAME}&7:&r {MESSAGE}'
+      permission: 'essence.channel.local'
+      cooldown-seconds: 3
+      repeat-window-seconds: 0
+      local: true
+    trade:
+      format: '&6[{CHANNEL}]&r {DISPLAYNAME}&7:&r {MESSAGE}'
+      permission: 'essence.channel.trade'
+      cooldown-seconds: 10
+      repeat-window-seconds: 30
+      local: false
 
   # World aliases allow you to replace the world name with something different in the chat format.
   # If using world aliases, remove the # to activate the setting.
