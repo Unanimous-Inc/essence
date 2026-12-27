@@ -97,5 +97,4 @@ public class EssenceTimer implements Runnable {
     private boolean moduleEnabled(final CoreModule module) {
         return ((Essence) this.ess).getModules().isEnabled(module);
     }
-
 }
