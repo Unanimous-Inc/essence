@@ -212,7 +212,7 @@ public class CratesStoreTest {
     }
 
     @Test
-    public void aCandidateChangesNothingUntilItIsApplied() {
+    public void aCandidateChangesNothingUntilItIsApplied() throws Exception {
         writeCratesFile(THREE_WEIGHT_CRATES);
         this.ess.reload();
         final Crates crates = this.ess.getCrates();
