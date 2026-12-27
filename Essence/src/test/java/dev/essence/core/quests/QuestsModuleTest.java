@@ -164,7 +164,7 @@ public class QuestsModuleTest {
         user.setMoney(BigDecimal.ZERO);
         this.ess.getUser(this.server.addPlayer("quest_miner_watcher"));
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
 
         Essence.TESTING = false;
         try {
@@ -196,7 +196,7 @@ public class QuestsModuleTest {
         final User user = this.ess.getUser(player);
         user.setMoney(BigDecimal.ZERO);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
 
         Essence.TESTING = false;
         try {
@@ -218,7 +218,7 @@ public class QuestsModuleTest {
         final User user = this.ess.getUser(player);
         user.setMoney(BigDecimal.ZERO);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
 
         Essence.TESTING = false;
         try {
@@ -245,7 +245,7 @@ public class QuestsModuleTest {
         this.ess.getUser(watcher);
         this.ess.getUser(bystander);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
         grant(watcher, "essence.quests.notify");
         final PermissionAttachment denied = bystander.addAttachment(this.ess, "essence.quests.notify", false);
         this.attachments.add(denied);
@@ -282,7 +282,7 @@ public class QuestsModuleTest {
         final PlayerMock player = this.server.addPlayer("quest_viewer");
         this.ess.getUser(player);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
 
         Essence.TESTING = false;
         try {
@@ -340,7 +340,7 @@ public class QuestsModuleTest {
         final PlayerMock player = this.server.addPlayer("quest_achievement_list");
         this.ess.getUser(player);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.achievements");
+        grant(player, "essence.achievements", "essence.build");
 
         Essence.TESTING = false;
         try {
@@ -388,7 +388,7 @@ public class QuestsModuleTest {
                 + "    name: quest_reloaded\n"
                 + "    progress:\n"
                 + "      mine-stone: 2\n");
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
 
         Essence.TESTING = false;
         try {
@@ -414,7 +414,7 @@ public class QuestsModuleTest {
                 + "    name: quest_refused\n"
                 + "    progress:\n"
                 + "      mine-stone: 2\n");
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
         failBalanceWritesFor(player);
 
         Essence.TESTING = false;
@@ -438,7 +438,7 @@ public class QuestsModuleTest {
         final User user = this.ess.getUser(player);
         user.setMoney(BigDecimal.ZERO);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests", "essence.achievements");
+        grant(player, "essence.quests", "essence.achievements", "essence.build");
         writeModuleEnabled("quests", false);
         this.ess.reload();
 
@@ -472,7 +472,7 @@ public class QuestsModuleTest {
         final PlayerMock player = this.server.addPlayer("quest_placeholder");
         this.ess.getUser(player);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
 
         Essence.TESTING = false;
         try {
@@ -507,7 +507,7 @@ public class QuestsModuleTest {
         final PlayerMock player = this.server.addPlayer("quest_reset");
         this.ess.getUser(player);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
 
         Essence.TESTING = false;
         try {
@@ -538,7 +538,7 @@ public class QuestsModuleTest {
         this.ess.getUser(player);
         this.ess.getUser(watcher);
         writeQuestsFile(DEFINITIONS);
-        grant(player, "essence.quests");
+        grant(player, "essence.quests", "essence.build");
         grant(watcher, "essence.quests.notify");
         writeConfigValue("quests.announce-achievements", Boolean.FALSE);
         this.ess.reload();
