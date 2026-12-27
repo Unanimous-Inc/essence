@@ -229,6 +229,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.claims.Claims claims;
     private transient dev.essence.core.crates.Crates crates;
     private transient dev.essence.core.enchants.Enchants enchants;
+    private transient dev.essence.core.reports.Reports reports;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -452,6 +453,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             enchants = new dev.essence.core.enchants.Enchants(this);
             confList.add(enchants);
+
+            reports = new dev.essence.core.reports.Reports(this);
+            confList.add(reports);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -1170,7 +1174,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
         configReload.register("claims.yml", claims::readCandidate, claims::applyCandidate);
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
+<<<<<<< HEAD
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
+=======
+        configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
+>>>>>>> 4378439ca (feat(reports): register the reports module and its store)
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1658,6 +1666,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.claims.Claims getClaims() {
         return this.claims;
+    }
+
+    /**
+     * The report store: every {@code /report} and what staff did with it, in {@code reports.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.reports.Reports getReports() {
+        return this.reports;
     }
 
     /**

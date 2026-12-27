@@ -138,6 +138,9 @@ modules:
   # Enchantments: /customenchants, the enchantments in enchants.yml and the hit/block/bow trigger listener.
   enchants:
     enabled: true
+  # Reports: /report files a player report, /reports is the staff review queue and reports.yml holds the queue.
+  reports:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1884,6 +1887,22 @@ enchants:
   # The highest level '/customenchants give' and '/customenchants apply' may stamp on an item. An enchantment's
   # own 'max-level' still applies on top of this cap.
   max-level-cap: 10
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       Reports                        | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Player reports and the staff review queue. '/report <player> <reason>' files a report, '/reports' lists, shows,
+# claims, closes and dismisses them, and the review queue is one tab of '/essence menu'. Each report is written to
+# reports.yml before staff are shown it. The whole feature is switched by 'modules.reports.enabled' above.
+
+reports:
+  # Seconds a player must wait between two reports; 0 turns the cooldown off.
+  cooldown-seconds: 300
+  # The longest reason a report accepts, in characters.
+  max-reason-length: 160
 
 ############################################################
 # +------------------------------------------------------+ #
