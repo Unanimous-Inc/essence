@@ -51,6 +51,8 @@ public class Commandkick extends EssenceCommand {
 
         kickReason = event.getReason();
         target.getBase().kickPlayer(kickReason);
+        dev.essence.core.punishments.PunishmentRecorder.record((dev.essence.core.Essence) ess, sender,
+                dev.essence.core.punishments.PunishmentType.KICK, target, kickReason, 0L);
         dev.essence.core.metrics.MetricsAccess.increment(ess, dev.essence.core.metrics.MetricsCatalog.MODERATION_PREFIX + "kick");
         final String senderDisplayName = sender.isPlayer() ? sender.getPlayer().getDisplayName() : Console.displayName();
 

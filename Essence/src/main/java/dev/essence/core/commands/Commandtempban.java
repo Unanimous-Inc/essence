@@ -51,6 +51,8 @@ public class Commandtempban extends EssenceCommand {
         final String senderName = sender.isPlayer() ? sender.getPlayer().getDisplayName() : Console.NAME;
         final String senderDisplayName = sender.isPlayer() ? sender.getPlayer().getDisplayName() : Console.displayName();
         ess.getServer().getBanList(BanList.Type.NAME).addBan(user.getName(), banReason, new Date(banTimestamp), senderName);
+        dev.essence.core.punishments.PunishmentRecorder.record((dev.essence.core.Essence) ess, sender,
+                dev.essence.core.punishments.PunishmentType.TEMP_BAN, user, banReason, banTimestamp);
         final String expiry = DateUtil.formatDateDiff(banTimestamp);
 
         final String banDisplay = user.playerTl("tempBanned", expiry, senderDisplayName, banReason);

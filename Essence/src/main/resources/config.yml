@@ -59,6 +59,9 @@ modules:
   # Player market: /market, the browse/confirm GUI and the listings in market.yml.
   market:
     enabled: true
+  # Punishment history: /punishments and the entries in punishments.yml.
+  punishments:
+    enabled: true
   # Worth: /worth, /sell and /setworth.
   worth:
     enabled: true
@@ -1214,6 +1217,24 @@ warps:
     pvp:
       title: "&cPvP"
       icon: DIAMOND_SWORD
+
+############################################################
+# +------------------------------------------------------+ #
+# |                   Punishment history                 # #
+# +------------------------------------------------------+ #
+############################################################
+
+# Every ban, kick, mute, warning and jail records one entry in punishments.yml: the staff member, the target, the
+# reason, when it was issued and when it ends. '/punishments [player]' prints that history, '/punishments menu
+# [player]' opens it as a screen, and '/punishments template add|list|remove|apply' manages and applies named
+# punishments. A refused write leaves the history as the file holds it. The whole feature is switched by
+# 'modules.punishments.enabled' above.
+
+punishments:
+  # The most entries one player keeps; older entries drop off when a new one is recorded. Set to 0 to keep all.
+  history-limit: 50
+  # Whether applying a template needs the word 'confirm' after the target player.
+  confirm-apply: true
 
 ############################################################
 # +------------------------------------------------------+ #

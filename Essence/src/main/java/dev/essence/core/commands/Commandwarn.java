@@ -58,6 +58,8 @@ public class Commandwarn extends EssenceCommand {
             throw new TranslatableException(refused, "errorWithMessage", refused.getMessage());
         }
 
+        dev.essence.core.punishments.PunishmentRecorder.record((dev.essence.core.Essence) ess, sender,
+                dev.essence.core.punishments.PunishmentType.WARN, user, reason, 0L);
         sender.sendTl("warnedPlayer", user.getDisplayName(), reason);
         if (user.getBase().isOnline()) {
             user.sendTl("warned", issuer, reason);

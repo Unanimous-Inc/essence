@@ -41,6 +41,7 @@ public enum CoreModule implements FeatureModule {
     AUCTION_HOUSE("auction-house", "ah"),
     CHEST_SHOPS("chest-shops", "chestshop"),
     MARKET("market", "market"),
+    PUNISHMENTS("punishments", "punishments"),
     WORTH("worth", "worth", "sell", "setworth"),
     BOUNTIES("bounties", "bounty"),
     TRADE("trade", "trade"),
