@@ -20,18 +20,23 @@ package dev.essence.core.mobstack;
 import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.modules.CoreModule;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.bukkit.persistence.PersistentDataType;
 
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Merges same-type mobs into one stack that carries its size on the mob's name.
  *
- * <p>The count lives in the entity's own persistent data, so a stack survives a chunk unload and a restart, and two
- * stacks of the same type are never merged into one entity by accident.</p>
+ * <p>The count lives in the entity's own persistent data, so a stack survives a chunk unload and a restart, and a mob
+ * that already carries a name of its own is never folded into a stack.</p>
  */
 public final class MobStacker {
 
@@ -40,6 +45,8 @@ public final class MobStacker {
     public static final String DEFAULT_NAME_FORMAT = "{type} x{count}";
 
     private final Essence ess;
+    private final NamespacedKey countKey;
+    private final Map<String, Integer> standing = new HashMap<>();
 
     /**
      * Binds the stacker to the plugin.
@@ -48,6 +55,7 @@ public final class MobStacker {
      */
     public MobStacker(final Essence ess) {
         this.ess = ess;
+        this.countKey = new NamespacedKey(ess, "mobstack-count");
     }
 
     /**
@@ -57,7 +65,8 @@ public final class MobStacker {
      * @return the count, 1 for an entity that carries none
      */
     public int count(final Entity entity) {
-        return 1;
+        final Integer stored = entity.getPersistentDataContainer().get(this.countKey, PersistentDataType.INTEGER);
+        return stored == null || stored < 1 ? 1 : stored;
     }
 
     /**
@@ -67,7 +76,7 @@ public final class MobStacker {
      * @return true when the entity is a stack
      */
     public boolean isStack(final Entity entity) {
-        return false;
+        return count(entity) > 1;
     }
 
     /**
@@ -78,7 +87,26 @@ public final class MobStacker {
      * @return true when the mob was folded into an existing stack
      */
     public boolean onSpawn(final CreatureSpawnEvent event) {
-        return false;
+        final LivingEntity incoming = event.getEntity();
+        final String standingKey = SpawnerEntry.keyOf(incoming.getLocation());
+        final Integer replacement = this.standing.remove(standingKey);
+        if (replacement != null) {
+            setCount(incoming, replacement);
+            return false;
+        }
+        if (!enabled() || isStack(incoming) || incoming.getCustomName() != null) {
+            return false;
+        }
+        final Entity into = nearestStack(incoming);
+        if (into == null) {
+            return false;
+        }
+        event.setCancelled(true);
+        setCount(into, count(into) + 1);
+        if (incoming.isValid()) {
+            incoming.remove();
+        }
+        return true;
     }
 
     /**
@@ -88,7 +116,67 @@ public final class MobStacker {
      * @return true when a replacement was stood up for the rest of the stack
      */
     public boolean onDeath(final EntityDeathEvent event) {
-        return false;
+        if (!enabled()) {
+            return false;
+        }
+        final LivingEntity dead = event.getEntity();
+        final int count = count(dead);
+        if (count <= 1) {
+            return false;
+        }
+        final int remaining = count - 1;
+        final String standingKey = SpawnerEntry.keyOf(dead.getLocation());
+        this.standing.put(standingKey, remaining);
+        final Entity spawned;
+        try {
+            spawned = dead.getWorld().spawnEntity(dead.getLocation(), dead.getType());
+        } finally {
+            this.standing.remove(standingKey);
+        }
+        if (spawned instanceof LivingEntity && count(spawned) <= 1) {
+            setCount(spawned, remaining);
+        }
+        return true;
+    }
+
+    private Entity nearestStack(final LivingEntity incoming) {
+        final double radius = radius();
+        final int cap = maxStack();
+        if (radius <= 0.0D || cap <= 1) {
+            return null;
+        }
+        final double limit = radius * radius;
+        Entity best = null;
+        double bestDistance = Double.MAX_VALUE;
+        int bestCount = 0;
+        for (final Entity candidate : incoming.getWorld()
+                .getNearbyEntities(incoming.getLocation(), radius, radius, radius)) {
+            if (candidate.getUniqueId().equals(incoming.getUniqueId()) || candidate.getType() != incoming.getType()) {
+                continue;
+            }
+            if (!(candidate instanceof LivingEntity) || !candidate.isValid()) {
+                continue;
+            }
+            final int held = count(candidate);
+            if (held >= cap || (held <= 1 && candidate.getCustomName() != null)) {
+                continue;
+            }
+            final double distance = candidate.getLocation().distanceSquared(incoming.getLocation());
+            if (distance > limit) {
+                continue;
+            }
+            if (best == null || distance < bestDistance || (distance == bestDistance && held > bestCount)) {
+                best = candidate;
+                bestDistance = distance;
+                bestCount = held;
+            }
+        }
+        return best;
+    }
+
+    private void setCount(final Entity entity, final int value) {
+        entity.getPersistentDataContainer().set(this.countKey, PersistentDataType.INTEGER, value);
+        entity.setCustomName(displayName(entity.getType(), value));
     }
 
     /** Whether the module is switched on. */
