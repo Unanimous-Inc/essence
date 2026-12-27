@@ -161,8 +161,8 @@ public class PerWorldTest {
         final World world = this.server.getWorld("pwWorld");
         assertNotNull(world, "the fixture world is missing");
 
-        this.dispatch(admin, "gamerule pwWorld pvp true");
-        assertEquals(Boolean.TRUE, world.getGameRuleValue(GameRule.PVP),
+        this.dispatch(admin, "gamerule pwWorld keepInventory true");
+        assertEquals(Boolean.TRUE, world.getGameRuleValue(GameRule.KEEP_INVENTORY),
                 "a whitelisted game rule was not applied to the world");
         this.drain(admin);
 
@@ -171,7 +171,7 @@ public class PerWorldTest {
         assertTrue(unknown.contains("notARule"),
                 "an unknown rule did not name the rule it refused: " + unknown);
 
-        this.dispatch(admin, "gamerule pwWorld pvp maybe");
+        this.dispatch(admin, "gamerule pwWorld keepInventory maybe");
         final String invalid = this.drain(admin);
         assertTrue(invalid.contains("maybe"),
                 "a non-boolean value did not name the value it refused: " + invalid);

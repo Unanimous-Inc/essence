@@ -48,18 +48,13 @@ public final class GameRules {
         rules.put("naturalregeneration", GameRule.NATURAL_REGENERATION);
         rules.put("keepinventory", GameRule.KEEP_INVENTORY);
         rules.put("mobgriefing", GameRule.MOB_GRIEFING);
-        rules.put("pvp", GameRule.PVP);
         rules.put("doimmediaterespawn", GameRule.DO_IMMEDIATE_RESPAWN);
-        rules.put("falldamage", GameRule.FALL_DAMAGE);
-        rules.put("disableraids", GameRule.DISABLE_RAIDS);
         rules.put("announceadvancements", GameRule.ANNOUNCE_ADVANCEMENTS);
         rules.put("commandblockoutput", GameRule.COMMAND_BLOCK_OUTPUT);
         rules.put("logadmincommands", GameRule.LOG_ADMIN_COMMANDS);
         rules.put("sendcommandfeedback", GameRule.SEND_COMMAND_FEEDBACK);
         rules.put("spectatorsgeneratechunks", GameRule.SPECTATORS_GENERATE_CHUNKS);
         rules.put("dolimitedcrafting", GameRule.DO_LIMITED_CRAFTING);
-        rules.put("watersourceconversion", GameRule.WATER_SOURCE_CONVERSION);
-        rules.put("lavasourceconversion", GameRule.LAVA_SOURCE_CONVERSION);
         return Collections.unmodifiableMap(rules);
     }
 
