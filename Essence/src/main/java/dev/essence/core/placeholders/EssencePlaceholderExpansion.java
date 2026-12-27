@@ -163,6 +163,8 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return enchants() == null ? "0" : String.valueOf(enchants().all().size());
             case "enchant_list":
                 return enchants() == null ? "" : String.join(", ", enchants().all().keySet());
+            case "blocklog_count":
+                return String.valueOf(plugin.getBlockLog() == null ? 0 : plugin.getBlockLog().entries().size());
             case "daily_streak":
             case "votes":
             case "vote_count":
