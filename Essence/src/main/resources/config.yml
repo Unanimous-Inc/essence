@@ -90,6 +90,9 @@ modules:
   # Mail: /mail and the inbox notifications.
   mail:
     enabled: true
+  # Death: keep permissions, corpses and temporary death bans.
+  death:
+    enabled: true
   # AFK: /afk and the automatic away status. Off stops the timer's activity pass.
   afk:
     enabled: true
