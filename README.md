@@ -110,6 +110,17 @@ control — under an independent identity and adds features of its own.
   sits behind the `crates` module toggle and
   `essence.crates`/`essence.crates.open`/`essence.crates.preview`/
   `essence.crates.give`/`essence.crates.set`.
+- **Enchantments** — custom enchantments defined in `enchants.yml` (trigger:
+  `hit`, `block-break` or `bow-shot`; percent chance; level range; effects:
+  `damage`, `ignite`, `slow`, `heal`, `exp`). `/customenchants` lists them,
+  `/customenchants give <player> <enchant> [level]` issues an enchanted book and
+  `/customenchants apply <enchant> [level]` stamps the item in your hand, with
+  the enchantment and level shown in the item's lore. A matching hit, bow shot
+  or broken block rolls the chance and applies the effects; `/customenchants set
+  <enchant> <chance>` edits a chance and writes `enchants.yml`, re-read by
+  `/essence reload enchants.yml`. The whole feature sits behind the `enchants`
+  module toggle and `essence.customenchants`/`essence.enchants.give`/
+  `essence.enchants.apply`/`essence.enchants.admin`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -147,7 +158,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `crates`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `crates`, `enchants`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
