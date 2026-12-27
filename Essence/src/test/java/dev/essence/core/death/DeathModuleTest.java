@@ -234,6 +234,34 @@ public class DeathModuleTest {
     }
 
     @Test
+    public void aSecondDeathBeforeClaimingKeepsTheStoredCorpseAndLeavesTheNewDrops() throws Exception {
+        writeConfig("death.worlds.deathworld.corpse.enabled", true);
+        writeConfig("death.worlds.deathworld.ban-seconds", 0);
+        final PlayerMock player = newPlayer("death_twice");
+        grant(player, "essence.death", "essence.death.corpse");
+        final List<ItemStack> first = new ArrayList<>();
+        first.add(new ItemStack(Material.DIAMOND_SWORD, 1));
+        final PlayerDeathEvent firstEvent = fireDeathWith(player, first);
+        assertTrue(firstEvent.getDrops().isEmpty(), "the first death did not store its drops in a corpse");
+        drainMessages(player);
+
+        final List<ItemStack> second = new ArrayList<>();
+        second.add(new ItemStack(Material.GOLD_INGOT, 1));
+        final PlayerDeathEvent secondEvent = fireDeathWith(player, second);
+        assertFalse(secondEvent.getDrops().isEmpty(),
+                "the second death before claiming consumed its drops without storing them, so the gold ingot was lost");
+        final String told = drainMessages(player);
+        assertTrue(told.toLowerCase().contains("corpse"),
+                "the second death was not told the existing corpse was kept: [" + told + "]");
+
+        final String claimed = drainAfter(player, "death claim");
+        assertTrue(claimed.contains("Claimed") || claimed.contains("received"),
+                "claiming the corpse did not answer: [" + claimed + "]");
+        assertNotNull(find(player, Material.DIAMOND_SWORD),
+                "the first corpse's sword did not survive a second death before claiming");
+    }
+
+    @Test
     public void aRefusedCorpseWriteKeepsTheDrops() throws Exception {
         writeConfig("death.worlds.deathworld.corpse.enabled", true);
         writeConfig("death.worlds.deathworld.ban-seconds", 0);
@@ -282,6 +310,19 @@ public class DeathModuleTest {
         final String message = kicked.isEmpty() ? "" : plain(kicked.get(0));
         assertTrue(message.contains("30") && message.toLowerCase().contains("ban"),
                 "the join was not refused with the remaining death-ban time: [" + message + "]");
+    }
+
+    private String drainMessages(final PlayerMock player) {
+        final StringBuilder said = new StringBuilder();
+        String next = player.nextMessage();
+        while (next != null) {
+            if (said.length() > 0) {
+                said.append('\n');
+            }
+            said.append(next);
+            next = player.nextMessage();
+        }
+        return plain(said.toString());
     }
 
     private String drainAfter(final PlayerMock player, final String command) {
