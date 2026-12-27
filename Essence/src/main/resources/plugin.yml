@@ -325,7 +325,7 @@ commands:
     aliases: [eloom]
   mail:
     description: Manages inter-player, intra-server mail.
-    usage: /<command> [read|clear|clear [number]|clear <player> [number]|send [to] [message]|sendtemp [to] [expire time] [message]|sendall [message]]
+    usage: /<command> [read|clear|clear [number]|clear <player> [number]|send [to] [message] [-item|-money <amount>]|sendtemp [to] [expire time] [message]|sendall [message]|claim]
     aliases: [email,eemail,memo,ememo]
   x:
     description: Sends chat, or runs commands, as yourself.
@@ -1327,6 +1327,12 @@ permissions:
     description: Allows access to send temporary mail with the /mail command
   essence.mail.sendtempall:
     description: Allows access to send temporary mail to all players with the /mail command
+  essence.mail.claim:
+    description: Allows claiming items or money attached to your mail
+  essence.mail.attach.item:
+    description: Allows attaching the item in your hand to a mail
+  essence.mail.attach.money:
+    description: Allows attaching a money amount to a mail
   essence.mail.clear.others:
     description: Allows access to clear other players mail with the /mail command
   essence.mail.clearall:

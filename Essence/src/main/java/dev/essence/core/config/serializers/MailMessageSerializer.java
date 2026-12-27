@@ -7,6 +7,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import org.spongepowered.configurate.serialize.TypeSerializer;
 
 import java.lang.reflect.Type;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 public class MailMessageSerializer implements TypeSerializer<MailMessage> {
@@ -16,13 +17,16 @@ public class MailMessageSerializer implements TypeSerializer<MailMessage> {
         final String rawUuid = node.node("sender-uuid").getString();
         final String uuid = (rawUuid == null || rawUuid.equals("null")) ? null : rawUuid;
 
+        final String attachmentMoney = node.node("attachment-money").getString();
         return new MailMessage(node.node("read").getBoolean(false),
                 legacy,
                 !legacy ? node.node("sender-name").getString() : null,
                 uuid == null ? null : UUID.fromString(uuid),
                 !legacy ? node.node("timestamp").getLong() : 0L,
                 !legacy ? node.node("expire").getLong() : 0L,
-                node.node("message").getString());
+                node.node("message").getString(),
+                node.node("attachment-item").getString(),
+                attachmentMoney == null || attachmentMoney.isEmpty() ? null : new BigDecimal(attachmentMoney));
     }
 
     @Override
@@ -35,6 +39,12 @@ public class MailMessageSerializer implements TypeSerializer<MailMessage> {
         node.node("legacy").set(Boolean.class, obj.isLegacy());
         node.node("read").set(Boolean.class, obj.isRead());
         node.node("message").set(String.class, obj.getMessage());
+        if (obj.getAttachmentItem() != null) {
+            node.node("attachment-item").set(String.class, obj.getAttachmentItem());
+        }
+        if (obj.getAttachmentMoney() != null) {
+            node.node("attachment-money").set(String.class, obj.getAttachmentMoney().toPlainString());
+        }
         if (!obj.isLegacy()) {
             node.node("sender-name").set(String.class, obj.getSenderUsername());
             node.node("sender-uuid").set(String.class, obj.getSenderUUID() == null ? "null" : obj.getSenderUUID().toString());

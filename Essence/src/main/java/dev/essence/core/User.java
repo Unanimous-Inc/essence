@@ -1548,6 +1548,10 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
         ess.getMail().sendMail(this, sender, message, expireAt);
     }
 
+    public void sendMail(MailSender sender, String message, long expireAt, String attachmentItem, BigDecimal attachmentMoney) {
+        ess.getMail().sendMail(this, sender, message, expireAt, attachmentItem, attachmentMoney);
+    }
+
     @SuppressWarnings("deprecation")
     @Override
     @Deprecated
