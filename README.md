@@ -86,6 +86,18 @@ control — under an independent identity and adds features of its own.
   live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
   feature sits behind the `rewards` module toggle and
   `essence.daily`/`essence.votes`/`essence.votes.give`.
+- **Crates** — crate keys and weighted loot boxes. `/crates` lists the crates,
+  `/crates preview <crate>` opens a GUI showing every drop with its chance,
+  `/crates give <player> <crate> [amount]` issues keys, and `/crates set <crate>`
+  binds the block you are looking at to a crate (with `/crates remove` to
+  unbind it). Using a matching key on a bound block consumes the key and opens
+  the crate with its roll animation before the weighted reward is handed over.
+  Definitions and loot tables live in `crates.yml`, re-read by
+  `/essence reload crates.yml`; `crates.animation.*`, `crates.close-delay-ticks`
+  and `crates.max-give-amount` in `config.yml` tune openings. The whole feature
+  sits behind the `crates` module toggle and
+  `essence.crates`/`essence.crates.open`/`essence.crates.preview`/
+  `essence.crates.give`/`essence.crates.set`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -115,7 +127,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `crates`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
