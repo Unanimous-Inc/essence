@@ -293,6 +293,8 @@ public class ClaimsModuleTest {
         final PlayerMock owner = this.player("claim_owner_pvp", 12, 62, 12, "essence.claim");
         final PlayerMock attacker = this.player("claim_pvp_attacker", 12, 62, 12, "essence.claim");
         createClaim(owner);
+        this.ess.getUser(owner).resetInvulnerabilityAfterTeleport();
+        this.ess.getUser(attacker).resetInvulnerabilityAfterTeleport();
 
         Essence.TESTING = false;
         try {

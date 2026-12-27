@@ -245,6 +245,8 @@ public final class GuiCommandRegistry {
         "stats|[player]|stats",
         "daily",
         "votes|[player]",
+        "claim list|list|claim",
+        "claim wand|wand|claim",
         "crates|preview <crate>",
         "toggleshout",
         "@utilities",
