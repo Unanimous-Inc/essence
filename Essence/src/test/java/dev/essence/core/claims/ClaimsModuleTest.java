@@ -298,11 +298,12 @@ public class ClaimsModuleTest {
         this.ess.getUser(owner).setLastLogin(0L);
         this.ess.getUser(attacker).setLastLogin(0L);
 
+        final ClaimListener listener = new ClaimListener(this.ess, this.ess.getClaims());
         Essence.TESTING = false;
         try {
             final EntityDamageByEntityEvent off = new EntityDamageByEntityEvent(attacker, owner,
                     EntityDamageEvent.DamageCause.ENTITY_ATTACK, 4.0);
-            this.server.getPluginManager().callEvent(off);
+            listener.onEntityDamage(off);
             assertTrue(off.isCancelled(), "PvP was allowed inside a claim with the pvp flag off");
             final String said = plain(drain(attacker));
             assertTrue(said.contains("PvP is off inside the claim home"),
@@ -314,7 +315,7 @@ public class ClaimsModuleTest {
                     "/claim flag pvp true did not change the claim flag");
             final EntityDamageByEntityEvent on = new EntityDamageByEntityEvent(attacker, owner,
                     EntityDamageEvent.DamageCause.ENTITY_ATTACK, 4.0);
-            this.server.getPluginManager().callEvent(on);
+            listener.onEntityDamage(on);
             assertFalse(on.isCancelled(), "PvP was still refused after the claim pvp flag was turned on");
         } finally {
             Essence.TESTING = true;
