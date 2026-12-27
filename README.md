@@ -261,7 +261,17 @@ control — under an independent identity and adds features of its own.
   `/essence reload blocklog.yml`. The whole feature sits behind the `blocklog`
   module toggle and `essence.blocklog`/`essence.blocklog.lookup`/
   `essence.blocklog.rollback`.
-
+- **Per-world spawns** — `/worldspawn set [world]` stores the spawn point of a
+  world (your current position for the world you stand in, the world's own
+  spawn otherwise) in `perworld.yml`, `/worldspawn clear [world]` removes it
+  and `/worldspawn info [world]` reports it; joining or respawning players are
+  sent to their world's stored spawn while the module is on.
+  `%essence_world_spawn%` exposes the spawn's coordinates through
+  PlaceholderAPI. `/gamerule <world> <rule> <true|false>` changes a
+  whitelisted boolean game rule in that world and refuses an unknown world,
+  an unknown rule or a value other than true/false. The whole feature sits
+  behind the `perworld` module toggle and
+  `essence.worldspawn`/`essence.gamerule`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -308,7 +318,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`,
-`events`, `blocklog`, `gui`,
+`events`, `blocklog`, `perworld`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
