@@ -2051,6 +2051,8 @@ public final class MenuManager {
         }
         if ("reports".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.REPORTS, 0, null, null, MenuHolder.Type.MAIN);
+            return;
+        }
         if ("quests".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.QUESTS, 0, null, null, MenuHolder.Type.MAIN);
             return;
