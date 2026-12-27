@@ -85,6 +85,9 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
         if (requested.startsWith("enchant_level_")) {
             return enchantLevel(player.getPlayer(), requested.substring("enchant_level_".length()));
         }
+        if (requested.startsWith("command_uses_")) {
+            return PlaceholderSupport.commandUses(plugin, player, requested.substring("command_uses_".length()));
+        }
         switch (requested) {
             case "name":
                 return player.getName() == null ? "" : player.getName();
