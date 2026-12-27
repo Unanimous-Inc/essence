@@ -325,6 +325,21 @@ control — under an independent identity and adds features of its own.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
+- **Banks** — secondary currencies beside the primary economy. Each currency
+  is declared under `currencies:` in `banks.yml` with a `symbol`,
+  `starting-balance`, its `rate` in primary money, and its interest
+  (`interest-percent`, `interest-cap`). `/bank` shows your wallets,
+  `/bank balance <currency> <player>` shows another player's with
+  `essence.banks.others`, `/bank deposit <currency> <amount>` buys currency at
+  the currency's rate and `/bank withdraw <currency> <amount>` sells it back.
+  Every wallet is written to `banks.yml` before its new balance is served, and
+  a refused write moves nothing. Interest pays on the schedule set by
+  `banks.interest-interval-minutes` (with `banks.interest-enabled`), capped per
+  payout by the currency's `interest-cap` (or in `config.yml` under `banks:`);
+  `/bank interest [currency]` shows the schedule and cap. The whole feature
+  sits behind the `banks` module toggle and `essence.bank`, and
+  `%essence_bank_<currency>%` exposes a player's balance to PlaceholderAPI.
+
 ## Modules
 
 Every feature is a module that can be switched off in `config.yml` under
@@ -368,7 +383,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`, `mobstack`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `hud`, `pvp`, `gui`,
+`events`, `blocklog`, `perworld`, `hud`, `pvp`, `gui`, `banks`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
