@@ -169,6 +169,12 @@ public final class TimedRanks implements IConf {
         return Collections.unmodifiableMap(live);
     }
 
+    /** Every grant the file holds for a player, expired ones included, keyed by rank id. */
+    public Map<String, Long> stored(final UUID uuid) {
+        final Map<String, Long> held = this.grants.get(uuid);
+        return held == null ? Collections.emptyMap() : held;
+    }
+
     /** How many milliseconds the player's longest-running rank has left, or zero when they hold none. */
     public long remainingMillis(final UUID uuid, final long now) {
         long longest = 0L;

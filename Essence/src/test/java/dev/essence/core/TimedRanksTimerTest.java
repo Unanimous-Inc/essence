@@ -87,7 +87,7 @@ public class TimedRanksTimerTest {
 
         this.runTimerPass();
 
-        assertFalse(this.ess.getTimedRanks().active(holder.getUniqueId(), Long.MAX_VALUE).isEmpty(),
+        assertFalse(this.ess.getTimedRanks().stored(holder.getUniqueId()).isEmpty(),
                 "modules.timedranks.enabled is false, but the timer expired a grant");
         holder.disconnect();
     }
@@ -99,7 +99,7 @@ public class TimedRanksTimerTest {
 
         this.runTimerPass();
 
-        assertTrue(this.ess.getTimedRanks().active(holder.getUniqueId(), System.currentTimeMillis()).isEmpty(),
+        assertTrue(this.ess.getTimedRanks().stored(holder.getUniqueId()).isEmpty(),
                 "with the timedranks module on, a finished rank must still expire on the timer's pass");
         holder.disconnect();
     }
