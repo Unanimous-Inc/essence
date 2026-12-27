@@ -96,6 +96,10 @@ commands:
     description: Creates, inspects and removes chest shops.
     usage: /<command> <create|remove|info|list|reload>
     aliases: [cshop]
+  market:
+    description: Browses the player market, lists items and buys listings.
+    usage: /<command> <browse|sell|buy|cancel|claim|mine|permission|reload>
+    aliases: [emarket]
   clearinventory:
     description: Clear all items in your inventory.
     usage: /<command> [player|*] [item[:<data>]|*|**] [amount]
@@ -1822,6 +1826,15 @@ permissions:
     description: Allows registering a chest as a shop
   essence.chestshops.admin:
     description: Allows removing any chest shop and reloading chest-shops.yml
+    default: op
+  essence.market:
+    description: Allows opening the /market browse menu and interface
+  essence.market.sell:
+    description: Allows listing the item in hand in the player market
+  essence.market.use:
+    description: Allows buying market listings and claiming expired items
+  essence.market.admin:
+    description: Allows removing any listing and reloading market.yml
     default: op
   essence.grindstone:
     description: Allows access to the /grindstone command
