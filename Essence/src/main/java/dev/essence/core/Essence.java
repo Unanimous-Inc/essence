@@ -222,6 +222,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.auction.AuctionHouse auctionHouse;
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.rewards.Rewards rewards;
+    private transient dev.essence.core.claims.Claims claims;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -418,6 +419,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             rewards = new dev.essence.core.rewards.Rewards(this);
             confList.add(rewards);
+
+            claims = new dev.essence.core.claims.Claims(this);
+            confList.add(claims);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -725,6 +729,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.JAILS)) {
             jails.resetListener();
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CLAIMS) && this.claims != null) {
+            pm.registerEvents(new dev.essence.core.claims.ClaimListener(this, this.claims), this);
         }
     }
 
@@ -1095,6 +1103,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
+        configReload.register("claims.yml", claims::readCandidate, claims::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1555,6 +1564,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.rewards.Rewards getRewards() {
         return this.rewards;
+    }
+
+    /**
+     * The claim store: protected cuboids, their trust lists and sale prices in {@code claims.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.claims.Claims getClaims() {
+        return this.claims;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {
