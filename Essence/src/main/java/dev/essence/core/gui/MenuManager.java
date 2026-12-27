@@ -50,6 +50,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.permissions.Permission;
@@ -1975,7 +1976,9 @@ public final class MenuManager {
 
     /** Do not close an inventory opened by the command we just ran. */
     private void closeMenuIfOpen(final Player player) {
-        if (player.getOpenInventory().getTopInventory().getHolder() instanceof MenuHolder) {
+        final InventoryView view = player.getOpenInventory();
+        if (view != null && view.getTopInventory() != null
+                && view.getTopInventory().getHolder() instanceof MenuHolder) {
             player.closeInventory();
         }
     }
