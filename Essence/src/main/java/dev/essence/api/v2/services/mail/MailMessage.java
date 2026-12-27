@@ -1,5 +1,6 @@
 package dev.essence.api.v2.services.mail;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 /**
@@ -13,8 +14,28 @@ public class MailMessage {
     private final long timestamp;
     private final long expire;
     private final String message;
+    private final String attachmentItem;
+    private final BigDecimal attachmentMoney;
 
     public MailMessage(boolean read, boolean legacy, String sender, UUID uuid, long timestamp, long expire, String message) {
+        this(read, legacy, sender, uuid, timestamp, expire, message, null, null);
+    }
+
+    /**
+     * Creates a mail message with an optional item or money attachment.
+     *
+     * @param read whether the recipient has read this mail.
+     * @param legacy whether this mail is a legacy-format message.
+     * @param sender the sender's username at send time.
+     * @param uuid the sender's UUID, or null.
+     * @param timestamp the epoch millisecond when the mail was sent.
+     * @param expire the epoch millisecond when the mail expires, or 0.
+     * @param message the message body.
+     * @param attachmentItem the encoded item attachment, or null.
+     * @param attachmentMoney the money attachment, or null.
+     */
+    public MailMessage(boolean read, boolean legacy, String sender, UUID uuid, long timestamp, long expire, String message,
+            String attachmentItem, BigDecimal attachmentMoney) {
         this.read = read;
         this.legacy = legacy;
         this.senderName = sender;
@@ -22,6 +43,8 @@ public class MailMessage {
         this.timestamp = timestamp;
         this.expire = expire;
         this.message = message;
+        this.attachmentItem = attachmentItem;
+        this.attachmentMoney = attachmentMoney;
     }
 
     /**
@@ -83,6 +106,33 @@ public class MailMessage {
      */
     public String getMessage() {
         return message;
+    }
+
+    /**
+     * Gets the encoded item attachment carried by this mail, or null when no item is attached.
+     *
+     * @return the encoded item attachment, or null.
+     */
+    public String getAttachmentItem() {
+        return this.attachmentItem;
+    }
+
+    /**
+     * Gets the money amount attached to this mail, or null when no money is attached.
+     *
+     * @return the attached money amount, or null.
+     */
+    public BigDecimal getAttachmentMoney() {
+        return this.attachmentMoney;
+    }
+
+    /**
+     * Checks whether this mail carries an item or a money attachment.
+     *
+     * @return true when either attachment is present.
+     */
+    public boolean hasAttachment() {
+        return this.attachmentItem != null || this.attachmentMoney != null;
     }
 
     /**
