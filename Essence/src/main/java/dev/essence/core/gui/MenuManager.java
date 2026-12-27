@@ -3422,7 +3422,6 @@ public final class MenuManager {
                 return REWARD_SETTINGS;
             case REPORTS: {
                 final List<String> ids = new ArrayList<>();
-                final User user = ess.getUser(player);
                 for (final Reports.Report report : ess.getReports().visible(reportStatuses(user))) {
                     ids.add(String.valueOf(report.getId()));
                 }
