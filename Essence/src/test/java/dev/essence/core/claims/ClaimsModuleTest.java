@@ -295,6 +295,8 @@ public class ClaimsModuleTest {
         createClaim(owner);
         this.ess.getUser(owner).resetInvulnerabilityAfterTeleport();
         this.ess.getUser(attacker).resetInvulnerabilityAfterTeleport();
+        this.ess.getUser(owner).setLastLogin(0L);
+        this.ess.getUser(attacker).setLastLogin(0L);
 
         Essence.TESTING = false;
         try {
