@@ -253,6 +253,7 @@ public final class GuiCommandRegistry {
         "ranks|[player]",
         "events|list|events",
         "worldspawn|info",
+        "pvp|<world> <on|off>",
         "gamerule|<world> <rule> <value>",
         "daily",
         "votes|[player]",
