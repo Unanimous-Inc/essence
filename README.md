@@ -104,6 +104,20 @@ control — under an independent identity and adds features of its own.
   state through PlaceholderAPI. The whole feature sits behind the `market`
   module toggle and `essence.market`/`essence.market.sell`/`essence.market.use`/
   `essence.market.admin`.
+- **Warp menu** — `/warps` opens a paged menu whose first screen is the
+  categories declared under `warps.categories` in `config.yml` (each with a
+  `title` and an `icon` material); clicking a category lists the warps in it and
+  clicking a warp teleports through the same charge and per-warp permission that
+  `/warp <name>` uses. `/warps list [category]`, `categories`, `info <warp>`
+  print the same view from chat; `/warps category|icon|title <warp> ...` and
+  `sign <warp> [x y z]` (admin) write a warp's category, icon and title into its
+  warp file and bind a sign to a warp, writing `[Warp]` and the warp name so
+  right-clicking it runs the `[Warp]` sign path. A warp whose
+  `essence.warps.<name>` node a viewer lacks is left out of the listing, and its
+  category is hidden when nothing in it is visible. `%essence_warps%` and
+  `%essence_warp_categories%` list what the player may use through
+  PlaceholderAPI. The whole feature sits behind the `warps` module toggle and
+  `essence.warps`/`essence.warps.admin`.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
