@@ -118,6 +118,20 @@ control — under an independent identity and adds features of its own.
   `%essence_warp_categories%` list what the player may use through
   PlaceholderAPI. The whole feature sits behind the `warps` module toggle and
   `essence.warps`/`essence.warps.admin`.
+- **Punishment history** — every ban, tempban, kick, mute, warning and jail
+  records one entry in `punishments.yml` (staff, target, reason, when issued,
+  when it ends), written before the store serves it and trimmed to
+  `punishments.history-limit` entries per player. `/punishments [player]` prints
+  that history and `/punishments menu [player]` opens it as a paged screen (also
+  offered from `/essence menu`); an entry recorded by another staff member is
+  shown only to a viewer holding `essence.punishments.view.all`, and the count of
+  hidden entries is named. `/punishments template list|add|remove` keeps named
+  templates in the same file and `/punishments template apply <name> <player>
+  confirm` applies one, refusing without the confirming word while
+  `punishments.confirm-apply` is on. Nodes: `essence.punishments`,
+  `essence.punishments.view.others`, `essence.punishments.view.all`,
+  `essence.punishments.admin`; the whole feature sits behind the `punishments`
+  module toggle and `/essence reload punishments.yml` re-reads the file.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -271,6 +285,7 @@ modules:
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
+`punishments`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`,
 `events`, `gui`,
