@@ -259,6 +259,10 @@ commands:
     description: See the inventory of other players.
     usage: /<command> <player>
     aliases: [einvsee]
+  itemfactory:
+    description: Creates, edits and gives named item templates.
+    usage: /<command> [list | menu | create <id> [material] | edit <id> | name <id> <name> | lore <id> <line> | enchant <id> <enchantment> [level] | glow <id> <true|false> | unbreakable <id> <true|false> | delete <id> | give <player> <id>]
+    aliases: [items]
   item:
     description: Spawn an item.
     usage: /<command> <item|numeric> [amount [itemmeta...]]
@@ -1178,6 +1182,15 @@ permissions:
     description: Prevents other players from modifying the players inventory.
   essence.item:
     description: Allows access to the /item command
+  essence.itemfactory:
+    description: Allows access to the /itemfactory command
+    default: true
+  essence.itemfactory.give:
+    description: Allows giving a named item template with /itemfactory give
+    default: op
+  essence.itemfactory.admin:
+    description: Allows creating, editing and deleting item templates with /itemfactory
+    default: op
   essence.itemspawn.exempt:
     description: Allows the bearer to spawn items in the item blacklist
   essence.itemspawn.item-all:
