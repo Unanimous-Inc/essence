@@ -39,7 +39,7 @@ import java.util.Map;
 /**
  * Named item templates from {@code items.yml}, published as one immutable snapshot.
  *
- * <p>Every write goes through {@link #writeTemplate} or {@link #delete}: the file is written before the snapshot
+ * <p>Every write goes through {@code create}, {@code replace} or {@code delete}: the file is written before the snapshot
  * changes, and a refused write restores the previous templates section so nothing is served that the file does not
  * hold.</p>
  */
@@ -166,7 +166,7 @@ public final class ItemFactory implements IConf {
         final ItemTemplate template = new ItemTemplate(key, item, permission);
         synchronized (this.writeLock) {
             final CommentedConfigurationNode templates = this.config.getRootNode().node("templates");
-            final CommentedConfigurationNode backup = templates.isVirtual() ? null : templates.copy();
+            final CommentedConfigurationNode backup = templates.copy();
             this.config.setProperty("templates." + key + ".item", ItemStackSerializer.toYaml(item));
             this.config.setProperty("templates." + key + ".permission", permission);
             try {
@@ -200,7 +200,7 @@ public final class ItemFactory implements IConf {
         final ItemTemplate updated = new ItemTemplate(key, item, existing.permission());
         synchronized (this.writeLock) {
             final CommentedConfigurationNode templates = this.config.getRootNode().node("templates");
-            final CommentedConfigurationNode backup = templates.isVirtual() ? null : templates.copy();
+            final CommentedConfigurationNode backup = templates.copy();
             this.config.setProperty("templates." + key + ".item", ItemStackSerializer.toYaml(item));
             try {
                 this.config.writeNow();
