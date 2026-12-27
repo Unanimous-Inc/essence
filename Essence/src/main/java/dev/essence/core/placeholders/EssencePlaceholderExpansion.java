@@ -147,6 +147,11 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return crates() == null ? "0" : String.valueOf(crates().all().size());
             case "crate_list":
                 return crates() == null ? "" : String.join(", ", crates().all().keySet());
+            case "daily_streak":
+            case "votes":
+            case "vote_count":
+            case "daily_ready":
+                return PlaceholderSupport.reward(plugin, player, identifier);
             default:
                 return null;
         }

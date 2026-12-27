@@ -97,7 +97,13 @@ control — under an independent identity and adds features of its own.
   voting plugin calls to credit one vote and pay `rewards.vote.money`. Records
   live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
   feature sits behind the `rewards` module toggle and
-  `essence.daily`/`essence.votes`/`essence.votes.give`.
+  `essence.daily`/`essence.votes`/`essence.votes.give`. `/votes top [limit]`
+  lists the top voters; a player holding `essence.rewards.multiplier.<name>`
+  is paid the matching `rewards.multipliers.<name>` on both payouts; `/essence
+  menu` has a **Rewards** screen that edits the daily and vote settings through
+  the config editor; `%essence_daily_streak%`, `%essence_votes%` and
+  `%essence_daily_ready%` expose the streak, vote count and readiness to
+  PlaceholderAPI.
 - **Claims** — `/claim wand` gives a stick that selects two corners, and
   `/claim create <name>` protects the area between them for
   `claims.price-per-block` times its block count, up to `claims.max-area`.
@@ -120,6 +126,7 @@ control — under an independent identity and adds features of its own.
   sits behind the `crates` module toggle and
   `essence.crates`/`essence.crates.open`/`essence.crates.preview`/
   `essence.crates.give`/`essence.crates.set`.
+
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
