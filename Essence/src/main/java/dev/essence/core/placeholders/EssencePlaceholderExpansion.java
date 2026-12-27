@@ -126,6 +126,23 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return user == null ? "0" : String.valueOf(user.getMails().size());
             case "bounty":
                 return plugin.getBounties().get(player.getName()).toPlainString();
+            case "claim_count":
+                return String.valueOf(plugin.getClaims() == null ? 0 : plugin.getClaims().ownedBy(player.getUniqueId()).size());
+            case "claim_blocks": {
+                long blocks = 0L;
+                if (plugin.getClaims() != null) {
+                    for (final dev.essence.core.claims.Claim claim : plugin.getClaims().ownedBy(player.getUniqueId())) {
+                        blocks += claim.blocks();
+                    }
+                }
+                return String.valueOf(blocks);
+            }
+            case "claim_at":
+                if (plugin.getClaims() == null || !player.isOnline() || player.getPlayer() == null) {
+                    return "";
+                }
+                final dev.essence.core.claims.Claim atClaim = plugin.getClaims().at(player.getPlayer().getLocation());
+                return atClaim == null ? "" : atClaim.getName();
             case "crate_count":
                 return crates() == null ? "0" : String.valueOf(crates().all().size());
             case "crate_list":

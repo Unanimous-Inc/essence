@@ -543,6 +543,10 @@ commands:
     description: Enable/disable thunder.
     usage: /<command> <true/false> [duration]
     aliases: [ethunder]
+  claim:
+    description: Claims land, manages its trust list and flags, and buys or sells claims.
+    usage: /<command> <create|delete|info|list|trust|untrust|flag|sell|buy|wand> ...
+    aliases: [eclaim]
   daily:
     description: Claims your daily login reward.
     usage: /<command>
@@ -1590,6 +1594,15 @@ permissions:
     description: Allows access to the /spawn command
   essence.spawn.others:
     description: Allows access to the /spawn command for other players
+  essence.claim:
+    description: Allows access to the /claim command
+    default: true
+  essence.claim.admin:
+    description: Lets an operator manage claims they do not own
+    default: op
+  essence.claim.bypass:
+    description: Lets a player build, open containers and fight inside any claim
+    default: op
   essence.daily:
     description: Allows access to the /daily command
   essence.votes:
