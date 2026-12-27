@@ -250,6 +250,8 @@ public final class GuiCommandRegistry {
         "votes|[player]",
         "claim list|list|claim",
         "claim wand|wand|claim",
+        "report|<player> <reason>",
+        "reports|list|reports",
         "crates|preview <crate>",
         "customenchants|give <player> <enchant> [level]",
         "toggleshout",

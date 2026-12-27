@@ -182,6 +182,21 @@ control — under an independent identity and adds features of its own.
   the one you are in, `/channel <name>` switches you, and tab completion lists
   the names. The whole feature sits behind the `channels` module toggle and
   `essence.channel`/`essence.channel.local`/`essence.channel.trade`.
+
+- **Reports** — `/report <player> <reason>` files a player report for staff,
+  refusing with the time left while the reporter is still on cooldown
+  (`reports.cooldown-seconds`) and capping the reason at
+  `reports.max-reason-length` characters. `/reports list [open|claimed|closed|dismissed]`,
+  `/reports info <id>`, `/reports claim <id>`, `/reports close <id>` and
+  `/reports dismiss <id>` are the staff queue: `essence.reports.list` lists,
+  `essence.reports.view` (or the per-status `essence.reports.view.<status>`)
+  decides which reports are visible, and `essence.reports.manage` claims and
+  resolves them. Each report is written to `reports.yml` before staff are shown
+  it, and a refused write puts the queue back and tells the reporter it was not
+  sent. The whole feature sits behind the `reports` module toggle, `/essence
+  menu` has a **Reports** screen listing the queue, and `%essence_reports_open%`
+  exposes how many reports still wait for a staff member.
+
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -226,7 +241,8 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `crates`, `enchants`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`,
+`gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

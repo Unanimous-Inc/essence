@@ -74,6 +74,7 @@ public enum CoreModule implements FeatureModule {
     STATS("stats", "stats"),
     REWARDS("rewards", "daily", "votes"),
     CLAIMS("claims", "claim"),
+    REPORTS("reports", "report", "reports"),
     CRATES("crates", "crates"),
     ENCHANTS("enchants", "customenchants"),
     GUI("gui"),

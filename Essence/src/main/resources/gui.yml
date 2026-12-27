@@ -41,6 +41,7 @@ titles:
   config-live: '&6&lEssence &8- &7{file} {page}'
   modules: '&6&lEssence &8- &7Modules {page}'
   rewards: '&6&lEssence &8- &7Rewards {page}'
+  reports: '&6&lEssence &8- &7Reports {page}'
   holograms: '&6&lEssence &8- &7Holograms {page}'
   hologram-detail: '&6&lEssence &8- &7Hologram {target} {page}'
   npcs: '&6&lEssence &8- &7NPCs {page}'
@@ -66,6 +67,8 @@ items:
   module-off: GRAY_DYE
   main-rewards: SUNFLOWER
   reward-setting: GOLD_INGOT
+  main-reports: WRITABLE_BOOK
+  report: PAPER
   hologram-create: NAME_TAG
   hologram: ARMOR_STAND
   hologram-line: NAME_TAG
@@ -225,6 +228,8 @@ messages:
   menu-modules: '&7Switch any feature module on or off.'
   menu-rewards: '&7Set the daily and vote reward amounts.'
   reward-setting-hint: '&7Now: &e{value}  &8|  &aLeft-click &7to change it'
+  menu-reports: '&7Review the reports players filed against others.'
+  report-hint: '&7Reported by &e{reporter}&7: &f{reason}&7  &8|  &e{status}&7  &8|  &7handled by &e{handler}&7  &8|  &aLeft-click &7to claim'
   module-enabled-hint: '&aEnabled  &8|  &7Left-click to turn it off'
   module-disabled-hint: '&cDisabled  &8|  &7Left-click to turn it on'
   module-settings-hint: '&eRight-click &7for settings'
