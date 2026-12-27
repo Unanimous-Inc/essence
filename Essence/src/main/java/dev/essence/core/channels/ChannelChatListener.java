@@ -11,7 +11,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 
 import java.util.Iterator;
-import java.util.Locale;
 import java.util.UUID;
 
 /**

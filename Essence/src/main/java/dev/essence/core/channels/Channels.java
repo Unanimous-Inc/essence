@@ -1,6 +1,7 @@
 package dev.essence.core.channels;
 
 import dev.essence.core.Essence;
+import dev.essence.core.Settings;
 import dev.essence.core.config.ConfigurateUtil;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 
@@ -30,7 +31,7 @@ public final class Channels {
 
     public Map<String, Channel> all() {
         final Map<String, Channel> channels = new LinkedHashMap<>();
-        final CommentedConfigurationNode section = this.ess.getSettings().getConfig().getSection("chat.channels");
+        final CommentedConfigurationNode section = ((Settings) this.ess.getSettings()).getConfig().getSection("chat.channels");
         if (section == null) {
             return channels;
         }
