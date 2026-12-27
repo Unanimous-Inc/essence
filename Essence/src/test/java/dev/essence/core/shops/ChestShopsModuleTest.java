@@ -257,6 +257,33 @@ public class ChestShopsModuleTest {
         }
     }
 
+    @Test
+    public void anEmptyChestRefusesTheSale() throws Exception {
+        final PlayerMock owner = addPlayer("shop_owner_six", "1000");
+        final PlayerMock buyer = addPlayer("shop_buyer_six", "1000");
+        faceChest(owner);
+        owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(owner, "essence.chestshop");
+        granted(owner, "essence.chestshops.create");
+        granted(buyer, "essence.chestshops.use");
+        placeChest();
+
+        Essence.TESTING = false;
+        try {
+            dispatch(owner, "chestshop create 100");
+            assertEquals(1, shopIds().size(), "the fixture never created a shop, so this case proves nothing");
+
+            interact(buyer, this.world.getBlockAt(10, 64, 10));
+
+            assertEquals(0, money(buyer).compareTo(new BigDecimal("1000")),
+                    "an empty shop charged the buyer anyway: " + money(buyer));
+            assertEquals(0, countIn(buyer.getInventory(), Material.DIAMOND),
+                    "an empty shop handed over an item it did not hold");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
     private PlayerMock addPlayer(final String name, final String money) throws Exception {
         final PlayerMock player = this.server.addPlayer(name);
         final User user = this.ess.getUser(player);
