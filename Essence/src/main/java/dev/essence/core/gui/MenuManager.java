@@ -83,7 +83,11 @@ public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation", "worlds",
-            "info", "exp", "commands", "warnings", "mail", "settings", "modules");
+            "info", "exp", "commands", "warnings", "mail", "settings", "modules", "rewards");
+    /** The reward payouts the rewards screen edits, each a config path under {@code rewards:}. */
+    private static final List<String> REWARD_SETTINGS = Collections.unmodifiableList(Arrays.asList(
+            "rewards.daily.money-per-day", "rewards.daily.max-streak-days", "rewards.daily.cooldown-hours",
+            "rewards.daily.grace-hours", "rewards.vote.money", "rewards.vote.leaderboard-size"));
     private static final List<String> PLAYER_ACTION_IDS = Arrays.asList(
             "whois", "seen", "playtime", "getpos", "balance", "pay", "eco give", "eco take",
             "invsee", "enderchest", "clearinventory", "tphere", "tp", "gamemode", "heal", "feed",
@@ -829,6 +833,9 @@ public final class MenuManager {
                 } else {
                     this.toggleModule(player, entry);
                 }
+                break;
+            case REWARDS:
+                this.editRewardSetting(player, entry);
                 break;
             case HOLOGRAMS:
                 this.hologramsClick(player, entry);
@@ -1647,6 +1654,37 @@ public final class MenuManager {
         void run();
     }
 
+    /** One reward setting's value as the config file holds it, shown on the rewards screen. */
+    private String configValue(final String path) {
+        final Object value = ((dev.essence.core.Settings) this.ess.getSettings()).getConfig().get(path);
+        return value == null ? "" : String.valueOf(value);
+    }
+
+    /**
+     * Edits one reward setting through the config editor's prompt, so the write takes the same draft, validation,
+     * reload and refusal path as the configs page.
+     *
+     * @param player who clicked
+     * @param path the config path under {@code rewards:}
+     */
+    private void editRewardSetting(final Player player, final String path) {
+        if (!this.mayEdit(player, "config.yml")) {
+            return;
+        }
+        final ConfigDocument document;
+        try {
+            document = ess.getConfigEditor().open("config.yml");
+        } catch (final ConfigCandidateException refused) {
+            final CommandSource source = new CommandSource(ess, player);
+            for (final ConfigProblem problem : refused.problems()) {
+                source.sendTl("reloadFileRefused", "config.yml", problem.describe());
+            }
+            return;
+        }
+        this.documents.put(player.getUniqueId(), document);
+        this.promptValue(player, "config.yml", path, -1);
+    }
+
     /** Asks for a value for one path, or for a new entry of the list at that path. */
     private void promptValue(final Player player, final String documentId, final String path, final int index) {
         final ConfigDocument document = this.documents.get(player.getUniqueId());
@@ -1921,6 +1959,10 @@ public final class MenuManager {
         }
         if ("worlds".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.WORLDS, 0, null, null, MenuHolder.Type.MAIN);
+            return;
+        }
+        if ("rewards".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.REWARDS, 0, null, null, MenuHolder.Type.MAIN);
             return;
         }
         if ("modules".equalsIgnoreCase(entry)) {
@@ -2937,6 +2979,9 @@ public final class MenuManager {
         if ("modules".equals(entry)) {
             return "essence.config.config.yml";
         }
+        if ("rewards".equals(entry)) {
+            return "essence.config.config.yml";
+        }
         return null;
     }
 
@@ -3295,6 +3340,8 @@ public final class MenuManager {
                 }
                 return ids;
             }
+            case REWARDS:
+                return REWARD_SETTINGS;
             case HOLOGRAMS: {
                 final List<String> entries = new ArrayList<>();
                 entries.add(MODULE_CREATE_ENTRY);
@@ -3843,6 +3890,13 @@ public final class MenuManager {
                         || "kits".equals(entry) || "warps".equals(entry);
                 lore = settings ? base + "\n" + colorizeFor(player, message(player, "module-settings-hint")) : base;
                 itemKey = enabled ? "module-on" : "module-off";
+                break;
+            }
+            case REWARDS: {
+                display = colorize("&e" + entry);
+                lore = colorizeFor(player, message(player, "reward-setting-hint")
+                        .replace("{value}", this.configValue(entry)));
+                itemKey = "reward-setting";
                 break;
             }
             case HOLOGRAMS: {

@@ -41,6 +41,11 @@ public class Commandvotes extends EssenceCommand {
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         final Rewards rewards = ((Essence) this.ess).getRewards();
+        if (args.length >= 1 && "top".equalsIgnoreCase(args[0])) {
+            final int limit = args.length >= 2 ? parseLimit(args[1], rewards.voteLeaderboardSize()) : rewards.voteLeaderboardSize();
+            showTop(sender, rewards, limit);
+            return;
+        }
         if (args.length >= 1 && "give".equalsIgnoreCase(args[0])) {
             if (!sender.isAuthorized("essence.votes.give")) {
                 throw new TranslatableException("noPerm", "essence.votes.give");
@@ -50,7 +55,7 @@ public class Commandvotes extends EssenceCommand {
             }
             final User target = getPlayer(server, sender, args, 1);
             final UUID targetId = target.getBase().getUniqueId();
-            final Rewards.VoteReward vote = rewards.recordVote(targetId, target.getName());
+            final Rewards.VoteReward vote = rewards.recordVote(targetId, target.getName(), rewards.multiplierFor(target));
             try {
                 target.giveMoney(vote.getAmount());
             } catch (final MaxMoneyException refused) {
@@ -83,6 +88,29 @@ public class Commandvotes extends EssenceCommand {
         sender.sendTl("votesCount", target.getName(), rewards.get(target.getBase().getUniqueId()).getVotes());
     }
 
+    private static void showTop(final CommandSource sender, final Rewards rewards, final int limit) {
+        final List<Rewards.Entry> ranked = rewards.topVotes(limit);
+        if (ranked.isEmpty()) {
+            sender.sendTl("votesTopEmpty");
+            return;
+        }
+        sender.sendTl("votesTopHeader", ranked.size());
+        int position = 1;
+        for (final Rewards.Entry entry : ranked) {
+            sender.sendTl("votesTopEntry", String.valueOf(position), entry.getName(), entry.getVotes());
+            position++;
+        }
+    }
+
+    private static int parseLimit(final String raw, final int fallback) {
+        try {
+            final int parsed = Integer.parseInt(raw);
+            return Math.max(1, Math.min(100, parsed));
+        } catch (final NumberFormatException notANumber) {
+            return fallback;
+        }
+    }
+
     private static void revert(final Rewards rewards, final UUID id, final Rewards.Entry previous, final String name) {
         try {
             rewards.revert(id, previous);
@@ -96,6 +124,7 @@ public class Commandvotes extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
         if (args.length == 1) {
             final List<String> options = new ArrayList<>();
+            options.add("top");
             if (sender.isAuthorized("essence.votes.give")) {
                 options.add("give");
             }

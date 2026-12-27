@@ -36,6 +36,33 @@ public final class PlaceholderSupport {
     private PlaceholderSupport() {
     }
 
+    /**
+     * The reward placeholders: a player's daily streak, their vote count and whether their daily reward is ready.
+     *
+     * @param ess the plugin
+     * @param player the player the placeholder is about
+     * @param identifier the placeholder name without the {@code essence_} prefix
+     * @return the value, or null when the identifier names no reward placeholder
+     */
+    public static String reward(final Essence ess, final OfflinePlayer player, final String identifier) {
+        final dev.essence.core.rewards.Rewards rewards = ess.getRewards();
+        if (rewards == null || identifier == null) {
+            return null;
+        }
+        final java.util.UUID id = player.getUniqueId();
+        switch (identifier.toLowerCase(java.util.Locale.ENGLISH)) {
+            case "daily_streak":
+                return String.valueOf(rewards.get(id).getStreak());
+            case "votes":
+            case "vote_count":
+                return String.valueOf(rewards.get(id).getVotes());
+            case "daily_ready":
+                return rewards.dailyCooldownRemaining(id) == 0L ? "true" : "false";
+            default:
+                return null;
+        }
+    }
+
     public static boolean isAvailable() {
         if (available == null) {
             try {

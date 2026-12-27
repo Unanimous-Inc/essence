@@ -92,6 +92,10 @@ commands:
     description: Opens up a cartography table.
     usage: /<command>
     aliases: [ecartographytable, carttable, ecarttable]
+  chestshop:
+    description: Creates, inspects and removes chest shops.
+    usage: /<command> <create|remove|info|list|reload>
+    aliases: [cshop]
   clearinventory:
     description: Clear all items in your inventory.
     usage: /<command> [player|*] [item[:<data>]|*|**] [amount]
@@ -539,6 +543,10 @@ commands:
     description: Shows your vote count, and credits a vote reward.
     usage: /<command> [player] | /<command> give <player>
     aliases: [evotes]
+  crates:
+    description: Lists crates, previews loot, gives crate keys and binds crate blocks.
+    usage: /<command> [preview <crate> | give <player> <crate> [amount] | set <crate> | remove]
+    aliases: [ecrates, crate]
   stats:
     description: Shows your statistics or the leaderboard for one of them.
     usage: /<command> [player] | /<command> top <kills|deaths|playtime|blocks-mined>
@@ -1574,6 +1582,23 @@ permissions:
   essence.votes.give:
     description: Allows crediting a vote reward to a player
     default: op
+  essence.crates:
+    description: Allows access to the /crates command
+    default: true
+  essence.crates.open:
+    description: Allows opening crate blocks with a crate key
+    default: true
+  essence.crates.preview:
+    description: Allows previewing a crate's loot with /crates preview
+    default: true
+  essence.crates.give:
+    description: Allows issuing crate keys with /crates give
+    default: op
+  essence.crates.set:
+    description: Allows binding and unbinding crate blocks with /crates set and /crates remove
+    default: op
+  essence.rewards.multiplier.<multiplier>:
+    description: Applies the named rewards payout multiplier to the bearer's daily and vote rewards
   essence.stats:
     description: Allows access to the /stats command
   essence.stats.others:
@@ -1775,6 +1800,13 @@ permissions:
     description: Allows access to the /anvil command
   essence.cartographytable:
     description: Allows access to the /cartographytable command
+  essence.chestshops.use:
+    description: Allows buying from chest shops
+  essence.chestshops.create:
+    description: Allows registering a chest as a shop
+  essence.chestshops.admin:
+    description: Allows removing any chest shop and reloading chest-shops.yml
+    default: op
   essence.grindstone:
     description: Allows access to the /grindstone command
   essence.loom:

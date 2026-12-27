@@ -20,6 +20,7 @@ package dev.essence.core.rewards;
 import dev.essence.core.Essence;
 import dev.essence.core.IConf;
 import dev.essence.core.Settings;
+import dev.essence.core.User;
 import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
@@ -30,8 +31,12 @@ import org.spongepowered.configurate.ConfigurateException;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -55,6 +60,7 @@ public final class Rewards implements IConf {
     public static final int DEFAULT_COOLDOWN_HOURS = 24;
     public static final int DEFAULT_GRACE_HOURS = 12;
     public static final long DEFAULT_VOTE_MONEY = 100L;
+    public static final int DEFAULT_LEADERBOARD_SIZE = 10;
     private static final long MILLIS_PER_HOUR = TimeUnit.HOURS.toMillis(1L);
 
     private final Essence ess;
@@ -148,6 +154,19 @@ public final class Rewards implements IConf {
      * @throws IllegalStateException if {@code rewards.yml} refused the write, naming the player and the refusal
      */
     public DailyClaim claimDaily(final UUID id, final String name) {
+        return claimDaily(id, name, BigDecimal.ONE);
+    }
+
+    /**
+     * Grants today's login reward scaled by a per-player multiplier, writing the new streak to {@code rewards.yml}.
+     *
+     * @param id the player's UUID
+     * @param name the player's current name
+     * @param multiplier what scales the payout, from {@link #multiplierFor}
+     * @return the claim, granted or refused with what is left of the cooldown
+     * @throws IllegalStateException if {@code rewards.yml} refused the write, naming the player and the refusal
+     */
+    public DailyClaim claimDaily(final UUID id, final String name, final BigDecimal multiplier) {
         if (id == null) {
             return DailyClaim.refused(0L, null);
         }
@@ -164,7 +183,8 @@ public final class Rewards implements IConf {
                     && now - existing.getLastDaily() <= cooldown + grace;
             final int streak = consecutive ? existing.getStreak() + 1 : 1;
             final int counted = Math.min(streak, Math.max(1, maxStreakDays()));
-            final BigDecimal amount = BigDecimal.valueOf(Math.max(0L, dailyMoneyPerDay())).multiply(BigDecimal.valueOf(counted));
+            final BigDecimal base = BigDecimal.valueOf(Math.max(0L, dailyMoneyPerDay())).multiply(BigDecimal.valueOf(counted));
+            final BigDecimal amount = scale(base, multiplier);
             final Entry updated = new Entry(id, name == null ? "" : name, now, streak, existing == null ? 0L : existing.getVotes());
             write(updated);
             this.snapshot = current.with(id, updated);
@@ -184,6 +204,19 @@ public final class Rewards implements IConf {
      * @throws IllegalStateException if {@code rewards.yml} refused the write, naming the player and the refusal
      */
     public VoteReward recordVote(final UUID id, final String name) {
+        return recordVote(id, name, BigDecimal.ONE);
+    }
+
+    /**
+     * Credits one vote to a player and scales its reward by a per-player multiplier.
+     *
+     * @param id the player's UUID
+     * @param name the player's current name
+     * @param multiplier what scales the payout, from {@link #multiplierFor}
+     * @return the vote, carrying the new count, the money owed and the entry to put back on a refused payment
+     * @throws IllegalStateException if {@code rewards.yml} refused the write, naming the player and the refusal
+     */
+    public VoteReward recordVote(final UUID id, final String name, final BigDecimal multiplier) {
         if (id == null) {
             return new VoteReward(null, null, 0L, BigDecimal.ZERO);
         }
@@ -195,7 +228,7 @@ public final class Rewards implements IConf {
             write(updated);
             this.snapshot = current.with(id, updated);
             return new VoteReward(updated, existing, updated.getVotes(),
-                    BigDecimal.valueOf(Math.max(0L, voteMoney())));
+                    scale(BigDecimal.valueOf(Math.max(0L, voteMoney())), multiplier));
         }
     }
 
@@ -283,6 +316,98 @@ public final class Rewards implements IConf {
      */
     public int graceHours() {
         return config().getInt("rewards.daily.grace-hours", DEFAULT_GRACE_HOURS);
+    }
+
+    /**
+     * The payout a multiplier above one turns a base amount into, rounded to the two decimals a balance holds.
+     */
+    private static BigDecimal scale(final BigDecimal base, final BigDecimal multiplier) {
+        if (multiplier == null || multiplier.compareTo(BigDecimal.ONE) <= 0) {
+            return base;
+        }
+        return base.multiply(multiplier).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * The payout multiplier a player holds, from {@code rewards.multipliers.<name>} and the matching
+     * {@code essence.rewards.multiplier.<name>} permission.
+     *
+     * <p>The highest value the player holds wins, and a player holding none is paid the base amount.</p>
+     *
+     * @param user the player the payout is for, or null
+     * @return the multiplier, one when the player holds nothing
+     */
+    public BigDecimal multiplierFor(final User user) {
+        if (user == null) {
+            return BigDecimal.ONE;
+        }
+        BigDecimal best = BigDecimal.ONE;
+        final CommentedConfigurationNode section = config().getSection("rewards.multipliers");
+        if (section == null) {
+            return best;
+        }
+        for (final String key : ConfigurateUtil.getKeys(section)) {
+            if (!user.isAuthorized("essence.rewards.multiplier." + key)) {
+                continue;
+            }
+            final BigDecimal value = config().getBigDecimal("rewards.multipliers." + key, BigDecimal.ZERO);
+            if (value.compareTo(best) > 0) {
+                best = value;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * How long until the player may claim their daily reward again.
+     *
+     * @param id the player's UUID
+     * @return the remaining milliseconds, zero when the claim is available
+     */
+    public long dailyCooldownRemaining(final UUID id) {
+        final Entry entry = this.snapshot.get(id);
+        if (entry == null || entry.getLastDaily() <= 0L) {
+            return 0L;
+        }
+        final long cooldown = Math.max(1, cooldownHours()) * MILLIS_PER_HOUR;
+        final long elapsed = System.currentTimeMillis() - entry.getLastDaily();
+        return elapsed >= cooldown ? 0L : cooldown - elapsed;
+    }
+
+    /**
+     * The players with at least one vote, most votes first and by name when tied.
+     *
+     * @param limit how many entries to return at most
+     * @return the ranked entries, at most {@code limit}
+     */
+    public List<Entry> topVotes(final int limit) {
+        final List<Entry> ranked = new ArrayList<>();
+        for (final Entry entry : this.snapshot.players.values()) {
+            if (entry.getVotes() > 0L) {
+                ranked.add(entry);
+            }
+        }
+        ranked.sort(new Comparator<Entry>() {
+            @Override
+            public int compare(final Entry first, final Entry second) {
+                final int byVotes = Long.compare(second.getVotes(), first.getVotes());
+                return byVotes != 0 ? byVotes : first.getName().compareToIgnoreCase(second.getName());
+            }
+        });
+        return ranked.size() <= limit ? ranked : new ArrayList<>(ranked.subList(0, limit));
+    }
+
+    /**
+     * How many entries {@code /votes top} lists, from {@code rewards.vote.leaderboard-size}, clamped to 1..100.
+     *
+     * @return the leaderboard size
+     */
+    public int voteLeaderboardSize() {
+        final int configured = config().getInt("rewards.vote.leaderboard-size", DEFAULT_LEADERBOARD_SIZE);
+        if (configured < 1) {
+            return 1;
+        }
+        return Math.min(configured, 100);
     }
 
     /**
