@@ -190,6 +190,7 @@ public final class GuiCommandRegistry {
         "itemdb|<item>",
         "itemname|<name>",
         "itemlore|add <text>",
+        "itemfactory|",
         "give|<player> <item> [amount]",
         "more",
         "repair",
