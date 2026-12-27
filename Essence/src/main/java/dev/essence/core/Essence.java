@@ -228,6 +228,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.mobstack.MobStacker mobStacker;
     private transient dev.essence.core.mobstack.Spawners spawners;
     private transient dev.essence.core.mobstack.SpawnerRunner spawnerRunner;
+
+    private transient dev.essence.core.banks.Banks banks;
+
     private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.cmdstats.CmdStats cmdStats;
@@ -460,6 +463,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             confList.add(spawners);
             mobStacker = new dev.essence.core.mobstack.MobStacker(this);
             spawnerRunner = new dev.essence.core.mobstack.SpawnerRunner(this, spawners);
+
+            banks = new dev.essence.core.banks.Banks(this);
+            confList.add(banks);
 
             stats = new dev.essence.core.stats.Stats(this);
             confList.add(stats);
@@ -912,6 +918,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.market != null) {
             this.market.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.MARKET));
         }
+        if (this.banks != null) {
+            this.banks.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.BANKS));
+        }
         if (this.stats != null) {
             this.stats.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATS));
         }
@@ -1045,6 +1054,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (market != null) {
             market.shutdown();
+        }
+        if (banks != null) {
+            banks.shutdown();
         }
         if (stats != null) {
             stats.shutdown();
@@ -1276,6 +1288,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("market.yml", market::readCandidate, market::applyCandidate);
         configReload.register("punishments.yml", punishments::readCandidate, punishments::applyCandidate);
         configReload.register("spawners.yml", spawners::readCandidate, spawners::applyCandidate);
+
+        configReload.register("banks.yml", banks::readCandidate, banks::applyCandidate);
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
         configReload.register("chest-shops.yml", chestShops::readCandidate, chestShops::applyCandidate);
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
@@ -1810,6 +1824,13 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.mobstack.SpawnerRunner getSpawnerRunner() {
         return this.spawnerRunner;
+
+     * The bank store: the secondary currencies and every wallet, in {@code banks.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.banks.Banks getBanks() {
+        return this.banks;
     }
 
     /**
