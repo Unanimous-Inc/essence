@@ -31,7 +31,7 @@ import java.util.List;
  */
 public enum CoreModule implements FeatureModule {
     HOMES("homes", "home", "sethome", "delhome", "renamehome"),
-    WARPS("warps", "warp", "setwarp", "delwarp", "warpinfo"),
+    WARPS("warps", "warp", "setwarp", "delwarp", "warpinfo", "warps"),
     SPAWN("spawn", "spawn", "setspawn"),
     KITS("kits", "kit", "createkit", "delkit", "showkit", "kitreset"),
     TELEPORT("teleport", "back", "tp", "tpa", "tpahere", "tpaccept", "tpdeny", "tpacancel", "tpaall", "tpall",
