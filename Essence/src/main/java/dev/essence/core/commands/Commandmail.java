@@ -632,12 +632,24 @@ public class Commandmail extends EssenceCommand {
             throw new TranslatableException("mailAttachmentItemInvalid");
         }
         final PlayerInventory inventory = user.getBase().getInventory();
-        if (inventory.firstEmpty() == -1) {
+        if (!hasStorageRoom(inventory, item)) {
             throw new TranslatableException("mailClaimInventoryFull");
         }
         storeMail(() -> user.setMailList(updated));
         inventory.addItem(item);
         user.sendTl("mailAttachmentClaimedItem", MailItemCodec.label(item), item.getAmount());
+    }
+
+    private static boolean hasStorageRoom(final PlayerInventory inventory, final ItemStack item) {
+        for (final ItemStack stack : inventory.getStorageContents()) {
+            if (stack == null || stack.getType() == Material.AIR) {
+                return true;
+            }
+            if (stack.isSimilar(item) && stack.getAmount() + item.getAmount() <= stack.getMaxStackSize()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
