@@ -140,7 +140,8 @@ public final class Npcs implements IConf {
             final String id = key.toLowerCase(Locale.ENGLISH);
             parsed.put(id, new Npc(id, world, node.node("x").getDouble(0D), node.node("y").getDouble(0D),
                     node.node("z").getDouble(0D), name, node.node("type").getString(""),
-                    node.node("command").getString(""), node.node("permission").getString("")));
+                    node.node("command").getString(""), node.node("permission").getString(""),
+                    node.node("cooldown-ms").getInt(-1)));
         }
         return Collections.unmodifiableMap(parsed);
     }
@@ -287,7 +288,56 @@ public final class Npcs implements IConf {
         return writeField(id, "permission", permission);
     }
 
+    /**
+     * Sets or clears the entity type an NPC spawns as.
+     *
+     * @param id   the NPC id
+     * @param type the Bukkit entity type, or an empty string or {@code default} for the configured default
+     * @return true when the NPC exists and the type is spawnable
+     * @throws IllegalStateException when the file refused the write
+     */
+    public boolean setType(final String id, final String type) {
+        final String value = type == null ? "" : type.trim();
+        if (value.isEmpty() || "default".equalsIgnoreCase(value)) {
+            return writeField(id, "type", (Object) null);
+        }
+        final EntityType parsed = parseType(value);
+        if (parsed == null) {
+            return false;
+        }
+        return writeField(id, "type", parsed.name());
+    }
+
+    /**
+     * Sets or clears the minimum time between two clicks on an NPC by one player.
+     *
+     * @param id      the NPC id
+     * @param millis  the cooldown in milliseconds, or a negative number to inherit the server default
+     * @return true when the NPC exists
+     * @throws IllegalStateException when the file refused the write
+     */
+    public boolean setCooldown(final String id, final int millis) {
+        if (millis < 0) {
+            return writeField(id, "cooldown-ms", (Object) null);
+        }
+        return writeField(id, "cooldown-ms", Long.valueOf(millis));
+    }
+
+    /**
+     * The cooldown in force for an NPC: its own when it names one, the server default otherwise.
+     *
+     * @param npc the NPC
+     * @return the cooldown in milliseconds
+     */
+    public int cooldownMs(final Npc npc) {
+        return npc.getCooldownMs() >= 0 ? npc.getCooldownMs() : clickCooldownMs();
+    }
+
     private boolean writeField(final String id, final String field, final String value) {
+        return writeField(id, field, (Object) value);
+    }
+
+    private boolean writeField(final String id, final String field, final Object value) {
         final Npc existing = get(id);
         if (existing == null) {
             return false;
@@ -296,8 +346,11 @@ public final class Npcs implements IConf {
             final CommentedConfigurationNode stored = storedSection();
             if (value == null) {
                 removeNode("npcs", existing.getId(), field);
+            } else if (value instanceof Number) {
+                this.config.setProperty("npcs." + existing.getId() + "." + field,
+                        ((Number) value).longValue());
             } else {
-                this.config.setProperty("npcs." + existing.getId() + "." + field, value);
+                this.config.setProperty("npcs." + existing.getId() + "." + field, String.valueOf(value));
             }
             writeOrRestore(stored);
             publish();
@@ -490,7 +543,7 @@ public final class Npcs implements IConf {
         if (!npc.isVisibleTo(player)) {
             return true;
         }
-        if (!takeClick(player, npc.getId())) {
+        if (!takeClick(player, npc)) {
             return true;
         }
         final String command = npc.getCommand();
@@ -512,11 +565,12 @@ public final class Npcs implements IConf {
         return null;
     }
 
-    private boolean takeClick(final Player player, final String npcId) {
-        final int cooldown = clickCooldownMs();
+    private boolean takeClick(final Player player, final Npc npc) {
+        final int cooldown = cooldownMs(npc);
         if (cooldown <= 0) {
             return true;
         }
+        final String npcId = npc.getId();
         final long now = System.currentTimeMillis();
         final Map<String, Long> perPlayer = this.clicks.computeIfAbsent(player.getUniqueId(),
                 key -> new ConcurrentHashMap<String, Long>());
