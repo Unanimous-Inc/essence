@@ -48,7 +48,8 @@ public class Commanddaily extends EssenceCommand {
         }
         final User user = this.ess.getUser(sender.getPlayer());
         final Rewards rewards = ((Essence) this.ess).getRewards();
-        final Rewards.DailyClaim claim = rewards.claimDaily(user.getBase().getUniqueId(), user.getName());
+        final Rewards.DailyClaim claim = rewards.claimDaily(user.getBase().getUniqueId(), user.getName(),
+                rewards.multiplierFor(user));
         if (!claim.isGranted()) {
             sender.sendTl("rewardsDailyCooldown", DateUtil.formatDateDiff(System.currentTimeMillis() + claim.getRemainingMillis()));
             return;
