@@ -35,7 +35,9 @@ public interface MailService {
      * @param attachmentItem The encoded item attachment, or null.
      * @param attachmentMoney The money amount attached, or null.
      */
-    void sendMail(IUser recipient, MailSender sender, String message, long expireAt, String attachmentItem, BigDecimal attachmentMoney);
+    default void sendMail(IUser recipient, MailSender sender, String message, long expireAt, String attachmentItem, BigDecimal attachmentMoney) {
+        sendMail(recipient, sender, message, expireAt);
+    }
 
     /**
      * Sends a legacy message to the user without any advanced features.
