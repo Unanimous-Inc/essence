@@ -123,6 +123,7 @@ public final class MarketMenu implements InventoryHolder {
         }
         final Market market = ess.getMarket();
         final long now = System.currentTimeMillis();
+        final long wait = market.cooldownRemaining(viewer.getUniqueId());
         for (int index = 0; index < this.ids.size(); index++) {
             final MarketEntry entry = market.get(this.ids.get(index));
             if (entry == null) {
@@ -136,6 +137,9 @@ public final class MarketMenu implements InventoryHolder {
                 lore.add(text(ess, user, "marketGuiListingSeller", entry.getSellerName()));
                 lore.add(text(ess, user, "marketGuiListingExpires",
                         remaining(Math.max(0L, entry.getExpiresAt() - now))));
+                if (wait > 0L) {
+                    lore.add(text(ess, user, "marketGuiCooldown", String.valueOf(wait)));
+                }
                 lore.add(text(ess, user, "marketGuiListingClick"));
                 meta.setLore(lore);
                 shown.setItemMeta(meta);
