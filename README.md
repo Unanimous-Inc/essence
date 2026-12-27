@@ -130,6 +130,14 @@ plumbing (`/essence` itself, permissions, user storage) is not a module;
 the update check, anonymous metrics and crash reporting already have their
 own top-level switches in `config.yml` and `sentry.enabled`.
 
+A switch also stops the background work that belongs to its module: the
+`afk` switch ends the automatic away status, `moderation` stops the timer's
+mute-expiry pass and `jails` the sentence-expiry pass, and `chat` stops the
+mute hold and ignore filter the shared player listener applied to chat.
+Records that outlive the module keep applying: a ban written while
+`moderation` was on is still enforced at login, because the ban records exist
+independently of the module switch.
+
 ## Crash reporting
 
 Essence can report its own crashes to Sentry. It is **off by default**: with the shipped
