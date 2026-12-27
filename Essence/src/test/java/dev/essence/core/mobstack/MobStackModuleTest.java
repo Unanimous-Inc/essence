@@ -119,9 +119,10 @@ public class MobStackModuleTest {
 
         final Collection<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
         assertEquals(1, zombies.size(), "both zombies still stand on their own: " + zombies.size());
-        assertNotNull(zombies.get(0).getCustomName(), "the stack shows no count on its name");
-        assertTrue(zombies.get(0).getCustomName().contains("x2"),
-                "the name does not carry the count of two: " + zombies.get(0).getCustomName());
+        final Zombie only = zombies.iterator().next();
+        assertNotNull(only.getCustomName(), "the stack shows no count on its name");
+        assertTrue(only.getCustomName().contains("x2"),
+                "the name does not carry the count of two: " + only.getCustomName());
     }
 
     @Test
