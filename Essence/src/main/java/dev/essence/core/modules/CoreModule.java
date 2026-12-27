@@ -59,7 +59,7 @@ public enum CoreModule implements FeatureModule {
     ITEMS("items", "give", "item", "itemdb", "itemname", "itemlore", "enchant", "more", "repair", "condense",
             "remove", "unlimited", "skull", "firework", "potion", "book", "recipe", "clearinventory",
             "clearinventoryconfirmtoggle", "invsee", "enderchest", "hat", "disposal", "powertool", "powertoollist",
-            "powertooltoggle"),
+            "powertooltoggle", "itemfactory"),
     MOBS("mobs", "spawnmob", "spawner"),
     UTILITIES("utilities", "anvil", "cartographytable", "grindstone", "loom", "smithingtable", "stonecutter",
             "workbench", "heal", "feed", "ext", "rest", "gamemode", "god", "fly", "speed", "time", "ptime", "pweather",

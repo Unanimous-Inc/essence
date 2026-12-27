@@ -230,6 +230,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.crates.Crates crates;
     private transient dev.essence.core.events.Events events;
     private transient dev.essence.core.enchants.Enchants enchants;
+    private transient dev.essence.core.itemfactory.ItemFactory itemFactory;
     private transient dev.essence.core.reports.Reports reports;
     private transient dev.essence.core.timedranks.TimedRanks timedRanks;
     private transient dev.essence.core.blocklog.BlockLog blockLog;
@@ -459,6 +460,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             enchants = new dev.essence.core.enchants.Enchants(this);
             confList.add(enchants);
+
+            itemFactory = new dev.essence.core.itemfactory.ItemFactory(this);
+            confList.add(itemFactory);
 
             reports = new dev.essence.core.reports.Reports(this);
             confList.add(reports);
@@ -1198,6 +1202,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
         configReload.register("events.yml", events::readCandidate, events::applyCandidate);
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
+        configReload.register("items.yml", itemFactory::readCandidate, itemFactory::applyCandidate);
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
         configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
         configReload.register("blocklog.yml", blockLog::readCandidate, blockLog::applyCandidate);
@@ -1742,6 +1747,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.enchants.Enchants getEnchants() {
         return this.enchants;
+    }
+
+    /**
+     * The item template store: named templates in {@code items.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.itemfactory.ItemFactory getItemFactory() {
+        return this.itemFactory;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {

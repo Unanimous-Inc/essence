@@ -148,6 +148,14 @@ control — under an independent identity and adds features of its own.
   economy. Claims live in `claims.yml`, re-read by `/essence reload claims.yml`.
   The whole feature sits behind the `claims` module toggle and
   `essence.claim` (plus `essence.claim.admin`/`essence.claim.bypass`).
+- **Item factory** — `/itemfactory` (alias `/items`) stores named item templates
+  in `items.yml`: `create <id> [material]`, `edit <id>`, `name`, `lore`, `enchant`,
+  `glow`, `unbreakable`, `delete` and `give <player> <id>`, gated by
+  `essence.itemfactory.admin` and `essence.itemfactory.give`. `menu` shows only
+  the templates a viewer holds `essence.itemfactory.template.<id>` for, and
+  `item-factory` in `config.yml` tunes the menu title and template limit. The
+  whole feature sits in the `items` module toggle.
+
 - **Mail attachments** — `/mail send <player> <message> -item` attaches the
   item in your hand and `-money <amount>` attaches money, gated by
   `essence.mail.attach.item`/`essence.mail.attach.money` and the
