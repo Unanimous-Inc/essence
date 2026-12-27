@@ -551,6 +551,10 @@ commands:
     description: Claims land, manages its trust list and flags, and buys or sells claims.
     usage: /<command> <create|delete|info|list|trust|untrust|flag|sell|buy|wand> ...
     aliases: [eclaim]
+  blocklog:
+    description: Looks up block changes and rolls a player's recent changes back.
+    usage: /<command> <lookup|rollback|confirm|cancel> ...
+    aliases: [eblocklog]
   daily:
     description: Claims your daily login reward.
     usage: /<command>
@@ -1617,6 +1621,15 @@ permissions:
     default: op
   essence.claim.bypass:
     description: Lets a player build, open containers and fight inside any claim
+    default: op
+  essence.blocklog:
+    description: Allows access to the /blocklog command
+    default: op
+  essence.blocklog.lookup:
+    description: Allows looking up block changes
+    default: op
+  essence.blocklog.rollback:
+    description: Allows previewing and confirming block rollbacks
     default: op
   essence.daily:
     description: Allows access to the /daily command
