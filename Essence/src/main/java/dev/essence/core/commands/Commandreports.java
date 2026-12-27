@@ -76,7 +76,6 @@ public class Commandreports extends EssenceCommand {
         require(sender, "essence.reports.list");
         Reports.Status filter = null;
         if (args.length >= 2) {
-            filter = null;
             for (final Reports.Status status : Reports.Status.values()) {
                 if (status.id().equalsIgnoreCase(args[1])) {
                     filter = status;
