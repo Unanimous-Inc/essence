@@ -59,6 +59,9 @@ modules:
   # Player market: /market, the browse/confirm GUI and the listings in market.yml.
   market:
     enabled: true
+  # Punishment history: /punishments and the entries in punishments.yml.
+  punishments:
+    enabled: true
   # Worth: /worth, /sell and /setworth.
   worth:
     enabled: true
@@ -149,6 +152,9 @@ modules:
     enabled: true
   # Random events: /events, the automatic roll and the air drops and meteors in events.yml.
   events:
+    enabled: true
+  # Block log: /blocklog lookup and rollback, with the history in blocklog.yml.
+  blocklog:
     enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
@@ -848,6 +854,11 @@ max-fly-speed: 0.8
 # Set the maximum amount of mail that can be sent within a minute.
 mails-per-minute: 1000
 
+# Item factory: named templates in items.yml, edited by /itemfactory.
+item-factory:
+  max-templates: 100
+  menu-title: "Item Factory"
+
 # Attachments that /mail send may carry; /mail claim delivers them.
 mail:
   attachments:
@@ -1209,6 +1220,24 @@ warps:
     pvp:
       title: "&cPvP"
       icon: DIAMOND_SWORD
+
+############################################################
+# +------------------------------------------------------+ #
+# |                   Punishment history                 # #
+# +------------------------------------------------------+ #
+############################################################
+
+# Every ban, kick, mute, warning and jail records one entry in punishments.yml: the staff member, the target, the
+# reason, when it was issued and when it ends. '/punishments [player]' prints that history, '/punishments menu
+# [player]' opens it as a screen, and '/punishments template add|list|remove|apply' manages and applies named
+# punishments. A refused write leaves the history as the file holds it. The whole feature is switched by
+# 'modules.punishments.enabled' above.
+
+punishments:
+  # The most entries one player keeps; older entries drop off when a new one is recorded. Set to 0 to keep all.
+  history-limit: 50
+  # Whether applying a template needs the word 'confirm' after the target player.
+  confirm-apply: true
 
 ############################################################
 # +------------------------------------------------------+ #
@@ -1925,6 +1954,27 @@ reports:
   cooldown-seconds: 300
   # The longest reason a report accepts, in characters.
   max-reason-length: 160
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       Block log                      | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Block change history and rollback. Every completed block placement and break is written to blocklog.yml before it is
+# served, and the log drops the oldest entries when it grows past the limits below. '/blocklog lookup [player]' lists
+# entries and '/blocklog rollback <player> <minutes>' previews the blocks that would be restored or cleared, waiting
+# for '/blocklog confirm'. The whole feature is switched by 'modules.blocklog.enabled' above.
+
+blocklog:
+  # The most entries kept in blocklog.yml; older entries are dropped first when the log reaches this size.
+  max-entries: 10000
+  # Entries older than this many hours are dropped when a new change is logged.
+  retention-hours: 168
+  # The most entries one '/blocklog lookup' prints.
+  lookup-limit: 20
+  # Seconds a rollback preview waits for '/blocklog confirm' before it expires.
+  confirm-seconds: 60
 
 ############################################################
 # +------------------------------------------------------+ #

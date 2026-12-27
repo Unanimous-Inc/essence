@@ -1,0 +1,3 @@
+# Named item templates for /itemfactory. Each template holds a serialized item and the permission a viewer
+# needs to see it in the menu; /itemfactory writes this file before serving a change.
+templates: {}

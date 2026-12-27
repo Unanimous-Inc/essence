@@ -100,6 +100,9 @@ commands:
     description: Creates, inspects and removes chest shops.
     usage: /<command> <create|remove|info|list|reload>
     aliases: [cshop]
+  punishments:
+    description: Shows a player's punishment history and manages punishment templates.
+    usage: /<command> [player|menu] — /<command> template <list|add|remove|apply>
   warps:
     description: Opens the warp category menu, edits warp categories and binds warp signs.
     usage: /<command> <browse|list|categories|info|category|icon|title|sign|reload>
@@ -263,6 +266,10 @@ commands:
     description: See the inventory of other players.
     usage: /<command> <player>
     aliases: [einvsee]
+  itemfactory:
+    description: Creates, edits and gives named item templates.
+    usage: /<command> [list | menu | create <id> [material] | edit <id> | name <id> <name> | lore <id> <line> | enchant <id> <enchantment> [level] | glow <id> <true|false> | unbreakable <id> <true|false> | delete <id> | give <player> <id>]
+    aliases: [items]
   item:
     description: Spawn an item.
     usage: /<command> <item|numeric> [amount [itemmeta...]]
@@ -563,6 +570,10 @@ commands:
     description: Claims land, manages its trust list and flags, and buys or sells claims.
     usage: /<command> <create|delete|info|list|trust|untrust|flag|sell|buy|wand> ...
     aliases: [eclaim]
+  blocklog:
+    description: Looks up block changes and rolls a player's recent changes back.
+    usage: /<command> <lookup|rollback|confirm|cancel> ...
+    aliases: [eblocklog]
   daily:
     description: Claims your daily login reward.
     usage: /<command>
@@ -1195,6 +1206,15 @@ permissions:
     description: Prevents other players from modifying the players inventory.
   essence.item:
     description: Allows access to the /item command
+  essence.itemfactory:
+    description: Allows access to the /itemfactory command
+    default: true
+  essence.itemfactory.give:
+    description: Allows giving a named item template with /itemfactory give
+    default: op
+  essence.itemfactory.admin:
+    description: Allows creating, editing and deleting item templates with /itemfactory
+    default: op
   essence.itemspawn.exempt:
     description: Allows the bearer to spawn items in the item blacklist
   essence.itemspawn.item-all:
@@ -1669,6 +1689,15 @@ permissions:
   essence.claim.bypass:
     description: Lets a player build, open containers and fight inside any claim
     default: op
+  essence.blocklog:
+    description: Allows access to the /blocklog command
+    default: op
+  essence.blocklog.lookup:
+    description: Allows looking up block changes
+    default: op
+  essence.blocklog.rollback:
+    description: Allows previewing and confirming block rollbacks
+    default: op
   essence.daily:
     description: Allows access to the /daily command
   essence.report:
@@ -1955,6 +1984,16 @@ permissions:
     description: Allows opening the /warps category menu and listing the warps you may use
   essence.warps.admin:
     description: Allows editing a warp's category, icon and title and binding warp signs
+    default: op
+  essence.punishments:
+    description: Allows using /punishments and reading your own punishment history
+  essence.punishments.view.others:
+    description: Allows reading another player's punishment history
+  essence.punishments.view.all:
+    description: Allows reading history entries recorded by other staff
+    default: op
+  essence.punishments.admin:
+    description: Allows adding, removing and applying punishment templates
     default: op
   essence.grindstone:
     description: Allows access to the /grindstone command

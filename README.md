@@ -118,6 +118,20 @@ control — under an independent identity and adds features of its own.
   `%essence_warp_categories%` list what the player may use through
   PlaceholderAPI. The whole feature sits behind the `warps` module toggle and
   `essence.warps`/`essence.warps.admin`.
+- **Punishment history** — every ban, tempban, kick, mute, warning and jail
+  records one entry in `punishments.yml` (staff, target, reason, when issued,
+  when it ends), written before the store serves it and trimmed to
+  `punishments.history-limit` entries per player. `/punishments [player]` prints
+  that history and `/punishments menu [player]` opens it as a paged screen (also
+  offered from `/essence menu`); an entry recorded by another staff member is
+  shown only to a viewer holding `essence.punishments.view.all`, and the count of
+  hidden entries is named. `/punishments template list|add|remove` keeps named
+  templates in the same file and `/punishments template apply <name> <player>
+  confirm` applies one, refusing without the confirming word while
+  `punishments.confirm-apply` is on. Nodes: `essence.punishments`,
+  `essence.punishments.view.others`, `essence.punishments.view.all`,
+  `essence.punishments.admin`; the whole feature sits behind the `punishments`
+  module toggle and `/essence reload punishments.yml` re-reads the file.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -148,6 +162,14 @@ control — under an independent identity and adds features of its own.
   economy. Claims live in `claims.yml`, re-read by `/essence reload claims.yml`.
   The whole feature sits behind the `claims` module toggle and
   `essence.claim` (plus `essence.claim.admin`/`essence.claim.bypass`).
+- **Item factory** — `/itemfactory` (alias `/items`) stores named item templates
+  in `items.yml`: `create <id> [material]`, `edit <id>`, `name`, `lore`, `enchant`,
+  `glow`, `unbreakable`, `delete` and `give <player> <id>`, gated by
+  `essence.itemfactory.admin` and `essence.itemfactory.give`. `menu` shows only
+  the templates a viewer holds `essence.itemfactory.template.<id>` for, and
+  `item-factory` in `config.yml` tunes the menu title and template limit. The
+  whole feature sits in the `items` module toggle.
+
 - **Mail attachments** — `/mail send <player> <message> -item` attaches the
   item in your hand and `-money <amount>` attaches money, gated by
   `essence.mail.attach.item`/`essence.mail.attach.money` and the
@@ -228,6 +250,18 @@ control — under an independent identity and adds features of its own.
   event's permission, the chest lands after the fall time with loot drawn
   from the table and is removed after the despawn time. The whole feature sits
   behind the `events` module toggle and `essence.events`/`essence.events.start`.
+
+- **Block log** — every completed block placement and break is recorded with
+  the player, block type, coordinates and time in `blocklog.yml`, written before
+  it is served and kept within `blocklog.max-entries`, `blocklog.retention-hours`
+  and `blocklog.lookup-limit`; `/blocklog lookup [player]` lists entries and
+  `/blocklog rollback <player> <minutes>` previews restoring broken blocks and
+  clearing placed ones, applying only after `/blocklog confirm` (or
+  `/blocklog cancel`). Entries survive restart and are re-read by
+  `/essence reload blocklog.yml`. The whole feature sits behind the `blocklog`
+  module toggle and `essence.blocklog`/`essence.blocklog.lookup`/
+  `essence.blocklog.rollback`.
+
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -271,9 +305,16 @@ modules:
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
+<<<<<<< HEAD
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`,
 `events`, `gui`,
+=======
+`punishments`,
+`chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`,
+`events`, `blocklog`, `gui`,
+>>>>>>> origin/main
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

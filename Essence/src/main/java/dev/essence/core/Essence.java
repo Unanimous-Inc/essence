@@ -223,6 +223,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.npcs.Npcs npcs;
     private transient dev.essence.core.auction.AuctionHouse auctionHouse;
     private transient dev.essence.core.market.Market market;
+    private transient dev.essence.core.punishments.Punishments punishments;
     private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.rewards.Rewards rewards;
@@ -230,8 +231,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.crates.Crates crates;
     private transient dev.essence.core.events.Events events;
     private transient dev.essence.core.enchants.Enchants enchants;
+    private transient dev.essence.core.itemfactory.ItemFactory itemFactory;
     private transient dev.essence.core.reports.Reports reports;
     private transient dev.essence.core.timedranks.TimedRanks timedRanks;
+    private transient dev.essence.core.blocklog.BlockLog blockLog;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -438,6 +441,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             market = new dev.essence.core.market.Market(this);
             confList.add(market);
 
+            punishments = new dev.essence.core.punishments.Punishments(this);
+            confList.add(punishments);
+
             stats = new dev.essence.core.stats.Stats(this);
             confList.add(stats);
 
@@ -459,10 +465,16 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             enchants = new dev.essence.core.enchants.Enchants(this);
             confList.add(enchants);
 
+            itemFactory = new dev.essence.core.itemfactory.ItemFactory(this);
+            confList.add(itemFactory);
+
             reports = new dev.essence.core.reports.Reports(this);
             confList.add(reports);
             timedRanks = new dev.essence.core.timedranks.TimedRanks(this);
             confList.add(timedRanks);
+
+            blockLog = new dev.essence.core.blocklog.BlockLog(this);
+            confList.add(blockLog);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -711,6 +723,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.market.MarketListener(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.PUNISHMENTS)) {
+            pm.registerEvents(new dev.essence.core.punishments.PunishmentMenuListener(this), this);
+        }
+
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.WARPS)) {
             pm.registerEvents(new dev.essence.core.warps.WarpMenuListener(this), this);
         }
@@ -806,6 +822,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CLAIMS) && this.claims != null) {
             pm.registerEvents(new dev.essence.core.claims.ClaimListener(this, this.claims), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.BLOCKLOG) && this.blockLog != null) {
+            pm.registerEvents(new dev.essence.core.blocklog.BlockLogListener(this, this.blockLog), this);
         }
     }
 
@@ -1187,6 +1207,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
         configReload.register("market.yml", market::readCandidate, market::applyCandidate);
+        configReload.register("punishments.yml", punishments::readCandidate, punishments::applyCandidate);
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
         configReload.register("chest-shops.yml", chestShops::readCandidate, chestShops::applyCandidate);
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
@@ -1194,8 +1215,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
         configReload.register("events.yml", events::readCandidate, events::applyCandidate);
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
+        configReload.register("items.yml", itemFactory::readCandidate, itemFactory::applyCandidate);
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
         configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
+        configReload.register("blocklog.yml", blockLog::readCandidate, blockLog::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1668,6 +1691,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     }
 
     /**
+     * The punishment store: the history and templates in {@code punishments.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.punishments.Punishments getPunishments() {
+        return this.punishments;
+    }
+
+    /**
      * The statistics store: the per-player counters in {@code stats.yml}, their sessions and the leaderboards.
      *
      * @return the store
@@ -1713,6 +1745,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     }
 
     /**
+     * The block-change log: place and break entries in {@code blocklog.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.blocklog.BlockLog getBlockLog() {
+        return this.blockLog;
+    }
+
+    /**
      * The crate store: crate definitions, loot tables and bound crate blocks in {@code crates.yml}.
      *
      * @return the store
@@ -1728,6 +1769,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.enchants.Enchants getEnchants() {
         return this.enchants;
+    }
+
+    /**
+     * The item template store: named templates in {@code items.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.itemfactory.ItemFactory getItemFactory() {
+        return this.itemFactory;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {

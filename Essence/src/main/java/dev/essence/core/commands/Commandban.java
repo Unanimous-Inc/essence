@@ -51,6 +51,8 @@ public class Commandban extends EssenceCommand {
         }
 
         ess.getServer().getBanList(BanList.Type.NAME).addBan(user.getName(), banReason, null, senderName);
+        dev.essence.core.punishments.PunishmentRecorder.record((dev.essence.core.Essence) ess, sender,
+                dev.essence.core.punishments.PunishmentType.BAN, user, banReason, 0L);
 
         final String banDisplay = tlLiteral("banFormat", banReason, senderDisplayName);
 

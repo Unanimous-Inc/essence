@@ -41,6 +41,7 @@ public enum CoreModule implements FeatureModule {
     AUCTION_HOUSE("auction-house", "ah"),
     CHEST_SHOPS("chest-shops", "chestshop"),
     MARKET("market", "market"),
+    PUNISHMENTS("punishments", "punishments"),
     WORTH("worth", "worth", "sell", "setworth"),
     BOUNTIES("bounties", "bounty"),
     TRADE("trade", "trade"),
@@ -59,7 +60,7 @@ public enum CoreModule implements FeatureModule {
     ITEMS("items", "give", "item", "itemdb", "itemname", "itemlore", "enchant", "more", "repair", "condense",
             "remove", "unlimited", "skull", "firework", "potion", "book", "recipe", "clearinventory",
             "clearinventoryconfirmtoggle", "invsee", "enderchest", "hat", "disposal", "powertool", "powertoollist",
-            "powertooltoggle"),
+            "powertooltoggle", "itemfactory"),
     MOBS("mobs", "spawnmob", "spawner"),
     UTILITIES("utilities", "anvil", "cartographytable", "grindstone", "loom", "smithingtable", "stonecutter",
             "workbench", "heal", "feed", "ext", "rest", "gamemode", "god", "fly", "speed", "time", "ptime", "pweather",
@@ -79,7 +80,11 @@ public enum CoreModule implements FeatureModule {
     EVENTS("events", "events"),
     ENCHANTS("enchants", "customenchants"),
     TIMEDRANKS("timedranks", "ranks"),
+<<<<<<< HEAD
     DEATH("death", "death"),
+=======
+    BLOCKLOG("blocklog", "blocklog"),
+>>>>>>> origin/main
     GUI("gui"),
     SELECTORS("selectors"),
     PROTECT("protect"),
