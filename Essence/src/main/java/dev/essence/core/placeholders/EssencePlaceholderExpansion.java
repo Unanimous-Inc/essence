@@ -19,10 +19,15 @@ package dev.essence.core.placeholders;
 
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.crates.CrateKey;
+import dev.essence.core.crates.Crates;
+import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.DateUtil;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.ChatColor;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.util.Locale;
@@ -71,7 +76,11 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             return "";
         }
         final User user = plugin.getUser(player.getUniqueId());
-        switch (identifier.toLowerCase(Locale.ENGLISH)) {
+        final String requested = identifier.toLowerCase(Locale.ENGLISH);
+        if (requested.startsWith("crate_keys_")) {
+            return crateKeyCount(player.getPlayer(), requested.substring("crate_keys_".length()));
+        }
+        switch (requested) {
             case "name":
                 return player.getName() == null ? "" : player.getName();
             case "balance":
@@ -134,9 +143,33 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 }
                 final dev.essence.core.claims.Claim atClaim = plugin.getClaims().at(player.getPlayer().getLocation());
                 return atClaim == null ? "" : atClaim.getName();
+            case "crate_count":
+                return crates() == null ? "0" : String.valueOf(crates().all().size());
+            case "crate_list":
+                return crates() == null ? "" : String.join(", ", crates().all().keySet());
             default:
                 return null;
         }
+    }
+
+    private Crates crates() {
+        if (!plugin.getModules().isEnabled(CoreModule.CRATES)) {
+            return null;
+        }
+        return plugin.getCrates();
+    }
+
+    private String crateKeyCount(final Player online, final String crateId) {
+        if (online == null || crates() == null || crates().get(crateId) == null) {
+            return "0";
+        }
+        int count = 0;
+        for (final ItemStack item : online.getInventory().getContents()) {
+            if (crateId.equals(CrateKey.crateIdOf(plugin, item))) {
+                count += item.getAmount();
+            }
+        }
+        return String.valueOf(count);
     }
 
     private static String bool(final boolean value) {

@@ -65,7 +65,9 @@ public final class GuiCommandRegistry {
         "player:unmute|essence.mute",
         "player:exp|essence.exp.give",
         // /ah browse reads the auction-house use node, so the row must not fall back to the undeclared essence.ah.
-        "ah browse|essence.auctionhouse.use"
+        "ah browse|essence.auctionhouse.use",
+        // /chestshop list reads the chest-shop use node; essence.chestshop is not declared in plugin.yml.
+        "chestshop list|essence.chestshops.use"
     };
 
     /**
@@ -101,6 +103,7 @@ public final class GuiCommandRegistry {
         "setworth|<item> <price>",
         "eco give|give <player> <amount>|eco",
         "ah browse|browse|ah",
+        "chestshop list|list|chestshop",
         "eco take|take <player> <amount>|eco",
         "eco set|set <player> <amount>|eco",
         "eco reset|reset <player>|eco||true",
@@ -242,6 +245,7 @@ public final class GuiCommandRegistry {
         "stats|[player]|stats",
         "daily",
         "votes|[player]",
+        "crates|preview <crate>",
         "toggleshout",
         "@utilities",
         "exp|give <amount>",

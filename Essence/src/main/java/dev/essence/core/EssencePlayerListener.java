@@ -21,6 +21,7 @@ import io.papermc.paper.ban.BanListType;
 import io.papermc.paper.event.connection.configuration.AsyncPlayerConnectionConfigureEvent;
 import io.papermc.paper.event.player.PlayerServerFullCheckEvent;
 import dev.essence.legacy.api.IEssence;
+import dev.essence.core.modules.CoreModule;
 import dev.essence.legacy.api.events.AfkStatusChangeEvent;
 import dev.essence.legacy.provider.CommandSendListenerProvider;
 import dev.essence.legacy.provider.FormattedCommandAliasProvider;
@@ -191,6 +192,10 @@ public class EssencePlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onPlayerChat(final AsyncPlayerChatEvent event) {
+        if (!((Essence) this.ess).getModules().isEnabled(CoreModule.CHAT)) {
+            // The module owns chat, /ignore and the rest: with it switched off the shared listener has no chat work.
+            return;
+        }
         final User user = ess.getUser(event.getPlayer());
         if (user.isMuted()) {
             event.setCancelled(true);

@@ -16,10 +16,12 @@ control — under an independent identity and adds features of its own.
 
 - Full Essence rebrand: plugin name, modules, packages, commands, permissions
   (`essence.*`), configuration and messages.
-- All upstream modules except Spawn: the core plugin now also contains
+- All upstream modules are present: the core plugin now also contains
   AntiBuild, Chat, GeoIP and Protect, plus the separate Discord (with
-  account linking) and XMPP addons. Spawn is no longer a module — `/spawn` teleports to the
-  warp named `spawn` (create it with `/setwarp spawn` or `/setspawn`).
+  account linking) and XMPP addons. Spawn is no longer a separate addon: its
+  commands and respawn handling are the `spawn` module toggle in the core
+  plugin, and `/spawn` teleports to the warp named `spawn` (create it with
+  `/setwarp spawn` or `/setspawn`).
 - **Native target selectors** — `@a`, `@p`, `@r` and `@s`, implemented in
   Essence itself. Selector filters (`[distance=..8,tag=...]`) require Minecraft
   1.13 or newer and are refused on older servers rather than silently ignored.
@@ -72,6 +74,16 @@ control — under an independent identity and adds features of its own.
   `/essence reload auction-house.yml`. The whole feature sits behind the
   `auction-house` module toggle and `essence.auctionhouse.use`/
   `essence.auctionhouse.sell`/`essence.auctionhouse.admin`.
+- **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
+  while holding the item to sell, registers it as a shop; `remove`, `info`, `list`
+  and `reload` manage it. Right-clicking a shop chest buys one item out of the
+  chest: the buyer pays the owner the price minus `chest-shops.tax-percent`, and
+  the chest loses one matching item; a buyer who cannot afford it is refused and
+  the chest keeps its stock. Shops live in `chest-shops.yml` through
+  `chest-shops:` config keys (`tax-percent`, `min-price`, `max-price`), re-read
+  by `/essence reload chest-shops.yml`. The whole feature sits behind the
+  `chest-shops` module toggle and `essence.chestshops.use`/
+  `essence.chestshops.create`/`essence.chestshops.admin`.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -96,6 +108,18 @@ control — under an independent identity and adds features of its own.
   economy. Claims live in `claims.yml`, re-read by `/essence reload claims.yml`.
   The whole feature sits behind the `claims` module toggle and
   `essence.claim` (plus `essence.claim.admin`/`essence.claim.bypass`).
+- **Crates** — crate keys and weighted loot boxes. `/crates` lists the crates,
+  `/crates preview <crate>` opens a GUI showing every drop with its chance,
+  `/crates give <player> <crate> [amount]` issues keys, and `/crates set <crate>`
+  binds the block you are looking at to a crate (with `/crates remove` to
+  unbind it). Using a matching key on a bound block consumes the key and opens
+  the crate with its roll animation before the weighted reward is handed over.
+  Definitions and loot tables live in `crates.yml`, re-read by
+  `/essence reload crates.yml`; `crates.animation.*`, `crates.close-delay-ticks`
+  and `crates.max-give-amount` in `config.yml` tune openings. The whole feature
+  sits behind the `crates` module toggle and
+  `essence.crates`/`essence.crates.open`/`essence.crates.preview`/
+  `essence.crates.give`/`essence.crates.set`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -114,6 +138,14 @@ lists every module with its live on/off state, writes and reloads
 refuses with the store's reason when the write fails. It is gated on
 `essence.config.config.yml`.
 
+Right-clicking **holograms** or **npcs** on that screen opens the module's
+settings page (`essence.hologram.admin` / `essence.npc.admin`). Holograms can
+be created, edited line by line, re-coloured, permission-gated, moved to your
+position and deleted; NPCs can be created and have their entity type, name,
+click command, permission and per-NPC click cooldown changed, moved or
+deleted. Each edit writes the module's own file through the same store the
+commands use, so its messages and its refusal on a failed write are the same.
+
 ```yaml
 modules:
   bounties:
@@ -123,14 +155,22 @@ modules:
 
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
-`auction-house`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
+`auction-house`, `chest-shops`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `crates`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
 the update check, anonymous metrics and crash reporting already have their
 own top-level switches in `config.yml` and `sentry.enabled`.
+
+A switch also stops the background work that belongs to its module: the
+`afk` switch ends the automatic away status, `moderation` stops the timer's
+mute-expiry pass and `jails` the sentence-expiry pass, and `chat` stops the
+mute hold and ignore filter the shared player listener applied to chat.
+Records that outlive the module keep applying: a ban written while
+`moderation` was on is still enforced at login, because the ban records exist
+independently of the module switch.
 
 ## Crash reporting
 

@@ -1,0 +1,61 @@
+# Crates and their weighted loot tables.
+#
+# Each entry under 'crates:' is one crate:
+#   display-name: the name shown in messages, the preview title and the opening window ('&' colour codes allowed)
+#   key:
+#     material:   the item a key is made of (default TRIPWIRE_HOOK)
+#     name:       the key's item name (default '<display-name> Key')
+#   loot:         one entry per possible drop; every drop needs a positive 'weight' and is rolled in proportion to it
+#     - material: the item given
+#       amount:   how many, at least 1 (default 1)
+#       weight:   relative chance, compared with the other drops of this crate
+#       name:     optional item name ('&' colour codes allowed)
+#       lore:     optional list of lore lines ('&' colour codes allowed)
+#       commands: optional list of console commands run when this drop is won; '{player}' is the opener's name
+#
+# Blocks players open with a key are stored under 'blocks:' by '/crates set <crate>' and removed by '/crates remove'.
+# The whole feature is switched by 'modules.crates.enabled' in config.yml.
+
+crates:
+  vote:
+    display-name: '&aVote Crate'
+    key:
+      material: TRIPWIRE_HOOK
+      name: '&aVote Crate Key'
+    loot:
+      - material: DIAMOND
+        amount: 1
+        weight: 10
+        name: '&bDiamond'
+      - material: GOLD_INGOT
+        amount: 16
+        weight: 25
+        name: '&6Gold Ingots'
+      - material: IRON_INGOT
+        amount: 32
+        weight: 65
+        name: '&7Iron Ingots'
+  legendary:
+    display-name: '&6Legendary Crate'
+    key:
+      material: NETHER_STAR
+      name: '&6Legendary Crate Key'
+    loot:
+      - material: NETHERITE_INGOT
+        amount: 1
+        weight: 5
+        name: '&5Netherite Ingot'
+      - material: DIAMOND_BLOCK
+        amount: 2
+        weight: 15
+        name: '&bDiamond Blocks'
+      - material: GOLDEN_APPLE
+        amount: 4
+        weight: 30
+        name: '&6Golden Apples'
+      - material: EXPERIENCE_BOTTLE
+        amount: 32
+        weight: 50
+        name: '&aExperience Bottles'
+
+blocks: []

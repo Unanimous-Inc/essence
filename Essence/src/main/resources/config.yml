@@ -53,6 +53,9 @@ modules:
   # Auction house: /ah and the listings in auction-house.yml.
   auction-house:
     enabled: true
+  # Chest shops: /chestshop and the shops in chest-shops.yml.
+  chest-shops:
+    enabled: true
   # Worth: /worth, /sell and /setworth.
   worth:
     enabled: true
@@ -65,13 +68,14 @@ modules:
   # Boss bars: /bossbar, bossbars.yml and the rainbow animation task.
   bossbar:
     enabled: true
-  # Jails: /jails, /setjail, /deljail, /togglejail and /jailedplayers.
+  # Jails: /jails, /setjail, /deljail, /togglejail and /jailedplayers. Off stops the timer's sentence-expiry pass.
   jails:
     enabled: true
   # Warnings: /warn and warn.yml.
   warnings:
     enabled: true
-  # Moderation: bans and kicks, /mute, /sudo, /socialspy and /vanish.
+  # Moderation: bans and kicks, /mute, /sudo, /socialspy and /vanish. Off stops the timer's mute-expiry pass;
+  # existing bans are still enforced at login.
   moderation:
     enabled: true
   # Chat: chat formatting, /msg, /r, /broadcast, /me, /ignore and /x.
@@ -80,7 +84,7 @@ modules:
   # Mail: /mail and the inbox notifications.
   mail:
     enabled: true
-  # AFK: /afk and the automatic away status.
+  # AFK: /afk and the automatic away status. Off stops the timer's activity pass.
   afk:
     enabled: true
   # Backup: /backup and the scheduled backup task.
@@ -121,6 +125,9 @@ modules:
     enabled: true
   # Claims: /claim, the claim wand, land protection and the claims in claims.yml.
   claims:
+    enabled: true
+  # Crates: /crates, physical crate blocks, crate keys and the loot tables in crates.yml.
+  crates:
     enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
@@ -1131,6 +1138,26 @@ auction-house:
 
 ############################################################
 # +------------------------------------------------------+ #
+# |                     Chest shops                      | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Chest shops are stored in chest-shops.yml, one entry per chest holding its owner, the item one purchase gives and
+# the price of one item. '/chestshop create <price>' on the chest you look at registers it while you hold the item to
+# sell, '/chestshop remove'/'info' show that chest's shop, and '/essence reload chest-shops.yml' re-reads the file.
+# Right-clicking a shop chest buys one item from the chest; the owner is paid the price minus the tax below. The whole
+# feature is switched by 'modules.chest-shops.enabled' above; these keys tune the price limits and tax.
+
+chest-shops:
+  # The percent of the sale price that goes to the server instead of the shop owner. Set to 0 for no tax.
+  tax-percent: 5.0
+  # The smallest price a shop may ask for one item.
+  min-price: 0.01
+  # The largest price a shop may ask for one item.
+  max-price: 1000000.0
+
+############################################################
+# +------------------------------------------------------+ #
 # |                         Help                         | #
 # +------------------------------------------------------+ #
 ############################################################
@@ -1737,6 +1764,27 @@ claims:
   max-area: 10000
   # Money charged per block when a player creates a claim; 0 makes claiming free.
   price-per-block: 1
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       Crates                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Crate keys and loot boxes. Definitions and loot tables live in crates.yml; the settings below shape what an
+# opening does. The whole feature is switched by 'modules.crates.enabled' above.
+
+crates:
+  animation:
+    # Roll the crate's loot reel in an inventory before the reward is handed over. Turn it off to give the reward
+    # immediately.
+    enabled: true
+    # Ticks the reel spins before the reward lands; 0 behaves like enabled: false.
+    ticks: 20
+  # Ticks the won reward stays on screen before the crate window closes.
+  close-delay-ticks: 20
+  # Most keys '/crates give' issues in one command.
+  max-give-amount: 64
 
 ############################################################
 # +------------------------------------------------------+ #
