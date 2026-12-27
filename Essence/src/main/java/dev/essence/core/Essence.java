@@ -237,6 +237,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.reports.Reports reports;
     private transient dev.essence.core.timedranks.TimedRanks timedRanks;
     private transient dev.essence.core.blocklog.BlockLog blockLog;
+    private transient dev.essence.core.quests.Quests quests;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -483,6 +484,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             blockLog = new dev.essence.core.blocklog.BlockLog(this);
             confList.add(blockLog);
+            quests = new dev.essence.core.quests.Quests(this);
+            confList.add(quests);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -765,6 +768,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHANNELS)) {
             pm.registerEvents(new dev.essence.core.channels.ChannelChatListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.QUESTS)) {
+            pm.registerEvents(new dev.essence.core.quests.QuestsListener(this), this);
         }
 
         // Chat handling used to live in the EssenceChat addon.
@@ -1233,6 +1240,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
         configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
         configReload.register("blocklog.yml", blockLog::readCandidate, blockLog::applyCandidate);
+        configReload.register("quests.yml", quests::readCandidate, quests::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1810,6 +1818,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.death.Deaths getDeaths() {
         return this.deaths;
+    }
+
+    /**
+     * The quest store: definitions from {@code quests.yml} and each player's progress in {@code quest-data.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.quests.Quests getQuests() {
+        return this.quests;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {

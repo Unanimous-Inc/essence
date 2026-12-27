@@ -188,7 +188,7 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             case "reports_open":
                 return PlaceholderSupport.reports(plugin, player, identifier);
             default:
-                return null;
+                return questPlaceholder(player, identifier);
         }
     }
 
@@ -257,6 +257,11 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             }
         }
         return String.valueOf(count);
+    }
+
+    private String questPlaceholder(final OfflinePlayer player, final String identifier) {
+        final dev.essence.core.quests.Quests quests = this.plugin.getQuests();
+        return quests == null ? null : quests.placeholder(player.getUniqueId(), identifier);
     }
 
     private static String bool(final boolean value) {

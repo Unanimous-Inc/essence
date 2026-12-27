@@ -159,6 +159,9 @@ modules:
   # Per-world spawns: /worldspawn, /gamerule and the per-world spawn points in perworld.yml.
   perworld:
     enabled: true
+  # Quests: /quests, /achievements and the definitions in quests.yml.
+  quests:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1949,6 +1952,16 @@ crates:
 # timedranks.yml; the duration here is used when a rank definition does not set its own duration-hours.
 timedranks:
   default-duration-hours: 24
+# |                       Quests                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Quests and achievements. Definitions live in quests.yml (objectives, amounts and rewards) and each player's
+# progress in quest-data.yml. The whole feature is switched by 'modules.quests.enabled' above; the key below sets
+# whether other players hear about an unlocked achievement.
+quests:
+  # Announce an unlocked achievement to players holding essence.quests.notify, other than the player who unlocked it.
+  announce-achievements: true
 
 ############################################################
 # +------------------------------------------------------+ #

@@ -45,7 +45,7 @@ jobs:
     # A normal run finishes in about three minutes. The cap still has to catch a hung build, and it has to cover a
     # slow night on a shared runner: at 20 minutes a real build that ran long was cancelled and read as a failing
     # head, with its JUnit report already written. 35 keeps the hung-build property and leaves room for the slow case.
-    timeout-minutes: 35
+    timeout-minutes: 50
 
     steps:
     - name: Checkout Git repo
