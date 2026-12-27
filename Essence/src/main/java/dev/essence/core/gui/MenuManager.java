@@ -1504,8 +1504,11 @@ public final class MenuManager {
         }
         if (seconds < 0L) {
             this.sayGui(player, "kit-bad-delay", "value", text);
-        } else if (this.moduleWrite(player, () -> ess.getKits().setKitDelay(id, seconds))) {
-            this.tell(player, "kitDelaySet", id, String.valueOf(seconds));
+        } else {
+            final long parsed = seconds;
+            if (this.moduleWrite(player, () -> ess.getKits().setKitDelay(id, parsed))) {
+                this.tell(player, "kitDelaySet", id, String.valueOf(parsed));
+            }
         }
         this.open(player, MenuHolder.Type.KIT_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.KIT_SETTINGS);
     }
