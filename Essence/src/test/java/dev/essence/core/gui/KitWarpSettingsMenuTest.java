@@ -188,6 +188,8 @@ public class KitWarpSettingsMenuTest {
         final Location moved = new Location(this.server.getWorld("settingsWorld"),
                 before.getX() + 9.0, before.getY(), before.getZ() + 4.0);
         player.teleport(moved);
+        this.openModuleScreen(player, "warps");
+        this.clickEntry(player, "probe");
         this.clickEntry(player, "move");
         this.server.getScheduler().performTicks(1L);
         final Location after = this.ess.getWarps().getWarp("probe");
