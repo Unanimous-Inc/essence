@@ -539,8 +539,8 @@ commands:
     usage: /<command> [player]
     aliases: [espawn]
   spawner:
-    description: Change the mob type of a spawner.
-    usage: /<command> <mob> [delay]
+    description: Change the mob type of a spawner, or register, remove and read a custom spawner.
+    usage: /<command> <mob> [delay]|set <mob> [ticks]|remove|info
     aliases: [changems,echangems,espawner,mobspawner,emobspawner]
   spawnmob:
     description: Spawns a mob.
@@ -2008,6 +2008,9 @@ permissions:
     default: op
   essence.punishments.admin:
     description: Allows adding, removing and applying punishment templates
+    default: op
+  essence.spawner.admin:
+    description: Allows registering, removing and reading custom spawners with /spawner set|remove|info
     default: op
   essence.grindstone:
     description: Allows access to the /grindstone command
