@@ -223,6 +223,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.rewards.Rewards rewards;
+    private transient dev.essence.core.crates.Crates crates;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -422,6 +423,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             rewards = new dev.essence.core.rewards.Rewards(this);
             confList.add(rewards);
+
+            crates = new dev.essence.core.crates.Crates(this);
+            confList.add(crates);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -670,6 +674,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.stats.StatsListener(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CRATES)) {
+            pm.registerEvents(new dev.essence.core.crates.CrateListener(this), this);
+        }
+
         // Chat handling used to live in the EssenceChat addon.
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHAT)) {
             if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_5_R01) && VersionUtil.isPaper() && getSettings().isUsePaperChatEvent()) {
@@ -764,6 +772,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (this.stats != null) {
             this.stats.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATS));
+        }
+        if (this.crates != null) {
+            this.crates.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.CRATES));
         }
     }
 
@@ -1104,6 +1115,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
         configReload.register("chest-shops.yml", chestShops::readCandidate, chestShops::applyCandidate);
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
+        configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1573,6 +1585,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.rewards.Rewards getRewards() {
         return this.rewards;
+    }
+
+    /**
+     * The crate store: crate definitions, loot tables and bound crate blocks in {@code crates.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.crates.Crates getCrates() {
+        return this.crates;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {

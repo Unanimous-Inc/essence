@@ -543,6 +543,10 @@ commands:
     description: Shows your vote count, and credits a vote reward.
     usage: /<command> [player] | /<command> give <player>
     aliases: [evotes]
+  crates:
+    description: Lists crates, previews loot, gives crate keys and binds crate blocks.
+    usage: /<command> [preview <crate> | give <player> <crate> [amount] | set <crate> | remove]
+    aliases: [ecrates, crate]
   stats:
     description: Shows your statistics or the leaderboard for one of them.
     usage: /<command> [player] | /<command> top <kills|deaths|playtime|blocks-mined>
@@ -1577,6 +1581,21 @@ permissions:
     description: Allows access to the /votes command for other players
   essence.votes.give:
     description: Allows crediting a vote reward to a player
+    default: op
+  essence.crates:
+    description: Allows access to the /crates command
+    default: true
+  essence.crates.open:
+    description: Allows opening crate blocks with a crate key
+    default: true
+  essence.crates.preview:
+    description: Allows previewing a crate's loot with /crates preview
+    default: true
+  essence.crates.give:
+    description: Allows issuing crate keys with /crates give
+    default: op
+  essence.crates.set:
+    description: Allows binding and unbinding crate blocks with /crates set and /crates remove
     default: op
   essence.stats:
     description: Allows access to the /stats command
