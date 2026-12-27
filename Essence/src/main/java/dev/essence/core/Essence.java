@@ -235,6 +235,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.crates.Crates crates;
     private transient dev.essence.core.events.Events events;
     private transient dev.essence.core.perworld.WorldSpawns worldSpawns;
+    private transient dev.essence.core.pvp.Pvp pvp;
     private transient dev.essence.core.enchants.Enchants enchants;
     private transient dev.essence.core.itemfactory.ItemFactory itemFactory;
     private transient dev.essence.core.death.Deaths deaths;
@@ -479,6 +480,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             worldSpawns = new dev.essence.core.perworld.WorldSpawns(this);
             confList.add(worldSpawns);
+
+            pvp = new dev.essence.core.pvp.Pvp(this);
+            confList.add(pvp);
 
             enchants = new dev.essence.core.enchants.Enchants(this);
             confList.add(enchants);
@@ -768,6 +772,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.PERWORLD)) {
             pm.registerEvents(new dev.essence.core.perworld.PerWorldListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.PVP)) {
+            pm.registerEvents(new dev.essence.core.pvp.PvpListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.ENCHANTS)) {
@@ -1265,6 +1273,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
         configReload.register("events.yml", events::readCandidate, events::applyCandidate);
         configReload.register("perworld.yml", worldSpawns::readCandidate, worldSpawns::applyCandidate);
+        configReload.register("pvp.yml", pvp::readCandidate, pvp::applyCandidate);
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
         configReload.register("items.yml", itemFactory::readCandidate, itemFactory::applyCandidate);
         configReload.register("deaths.yml", deaths::readCandidate, deaths::applyCandidate);
@@ -1786,6 +1795,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.mobstack.SpawnerRunner getSpawnerRunner() {
         return this.spawnerRunner;
+    }
+
+    /**
+     * The PvP store: the default state and the per-world toggles in {@code pvp.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.pvp.Pvp getPvp() {
+        return this.pvp;
     }
 
     /**
