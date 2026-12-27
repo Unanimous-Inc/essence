@@ -44,6 +44,10 @@ titles:
   hologram-detail: '&6&lEssence &8- &7Hologram {target} {page}'
   npcs: '&6&lEssence &8- &7NPCs {page}'
   npc-detail: '&6&lEssence &8- &7NPC {target} {page}'
+  kit-settings: '&6&lEssence &8- &7Kits {page}'
+  kit-settings-detail: '&6&lEssence &8- &7Kit {target} {page}'
+  warp-settings: '&6&lEssence &8- &7Warps {page}'
+  warp-settings-detail: '&6&lEssence &8- &7Warp {target} {page}'
 
 items:
   main-homes: CHEST
@@ -76,6 +80,18 @@ items:
   npc-setting-cooldown: CLOCK
   npc-setting-move: COMPASS
   npc-setting-delete: BARRIER
+  kit-create: NAME_TAG
+  kit: CHEST
+  kit-item: PAPER
+  kit-setting-additem: LIME_DYE
+  kit-setting-delay: CLOCK
+  kit-setting-delete: BARRIER
+  warp-create: NAME_TAG
+  warp: EMERALD
+  warp-setting-category: BOOK
+  warp-setting-permission: PAPER
+  warp-setting-move: COMPASS
+  warp-setting-delete: BARRIER
   config: WRITABLE_BOOK
   config-all: BOOK
   config-add: LIME_DYE
@@ -256,6 +272,46 @@ messages:
   npc-setting-move-hint: '&7Moves the NPC to your current position.'
   npc-setting-delete: 'Delete'
   npc-setting-delete-hint: '&cPrompts for the id to confirm.'
+  kit-create-title: 'Create a kit'
+  kit-create-hint: '&7Prompts for a kit name and its first item.'
+  kit-create-prompt: '&eNew kit: name, then the first item line'
+  kit-settings-entry-hint: '&7Items &f{items}  &8|  &7Delay &f{delay}s'
+  kit-item-hint: '&aLeft-click &7to change this item  &8|  &cRight-click &7to remove it'
+  kit-item-prompt: '&eNew item line'
+  kit-additem-prompt: '&eItem line to add'
+  kit-delay-prompt: '&eCooldown in seconds'
+  kit-bad-name: '&cNothing was changed, {name} is not a valid kit name.'
+  kit-exists: '&cA kit called {name} already exists.'
+  kit-last-item: '&cNothing was removed, a kit needs at least one item.'
+  kit-item-removed: '&aItem {index} removed.'
+  kit-item-set: '&aItem {index} updated.'
+  kit-item-added: '&aItem added to kit {id}.'
+  kit-bad-delay: '&cNothing was changed, {value} is not a whole number of seconds.'
+  kit-delay-set: '&aKit {id} cooldown is now {value} seconds.'
+  kit-setting-additem: 'Add an item'
+  kit-setting-additem-hint: '&7Prompts for an item line.'
+  kit-setting-delay: 'Cooldown'
+  kit-setting-delay-hint: '&7Current: &f{value} seconds'
+  kit-setting-delete: 'Delete'
+  kit-setting-delete-hint: '&cPrompts for the kit name to confirm.'
+  warp-create-title: 'Create a warp'
+  warp-create-hint: '&7Prompts for a name and anchors the warp where you stand.'
+  warp-create-prompt: '&eName of the new warp'
+  warp-settings-entry-hint: '&7World &f{world}  &8|  &7Category &f{category}  &8|  &7Permission &f{permission}'
+  warp-category-prompt: '&eCategory, or none to clear it'
+  warp-permission-prompt: '&ePermission node, or none to clear it'
+  warp-bad-name: '&cNothing was changed, a warp needs a name.'
+  warp-exists: '&cA warp called {name} already exists.'
+  warp-category-set: '&aWarp {id} category is now {value}.'
+  warp-permission-set: '&aWarp {id} permission is now {value}.'
+  warp-setting-category: 'Category'
+  warp-setting-category-hint: '&7Current: &f{category}'
+  warp-setting-permission: 'Permission'
+  warp-setting-permission-hint: '&7Current: &f{permission}'
+  warp-setting-move: 'Move here'
+  warp-setting-move-hint: '&7Anchors the warp at your current position.'
+  warp-setting-delete: 'Delete'
+  warp-setting-delete-hint: '&cPrompts for the warp name to confirm.'
   config-hint: '&aLeft-click &7to reload this file  |  &eRight-click &7to edit it'
   config-all-hint: '&aLeft-click &7to reload every file'
   config-edit-hint: '&aLeft-click &7to edit this file'
