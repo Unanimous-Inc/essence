@@ -16,10 +16,12 @@ control — under an independent identity and adds features of its own.
 
 - Full Essence rebrand: plugin name, modules, packages, commands, permissions
   (`essence.*`), configuration and messages.
-- All upstream modules except Spawn: the core plugin now also contains
+- All upstream modules are present: the core plugin now also contains
   AntiBuild, Chat, GeoIP and Protect, plus the separate Discord (with
-  account linking) and XMPP addons. Spawn is no longer a module — `/spawn` teleports to the
-  warp named `spawn` (create it with `/setwarp spawn` or `/setspawn`).
+  account linking) and XMPP addons. Spawn is no longer a separate addon: its
+  commands and respawn handling are the `spawn` module toggle in the core
+  plugin, and `/spawn` teleports to the warp named `spawn` (create it with
+  `/setwarp spawn` or `/setspawn`).
 - **Native target selectors** — `@a`, `@p`, `@r` and `@s`, implemented in
   Essence itself. Selector filters (`[distance=..8,tag=...]`) require Minecraft
   1.13 or newer and are refused on older servers rather than silently ignored.
