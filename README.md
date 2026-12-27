@@ -98,7 +98,10 @@ control — under an independent identity and adds features of its own.
   `market.yml` through `market:` config keys (`max-lots-per-player`,
   `listing-fee-percent`, `tax-percent`, `default-duration-hours`,
   `expire-check-seconds`, `buy-cooldown-seconds`), re-read by
-  `/essence reload market.yml`. The whole feature sits behind the `market`
+  `/essence reload market.yml`. `%essence_market_listings%` (listings you may
+  see), `%essence_market_lots%` (your own listings) and
+  `%essence_market_cooldown%` (seconds until you may buy again) expose the same
+  state through PlaceholderAPI. The whole feature sits behind the `market`
   module toggle and `essence.market`/`essence.market.sell`/`essence.market.use`/
   `essence.market.admin`.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
