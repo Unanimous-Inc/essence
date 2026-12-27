@@ -110,15 +110,15 @@ public class ChannelsTest {
 
     @Test
     public void aChannelPermissionRefusalNamesTheNodeAndCancelsTheLine() throws Exception {
-        this.set("chat.channels.global.permission", "essence.channel.local");
+        this.set("chat.channels.global.permission", "essence.channel.vip");
 
         final PlayerMock speaker = this.server.addPlayer("channelNoPerm");
         final AsyncPlayerChatEvent event = this.say(speaker, "hello");
 
         assertTrue(event.isCancelled(),
-                "a player without essence.channel.local still spoke in a channel that requires it");
+                "a player without essence.channel.vip still spoke in a channel that requires it");
         final String told = this.drain(speaker);
-        assertTrue(told.contains("essence.channel.local"),
+        assertTrue(told.contains("essence.channel.vip"),
                 "the refusal did not name the permission node; the player was told: " + told);
         speaker.disconnect();
     }
@@ -198,15 +198,16 @@ public class ChannelsTest {
 
     @Test
     public void theChannelCommandRefusesASwitchThePlayerHasNoPermissionFor() throws Exception {
+        this.set("chat.channels.trade.permission", "essence.channel.vip");
         final PlayerMock speaker = this.server.addPlayer("channelSwitchDenied");
         this.grant(speaker, "essence.channel");
 
         this.dispatch(speaker, "channel trade");
 
         assertEquals("global", this.ess.getChannels().getSelected(this.ess.getUser(speaker).getUUID()),
-                "a player without essence.channel.trade was switched into the trade channel");
+                "a player without essence.channel.vip was switched into the trade channel");
         final String told = this.drain(speaker);
-        assertTrue(told.contains("essence.channel.trade"),
+        assertTrue(told.contains("essence.channel.vip"),
                 "the switch refusal did not name the permission node; the player was told: " + told);
         speaker.disconnect();
     }
