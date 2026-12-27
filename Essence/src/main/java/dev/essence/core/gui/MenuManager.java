@@ -29,6 +29,10 @@ import dev.essence.core.commands.PlayerNotFoundException;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigProblem;
+import dev.essence.core.holograms.Hologram;
+import dev.essence.core.holograms.Holograms;
+import dev.essence.core.npcs.Npc;
+import dev.essence.core.npcs.Npcs;
 import dev.essence.core.config.edit.ConfigDocument;
 import dev.essence.core.config.reload.ConfigReloadService;
 import dev.essence.core.modules.FeatureModule;
@@ -50,6 +54,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.permissions.Permission;
@@ -97,6 +102,15 @@ public final class MenuManager {
     private static final int MAIL_ROW_CHARS = 32;
     /** The characters of a message one lore line holds. */
     private static final int MAIL_BODY_CHARS = 40;
+    /** The row that asks for a new id on a module's list screen; no valid module id starts with a dot. */
+    private static final String MODULE_CREATE_ENTRY = ".create";
+    /** One line row on a hologram's page, followed by its zero-based index. */
+    private static final String HOLOGRAM_LINE_PREFIX = "line:";
+    /** The actions a hologram's page offers, in display order. */
+    private static final List<String> HOLOGRAM_ACTIONS = Arrays.asList("addline", "colour", "permission", "move", "delete");
+    /** The settings an NPC's page offers, in display order. */
+    private static final List<String> NPC_ACTIONS = Arrays.asList("type", "name", "command", "permission", "cooldown",
+            "move", "delete");
     private static final String ECONOMY_SCREEN = "economy-detail";
     /** What a player picker hands its choice to: a player's detail page, or their balance page. */
     private static final String PURPOSE_INFO = "info";
@@ -803,7 +817,23 @@ public final class MenuManager {
             case CONFIG_LIVE:
                 break;
             case MODULES:
-                this.toggleModule(player, entry);
+                if (click == ClickType.RIGHT) {
+                    this.openModuleSettings(player, entry);
+                } else {
+                    this.toggleModule(player, entry);
+                }
+                break;
+            case HOLOGRAMS:
+                this.hologramsClick(player, entry);
+                break;
+            case HOLOGRAM_DETAIL:
+                this.hologramDetailClick(player, holder, entry, click);
+                break;
+            case NPCS:
+                this.npcsClick(player, entry);
+                break;
+            case NPC_DETAIL:
+                this.npcDetailClick(player, holder, entry, click);
                 break;
             case CONFIG_LIST:
                 if (click == ClickType.RIGHT) {
@@ -941,6 +971,415 @@ public final class MenuManager {
                 }
             }
         }, 3L);
+    }
+
+    /** Opens the settings screen a module owns, when it has one. */
+    private void openModuleSettings(final Player player, final String moduleId) {
+        if ("holograms".equals(moduleId)) {
+            this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
+        } else if ("npcs".equals(moduleId)) {
+            this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+        }
+    }
+
+    /** One click on the hologram list: the create row asks for an id and a line, an id opens its page. */
+    private void hologramsClick(final Player player, final String entry) {
+        if (MODULE_CREATE_ENTRY.equals(entry)) {
+            this.promptModule(player, "hologram-create-prompt", Arrays.asList("<id>", "<text>"),
+                    (creator, answers) -> createHologram(creator, answers.get(0), answers.get(1)));
+            return;
+        }
+        this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, entry, null, MenuHolder.Type.HOLOGRAMS);
+    }
+
+    /** One click on a hologram page: its lines, and the actions that edit the definition. */
+    private void hologramDetailClick(final Player player, final MenuHolder holder, final String entry,
+                                     final ClickType click) {
+        final Holograms holograms = ess.getHolograms();
+        final String id = holder.getTarget();
+        final Hologram hologram = id == null ? null : holograms.get(id);
+        if (hologram == null) {
+            this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (entry.startsWith(HOLOGRAM_LINE_PREFIX)) {
+            final int index = this.lineIndex(entry);
+            if (index < 0 || index >= hologram.getLines().size()) {
+                return;
+            }
+            if (click == ClickType.RIGHT) {
+                if (hologram.getLines().size() <= 1) {
+                    this.tell(player, "hologramLastLine", id);
+                    return;
+                }
+                if (this.moduleWrite(player, () -> holograms.removeLine(id, index))) {
+                    this.tell(player, "hologramLineRemoved", id, index + 1);
+                }
+                this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, id, null, MenuHolder.Type.HOLOGRAMS);
+                return;
+            }
+            this.promptModule(player, "hologram-line-prompt", Collections.singletonList("<text>"),
+                    (editor, answers) -> editHologramLine(editor, id, index, answers.get(0)));
+            return;
+        }
+        if ("addline".equals(entry)) {
+            if (hologram.getLines().size() >= holograms.maxLines()) {
+                this.tell(player, "hologramTooManyLines", holograms.maxLines());
+                return;
+            }
+            this.promptModule(player, "hologram-addline-prompt", Collections.singletonList("<text>"),
+                    (editor, answers) -> addHologramLine(editor, id, answers.get(0)));
+            return;
+        }
+        if ("colour".equals(entry)) {
+            if (this.moduleWrite(player, () -> holograms.recolour(id))) {
+                this.sayGui(player, "hologram-colour-set", "id", id);
+            }
+            this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, id, null, MenuHolder.Type.HOLOGRAMS);
+            return;
+        }
+        if ("permission".equals(entry)) {
+            this.promptModule(player, "hologram-permission-prompt", Collections.singletonList("<node>"),
+                    (editor, answers) -> setHologramPermission(editor, id, answers.get(0)));
+            return;
+        }
+        if ("move".equals(entry)) {
+            if (this.moduleWrite(player, () -> holograms.move(id, player.getLocation()))) {
+                this.tell(player, "hologramMoved", id);
+            }
+            this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, id, null, MenuHolder.Type.HOLOGRAMS);
+            return;
+        }
+        if ("delete".equals(entry)) {
+            this.promptModule(player, "module-delete-prompt", Collections.singletonList("<id>"),
+                    (deleter, answers) -> deleteHologram(deleter, id, answers.get(0)));
+        }
+    }
+
+    /** Creates a hologram from the two answers, refusing an id, duplicate or empty line in words that name it. */
+    void createHologram(final Player player, final String rawId, final String rawLine) {
+        final Holograms holograms = ess.getHolograms();
+        final String id = rawId == null ? "" : rawId.trim().toLowerCase(Locale.ENGLISH);
+        if (!Holograms.isValidId(id)) {
+            this.tell(player, "hologramBadId", rawId == null ? "" : rawId);
+            this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (holograms.exists(id)) {
+            this.tell(player, "hologramExists", id);
+            this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        final String line = rawLine == null ? "" : rawLine.trim();
+        if (line.isEmpty()) {
+            this.sayGui(player, "module-value-empty", "value", "line");
+            this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (this.moduleWrite(player, () -> holograms.create(id, player.getLocation(), line, ""))) {
+            this.tell(player, "hologramCreated", id);
+        }
+        this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
+    }
+
+    /** Replaces one line from the prompt, then redraws the hologram's page. */
+    void editHologramLine(final Player player, final String id, final int index, final String rawText) {
+        final String text = rawText == null ? "" : rawText.trim();
+        if (text.isEmpty()) {
+            this.sayGui(player, "module-value-empty", "value", "line");
+        } else if (this.moduleWrite(player, () -> ess.getHolograms().setLine(id, index, text))) {
+            this.tell(player, "hologramLineSet", id, index + 1);
+        }
+        this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, id, null, MenuHolder.Type.HOLOGRAMS);
+    }
+
+    /** Appends one line from the prompt, then redraws the hologram's page. */
+    void addHologramLine(final Player player, final String id, final String rawText) {
+        final String text = rawText == null ? "" : rawText.trim();
+        if (text.isEmpty()) {
+            this.sayGui(player, "module-value-empty", "value", "line");
+        } else if (this.moduleWrite(player, () -> ess.getHolograms().addLine(id, text))) {
+            this.tell(player, "hologramLineAdded", id);
+        }
+        this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, id, null, MenuHolder.Type.HOLOGRAMS);
+    }
+
+    /** Sets or clears a hologram's permission from the prompt, then redraws its page. */
+    void setHologramPermission(final Player player, final String id, final String rawNode) {
+        final Holograms holograms = ess.getHolograms();
+        if (holograms.get(id) == null) {
+            this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        final String node = rawNode == null ? "" : rawNode.trim();
+        final boolean clearing = node.isEmpty() || "none".equalsIgnoreCase(node) || "-".equals(node);
+        if (this.moduleWrite(player, () -> holograms.setPermission(id, clearing ? "" : node))) {
+            if (clearing) {
+                this.tell(player, "hologramPermissionCleared", id);
+            } else {
+                this.tell(player, "hologramPermissionSet", id, node);
+            }
+        }
+        this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, id, null, MenuHolder.Type.HOLOGRAMS);
+    }
+
+    /** Deletes a hologram once the id has been typed back, then returns to the list. */
+    void deleteHologram(final Player player, final String id, final String typed) {
+        final String answer = typed == null ? "" : typed.trim();
+        if (!id.equals(answer)) {
+            this.sayGui(player, "module-delete-mismatch", "id", id);
+            this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, id, null, MenuHolder.Type.HOLOGRAMS);
+            return;
+        }
+        if (this.moduleWrite(player, () -> ess.getHolograms().delete(id))) {
+            this.tell(player, "hologramDeleted", id);
+        }
+        this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
+    }
+
+    /** One click on the NPC list: the create row asks for an id and a name, an id opens its page. */
+    private void npcsClick(final Player player, final String entry) {
+        if (MODULE_CREATE_ENTRY.equals(entry)) {
+            this.promptModule(player, "npc-create-prompt", Arrays.asList("<id>", "<name>"),
+                    (creator, answers) -> createNpc(creator, answers.get(0), answers.get(1)));
+            return;
+        }
+        this.open(player, MenuHolder.Type.NPC_DETAIL, 0, entry, null, MenuHolder.Type.NPCS);
+    }
+
+    /** One click on an NPC page: each row asks for its field, or moves or deletes the NPC. */
+    private void npcDetailClick(final Player player, final MenuHolder holder, final String entry,
+                                final ClickType click) {
+        final Npcs npcs = ess.getNpcs();
+        final String id = holder.getTarget();
+        if (id == null || npcs.get(id) == null) {
+            this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if ("type".equals(entry)) {
+            this.promptModule(player, "npc-type-prompt", Collections.singletonList("<type>"),
+                    (editor, answers) -> setNpcType(editor, id, answers.get(0)));
+        } else if ("name".equals(entry)) {
+            this.promptModule(player, "npc-name-prompt", Collections.singletonList("<name>"),
+                    (editor, answers) -> setNpcName(editor, id, answers.get(0)));
+        } else if ("command".equals(entry)) {
+            this.promptModule(player, "npc-command-prompt", Collections.singletonList("<command>"),
+                    (editor, answers) -> setNpcCommand(editor, id, answers.get(0)));
+        } else if ("permission".equals(entry)) {
+            this.promptModule(player, "npc-permission-prompt", Collections.singletonList("<node>"),
+                    (editor, answers) -> setNpcPermission(editor, id, answers.get(0)));
+        } else if ("cooldown".equals(entry)) {
+            this.promptModule(player, "npc-cooldown-prompt", Collections.singletonList("<millis>"),
+                    (editor, answers) -> setNpcCooldown(editor, id, answers.get(0)));
+        } else if ("move".equals(entry)) {
+            if (this.moduleWrite(player, () -> npcs.move(id, player.getLocation()))) {
+                this.tell(player, "npcMoved", id);
+            }
+            this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+        } else if ("delete".equals(entry)) {
+            this.promptModule(player, "module-delete-prompt", Collections.singletonList("<id>"),
+                    (deleter, answers) -> deleteNpc(deleter, id, answers.get(0)));
+        }
+    }
+
+    /** Creates an NPC from the two answers, refusing an id, duplicate or empty name in words that name it. */
+    void createNpc(final Player player, final String rawId, final String rawName) {
+        final Npcs npcs = ess.getNpcs();
+        final String id = rawId == null ? "" : rawId.trim().toLowerCase(Locale.ENGLISH);
+        if (!Npcs.isValidId(id)) {
+            this.tell(player, "npcBadId", rawId == null ? "" : rawId);
+            this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (npcs.exists(id)) {
+            this.tell(player, "npcExists", id);
+            this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        final String name = rawName == null ? "" : rawName.trim();
+        if (name.isEmpty()) {
+            this.sayGui(player, "module-value-empty", "value", "name");
+            this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (this.moduleWrite(player, () -> npcs.create(id, player.getLocation(), name))) {
+            this.tell(player, "npcCreated", id);
+        }
+        this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+    }
+
+    /** Sets or clears an NPC's entity type from the prompt, then redraws its page. */
+    void setNpcType(final Player player, final String id, final String rawType) {
+        final Npcs npcs = ess.getNpcs();
+        if (npcs.get(id) == null) {
+            this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        final String type = rawType == null ? "" : rawType.trim();
+        final boolean clearing = type.isEmpty() || "default".equalsIgnoreCase(type);
+        if (!clearing && !Npcs.isValidType(type)) {
+            this.sayGui(player, "npc-bad-type", "type", type);
+            this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+            return;
+        }
+        if (this.moduleWrite(player, () -> npcs.setType(id, clearing ? "" : type.toUpperCase(Locale.ENGLISH)))) {
+            final String shown = clearing ? npcs.defaultType().name() : type.toUpperCase(Locale.ENGLISH);
+            this.sayGui(player, "npc-type-set", "id", id, "type", shown);
+        }
+        this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+    }
+
+    /** Renames an NPC from the prompt, then redraws its page. */
+    void setNpcName(final Player player, final String id, final String rawName) {
+        final String name = rawName == null ? "" : rawName.trim();
+        if (name.isEmpty()) {
+            this.sayGui(player, "module-value-empty", "value", "name");
+        } else if (this.moduleWrite(player, () -> ess.getNpcs().rename(id, name))) {
+            this.tell(player, "npcRenamed", id);
+        }
+        this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+    }
+
+    /** Sets or clears an NPC's click command from the prompt, then redraws its page. */
+    void setNpcCommand(final Player player, final String id, final String rawCommand) {
+        final String command = rawCommand == null ? "" : rawCommand.trim();
+        final boolean clearing = command.isEmpty() || "none".equalsIgnoreCase(command) || "-".equals(command);
+        if (this.moduleWrite(player, () -> ess.getNpcs().setCommand(id, clearing ? "" : command))) {
+            if (clearing) {
+                this.tell(player, "npcCommandCleared", id);
+            } else {
+                this.tell(player, "npcCommandSet", id, command);
+            }
+        }
+        this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+    }
+
+    /** Sets or clears an NPC's permission from the prompt, then redraws its page. */
+    void setNpcPermission(final Player player, final String id, final String rawNode) {
+        final String node = rawNode == null ? "" : rawNode.trim();
+        final boolean clearing = node.isEmpty() || "none".equalsIgnoreCase(node) || "-".equals(node);
+        if (this.moduleWrite(player, () -> ess.getNpcs().setPermission(id, clearing ? "" : node))) {
+            if (clearing) {
+                this.tell(player, "npcPermissionCleared", id);
+            } else {
+                this.tell(player, "npcPermissionSet", id, node);
+            }
+        }
+        this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+    }
+
+    /** Sets or clears an NPC's click cooldown from the prompt, then redraws its page. */
+    void setNpcCooldown(final Player player, final String id, final String rawMillis) {
+        final Npcs npcs = ess.getNpcs();
+        final String text = rawMillis == null ? "" : rawMillis.trim();
+        final boolean clearing = text.isEmpty() || "default".equalsIgnoreCase(text);
+        int millis = -1;
+        if (!clearing) {
+            try {
+                millis = Integer.parseInt(text);
+            } catch (final NumberFormatException notANumber) {
+                millis = -2;
+            }
+            if (millis < 0) {
+                this.sayGui(player, "npc-bad-cooldown", "value", text);
+                this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+                return;
+            }
+        }
+        final int write = clearing ? -1 : millis;
+        if (this.moduleWrite(player, () -> npcs.setCooldown(id, write))) {
+            this.sayGui(player, "npc-cooldown-set", "id", id, "value", clearing ? "default" : millis + " ms");
+        }
+        this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+    }
+
+    /** Deletes an NPC once the id has been typed back, then returns to the list. */
+    void deleteNpc(final Player player, final String id, final String typed) {
+        final String answer = typed == null ? "" : typed.trim();
+        if (!id.equals(answer)) {
+            this.sayGui(player, "module-delete-mismatch", "id", id);
+            this.open(player, MenuHolder.Type.NPC_DETAIL, 0, id, null, MenuHolder.Type.NPCS);
+            return;
+        }
+        if (this.moduleWrite(player, () -> ess.getNpcs().delete(id))) {
+            this.tell(player, "npcDeleted", id);
+        }
+        this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+    }
+
+    /** The index after {@code line:} on a hologram page, or -1 when it is not a number. */
+    private int lineIndex(final String entry) {
+        try {
+            return Integer.parseInt(entry.substring(HOLOGRAM_LINE_PREFIX.length()));
+        } catch (final NumberFormatException notANumber) {
+            return -1;
+        }
+    }
+
+    /** What an NPC setting reads as on its page. */
+    private String npcSettingText(final String entry, final Npc npc) {
+        if ("type".equals(entry)) {
+            return npc.getType().isEmpty() ? ess.getNpcs().defaultType().name() : npc.getType();
+        }
+        if ("name".equals(entry)) {
+            return npc.getName();
+        }
+        if ("command".equals(entry)) {
+            return npc.getCommand().isEmpty() ? "-" : npc.getCommand();
+        }
+        if ("permission".equals(entry)) {
+            return npc.getPermission().isEmpty() ? "-" : npc.getPermission();
+        }
+        if ("cooldown".equals(entry)) {
+            return npc.getCooldownMs() < 0 ? "default (" + ess.getNpcs().cooldownMs(npc) + " ms)"
+                    : npc.getCooldownMs() + " ms";
+        }
+        return "";
+    }
+
+    /** Runs one module store write and shows the store's refusal when the file refuses it. */
+    private boolean moduleWrite(final Player player, final ModuleWrite write) {
+        try {
+            write.run();
+            return true;
+        } catch (final IllegalStateException refused) {
+            this.refuse(player, this.message(player, "config-refused")
+                    .replace("{reason}", String.valueOf(refused.getMessage())));
+            return false;
+        }
+    }
+
+    /** Asks for one or more values on behalf of a module screen and hands the answers to the screen. */
+    private void promptModule(final Player player, final String hintKey, final List<String> prompts,
+                              final PromptAnswer answer) {
+        final boolean useSign = SignInputSupport.isAvailable();
+        final PendingInput input = new PendingInput(null, null, null, prompts, new ArrayList<String>(),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
+                colorizeFor(player, message(player, hintKey)), answer);
+        pendingInputs.put(player.getUniqueId(), input);
+        prompt(player, input, prompts.get(0));
+    }
+
+    /** Sends one translated line from the command bundle, for a module edit's own success message. */
+    private void tell(final Player player, final String key, final Object... args) {
+        final User user = ess.getUser(player);
+        if (user != null) {
+            user.sendTl(key, args);
+        }
+    }
+
+    /** Sends one menu message with its {@code {name}} placeholders filled from pairs. */
+    private void sayGui(final Player player, final String key, final String... pairs) {
+        String line = message(player, key);
+        for (int index = 0; index + 1 < pairs.length; index += 2) {
+            line = line.replace("{" + pairs[index] + "}", pairs[index + 1]);
+        }
+        this.refuse(player, line);
+    }
+
+    /** One change to a module's own file, which throws when the store refuses the write. */
+    private interface ModuleWrite {
+        void run();
     }
 
     /** Asks for a value for one path, or for a new entry of the list at that path. */
@@ -1975,7 +2414,9 @@ public final class MenuManager {
 
     /** Do not close an inventory opened by the command we just ran. */
     private void closeMenuIfOpen(final Player player) {
-        if (player.getOpenInventory().getTopInventory().getHolder() instanceof MenuHolder) {
+        final InventoryView view = player.getOpenInventory();
+        if (view != null && view.getTopInventory() != null
+                && view.getTopInventory().getHolder() instanceof MenuHolder) {
             player.closeInventory();
         }
     }
@@ -2185,6 +2626,12 @@ public final class MenuManager {
             case PERMISSIONS:
                 // The page reads another player's access, so its own node gates it rather than a command's.
                 return PERMISSIONS_NODE;
+            case HOLOGRAMS:
+            case HOLOGRAM_DETAIL:
+                return "essence.hologram.admin";
+            case NPCS:
+            case NPC_DETAIL:
+                return "essence.npc.admin";
             default:
                 return null;
         }
@@ -2576,6 +3023,36 @@ public final class MenuManager {
                     ids.add(module.id());
                 }
                 return ids;
+            }
+            case HOLOGRAMS: {
+                final List<String> entries = new ArrayList<>();
+                entries.add(MODULE_CREATE_ENTRY);
+                entries.addAll(ess.getHolograms().all().keySet());
+                return entries;
+            }
+            case HOLOGRAM_DETAIL: {
+                final List<String> entries = new ArrayList<>();
+                final Hologram hologram = target == null ? null : ess.getHolograms().get(target);
+                if (hologram != null) {
+                    for (int index = 0; index < hologram.getLines().size(); index++) {
+                        entries.add(HOLOGRAM_LINE_PREFIX + index);
+                    }
+                    entries.addAll(HOLOGRAM_ACTIONS);
+                }
+                return entries;
+            }
+            case NPCS: {
+                final List<String> entries = new ArrayList<>();
+                entries.add(MODULE_CREATE_ENTRY);
+                entries.addAll(ess.getNpcs().all().keySet());
+                return entries;
+            }
+            case NPC_DETAIL: {
+                final List<String> entries = new ArrayList<>();
+                if (target != null && ess.getNpcs().get(target) != null) {
+                    entries.addAll(NPC_ACTIONS);
+                }
+                return entries;
             }
             case CONFIG_LIST: {
                 final ConfigDocument document = this.documents.get(player.getUniqueId());
@@ -3057,9 +3534,73 @@ public final class MenuManager {
                 break;
             case MODULES: {
                 final boolean enabled = ess.getModules().isEnabled(entry);
+                final String base = colorizeFor(player,
+                        message(player, enabled ? "module-enabled-hint" : "module-disabled-hint"));
                 display = colorize((enabled ? "&a&l" : "&c&l") + entry);
-                lore = colorizeFor(player, message(player, enabled ? "module-enabled-hint" : "module-disabled-hint"));
+                lore = "holograms".equals(entry) || "npcs".equals(entry)
+                        ? base + "\n" + colorizeFor(player, message(player, "module-settings-hint")) : base;
                 itemKey = enabled ? "module-on" : "module-off";
+                break;
+            }
+            case HOLOGRAMS: {
+                if (MODULE_CREATE_ENTRY.equals(entry)) {
+                    display = colorize("&a&l" + colorizeFor(player, message(player, "hologram-create-title")));
+                    lore = colorizeFor(player, message(player, "hologram-create-hint"));
+                    itemKey = "hologram-create";
+                } else {
+                    final Hologram hologram = ess.getHolograms().get(entry);
+                    display = colorize("&e&l" + entry);
+                    lore = hologram == null ? null : colorizeFor(player, message(player, "hologram-entry-hint")
+                            .replace("{world}", hologram.getWorld())
+                            .replace("{lines}", String.valueOf(hologram.getLines().size()))
+                            .replace("{permission}", hologram.getPermission().isEmpty() ? "-"
+                                    : hologram.getPermission()));
+                    itemKey = "hologram";
+                }
+                break;
+            }
+            case HOLOGRAM_DETAIL: {
+                final Hologram hologram = holder.getTarget() == null ? null
+                        : ess.getHolograms().get(holder.getTarget());
+                if (entry.startsWith(HOLOGRAM_LINE_PREFIX)) {
+                    final int index = this.lineIndex(entry);
+                    final String text = hologram == null || index < 0 || index >= hologram.getLines().size()
+                            ? "" : hologram.getLines().get(index);
+                    display = colorize("&e" + text);
+                    lore = colorizeFor(player, message(player, "hologram-line-hint"));
+                    itemKey = "hologram-line";
+                } else {
+                    display = colorize("&6&l" + colorizeFor(player, message(player, "hologram-setting-" + entry)));
+                    lore = colorizeFor(player, message(player, "hologram-setting-" + entry + "-hint")
+                            .replace("{permission}", hologram == null || hologram.getPermission().isEmpty()
+                                    ? "-" : hologram.getPermission()));
+                    itemKey = "hologram-setting-" + entry;
+                }
+                break;
+            }
+            case NPCS: {
+                if (MODULE_CREATE_ENTRY.equals(entry)) {
+                    display = colorize("&a&l" + colorizeFor(player, message(player, "npc-create-title")));
+                    lore = colorizeFor(player, message(player, "npc-create-hint"));
+                    itemKey = "npc-create";
+                } else {
+                    final Npc npc = ess.getNpcs().get(entry);
+                    display = colorize("&e&l" + entry);
+                    lore = npc == null ? null : colorizeFor(player, message(player, "npc-entry-hint")
+                            .replace("{type}", npc.getType().isEmpty() ? ess.getNpcs().defaultType().name()
+                                    : npc.getType())
+                            .replace("{command}", npc.getCommand().isEmpty() ? "-" : npc.getCommand())
+                            .replace("{permission}", npc.getPermission().isEmpty() ? "-" : npc.getPermission()));
+                    itemKey = "npc";
+                }
+                break;
+            }
+            case NPC_DETAIL: {
+                final Npc npc = holder.getTarget() == null ? null : ess.getNpcs().get(holder.getTarget());
+                display = colorize("&6&l" + colorizeFor(player, message(player, "npc-setting-" + entry)));
+                lore = colorizeFor(player, message(player, "npc-setting-" + entry + "-hint")
+                        .replace("{value}", npc == null ? "-" : this.npcSettingText(entry, npc)));
+                itemKey = "npc-setting-" + entry;
                 break;
             }
             default:

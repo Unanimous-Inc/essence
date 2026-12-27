@@ -106,6 +106,14 @@ lists every module with its live on/off state, writes and reloads
 refuses with the store's reason when the write fails. It is gated on
 `essence.config.config.yml`.
 
+Right-clicking **holograms** or **npcs** on that screen opens the module's
+settings page (`essence.hologram.admin` / `essence.npc.admin`). Holograms can
+be created, edited line by line, re-coloured, permission-gated, moved to your
+position and deleted; NPCs can be created and have their entity type, name,
+click command, permission and per-NPC click cooldown changed, moved or
+deleted. Each edit writes the module's own file through the same store the
+commands use, so its messages and its refusal on a failed write are the same.
+
 ```yaml
 modules:
   bounties:

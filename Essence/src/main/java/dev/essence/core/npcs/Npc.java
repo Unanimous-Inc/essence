@@ -36,6 +36,7 @@ public final class Npc {
     private final String type;
     private final String command;
     private final String permission;
+    private final int cooldownMs;
 
     /**
      * Builds one NPC definition.
@@ -52,6 +53,26 @@ public final class Npc {
      */
     public Npc(final String id, final String world, final double x, final double y, final double z,
                final String name, final String type, final String command, final String permission) {
+        this(id, world, x, y, z, name, type, command, permission, -1);
+    }
+
+    /**
+     * Builds one NPC definition with its own click cooldown.
+     *
+     * @param id         the lowercased id the NPC is stored under
+     * @param world      the world it stands in
+     * @param x          the x coordinate
+     * @param y          the y coordinate
+     * @param z          the z coordinate
+     * @param name       the display name, with its colour codes untranslated
+     * @param type       the Bukkit entity type it spawns as, or an empty string for the configured default
+     * @param command    the command run when it is clicked, or an empty string for none
+     * @param permission the node a viewer needs, or an empty string when everyone may see it
+     * @param cooldownMs the minimum milliseconds between clicks by one player, or -1 to use the server default
+     */
+    public Npc(final String id, final String world, final double x, final double y, final double z,
+               final String name, final String type, final String command, final String permission,
+               final int cooldownMs) {
         this.id = id;
         this.world = world;
         this.x = x;
@@ -61,6 +82,7 @@ public final class Npc {
         this.type = type == null ? "" : type.trim();
         this.command = command == null ? "" : command.trim();
         this.permission = permission == null ? "" : permission.trim();
+        this.cooldownMs = cooldownMs;
     }
 
     public String getId() {
@@ -97,6 +119,15 @@ public final class Npc {
 
     public String getPermission() {
         return this.permission;
+    }
+
+    /**
+     * The NPC's own click cooldown in milliseconds.
+     *
+     * @return the cooldown, or -1 when the NPC inherits the server default
+     */
+    public int getCooldownMs() {
+        return this.cooldownMs;
     }
 
     /**

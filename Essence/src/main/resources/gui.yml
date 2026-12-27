@@ -40,6 +40,10 @@ titles:
   permissions: '&6&lEssence &8- &7Permissions of {target} {page}'
   config-live: '&6&lEssence &8- &7{file} {page}'
   modules: '&6&lEssence &8- &7Modules {page}'
+  holograms: '&6&lEssence &8- &7Holograms {page}'
+  hologram-detail: '&6&lEssence &8- &7Hologram {target} {page}'
+  npcs: '&6&lEssence &8- &7NPCs {page}'
+  npc-detail: '&6&lEssence &8- &7NPC {target} {page}'
 
 items:
   main-homes: CHEST
@@ -55,6 +59,23 @@ items:
   main-modules: LEVER
   module-on: LIME_DYE
   module-off: GRAY_DYE
+  hologram-create: NAME_TAG
+  hologram: ARMOR_STAND
+  hologram-line: NAME_TAG
+  hologram-setting-addline: LIME_DYE
+  hologram-setting-colour: CYAN_DYE
+  hologram-setting-permission: PAPER
+  hologram-setting-move: COMPASS
+  hologram-setting-delete: BARRIER
+  npc-create: NAME_TAG
+  npc: VILLAGER_SPAWN_EGG
+  npc-setting-type: ZOMBIE_SPAWN_EGG
+  npc-setting-name: NAME_TAG
+  npc-setting-command: COMMAND_BLOCK
+  npc-setting-permission: PAPER
+  npc-setting-cooldown: CLOCK
+  npc-setting-move: COMPASS
+  npc-setting-delete: BARRIER
   config: WRITABLE_BOOK
   config-all: BOOK
   config-add: LIME_DYE
@@ -185,6 +206,56 @@ messages:
   menu-modules: '&7Switch any feature module on or off.'
   module-enabled-hint: '&aEnabled  &8|  &7Left-click to turn it off'
   module-disabled-hint: '&cDisabled  &8|  &7Left-click to turn it on'
+  module-settings-hint: '&eRight-click &7for settings'
+  module-value-empty: '&cNothing was changed, the {value} cannot be empty.'
+  module-delete-prompt: '&cType the id to confirm the delete'
+  module-delete-mismatch: '&cNothing was deleted, the id typed did not match {id}.'
+  hologram-create-title: 'Create a hologram'
+  hologram-create-hint: '&7Prompts for an id and the first line.'
+  hologram-create-prompt: '&eNew hologram: id, then the first line'
+  hologram-entry-hint: '&7World &f{world}  &8|  &7Lines &f{lines}  &8|  &7Permission &f{permission}'
+  hologram-line-hint: '&aLeft-click &7to change this line  &8|  &cRight-click &7to remove it'
+  hologram-line-prompt: '&eNew text for this line (colour codes allowed)'
+  hologram-addline-prompt: '&eText of the new line (colour codes allowed)'
+  hologram-permission-prompt: '&ePermission node, or none to clear it'
+  hologram-colour-set: '&aMoved hologram {id} to the next colour.'
+  hologram-setting-addline: 'Add a line'
+  hologram-setting-addline-hint: '&7Prompts for the new line text.'
+  hologram-setting-colour: 'Change colour'
+  hologram-setting-colour-hint: '&7Cycles every line to the next palette colour.'
+  hologram-setting-permission: 'Set permission'
+  hologram-setting-permission-hint: '&7Current: &f{permission}'
+  hologram-setting-move: 'Move here'
+  hologram-setting-move-hint: '&7Anchors the hologram at your current position.'
+  hologram-setting-delete: 'Delete'
+  hologram-setting-delete-hint: '&cPrompts for the id to confirm.'
+  npc-create-title: 'Create an NPC'
+  npc-create-hint: '&7Prompts for an id and a display name.'
+  npc-create-prompt: '&eNew NPC: id, then the display name'
+  npc-entry-hint: '&7Type &f{type}  &8|  &7Command &f{command}  &8|  &7Permission &f{permission}'
+  npc-type-prompt: '&eEntity type, or default'
+  npc-name-prompt: '&eDisplay name (colour codes allowed)'
+  npc-command-prompt: '&eCommand, or none to clear it'
+  npc-permission-prompt: '&ePermission node, or none to clear it'
+  npc-cooldown-prompt: '&eCooldown in milliseconds, or default'
+  npc-bad-type: '&cNothing was changed, {type} is not a spawnable entity type.'
+  npc-type-set: '&aNPC {id} now spawns as {type}.'
+  npc-bad-cooldown: '&cNothing was changed, {value} is not a whole number of milliseconds.'
+  npc-cooldown-set: '&aNPC {id} click cooldown is now {value}.'
+  npc-setting-type: 'Entity type'
+  npc-setting-type-hint: '&7Current: &f{value}'
+  npc-setting-name: 'Display name'
+  npc-setting-name-hint: '&7Current: &f{value}'
+  npc-setting-command: 'Click command'
+  npc-setting-command-hint: '&7Current: &f{value}'
+  npc-setting-permission: 'Permission'
+  npc-setting-permission-hint: '&7Current: &f{value}'
+  npc-setting-cooldown: 'Click cooldown'
+  npc-setting-cooldown-hint: '&7Current: &f{value}'
+  npc-setting-move: 'Move here'
+  npc-setting-move-hint: '&7Moves the NPC to your current position.'
+  npc-setting-delete: 'Delete'
+  npc-setting-delete-hint: '&cPrompts for the id to confirm.'
   config-hint: '&aLeft-click &7to reload this file  |  &eRight-click &7to edit it'
   config-all-hint: '&aLeft-click &7to reload every file'
   config-edit-hint: '&aLeft-click &7to edit this file'

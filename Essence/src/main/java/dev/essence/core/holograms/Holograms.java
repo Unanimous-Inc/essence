@@ -40,6 +40,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -69,6 +70,9 @@ public final class Holograms implements IConf {
     public static final int DEFAULT_MAX_LINES = 10;
     public static final int DEFAULT_REFRESH_SECONDS = 5;
     private static final Pattern ID_PATTERN = Pattern.compile("^[a-z0-9_-]{1,32}$");
+    /** The colours the GUI's colour action cycles a hologram's lines through, in order. */
+    public static final List<String> COLOUR_PALETTE = Collections.unmodifiableList(
+            Arrays.asList("&f", "&e", "&6", "&a", "&b", "&d", "&c"));
 
     private final Essence ess;
     private final EssenceConfiguration config;
@@ -328,6 +332,53 @@ public final class Holograms implements IConf {
             writeOrRestore(stored);
             publish();
             return true;
+        }
+    }
+
+    /**
+     * Moves every line to the next colour in {@link #COLOUR_PALETTE}, replacing any leading colour code the line
+     * already carries.
+     *
+     * @param id the hologram id
+     * @return true when the hologram exists
+     * @throws IllegalStateException when the file refused the write
+     */
+    public boolean recolour(final String id) {
+        final Hologram existing = get(id);
+        if (existing == null) {
+            return false;
+        }
+        final List<String> lines = existing.getLines();
+        final String current = lines.isEmpty() ? "" : leadingColour(lines.get(0));
+        final String next = COLOUR_PALETTE.get((COLOUR_PALETTE.indexOf(current) + 1) % COLOUR_PALETTE.size());
+        final List<String> updated = new ArrayList<>();
+        for (final String line : lines) {
+            updated.add(next + stripLeadingColour(line));
+        }
+        return writeLines(existing, updated);
+    }
+
+    private static String leadingColour(final String line) {
+        if (line == null) {
+            return "";
+        }
+        if (line.startsWith("&#") && line.length() >= 8) {
+            return line.substring(0, 8);
+        }
+        if (line.length() >= 2 && line.charAt(0) == '&') {
+            return line.substring(0, 2);
+        }
+        return "";
+    }
+
+    private static String stripLeadingColour(final String line) {
+        String text = line == null ? "" : line;
+        while (true) {
+            final String prefix = leadingColour(text);
+            if (prefix.isEmpty()) {
+                return text;
+            }
+            text = text.substring(prefix.length());
         }
     }
 
