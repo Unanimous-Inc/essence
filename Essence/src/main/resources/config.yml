@@ -119,6 +119,9 @@ modules:
   # Rewards: /daily and /votes, with their payouts in rewards.yml.
   rewards:
     enabled: true
+  # Claims: /claim, the claim wand, land protection and the claims in claims.yml.
+  claims:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1717,6 +1720,23 @@ rewards:
   vote:
     # Money paid for one vote credited by '/votes give <player>'.
     money: 100
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       Claims                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Land claims. '/claim wand' gives a stick that selects two corners, '/claim create <name>' claims the area between
+# them for 'price-per-block' times the block count, and the claim protects building, containers and PvP by its flags.
+# Claims, their trust lists and sale prices live in claims.yml. The whole feature is switched by
+# 'modules.claims.enabled' above; the keys below set the limits and the price.
+
+claims:
+  # The largest number of blocks (width x height x depth) one claim may cover.
+  max-area: 10000
+  # Money charged per block when a player creates a claim; 0 makes claiming free.
+  price-per-block: 1
 
 ############################################################
 # +------------------------------------------------------+ #
