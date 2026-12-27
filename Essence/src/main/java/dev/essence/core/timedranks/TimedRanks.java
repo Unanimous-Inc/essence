@@ -212,6 +212,63 @@ public final class TimedRanks implements IConf {
     }
 
     /**
+     * Takes a grant back off a player, writing the removal to the file before detaching the permission. Used to undo
+     * a grant whose payment failed.
+     *
+     * @param uuid   the player's uuid
+     * @param rankId the rank id
+     * @return true when the grant was removed, false when the write refused and the grant stays
+     */
+    public boolean revoke(final UUID uuid, final String rankId) {
+        final String id = rankId.toLowerCase(Locale.ENGLISH);
+        synchronized (this.writeLock) {
+            if (!stored(uuid).containsKey(id)) {
+                return false;
+            }
+            final CommentedConfigurationNode stored = storedGrants();
+            try {
+                removeNode("grants", uuid.toString(), id);
+                writeOrRestore(stored);
+            } catch (final IllegalStateException refused) {
+                Essence.getWrappedLogger().warning("could not revoke timed rank " + id + " from " + uuid + ": "
+                        + refused.getMessage());
+                return false;
+            }
+            publishGrants();
+        }
+        detach(uuid, id);
+        return true;
+    }
+
+    /**
+     * Puts a grant's expiry back, for a grant that has to be rolled back to the time it had before.
+     *
+     * @param uuid      the player's uuid
+     * @param rankId    the rank id
+     * @param expiresAt the expiry to store, or null to remove the grant
+     * @return true when the write landed
+     */
+    public boolean setExpiry(final UUID uuid, final String rankId, final Long expiresAt) {
+        if (expiresAt == null) {
+            return revoke(uuid, rankId);
+        }
+        final String id = rankId.toLowerCase(Locale.ENGLISH);
+        synchronized (this.writeLock) {
+            final CommentedConfigurationNode stored = storedGrants();
+            try {
+                this.config.setProperty("grants." + uuid + "." + id, expiresAt);
+                writeOrRestore(stored);
+            } catch (final IllegalStateException refused) {
+                Essence.getWrappedLogger().warning("could not restore timed rank " + id + " for " + uuid + ": "
+                        + refused.getMessage());
+                return false;
+            }
+            publishGrants();
+        }
+        return true;
+    }
+
+    /**
      * Removes every grant of one player that has run out of time, in the file first and the attachment after.
      *
      * @param uuid the player's uuid

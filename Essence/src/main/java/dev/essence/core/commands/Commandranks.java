@@ -145,6 +145,7 @@ public class Commandranks extends EssenceCommand {
                     NumberUtil.displayCurrency(rank.getPrice(), this.ess));
         }
         final long now = System.currentTimeMillis();
+        final Long previous = ranks.stored(buyer.getUUID()).get(rank.getId());
         final long expiry;
         try {
             expiry = ranks.grant(buyer.getUUID(), rank.getId(), rank.getDurationMillis(), now);
@@ -152,7 +153,12 @@ public class Commandranks extends EssenceCommand {
             throw new TranslatableException("rankWriteRefused", refused.getMessage());
         }
         if (!rank.isFree()) {
-            buyer.takeMoney(rank.getPrice(), null, UserBalanceUpdateEvent.Cause.SPECIAL);
+            try {
+                buyer.takeMoney(rank.getPrice(), null, UserBalanceUpdateEvent.Cause.SPECIAL);
+            } catch (final RuntimeException chargeFailed) {
+                ranks.setExpiry(buyer.getUUID(), rank.getId(), previous);
+                throw new TranslatableException("rankChargeFailed");
+            }
         }
         sender.sendTl("rankBought", rank.getId(), TimedRanks.formatDuration(expiry - now));
     }
