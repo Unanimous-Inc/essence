@@ -90,7 +90,8 @@ public class Commandworldspawn extends EssenceCommand {
         throw new NotEnoughArgumentsException();
     }
 
-    private World world(final Server server, final CommandSource sender, final String[] args, final int index) {
+    private World world(final Server server, final CommandSource sender, final String[] args, final int index)
+            throws TranslatableException {
         final String worldName;
         if (args.length > index) {
             worldName = args[index];

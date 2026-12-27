@@ -18,7 +18,6 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
-import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.perworld.GameRules;
 import dev.essence.legacy.api.TranslatableException;
