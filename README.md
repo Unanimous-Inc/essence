@@ -316,7 +316,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `punishments`,
-`chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
+`chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`,
 `events`, `blocklog`, `perworld`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
@@ -332,6 +332,30 @@ mute hold and ignore filter the shared player listener applied to chat.
 Records that outlive the module keep applying: a ban written while
 `moderation` was on is still enforced at login, because the ban records exist
 independently of the module switch.
+
+### Death handling
+
+The `death` module decides what a dying player keeps, what is stored and
+whether they can rejoin:
+
+- **Keep XP and keep inventory**: `essence.death.keepxp` keeps the player's
+  level and experience, `essence.death.keepinv` keeps their whole inventory.
+  `death.keep-xp: true` and `death.keep-inventory: true` grant the same to
+  every player.
+- **Corpses**: with `death.corpse.enabled: true` (the default) the drops are
+  written to `deaths.yml` before anything is cleared, and `/death claim`
+  (`essence.death.corpse`) returns them. One corpse is kept per player: dying
+  again before claiming leaves the new drops on the ground and tells the
+  player to claim first, and a write `deaths.yml` refuses leaves the drops on
+  the ground as well.
+- **Death ban**: `death.ban.seconds` bars a player from joining for that many
+  seconds after dying; the refused join names the time left. `/death unban
+  <player>` (`essence.death.admin`) lifts the ban, and `/death status`
+  (`essence.death`) shows the caller whether they are banned.
+
+Every key applies to all worlds. `death.worlds.<world>.keep-xp`,
+`.keep-inventory`, `.corpse.enabled` and `.ban-seconds` override it for one
+world. `config.yml` carries the section commented with the defaults.
 
 ## Crash reporting
 

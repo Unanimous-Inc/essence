@@ -121,6 +121,7 @@ public final class GuiCommandRegistry {
         "kickall|[reason]|||true",
         "mute|<player> [duration] [reason]",
         "unmute|<player>",
+        "death|status",
         "jails",
         "setjail|<jail>",
         "deljail|<jail>",

@@ -342,6 +342,10 @@ commands:
     description: Opens up a loom.
     usage: /<command>
     aliases: [eloom]
+  death:
+    description: Handles death keep permissions, corpses and temporary death bans.
+    usage: /<command> [status | claim | unban <player>]
+    aliases: [deaths]
   mail:
     description: Manages inter-player, intra-server mail.
     usage: /<command> [read|clear|clear [number]|clear <player> [number]|send [to] [message] [-item|-money <amount>]|sendtemp [to] [expire time] [message]|sendall [message]|claim]
@@ -1319,6 +1323,21 @@ permissions:
     description: Allows access to the /jails command
   essence.deljail:
     description: Allows access to the /deljail command
+  essence.death:
+    description: Allows access to the /death command
+    default: true
+  essence.death.keepxp:
+    description: Allows keeping experience on death
+    default: false
+  essence.death.keepinv:
+    description: Allows keeping inventory on death
+    default: false
+  essence.death.corpse:
+    description: Allows claiming your stored death corpse
+    default: true
+  essence.death.admin:
+    description: Allows lifting death bans
+    default: op
   essence.jump:
     description: Allows access to the /jump command
   essence.jump.lock:

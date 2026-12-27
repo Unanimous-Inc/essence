@@ -233,6 +233,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.perworld.WorldSpawns worldSpawns;
     private transient dev.essence.core.enchants.Enchants enchants;
     private transient dev.essence.core.itemfactory.ItemFactory itemFactory;
+    private transient dev.essence.core.death.Deaths deaths;
     private transient dev.essence.core.reports.Reports reports;
     private transient dev.essence.core.timedranks.TimedRanks timedRanks;
     private transient dev.essence.core.blocklog.BlockLog blockLog;
@@ -471,6 +472,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             itemFactory = new dev.essence.core.itemfactory.ItemFactory(this);
             confList.add(itemFactory);
+
+            deaths = new dev.essence.core.death.Deaths(this);
+            confList.add(deaths);
 
             reports = new dev.essence.core.reports.Reports(this);
             confList.add(reports);
@@ -749,6 +753,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.ENCHANTS)) {
             pm.registerEvents(new dev.essence.core.enchants.EnchantListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.DEATH)) {
+            pm.registerEvents(new dev.essence.core.death.DeathListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.TIMEDRANKS)) {
@@ -1221,6 +1229,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("perworld.yml", worldSpawns::readCandidate, worldSpawns::applyCandidate);
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
         configReload.register("items.yml", itemFactory::readCandidate, itemFactory::applyCandidate);
+        configReload.register("deaths.yml", deaths::readCandidate, deaths::applyCandidate);
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
         configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
         configReload.register("blocklog.yml", blockLog::readCandidate, blockLog::applyCandidate);
@@ -1792,6 +1801,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.itemfactory.ItemFactory getItemFactory() {
         return this.itemFactory;
+    }
+
+    /**
+     * The death store: corpses and death bans in {@code deaths.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.death.Deaths getDeaths() {
+        return this.deaths;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {

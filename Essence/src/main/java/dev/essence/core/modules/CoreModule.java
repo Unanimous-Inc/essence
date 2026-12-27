@@ -81,6 +81,7 @@ public enum CoreModule implements FeatureModule {
     PERWORLD("perworld", "worldspawn", "gamerule"),
     ENCHANTS("enchants", "customenchants"),
     TIMEDRANKS("timedranks", "ranks"),
+    DEATH("death", "death"),
     BLOCKLOG("blocklog", "blocklog"),
     GUI("gui"),
     SELECTORS("selectors"),
