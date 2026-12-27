@@ -117,6 +117,11 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return user == null ? "0" : String.valueOf(user.getMails().size());
             case "bounty":
                 return plugin.getBounties().get(player.getName()).toPlainString();
+            case "daily_streak":
+            case "votes":
+            case "vote_count":
+            case "daily_ready":
+                return PlaceholderSupport.reward(plugin, player, identifier);
             default:
                 return null;
         }
