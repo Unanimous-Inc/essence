@@ -1174,11 +1174,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
         configReload.register("claims.yml", claims::readCandidate, claims::applyCandidate);
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
-<<<<<<< HEAD
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
-=======
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
->>>>>>> 4378439ca (feat(reports): register the reports module and its store)
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
