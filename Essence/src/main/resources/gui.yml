@@ -50,6 +50,7 @@ titles:
   kit-settings-detail: '&6&lEssence &8- &7Kit {target} {page}'
   warp-settings: '&6&lEssence &8- &7Warps {page}'
   warp-settings-detail: '&6&lEssence &8- &7Warp {target} {page}'
+  quests: '&6&lEssence &8- &7Quests {page}'
 
 items:
   main-homes: CHEST
@@ -63,6 +64,7 @@ items:
   main-warnings: PAPER
   main-worlds: GRASS_BLOCK
   main-modules: LEVER
+  main-quests: BOOK
   module-on: LIME_DYE
   module-off: GRAY_DYE
   main-rewards: SUNFLOWER
@@ -98,6 +100,8 @@ items:
   warp-setting-permission: PAPER
   warp-setting-move: COMPASS
   warp-setting-delete: BARRIER
+  quest: PAPER
+  achievement: NETHER_STAR
   config: WRITABLE_BOOK
   config-all: BOOK
   config-add: LIME_DYE
@@ -230,6 +234,7 @@ messages:
   reward-setting-hint: '&7Now: &e{value}  &8|  &aLeft-click &7to change it'
   menu-reports: '&7Review the reports players filed against others.'
   report-hint: '&7Reported by &e{reporter}&7: &f{reason}&7  &8|  &e{status}&7  &8|  &7handled by &e{handler}&7  &8|  &aLeft-click &7to claim'
+  menu-quests: '&7Your quest and achievement progress.'
   module-enabled-hint: '&aEnabled  &8|  &7Left-click to turn it off'
   module-disabled-hint: '&cDisabled  &8|  &7Left-click to turn it on'
   module-settings-hint: '&eRight-click &7for settings'
@@ -322,6 +327,8 @@ messages:
   warp-setting-move-hint: '&7Anchors the warp at your current position.'
   warp-setting-delete: 'Delete'
   warp-setting-delete-hint: '&cPrompts for the warp name to confirm.'
+  quest-progress: '&7Progress: &e{progress}&7/&e{target}'
+  quest-done: '&aCompleted'
   config-hint: '&aLeft-click &7to reload this file  |  &eRight-click &7to edit it'
   config-all-hint: '&aLeft-click &7to reload every file'
   config-edit-hint: '&aLeft-click &7to edit this file'

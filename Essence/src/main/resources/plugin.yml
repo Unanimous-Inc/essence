@@ -342,6 +342,10 @@ commands:
     description: Opens up a loom.
     usage: /<command>
     aliases: [eloom]
+  death:
+    description: Handles death keep permissions, corpses and temporary death bans.
+    usage: /<command> [status | claim | unban <player>]
+    aliases: [deaths]
   mail:
     description: Manages inter-player, intra-server mail.
     usage: /<command> [read|clear|clear [number]|clear <player> [number]|send [to] [message] [-item|-money <amount>]|sendtemp [to] [expire time] [message]|sendall [message]|claim]
@@ -609,6 +613,14 @@ commands:
     description: Reviews the player report queue.
     usage: /<command> list [open|claimed|closed|dismissed] | info <id> | claim <id> | close <id> | dismiss <id>
     aliases: [ereports]
+  quests:
+    description: Opens your quest progress, or lists another player's quests.
+    usage: /<command> [player] | /<command> reset <player>
+    aliases: [equests]
+  achievements:
+    description: Lists your achievements and which are unlocked.
+    usage: /<command> [player]
+    aliases: [eachievements]
   time:
     description: Display/Change the world time. Defaults to current world.
     usage: /<command> [set|add] [day|night|dawn|17:30|4pm|4000ticks] [worldname|all]
@@ -1323,6 +1335,21 @@ permissions:
     description: Allows access to the /jails command
   essence.deljail:
     description: Allows access to the /deljail command
+  essence.death:
+    description: Allows access to the /death command
+    default: true
+  essence.death.keepxp:
+    description: Allows keeping experience on death
+    default: false
+  essence.death.keepinv:
+    description: Allows keeping inventory on death
+    default: false
+  essence.death.corpse:
+    description: Allows claiming your stored death corpse
+    default: true
+  essence.death.admin:
+    description: Allows lifting death bans
+    default: op
   essence.jump:
     description: Allows access to the /jump command
   essence.jump.lock:
@@ -1769,6 +1796,20 @@ permissions:
   essence.cmdstats:
     description: Allows access to the /cmdstats command
     default: op
+  essence.quests:
+    description: Allows access to the /quests command
+  essence.quests.others:
+    description: Allows listing another player's quests with /quests <player>
+  essence.quests.reset:
+    description: Allows clearing another player's quest progress with /quests reset <player>
+    default: op
+  essence.quests.notify:
+    description: Receives the announcement when another player unlocks an achievement
+    default: true
+  essence.achievements:
+    description: Allows access to the /achievements command
+  essence.achievements.others:
+    description: Allows listing another player's achievements with /achievements <player>
   essence.spawn-on-join.exempt:
     default: false
     description: Bypass spawn teleportation on join when spawn-on-join is true

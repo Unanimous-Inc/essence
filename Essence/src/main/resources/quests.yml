@@ -1,0 +1,50 @@
+# Essence quest and achievement definitions.
+#
+# Each entry lives under 'quests:' or 'achievements:' and needs a 'name', an 'objective' and its matching keys:
+#   break-block  count blocks of 'material' broken by the player, up to 'amount'
+#   kill-mob     count mobs of 'mob' killed by the player, up to 'amount'
+#   reach-place  complete when the player stands in 'world' within 'radius' blocks of x/y/z
+# 'reward.money' is paid once when the entry completes; omit it or set it to 0 for no payout.
+#
+# Progress is kept per player in quest-data.yml. The whole feature is switched by 'modules.quests.enabled' in
+# config.yml, and achievements are announced to players holding 'essence.quests.notify' unless
+# 'quests.announce-achievements' is false.
+
+quests:
+  mine-stone:
+    name: Stone Miner
+    description: Break three stone blocks.
+    objective: break-block
+    material: STONE
+    amount: 3
+    reward:
+      money: 150
+  slay-zombie:
+    name: Zombie Hunter
+    description: Kill two zombies.
+    objective: kill-mob
+    mob: ZOMBIE
+    amount: 2
+    reward:
+      money: 200
+  visit-spawn:
+    name: Homeward
+    description: Stand at the world spawn.
+    objective: reach-place
+    world: world
+    x: 0
+    y: 64
+    z: 0
+    radius: 5
+    reward:
+      money: 50
+
+achievements:
+  first-steps:
+    name: First Steps
+    description: Break your first stone block.
+    objective: break-block
+    material: STONE
+    amount: 1
+    reward:
+      money: 25

@@ -93,6 +93,9 @@ modules:
   # Mail: /mail and the inbox notifications.
   mail:
     enabled: true
+  # Death: keep permissions, corpses and temporary death bans.
+  death:
+    enabled: true
   # AFK: /afk and the automatic away status. Off stops the timer's activity pass.
   afk:
     enabled: true
@@ -159,6 +162,9 @@ modules:
   # Per-world spawns: /worldspawn, /gamerule and the per-world spawn points in perworld.yml.
   perworld:
     enabled: true
+  # Quests: /quests, /achievements and the definitions in quests.yml.
+  quests:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -174,6 +180,28 @@ modules:
   # GeoIP: geoip.yml and the country lookups for player joins.
   geoip:
     enabled: true
+
+# Death handling (the 'death' module). Each key below applies to every world. A world overrides any of them under
+# 'death.worlds.<world>' with the same key names, except that the ban timeout there is the flattened 'ban-seconds'.
+death:
+  # Keep the player's experience level and points on death, without the 'essence.death.keepxp' permission.
+  keep-xp: false
+  # Keep the player's whole inventory on death, without the 'essence.death.keepinv' permission.
+  keep-inventory: false
+  corpse:
+    # Store the dropped items in deaths.yml for '/death claim' instead of dropping them on the ground. One corpse per
+    # player is kept: a second death before claiming leaves the new drops on the ground and points at '/death claim'.
+    enabled: true
+  ban:
+    # Seconds a player is barred from joining after dying; 0 turns the death ban off.
+    seconds: 0
+  # Per-world overrides, for example:
+  # worlds:
+  #   world_nether:
+  #     keep-xp: true
+  #     corpse:
+  #       enabled: false
+  #     ban-seconds: 30
 
 ############################################################
 # +------------------------------------------------------+ #
@@ -1927,6 +1955,16 @@ crates:
 # timedranks.yml; the duration here is used when a rank definition does not set its own duration-hours.
 timedranks:
   default-duration-hours: 24
+# |                       Quests                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Quests and achievements. Definitions live in quests.yml (objectives, amounts and rewards) and each player's
+# progress in quest-data.yml. The whole feature is switched by 'modules.quests.enabled' above; the key below sets
+# whether other players hear about an unlocked achievement.
+quests:
+  # Announce an unlocked achievement to players holding essence.quests.notify, other than the player who unlocked it.
+  announce-achievements: true
 
 ############################################################
 # +------------------------------------------------------+ #
