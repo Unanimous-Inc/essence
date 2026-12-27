@@ -57,6 +57,7 @@ public final class GuiCommandRegistry {
         "warn list|essence.warn.list",
         "warn clear|essence.warn.clear",
         "player:mail send|essence.mail.send",
+        "reports|essence.reports.list",
         "player:jail|essence.togglejail",
         // /unmute is an alias of /mute and the dispatcher gates it on essence.mute, so the catalogue row that states
         // no node of its own fell back to essence.unmute - a node no permission declares, which offered the entry
@@ -250,6 +251,8 @@ public final class GuiCommandRegistry {
         "votes|[player]",
         "claim list|list|claim",
         "claim wand|wand|claim",
+        "report|<player> <reason>",
+        "reports|list|reports",
         "crates|preview <crate>",
         "customenchants|give <player> <enchant> [level]",
         "toggleshout",
