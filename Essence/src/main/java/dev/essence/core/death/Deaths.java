@@ -168,12 +168,23 @@ public final class Deaths implements IConf {
     }
 
     /**
+     * Whether a player already has a stored corpse waiting to be claimed.
+     *
+     * @param player the owner
+     * @return true when a corpse is stored
+     */
+    public boolean hasCorpse(final UUID player) {
+        return this.corpses.containsKey(player);
+    }
+
+    /**
      * Stores a corpse and writes it before serving it.
      *
      * @param player the owner
      * @param location where the player died
      * @param items the dropped items
-     * @throws IllegalStateException when the file refused the write; the snapshot is left unchanged
+     * @throws IllegalStateException when a corpse is already stored or the file refused the write; the snapshot is
+     *     left unchanged
      */
     public void storeCorpse(final UUID player, final Location location, final List<ItemStack> items) {
         final List<String> serialized = new ArrayList<>();
@@ -185,6 +196,10 @@ public final class Deaths implements IConf {
         final Corpse corpse = new Corpse(player, location.getWorld() == null ? "" : location.getWorld().getName(),
                 location.getX(), location.getY(), location.getZ(), new ArrayList<>(items), System.currentTimeMillis());
         synchronized (this.writeLock) {
+            if (this.corpses.containsKey(player)) {
+                throw new IllegalStateException(FILE_NAME + ": " + player
+                        + " already has a stored corpse, so the new one was not stored");
+            }
             final CommentedConfigurationNode deaths = this.config.getRootNode().node("deaths");
             final CommentedConfigurationNode backup = deaths.copy();
             final String key = player.toString();

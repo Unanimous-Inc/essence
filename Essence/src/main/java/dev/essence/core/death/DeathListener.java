@@ -71,14 +71,18 @@ public final class DeathListener implements Listener {
             event.getDrops().clear();
         }
         if (corpseEnabled(world) && !event.getDrops().isEmpty()) {
-            final List<ItemStack> drops = new ArrayList<>(event.getDrops());
-            try {
-                this.ess.getDeaths().storeCorpse(player.getUniqueId(), player.getLocation(), drops);
-                event.getDrops().clear();
-                user.sendTl("deathCorpseStored");
-            } catch (final IllegalStateException refused) {
-                this.ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
-                user.sendTl("deathCorpseWriteRefused");
+            if (this.ess.getDeaths().hasCorpse(player.getUniqueId())) {
+                user.sendTl("deathCorpsePending");
+            } else {
+                final List<ItemStack> drops = new ArrayList<>(event.getDrops());
+                try {
+                    this.ess.getDeaths().storeCorpse(player.getUniqueId(), player.getLocation(), drops);
+                    event.getDrops().clear();
+                    user.sendTl("deathCorpseStored");
+                } catch (final IllegalStateException refused) {
+                    this.ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
+                    user.sendTl("deathCorpseWriteRefused");
+                }
             }
         }
         final int banSeconds = banSeconds(world);
