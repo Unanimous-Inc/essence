@@ -229,7 +229,7 @@ public class EnchantsModuleTest {
         final PlayerMock victim = this.server.addPlayer("enchant_miner_victim");
         this.ess.getUser(player);
         this.ess.getUser(victim);
-        grant(player, "essence.customenchants", "essence.enchants.apply");
+        grant(player, "essence.customenchants", "essence.enchants.apply", "essence.build.break.STONE");
         writeEnchantsFile(ENCHANTS_FILE);
         this.ess.reload();
         player.getInventory().setItemInMainHand(new ItemStack(Material.IRON_PICKAXE));
