@@ -70,6 +70,7 @@ public enum CoreModule implements FeatureModule {
     NPCS("npcs", "npc"),
     STATS("stats", "stats"),
     REWARDS("rewards", "daily", "votes"),
+    CLAIMS("claims", "claim"),
     GUI("gui"),
     SELECTORS("selectors"),
     PROTECT("protect"),
