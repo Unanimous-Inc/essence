@@ -27,6 +27,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityDeathEvent;
+import org.mockito.Mockito;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -41,6 +42,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -115,7 +117,7 @@ public class MobStackModuleTest {
         this.world.spawnEntity(at, EntityType.ZOMBIE);
         this.world.spawnEntity(at.clone().add(1, 0, 0), EntityType.ZOMBIE);
 
-        final List<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
+        final Collection<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
         assertEquals(1, zombies.size(), "both zombies still stand on their own: " + zombies.size());
         assertNotNull(zombies.get(0).getCustomName(), "the stack shows no count on its name");
         assertTrue(zombies.get(0).getCustomName().contains("x2"),
@@ -131,7 +133,7 @@ public class MobStackModuleTest {
         this.world.spawnEntity(at.clone().add(1, 0, 0), EntityType.ZOMBIE);
         this.world.spawnEntity(at.clone().add(2, 0, 0), EntityType.ZOMBIE);
 
-        final List<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
+        final Collection<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
         assertEquals(2, zombies.size(), "the stack grew past the configured cap of two: " + zombies.size());
         assertTrue(zombies.stream().anyMatch(zombie -> zombie.getCustomName() != null
                         && zombie.getCustomName().contains("x2")),
@@ -148,7 +150,7 @@ public class MobStackModuleTest {
         this.world.spawnEntity(at, EntityType.ZOMBIE);
         this.world.spawnEntity(at.clone().add(20, 0, 0), EntityType.ZOMBIE);
 
-        final List<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
+        final Collection<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
         assertEquals(2, zombies.size(), "a mob outside the radius was folded into the stack: " + zombies.size());
         assertTrue(zombies.stream().allMatch(zombie -> zombie.getCustomName() == null),
                 "an unstacked mob was given a stack name");
@@ -161,7 +163,7 @@ public class MobStackModuleTest {
         named.setCustomName("Bob");
         this.world.spawnEntity(at.clone().add(1, 0, 0), EntityType.ZOMBIE);
 
-        final List<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
+        final Collection<Zombie> zombies = this.world.getEntitiesByClass(Zombie.class);
         assertEquals(2, zombies.size(), "a mob with a name of its own was folded into a stack: " + zombies.size());
         assertTrue(zombies.stream().anyMatch(zombie -> "Bob".equals(zombie.getCustomName())),
                 "the named mob lost its name");
@@ -173,12 +175,14 @@ public class MobStackModuleTest {
         this.world.spawnEntity(at, EntityType.ZOMBIE);
         this.world.spawnEntity(at.clone().add(1, 0, 0), EntityType.ZOMBIE);
         this.world.spawnEntity(at.clone().add(0, 0, 1), EntityType.ZOMBIE);
-        final List<Zombie> stacked = this.world.getEntitiesByClass(Zombie.class);
+        final Collection<Zombie> stacked = this.world.getEntitiesByClass(Zombie.class);
         assertEquals(1, stacked.size(), "the three zombies did not stack into one");
 
-        this.ess.getMobStacker().onDeath(new EntityDeathEvent(stacked.get(0), new ArrayList<>()));
+        final EntityDeathEvent death = Mockito.mock(EntityDeathEvent.class);
+        Mockito.when(death.getEntity()).thenReturn(stacked.iterator().next());
+        this.ess.getMobStacker().onDeath(death);
 
-        final List<Zombie> after = this.world.getEntitiesByClass(Zombie.class);
+        final Collection<Zombie> after = this.world.getEntitiesByClass(Zombie.class);
         assertTrue(after.stream().anyMatch(zombie -> zombie.getCustomName() != null
                         && zombie.getCustomName().contains("x2")),
                 "killing one mob of a stack of three left nothing carrying the other two");
