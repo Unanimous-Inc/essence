@@ -39,6 +39,7 @@ import dev.essence.core.config.reload.ConfigReloadService;
 import dev.essence.core.modules.FeatureModule;
 import dev.essence.core.config.reload.ReloadReport;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import dev.essence.core.reports.Reports;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import net.kyori.adventure.text.Component;
@@ -83,7 +84,7 @@ public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation", "worlds",
-            "info", "exp", "commands", "warnings", "mail", "settings", "modules", "rewards");
+            "info", "exp", "commands", "warnings", "mail", "settings", "modules", "rewards", "reports");
     /** The reward payouts the rewards screen edits, each a config path under {@code rewards:}. */
     private static final List<String> REWARD_SETTINGS = Collections.unmodifiableList(Arrays.asList(
             "rewards.daily.money-per-day", "rewards.daily.max-streak-days", "rewards.daily.cooldown-hours",
@@ -836,6 +837,9 @@ public final class MenuManager {
                 break;
             case REWARDS:
                 this.editRewardSetting(player, entry);
+                break;
+            case REPORTS:
+                this.reportsClick(player, holder, entry);
                 break;
             case HOLOGRAMS:
                 this.hologramsClick(player, entry);
@@ -1685,6 +1689,73 @@ public final class MenuManager {
         this.promptValue(player, "config.yml", path, -1);
     }
 
+    /**
+     * Claims the report a row names, for a holder of {@code essence.reports.manage}, and redraws the queue.
+     *
+     * <p>A row is only drawn from the statuses this staff member may see, so a click on a report outside that set
+     * is refused like a missing row rather than answered.</p>
+     */
+    private void reportsClick(final Player player, final MenuHolder holder, final String entry) {
+        final User user = ess.getUser(player);
+        if (user == null || !user.isAuthorized("essence.reports.manage")) {
+            this.refuseLikeCommand(player, user, "essence.reports.manage", "reports");
+            return;
+        }
+        final Reports.Report report = ess.getReports().get(reportId(entry));
+        if (report == null || !reportStatuses(user).contains(report.getStatus())) {
+            open(player, MenuHolder.Type.REPORTS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
+            return;
+        }
+        if (!report.getStatus().isWaiting()) {
+            user.sendTl("reportsResolved", String.valueOf(report.getId()), report.getStatus().id());
+            open(player, MenuHolder.Type.REPORTS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
+            return;
+        }
+        if (report.getStatus() == Reports.Status.CLAIMED && report.getHandler().equalsIgnoreCase(user.getName())) {
+            user.sendTl("reportsClaimed", String.valueOf(report.getId()));
+            open(player, MenuHolder.Type.REPORTS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
+            return;
+        }
+        try {
+            ess.getReports().setStatus(report.getId(), Reports.Status.CLAIMED, user.getName());
+        } catch (final IllegalStateException refused) {
+            Essence.getWrappedLogger().severe("reports.yml refused the claim of report " + report.getId() + ": "
+                    + refused.getMessage());
+            user.sendTl("reportsNotSaved");
+            return;
+        }
+        user.sendTl("reportsClaimed", String.valueOf(report.getId()));
+        open(player, MenuHolder.Type.REPORTS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
+    }
+
+    /** The statuses a staff member may see: every status with {@code essence.reports.view}, else one per node. */
+    private static List<Reports.Status> reportStatuses(final User user) {
+        final List<Reports.Status> allowed = new ArrayList<>();
+        if (user == null) {
+            return allowed;
+        }
+        if (user.isAuthorized("essence.reports.view")) {
+            for (final Reports.Status status : Reports.Status.values()) {
+                allowed.add(status);
+            }
+            return allowed;
+        }
+        for (final Reports.Status status : Reports.Status.values()) {
+            if (user.isAuthorized("essence.reports.view." + status.id())) {
+                allowed.add(status);
+            }
+        }
+        return allowed;
+    }
+
+    private static int reportId(final String entry) {
+        try {
+            return Integer.parseInt(entry);
+        } catch (final NumberFormatException notAnId) {
+            return -1;
+        }
+    }
+
     /** Asks for a value for one path, or for a new entry of the list at that path. */
     private void promptValue(final Player player, final String documentId, final String path, final int index) {
         final ConfigDocument document = this.documents.get(player.getUniqueId());
@@ -1963,6 +2034,10 @@ public final class MenuManager {
         }
         if ("rewards".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.REWARDS, 0, null, null, MenuHolder.Type.MAIN);
+            return;
+        }
+        if ("reports".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.REPORTS, 0, null, null, MenuHolder.Type.MAIN);
             return;
         }
         if ("modules".equalsIgnoreCase(entry)) {
@@ -2982,6 +3057,9 @@ public final class MenuManager {
         if ("rewards".equals(entry)) {
             return "essence.config.config.yml";
         }
+        if ("reports".equals(entry)) {
+            return "essence.reports.list";
+        }
         return null;
     }
 
@@ -3342,6 +3420,14 @@ public final class MenuManager {
             }
             case REWARDS:
                 return REWARD_SETTINGS;
+            case REPORTS: {
+                final List<String> ids = new ArrayList<>();
+                final User user = ess.getUser(player);
+                for (final Reports.Report report : ess.getReports().visible(reportStatuses(user))) {
+                    ids.add(String.valueOf(report.getId()));
+                }
+                return ids;
+            }
             case HOLOGRAMS: {
                 final List<String> entries = new ArrayList<>();
                 entries.add(MODULE_CREATE_ENTRY);
@@ -3897,6 +3983,20 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "reward-setting-hint")
                         .replace("{value}", this.configValue(entry)));
                 itemKey = "reward-setting";
+                break;
+            }
+            case REPORTS: {
+                final Reports.Report report = ess.getReports().get(reportId(entry));
+                if (report == null) {
+                    return item("fallback", colorize("&e#" + entry), null);
+                }
+                display = colorize("&e&l#" + report.getId() + " &7" + report.getTargetName());
+                lore = colorizeFor(player, message(player, "report-hint")
+                        .replace("{reporter}", report.getReporterName())
+                        .replace("{reason}", report.getReason())
+                        .replace("{status}", report.getStatus().id())
+                        .replace("{handler}", report.getHandler().isEmpty() ? "-" : report.getHandler()));
+                itemKey = "report";
                 break;
             }
             case HOLOGRAMS: {
