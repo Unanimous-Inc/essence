@@ -19,7 +19,14 @@ package dev.essence.core.mobstack;
 
 import dev.essence.core.Essence;
 import dev.essence.core.modules.CoreModule;
+import dev.essence.core.utils.EnumUtil;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.World;
 import org.bukkit.scheduler.BukkitTask;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Spawns the configured mob at each registered custom spawner on its own interval.
@@ -29,8 +36,11 @@ import org.bukkit.scheduler.BukkitTask;
  */
 public final class SpawnerRunner implements Runnable {
 
+    private static final Material SPAWNER_BLOCK = EnumUtil.getMaterial("SPAWNER", "MOB_SPAWNER");
+
     private final Essence ess;
     private final Spawners store;
+    private final Map<String, Long> lastSpawn = new HashMap<>();
     private BukkitTask task;
     private boolean active;
 
@@ -107,6 +117,22 @@ public final class SpawnerRunner implements Runnable {
     }
 
     private void tick(final SpawnerEntry entry, final long now) {
-        this.store.at(entry.center());
+        final Long last = this.lastSpawn.get(entry.getKey());
+        if (last != null && now < last + entry.getInterval() * 50L) {
+            return;
+        }
+        final Location center = entry.center();
+        if (center == null) {
+            return;
+        }
+        final World world = center.getWorld();
+        if (world == null || !world.isChunkLoaded(entry.getX() >> 4, entry.getZ() >> 4)) {
+            return;
+        }
+        if (world.getBlockAt(entry.getX(), entry.getY(), entry.getZ()).getType() != SPAWNER_BLOCK) {
+            return;
+        }
+        world.spawnEntity(center, entry.getType());
+        this.lastSpawn.put(entry.getKey(), now);
     }
 }
