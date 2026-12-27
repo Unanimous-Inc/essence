@@ -73,6 +73,7 @@ public class HudModuleTest {
     @AfterAll
     public void unloadServerAndPlugin() {
         Essence.TESTING = true;
+        this.ess.getHud().setTaskActive(false);
         TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
@@ -95,6 +96,7 @@ public class HudModuleTest {
         writeFile(configFile(), this.shippedConfig);
         this.ess.reload();
         this.ess.getHud().reloadConfig();
+        this.ess.getHud().setTaskActive(false);
     }
 
     @Test

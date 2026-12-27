@@ -1019,6 +1019,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (stats != null) {
             stats.shutdown();
         }
+        if (hud != null) {
+            hud.setTaskActive(false);
+        }
         getServer().getScheduler().cancelTasks(this);
 
         HandlerList.unregisterAll(this);

@@ -544,6 +544,7 @@ public final class Hud implements IConf {
         }
         this.boards.clear();
         this.bossBarStarted.clear();
+        HudBars.clear();
     }
 
     /**
