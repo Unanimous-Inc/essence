@@ -571,6 +571,9 @@ commands:
     description: Shows your statistics or the leaderboard for one of them.
     usage: /<command> [player] | /<command> top <kills|deaths|playtime|blocks-mined>
     aliases: [estats, statistics]
+  report:
+    description: Reports a player to staff.
+    usage: /<command> <player> <reason>
   time:
     description: Display/Change the world time. Defaults to current world.
     usage: /<command> [set|add] [day|night|dawn|17:30|4pm|4000ticks] [worldname|all]
@@ -1613,6 +1616,9 @@ permissions:
     default: op
   essence.daily:
     description: Allows access to the /daily command
+  essence.report:
+    description: Allows filing a report with /report
+    default: true
   essence.votes:
     description: Allows access to the /votes command
   essence.votes.others:
