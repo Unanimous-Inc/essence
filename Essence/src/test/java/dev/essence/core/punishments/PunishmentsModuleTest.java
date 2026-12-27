@@ -195,9 +195,10 @@ public class PunishmentsModuleTest {
     public void aRefusedWriteIsAnsweredWithTheRefusal() throws Exception {
         final PlayerMock admin = addPlayer("punish_admin_six", "essence.punishments", "essence.punishments.admin");
         Essence.TESTING = false;
-        dispatch(admin, "punishments template add seed KICK - the seeded template");
+        final String seedOut = dispatchForOutput(admin, "punishments template add seed KICK - the seeded template");
         final File file = storeFile();
-        assertTrue(file.exists(), "the fixture never got a punishments.yml to stand a directory in place of");
+        assertTrue(file.exists(), "the fixture never got a punishments.yml to stand a directory in place of: "
+                + seedOut);
         assertTrue(file.delete(), "the fixture could not clear punishments.yml");
         assertTrue(file.mkdir(), "the fixture could not stand a directory where punishments.yml goes");
 
