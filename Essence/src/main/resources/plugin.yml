@@ -178,6 +178,10 @@ commands:
     description: Lists the random events and starts one.
     usage: /<command> [list|start <id>]
 
+  worldspawn:
+    description: Sets, clears or reports a world's spawn point.
+    usage: /<command> <set|clear|info> [world]
+
   exp:
     description: Give, set, reset, or look at a players experience.
     usage: /<command> [reset|show|set|give] [playername [amount]]
@@ -226,6 +230,10 @@ commands:
     description: Opens up a grindstone.
     usage: /<command>
     aliases: [egrindstone]
+  gamerule:
+    description: Changes a whitelisted boolean game rule in one world.
+    usage: /<command> <world> <rule> <true|false>
+
   hat:
     description: Get some cool new headgear.
     usage: /<command> [remove]
@@ -731,6 +739,12 @@ commands:
     aliases: [eprice,price,eworth]
 
 permissions:
+  essence.worldspawn:
+    description: Allows setting, clearing and reporting a world's spawn point.
+    default: op
+  essence.gamerule:
+    description: Allows changing a whitelisted game rule in a world.
+    default: op
   essence.ranks:
     description: Allows listing the timed ranks you hold.
     default: true
