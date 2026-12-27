@@ -118,7 +118,7 @@ public class ReportsModuleTest {
         final PlayerMock staff = this.server.addPlayer("report_staff");
         this.ess.getUser(staff);
         grant(reporter, "essence.report");
-        grant(staff, "essence.reports.list", "essence.reports.view");
+        grant(staff, "essence.reports", "essence.reports.list", "essence.reports.view");
 
         Essence.TESTING = false;
         try {
@@ -204,7 +204,8 @@ public class ReportsModuleTest {
         this.ess.getUser(target);
         this.ess.getUser(staff);
         grant(reporter, "essence.report");
-        grant(staff, "essence.reports.list", "essence.reports.view", "essence.reports.manage");
+        grant(staff, "essence.reports", "essence.reports.list", "essence.reports.view",
+                "essence.reports.manage");
 
         Essence.TESTING = false;
         try {
@@ -240,7 +241,7 @@ public class ReportsModuleTest {
         this.ess.getUser(target);
         this.ess.getUser(openOnly);
         grant(reporter, "essence.report");
-        grant(openOnly, "essence.reports.list", "essence.reports.view.open");
+        grant(openOnly, "essence.reports", "essence.reports.list", "essence.reports.view.open");
 
         Essence.TESTING = false;
         try {
@@ -301,8 +302,8 @@ public class ReportsModuleTest {
         this.ess.getUser(target);
         this.ess.getUser(staff);
         grant(reporter, "essence.report");
-        grant(staff, "essence.gui.use", "essence.reports.manage", "essence.reports.list",
-                "essence.reports.view");
+        grant(staff, "essence.gui.use", "essence.reports", "essence.reports.manage",
+                "essence.reports.list", "essence.reports.view");
 
         Essence.TESTING = false;
         try {
@@ -333,7 +334,7 @@ public class ReportsModuleTest {
         final PlayerMock target = this.server.addPlayer("report_off_target");
         this.ess.getUser(reporter);
         this.ess.getUser(target);
-        grant(reporter, "essence.report", "essence.reports.list");
+        grant(reporter, "essence.report", "essence.reports", "essence.reports.list");
         writeModuleEnabled("reports", false);
         this.ess.reload();
 

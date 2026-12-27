@@ -1623,6 +1623,9 @@ permissions:
   essence.report:
     description: Allows filing a report with /report
     default: true
+  essence.reports:
+    description: Allows access to the /reports command
+    default: op
   essence.reports.list:
     description: Allows listing the report queue with /reports list
     default: op
