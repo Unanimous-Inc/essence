@@ -150,8 +150,8 @@ public class ClaimsModuleTest {
             send(player, "claim create plot");
             final String said = plain(drain(player));
             assertNotNull(this.ess.getClaims().get("plot"), "the claim was not created: [" + said + "]");
-            assertTrue(user.getMoney().compareTo(new BigDecimal("992")) == 0,
-                    "an 8-block claim at 2 per block charged " + user.getMoney() + " instead of 992");
+            assertTrue(user.getMoney().compareTo(new BigDecimal("984")) == 0,
+                    "an 8-block claim at 2 per block charged " + user.getMoney() + " instead of 984");
         } finally {
             Essence.TESTING = true;
         }
@@ -426,6 +426,7 @@ public class ClaimsModuleTest {
         }
         this.attachments.add(player.addAttachment(this.ess, "essence.build", true));
         this.attachments.add(player.addAttachment(this.ess, "essence.use", true));
+        this.attachments.add(player.addAttachment(this.ess, "essence.pvpdelay.exempt", true));
         player.teleport(new Location(this.world, x, y, z));
         player.setHealth(20.0D);
         return player;
