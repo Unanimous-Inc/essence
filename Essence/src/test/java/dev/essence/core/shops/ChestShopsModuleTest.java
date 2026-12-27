@@ -314,6 +314,7 @@ public class ChestShopsModuleTest {
         owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
         granted(owner, "essence.chestshop");
         granted(owner, "essence.chestshops.create");
+        granted(owner, "essence.build");
         placeChest();
 
         Essence.TESTING = false;
