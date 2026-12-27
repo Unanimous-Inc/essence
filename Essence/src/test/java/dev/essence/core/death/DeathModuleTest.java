@@ -23,7 +23,10 @@ import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.damage.DamageSource;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.HandlerList;
+import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
@@ -179,9 +182,9 @@ public class DeathModuleTest {
 
         final PlayerDeathEvent event = fireDeathWith(player, drops);
 
-        assertTrue(event.isKeepLevel(), "essence.death.keepxp did not keep the player's level");
+        assertTrue(event.getKeepLevel(), "essence.death.keepxp did not keep the player's level");
         assertEquals(0, event.getDroppedExp(), "essence.death.keepxp still dropped experience");
-        assertTrue(event.isKeepInventory(), "essence.death.keepinv did not keep the player's inventory");
+        assertTrue(event.getKeepInventory(), "essence.death.keepinv did not keep the player's inventory");
         assertTrue(event.getDrops().isEmpty(), "essence.death.keepinv still left the item in the event drops");
     }
 
@@ -201,8 +204,8 @@ public class DeathModuleTest {
 
         final PlayerDeathEvent event = fireDeathWith(player, drops);
 
-        assertFalse(event.isKeepLevel(), "with the death module off essence.death.keepxp still kept the level");
-        assertFalse(event.isKeepInventory(), "with the death module off essence.death.keepinv still kept the inventory");
+        assertFalse(event.getKeepLevel(), "with the death module off essence.death.keepxp still kept the level");
+        assertFalse(event.getKeepInventory(), "with the death module off essence.death.keepinv still kept the inventory");
         assertFalse(event.getDrops().isEmpty(), "with the death module off the dropped item vanished");
         final String answer = drainAfter(player, "death status");
         assertTrue(answer.contains("disabled"),
@@ -258,10 +261,24 @@ public class DeathModuleTest {
         final List<ItemStack> drops = new ArrayList<>();
 
         fireDeathWith(player, drops);
-        final PlayerJoinEvent join = new PlayerJoinEvent(player, "death_banned joined");
-        asPermitted(() -> this.server.getPluginManager().callEvent(join));
+        final List<String> kicked = new ArrayList<>();
+        final Listener capture = new Listener() {
+            @EventHandler
+            public void onKick(final PlayerKickEvent event) {
+                if (event.getPlayer().getUniqueId().equals(player.getUniqueId())) {
+                    kicked.add(event.getLeaveMessage());
+                }
+            }
+        };
+        this.server.getPluginManager().registerEvents(capture, this.ess);
+        try {
+            final PlayerJoinEvent join = new PlayerJoinEvent(player, "death_banned joined");
+            asPermitted(() -> this.server.getPluginManager().callEvent(join));
+        } finally {
+            HandlerList.unregisterAll(capture);
+        }
 
-        final String message = plain(String.valueOf(player.leaveMessage()));
+        final String message = kicked.isEmpty() ? "" : plain(kicked.get(0));
         assertTrue(message.contains("30") && message.toLowerCase().contains("ban"),
                 "the join was not refused with the remaining death-ban time: [" + message + "]");
     }
