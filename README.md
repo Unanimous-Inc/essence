@@ -317,7 +317,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `punishments`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`,
 `events`, `blocklog`, `perworld`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
@@ -332,6 +332,24 @@ mute hold and ignore filter the shared player listener applied to chat.
 Records that outlive the module keep applying: a ban written while
 `moderation` was on is still enforced at login, because the ban records exist
 independently of the module switch.
+
+### Command statistics
+
+The `cmdstats` module counts every Essence command a player or the console
+runs, per command and per player, coalesced in memory and written to
+`cmdstats.yml` on the flush `cmdstats.flush-seconds` schedules (0 writes only
+at shutdown). A write the file refuses keeps the pending counts for the next
+flush.
+
+- `/cmdstats` (`essence.cmdstats`, default op) prints how many commands and
+  runs have been counted; `/cmdstats top [limit]` lists the most used commands
+  and `/cmdstats <command>` one command's count. A viewer sees only the
+  commands their own `essence.<command>` permissions allow.
+- `cmdstats.excluded` names the commands that are never counted; it lists
+  `cmdstats` itself by default.
+- With PlaceholderAPI installed, `%essence_command_uses_<command>%` returns
+  the player's own run count for that command, or 0 when the module is off or
+  the player lacks the command's permission.
 
 ## Crash reporting
 
