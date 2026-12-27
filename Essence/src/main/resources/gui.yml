@@ -39,6 +39,7 @@ titles:
   world-detail: '&6&lEssence &8- &7World {target} {page}'
   permissions: '&6&lEssence &8- &7Permissions of {target} {page}'
   config-live: '&6&lEssence &8- &7{file} {page}'
+  modules: '&6&lEssence &8- &7Modules {page}'
 
 items:
   main-homes: CHEST
@@ -51,6 +52,9 @@ items:
   main-commands: COMMAND_BLOCK
   main-warnings: PAPER
   main-worlds: GRASS_BLOCK
+  main-modules: LEVER
+  module-on: LIME_DYE
+  module-off: GRAY_DYE
   config: WRITABLE_BOOK
   config-all: BOOK
   config-add: LIME_DYE
@@ -178,6 +182,9 @@ messages:
   menu-warnings: '&7Review players with active warnings.'
   menu-configs: '&7Reload a configuration file.'
   menu-worlds: '&7List every world and set how it behaves.'
+  menu-modules: '&7Switch any feature module on or off.'
+  module-enabled-hint: '&aEnabled  &8|  &7Left-click to turn it off'
+  module-disabled-hint: '&cDisabled  &8|  &7Left-click to turn it on'
   config-hint: '&aLeft-click &7to reload this file  |  &eRight-click &7to edit it'
   config-all-hint: '&aLeft-click &7to reload every file'
   config-edit-hint: '&aLeft-click &7to edit this file'

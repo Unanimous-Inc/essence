@@ -50,6 +50,13 @@ Requirements, as stated in the project [README](../README.md#supported-servers):
   things: sharing your economy with other plugins (see the money step below), and
   prefixes, suffixes and group lookups through a permissions plugin. LuckPerms is the
   recommended permissions plugin.
+- **[PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) is strongly
+  recommended** and should be installed alongside Essence. It unlocks Essence's
+  `%essence_*%` placeholders — balance, homes, warps, kits, AFK, vanish, jails, mutes,
+  warnings and more — for scoreboards, chat and any other plugin that reads
+  PlaceholderAPI, and lets holograms and the Discord addon render placeholders from
+  every installed PlaceholderAPI expansion. Install it from its official Modrinth
+  page (placeholderapi.com links there).
 
 Each release jar is on the [GitHub releases page](https://github.com/Unanimous-Inc/essence/releases).
 The `latest` release is a rolling build of `main`; use a `v*` release for a tested one.

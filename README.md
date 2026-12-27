@@ -89,6 +89,13 @@ control — under an independent identity and adds features of its own.
   for playtime on leave and shutdown, and re-read by `/essence reload stats.yml`.
   The whole feature sits behind the `stats` module toggle, and `stats.track.*` in
   `config.yml` picks which counters are recorded.
+- **Rewards** — `/daily` pays a login reward once per cooldown, growing with
+  the consecutive days claimed and capped by `rewards.daily.max-streak-days`;
+  `/votes` shows a player's vote count and `/votes give <player>` is the hook a
+  voting plugin calls to credit one vote and pay `rewards.vote.money`. Records
+  live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
+  feature sits behind the `rewards` module toggle and
+  `essence.daily`/`essence.votes`/`essence.votes.give`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -101,7 +108,11 @@ and the help list, its listeners stop hearing events and its tasks stop
 running. All modules ship enabled, so a default config behaves as before.
 
 To turn a module off, set its `enabled` switch to `false` and run
-`/essence reload`:
+`/essence reload`, or open `/essence menu` and click **Modules**: the screen
+lists every module with its live on/off state, writes and reloads
+`config.yml` through the same validated editor as the configs page, and
+refuses with the store's reason when the write fails. It is gated on
+`essence.config.config.yml`.
 
 ```yaml
 modules:
@@ -114,8 +125,8 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `gui`, `selectors`,
-`protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `gui`,
+`selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
 the update check, anonymous metrics and crash reporting already have their
@@ -157,6 +168,14 @@ sentry:
 - Java 8 or newer at runtime.
 - Vault is recommended for prefixes, suffixes and group support; LuckPerms is
   the recommended permissions plugin.
+- [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) is **strongly
+  recommended** and should be installed alongside Essence. It exposes
+  Essence's `%essence_*%` placeholders — balance, homes, warps, kits, AFK,
+  vanish, jails, mutes, warnings and more — to scoreboards, chat, tab lists and
+  any other PlaceholderAPI plugin, and lets holograms and the Discord addon
+  render placeholders from every installed PlaceholderAPI expansion. Install it
+  from its official Modrinth page (or [placeholderapi.com](https://placeholderapi.com/),
+  which links there).
 
 ## Building
 
@@ -188,8 +207,12 @@ Pick a `v*` release for a tested build; the `latest` release is a rolling
 development build of `main` and may be unstable. Drop `Essence-<version>.jar`
 and any addons you want into your server's `plugins/` directory and restart.
 **Java 8 or newer** is required at runtime, and the server versions covered are
-listed under [Supported servers](#supported-servers). The assets are attached
-by [release.yml](.github/workflows/release.yml) on each `v*` tag.
+listed under [Supported servers](#supported-servers). Also install
+[PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) — it is strongly
+recommended: it unlocks Essence's `%essence_*%` placeholders for scoreboards,
+chat and other plugins, and lets holograms and the Discord addon render
+PlaceholderAPI placeholders. The assets are attached by
+[release.yml](.github/workflows/release.yml) on each `v*` tag.
 
 ## Upgrading from EssentialsX
 

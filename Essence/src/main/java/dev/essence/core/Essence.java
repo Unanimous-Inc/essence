@@ -222,6 +222,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.auction.AuctionHouse auctionHouse;
     private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
+    private transient dev.essence.core.rewards.Rewards rewards;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -418,6 +419,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             chestShops = new dev.essence.core.shops.ChestShops(this);
             confList.add(chestShops);
+
+            rewards = new dev.essence.core.rewards.Rewards(this);
+            confList.add(rewards);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -1099,6 +1103,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
         configReload.register("chest-shops.yml", chestShops::readCandidate, chestShops::applyCandidate);
+        configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1559,6 +1564,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.shops.ChestShops getChestShops() {
         return this.chestShops;
+    }
+
+    /**
+     * The reward store: daily-login streaks and vote counts in {@code rewards.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.rewards.Rewards getRewards() {
+        return this.rewards;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {

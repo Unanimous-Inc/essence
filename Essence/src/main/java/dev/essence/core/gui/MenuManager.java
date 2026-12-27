@@ -31,6 +31,7 @@ import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.edit.ConfigDocument;
 import dev.essence.core.config.reload.ConfigReloadService;
+import dev.essence.core.modules.FeatureModule;
 import dev.essence.core.config.reload.ReloadReport;
 import dev.essence.core.placeholders.PlaceholderSupport;
 import dev.essence.core.utils.NumberUtil;
@@ -76,7 +77,7 @@ public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation", "worlds",
-            "info", "exp", "commands", "warnings", "mail", "settings");
+            "info", "exp", "commands", "warnings", "mail", "settings", "modules");
     private static final List<String> PLAYER_ACTION_IDS = Arrays.asList(
             "whois", "seen", "playtime", "getpos", "balance", "pay", "eco give", "eco take",
             "invsee", "enderchest", "clearinventory", "tphere", "tp", "gamemode", "heal", "feed",
@@ -801,6 +802,9 @@ public final class MenuManager {
             }
             case CONFIG_LIVE:
                 break;
+            case MODULES:
+                this.toggleModule(player, entry);
+                break;
             case CONFIG_LIST:
                 if (click == ClickType.RIGHT) {
                     this.removeEntry(player, holder, index);
@@ -889,6 +893,54 @@ public final class MenuManager {
         }
         this.documents.put(player.getUniqueId(), document);
         this.open(player, MenuHolder.Type.CONFIG_KEYS, 0, document.id(), null, MenuHolder.Type.CONFIG_FILES);
+    }
+
+    /**
+     * Flips one module's {@code modules.<id>.enabled} switch through the config editor.
+     *
+     * <p>The write goes through the same draft, validation, backup and reload path the configs page uses, so a value
+     * the store refuses leaves the file as it was and the refusal reaches the admin. The module screen is drawn
+     * again once the reload has swapped, so the state it shows is the state the plugin is running on.</p>
+     *
+     * @param player who clicked
+     * @param moduleId the module id under {@code modules:}
+     */
+    private void toggleModule(final Player player, final String moduleId) {
+        if (!this.mayEdit(player, "config.yml")) {
+            return;
+        }
+        final boolean enabled = ess.getModules().isEnabled(moduleId);
+        final ConfigDocument document;
+        try {
+            document = ess.getConfigEditor().open("config.yml");
+        } catch (final ConfigCandidateException refused) {
+            final CommandSource source = new CommandSource(ess, player);
+            for (final ConfigProblem problem : refused.problems()) {
+                source.sendTl("reloadFileRefused", "config.yml", problem.describe());
+            }
+            return;
+        }
+        document.setValue("modules." + moduleId + ".enabled", String.valueOf(!enabled));
+        final ConfigReloadService reload = ess.getConfigReload();
+        final List<ConfigProblem> refused = document.save(reload, new CommandSource(ess, player), reload.ids());
+        if (!refused.isEmpty()) {
+            for (final ConfigProblem problem : refused) {
+                this.refuse(player, this.message(player, "config-refused").replace("{reason}", problem.describe()));
+            }
+            return;
+        }
+        final User user = ess.getUser(player);
+        if (user != null) {
+            user.sendTl(enabled ? "moduleDisabled" : "moduleEnabled", moduleId);
+        }
+        Bukkit.getScheduler().runTaskLater(ess, new Runnable() {
+            @Override
+            public void run() {
+                if (player.isOnline()) {
+                    open(player, MenuHolder.Type.MODULES, 0, null, null, MenuHolder.Type.MAIN);
+                }
+            }
+        }, 3L);
     }
 
     /** Asks for a value for one path, or for a new entry of the list at that path. */
@@ -1165,6 +1217,10 @@ public final class MenuManager {
         }
         if ("worlds".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.WORLDS, 0, null, null, MenuHolder.Type.MAIN);
+            return;
+        }
+        if ("modules".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.MODULES, 0, null, null, MenuHolder.Type.MAIN);
             return;
         }
         for (final MenuHolder.Type type : MenuHolder.Type.values()) {
@@ -2160,6 +2216,9 @@ public final class MenuManager {
         if ("worlds".equals(entry)) {
             return "essence.world";
         }
+        if ("modules".equals(entry)) {
+            return "essence.config.config.yml";
+        }
         return null;
     }
 
@@ -2511,6 +2570,13 @@ public final class MenuManager {
             }
             case CONFIG_LIVE:
                 return target == null ? Collections.<String>emptyList() : this.configBrowser.keys(target);
+            case MODULES: {
+                final List<String> ids = new ArrayList<>();
+                for (final FeatureModule module : ess.getModules().modules()) {
+                    ids.add(module.id());
+                }
+                return ids;
+            }
             case CONFIG_LIST: {
                 final ConfigDocument document = this.documents.get(player.getUniqueId());
                 return document == null ? Collections.<String>emptyList() : document.entries(category);
@@ -2989,6 +3055,13 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "config-entry-hint"));
                 itemKey = "config";
                 break;
+            case MODULES: {
+                final boolean enabled = ess.getModules().isEnabled(entry);
+                display = colorize((enabled ? "&a&l" : "&c&l") + entry);
+                lore = colorizeFor(player, message(player, enabled ? "module-enabled-hint" : "module-disabled-hint"));
+                itemKey = enabled ? "module-on" : "module-off";
+                break;
+            }
             default:
                 display = colorize("&e" + entry);
                 lore = null;
