@@ -220,6 +220,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.holograms.Holograms holograms;
     private transient dev.essence.core.npcs.Npcs npcs;
     private transient dev.essence.core.auction.AuctionHouse auctionHouse;
+    private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.rewards.Rewards rewards;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
@@ -415,6 +416,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             stats = new dev.essence.core.stats.Stats(this);
             confList.add(stats);
+
+            chestShops = new dev.essence.core.shops.ChestShops(this);
+            confList.add(chestShops);
 
             rewards = new dev.essence.core.rewards.Rewards(this);
             confList.add(rewards);
@@ -656,6 +660,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.NPCS)) {
             pm.registerEvents(new dev.essence.core.npcs.NpcListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHEST_SHOPS)) {
+            pm.registerEvents(new dev.essence.core.shops.ChestShopsListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATS)) {
@@ -1094,6 +1102,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
+        configReload.register("chest-shops.yml", chestShops::readCandidate, chestShops::applyCandidate);
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
@@ -1546,6 +1555,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.stats.Stats getStats() {
         return this.stats;
+    }
+
+    /**
+     * The chest-shop store: the shops in {@code chest-shops.yml} and which chests they sit on.
+     *
+     * @return the store
+     */
+    public dev.essence.core.shops.ChestShops getChestShops() {
+        return this.chestShops;
     }
 
     /**

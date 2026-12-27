@@ -74,6 +74,16 @@ control — under an independent identity and adds features of its own.
   `/essence reload auction-house.yml`. The whole feature sits behind the
   `auction-house` module toggle and `essence.auctionhouse.use`/
   `essence.auctionhouse.sell`/`essence.auctionhouse.admin`.
+- **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
+  while holding the item to sell, registers it as a shop; `remove`, `info`, `list`
+  and `reload` manage it. Right-clicking a shop chest buys one item out of the
+  chest: the buyer pays the owner the price minus `chest-shops.tax-percent`, and
+  the chest loses one matching item; a buyer who cannot afford it is refused and
+  the chest keeps its stock. Shops live in `chest-shops.yml` through
+  `chest-shops:` config keys (`tax-percent`, `min-price`, `max-price`), re-read
+  by `/essence reload chest-shops.yml`. The whole feature sits behind the
+  `chest-shops` module toggle and `essence.chestshops.use`/
+  `essence.chestshops.create`/`essence.chestshops.admin`.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -123,7 +133,7 @@ modules:
 
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
-`auction-house`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
+`auction-house`, `chest-shops`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value

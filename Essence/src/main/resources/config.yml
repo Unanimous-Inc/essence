@@ -53,6 +53,9 @@ modules:
   # Auction house: /ah and the listings in auction-house.yml.
   auction-house:
     enabled: true
+  # Chest shops: /chestshop and the shops in chest-shops.yml.
+  chest-shops:
+    enabled: true
   # Worth: /worth, /sell and /setworth.
   worth:
     enabled: true
@@ -1126,6 +1129,26 @@ auction-house:
   default-duration-hours: 48
   # How often, in seconds, the expiry task looks for listings that have run out of time. Set to 0 to never run it.
   expire-check-seconds: 60
+
+############################################################
+# +------------------------------------------------------+ #
+# |                     Chest shops                      | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Chest shops are stored in chest-shops.yml, one entry per chest holding its owner, the item one purchase gives and
+# the price of one item. '/chestshop create <price>' on the chest you look at registers it while you hold the item to
+# sell, '/chestshop remove'/'info' show that chest's shop, and '/essence reload chest-shops.yml' re-reads the file.
+# Right-clicking a shop chest buys one item from the chest; the owner is paid the price minus the tax below. The whole
+# feature is switched by 'modules.chest-shops.enabled' above; these keys tune the price limits and tax.
+
+chest-shops:
+  # The percent of the sale price that goes to the server instead of the shop owner. Set to 0 for no tax.
+  tax-percent: 5.0
+  # The smallest price a shop may ask for one item.
+  min-price: 0.01
+  # The largest price a shop may ask for one item.
+  max-price: 1000000.0
 
 ############################################################
 # +------------------------------------------------------+ #

@@ -92,6 +92,10 @@ commands:
     description: Opens up a cartography table.
     usage: /<command>
     aliases: [ecartographytable, carttable, ecarttable]
+  chestshop:
+    description: Creates, inspects and removes chest shops.
+    usage: /<command> <create|remove|info|list|reload>
+    aliases: [cshop]
   clearinventory:
     description: Clear all items in your inventory.
     usage: /<command> [player|*] [item[:<data>]|*|**] [amount]
@@ -1775,6 +1779,13 @@ permissions:
     description: Allows access to the /anvil command
   essence.cartographytable:
     description: Allows access to the /cartographytable command
+  essence.chestshops.use:
+    description: Allows buying from chest shops
+  essence.chestshops.create:
+    description: Allows registering a chest as a shop
+  essence.chestshops.admin:
+    description: Allows removing any chest shop and reloading chest-shops.yml
+    default: op
   essence.grindstone:
     description: Allows access to the /grindstone command
   essence.loom:
