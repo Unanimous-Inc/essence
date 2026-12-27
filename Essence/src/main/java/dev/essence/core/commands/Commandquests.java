@@ -58,7 +58,7 @@ public class Commandquests extends EssenceCommand {
             final User target = this.getPlayer(server, sender, args, 1);
             quests.reset(target.getBase().getUniqueId());
             sender.sendTl("questsResetDone", target.getName());
-            if (target.isOnline()) {
+            if (target.getBase().isOnline()) {
                 target.sendTl("questsResetTarget");
             }
             return;
