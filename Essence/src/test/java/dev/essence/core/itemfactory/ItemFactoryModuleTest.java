@@ -301,6 +301,7 @@ public class ItemFactoryModuleTest {
         asPermitted(() -> send(viewer, "itemfactory menu"));
 
         final Inventory menu = viewer.getOpenInventory().getTopInventory();
+        assertNotNull(menu, "the viewer's menu did not open on /itemfactory menu");
         boolean sawBlade = false;
         boolean sawWand = false;
         for (final ItemStack item : menu.getContents()) {
