@@ -160,7 +160,7 @@ public class PvpTest {
     @Test
     public void aRefusedWriteLeavesTheWorldSettingAndTellsTheAdmin() throws Exception {
         final PlayerMock admin = this.player("pvp_admin_five");
-        admin.addAttachment(this.ess, "essence.pvp.admin", true);
+        this.grantAdmin(admin);
         final Path path = new File(this.ess.getDataFolder(), Pvp.FILE_NAME).toPath();
         Files.delete(path);
         Files.createDirectory(path);
@@ -177,7 +177,7 @@ public class PvpTest {
     @Test
     public void theAdminTurnsPvpOffAndTheSettingIsServed() throws Exception {
         final PlayerMock admin = this.player("pvp_admin_six");
-        admin.addAttachment(this.ess, "essence.pvp.admin", true);
+        this.grantAdmin(admin);
 
         this.dispatch(admin, "pvp pvpWorld off");
 
@@ -186,6 +186,11 @@ public class PvpTest {
         final String told = this.drain(admin);
         assertTrue(told.contains("PvP is now off"),
                 "the admin was not told PvP is now off: " + told);
+    }
+
+    private void grantAdmin(final PlayerMock player) {
+        player.addAttachment(this.ess, "essence.pvp", true);
+        player.addAttachment(this.ess, "essence.pvp.admin", true);
     }
 
     private PlayerMock player(final String name) {
