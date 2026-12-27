@@ -132,10 +132,8 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 if (plugin.getClaims() == null || !player.isOnline() || player.getPlayer() == null) {
                     return "";
                 }
-                {
-                    final dev.essence.core.claims.Claim claim = plugin.getClaims().at(player.getPlayer().getLocation());
-                    return claim == null ? "" : claim.getName();
-                }
+                final dev.essence.core.claims.Claim atClaim = plugin.getClaims().at(player.getPlayer().getLocation());
+                return atClaim == null ? "" : atClaim.getName();
             default:
                 return null;
         }
