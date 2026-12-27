@@ -218,12 +218,13 @@ public class CratesStoreTest {
         final Crates crates = this.ess.getCrates();
         assertNull(crates.get("second"), "precondition: the file has no second crate yet");
 
-        writeCratesFile(THREE_WEIGHT_CRATES
+        writeCratesFile(THREE_WEIGHT_CRATES.replace("blocks: []\n", "")
                 + "  second:\n"
                 + "    display-name: '&bSecond'\n"
                 + "    loot:\n"
                 + "      - material: EMERALD\n"
-                + "        weight: 1\n");
+                + "        weight: 1\n"
+                + "blocks: []\n");
         final Crates.Candidate candidate = crates.readCandidate();
         assertNotNull(candidate, "the candidate file did not parse");
         assertNull(crates.get("second"), "reading a candidate changed the crates the plugin serves");
