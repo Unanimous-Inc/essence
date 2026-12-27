@@ -216,6 +216,7 @@ public final class GuiCommandRegistry {
         "editsign|<action> [line] [text]",
         "@chat",
         "afk|[message]",
+        "channel|[name]|channels",
         "broadcast|<text>",
         "broadcastworld|<world> <text>",
         "bossbar set|set <id> <text>|bossbar",
