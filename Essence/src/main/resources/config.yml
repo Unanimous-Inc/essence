@@ -180,6 +180,9 @@ modules:
   # Banks: /bank, the secondary currencies and wallets in banks.yml and the interest schedule.
   banks:
     enabled: true
+  # Status API: the read-only HTTP status server configured by the 'statusapi' section below.
+  statusapi:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -2121,5 +2124,29 @@ selectors:
   other-plugins: []
   # The most rewritten commands one line may dispatch.
   max-dispatches: 100
+
+############################################################
+# +------------------------------------------------------+ #
+# |                     Status API                       | #
+# +------------------------------------------------------+ #
+############################################################
+
+# A small read-only HTTP server for uptime monitors. '/status' answers TPS, online count, max players and uptime,
+# '/players' answers the online names and their count, and '/status/sparkline' answers the recent TPS samples kept in
+# a ring buffer. It binds loopback only by default; open the port to the network (or put a reverse proxy in front)
+# only if you mean to. The whole feature is switched by 'modules.statusapi.enabled' above; a reload stops the old
+# listener and starts it on the new host and port.
+
+statusapi:
+  # Bind address; 127.0.0.1 serves only this machine.
+  host: 127.0.0.1
+  # TCP port the status server listens on.
+  port: 8099
+  # Seconds between the TPS samples kept for '/status/sparkline'.
+  sample-seconds: 5
+  # How many recent TPS samples '/status/sparkline' returns.
+  sparkline-capacity: 60
+  # Bearer token every request must send as 'Authorization: Bearer <token>'; empty allows unauthenticated reads.
+  token: ''
 
 # End of file <-- No seriously, you're done with configuration.

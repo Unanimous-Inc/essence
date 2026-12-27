@@ -90,6 +90,7 @@ public enum CoreModule implements FeatureModule {
     DEATH("death", "death"),
     BLOCKLOG("blocklog", "blocklog"),
     QUESTS("quests", "quests", "achievements"),
+    STATUSAPI("statusapi"),
     GUI("gui"),
     SELECTORS("selectors"),
     PROTECT("protect"),
