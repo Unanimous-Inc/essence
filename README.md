@@ -272,6 +272,21 @@ control — under an independent identity and adds features of its own.
   an unknown rule or a value other than true/false. The whole feature sits
   behind the `perworld` module toggle and
   `essence.worldspawn`/`essence.gamerule`.
+
+- **Quests and achievements** — `/quests` opens a progress screen of
+  every quest and achievement, `/quests <player>` lists another player's
+  (`essence.quests.others`) and `/quests reset <player>` clears one
+  (`essence.quests.reset`); `/achievements [player]` shows what is unlocked.
+  Definitions live in `quests.yml` (break-block, kill-mob and reach-place
+  objectives with amount, reward money and completion) and progress in
+  `quest-data.yml`, re-read by `/essence reload quests.yml`. An unlocked
+  achievement is announced to players holding `essence.quests.notify` unless
+  `quests.announce-achievements` is false. PlaceholderAPI exposes
+  `%essence_quests_completed%`, `%essence_quests_total%`,
+  `%essence_quests_progress_<id>%`, `%essence_achievements_completed%`,
+  `%essence_achievements_total%` and `%essence_achievements_<id>%`. The whole
+  feature sits behind the `quests` module toggle and
+  `essence.quests`/`essence.achievements`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -317,7 +332,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `punishments`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
 `events`, `blocklog`, `perworld`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
