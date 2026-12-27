@@ -246,6 +246,7 @@ public final class GuiCommandRegistry {
         "daily",
         "votes|[player]",
         "crates|preview <crate>",
+        "customenchants|give <player> <enchant> [level]",
         "toggleshout",
         "@utilities",
         "exp|give <amount>",
