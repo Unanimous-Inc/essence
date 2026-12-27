@@ -169,8 +169,11 @@ public class QuestsModuleTest {
         Essence.TESTING = false;
         try {
             breakBlock(player, "STONE", 0);
-            assertFalse(readQuestDataFile().contains("mine-stone"),
-                    "one block of three was recorded as completing the quest");
+            final String partial = readQuestDataFile();
+            assertFalse(partial.contains("completed"),
+                    "one block of three was recorded as completing the quest: [" + partial + "]");
+            assertEquals(BigDecimal.ZERO, user.getMoney(),
+                    "one block of three already paid the completion reward");
             breakBlock(player, "STONE", 1);
             breakBlock(player, "STONE", 2);
             final String said = plain(drain(player));
@@ -179,8 +182,8 @@ public class QuestsModuleTest {
             assertTrue(user.getMoney().compareTo(new BigDecimal("150")) == 0,
                     "the completed quest paid " + user.getMoney() + " instead of the configured 150");
             final String file = readQuestDataFile();
-            assertTrue(file.contains("mine-stone"),
-                    "the completed quest was not recorded in quest-data.yml: [" + file + "]");
+            assertTrue(file.contains("mine-stone") && file.contains("completed"),
+                    "the completed quest was not recorded as completed in quest-data.yml: [" + file + "]");
 
             breakBlock(player, "STONE", 3);
             assertTrue(user.getMoney().compareTo(new BigDecimal("150")) == 0,
