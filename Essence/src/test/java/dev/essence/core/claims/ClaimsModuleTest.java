@@ -437,14 +437,20 @@ public class ClaimsModuleTest {
         assertTrue(ClaimListener.isWand(wand), "fixture: the wand factory item is not recognised as a claim wand");
         assertTrue(this.ess.getModules().isEnabled("claims"), "fixture: the claims module is not enabled");
         player.getInventory().setItemInMainHand(wand);
-        final PlayerInteractEvent first = new PlayerInteractEvent(player, Action.LEFT_CLICK_BLOCK, wand,
-                this.world.getBlockAt(x1, y1, z1), BlockFace.UP);
-        this.server.getPluginManager().callEvent(first);
-        assertTrue(first.isCancelled(), "fixture: the claim wand listener did not hear the first corner click");
-        final PlayerInteractEvent second = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, wand,
-                this.world.getBlockAt(x2, y2, z2), BlockFace.UP);
-        this.server.getPluginManager().callEvent(second);
-        assertTrue(second.isCancelled(), "fixture: the claim wand listener did not hear the second corner click");
+        final boolean testing = Essence.TESTING;
+        Essence.TESTING = false;
+        try {
+            final PlayerInteractEvent first = new PlayerInteractEvent(player, Action.LEFT_CLICK_BLOCK, wand,
+                    this.world.getBlockAt(x1, y1, z1), BlockFace.UP);
+            this.server.getPluginManager().callEvent(first);
+            assertTrue(first.isCancelled(), "fixture: the claim wand listener did not hear the first corner click");
+            final PlayerInteractEvent second = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, wand,
+                    this.world.getBlockAt(x2, y2, z2), BlockFace.UP);
+            this.server.getPluginManager().callEvent(second);
+            assertTrue(second.isCancelled(), "fixture: the claim wand listener did not hear the second corner click");
+        } finally {
+            Essence.TESTING = testing;
+        }
         drain(player);
     }
 
