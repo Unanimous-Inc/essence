@@ -118,7 +118,12 @@ public class Commandwarp extends EssenceCommand {
         final BigDecimal fullCharge = chargeWarp.getCommandCost(user).add(chargeCmd.getCommandCost(user));
         final Trade charge = new Trade(fullCharge, ess);
         charge.isAffordableFor(owner);
-        if (ess.getSettings().getPerWarpPermission() && !owner.isAuthorized("essence.warps." + name)) {
+        final String statedPermission = ess.getWarps().getWarpPermission(name);
+        if (!statedPermission.isEmpty()) {
+            if (!owner.isAuthorized(statedPermission)) {
+                throw new TranslatableException("warpUsePermission");
+            }
+        } else if (ess.getSettings().getPerWarpPermission() && !owner.isAuthorized("essence.warps." + name)) {
             throw new TranslatableException("warpUsePermission");
         }
         final CompletableFuture<Boolean> future = getNewTeleportFuture(user, owner.getSource(), commandLabel);
@@ -134,10 +139,19 @@ public class Commandwarp extends EssenceCommand {
         MetricsAccess.increment(ess, MetricsCatalog.TELEPORT_PREFIX + "warp");
     }
 
+    private boolean warpAllowed(final IUser user, final String warpName) {
+        final String stated = ess.getWarps().getWarpPermission(warpName);
+        if (!stated.isEmpty()) {
+            return user != null && user.isAuthorized(stated);
+        }
+        return !ess.getSettings().getPerWarpPermission() || (user != null
+                && user.isAuthorized("essence.warps." + warpName));
+    }
+
     private List<String> getAvailableWarpsFor(final IUser user) {
-        if (ess.getSettings().getPerWarpPermission() && user != null) {
+        if (user != null) {
             return ess.getWarps().getList().stream()
-                .filter(warpName -> user.isAuthorized("essence.warps." + warpName))
+                .filter(warpName -> warpAllowed(user, warpName))
                 .collect(Collectors.toList());
         }
 
