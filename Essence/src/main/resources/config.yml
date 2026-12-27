@@ -147,6 +147,9 @@ modules:
   # Random events: /events, the automatic roll and the air drops and meteors in events.yml.
   events:
     enabled: true
+  # Block log: /blocklog lookup and rollback, with the history in blocklog.yml.
+  blocklog:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1922,6 +1925,27 @@ reports:
   cooldown-seconds: 300
   # The longest reason a report accepts, in characters.
   max-reason-length: 160
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       Block log                      | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Block change history and rollback. Every completed block placement and break is written to blocklog.yml before it is
+# served, and the log drops the oldest entries when it grows past the limits below. '/blocklog lookup [player]' lists
+# entries and '/blocklog rollback <player> <minutes>' previews the blocks that would be restored or cleared, waiting
+# for '/blocklog confirm'. The whole feature is switched by 'modules.blocklog.enabled' above.
+
+blocklog:
+  # The most entries kept in blocklog.yml; older entries are dropped first when the log reaches this size.
+  max-entries: 10000
+  # Entries older than this many hours are dropped when a new change is logged.
+  retention-hours: 168
+  # The most entries one '/blocklog lookup' prints.
+  lookup-limit: 20
+  # Seconds a rollback preview waits for '/blocklog confirm' before it expires.
+  confirm-seconds: 60
 
 ############################################################
 # +------------------------------------------------------+ #
