@@ -171,6 +171,10 @@ commands:
     description: Reloads essence.
     usage: /<command>
     aliases: [eessence, ess, eess, essversion, menu]
+  events:
+    description: Lists the random events and starts one.
+    usage: /<command> [list|start <id>]
+
   exp:
     description: Give, set, reset, or look at a players experience.
     usage: /<command> [reset|show|set|give] [playername [amount]]
@@ -724,6 +728,15 @@ permissions:
     default: op
   essence.ranks.give:
     description: Allows handing a timed rank to a player.
+    default: op
+  essence.events:
+    description: Allows listing the random events.
+    default: true
+  essence.events.start:
+    description: Allows starting a random event on demand.
+    default: op
+  essence.events.meteor:
+    description: Allows seeing the meteor event's flare message.
     default: op
   essence.channel:
     description: Allows listing and switching chat channels.

@@ -228,6 +228,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.rewards.Rewards rewards;
     private transient dev.essence.core.claims.Claims claims;
     private transient dev.essence.core.crates.Crates crates;
+    private transient dev.essence.core.events.Events events;
     private transient dev.essence.core.enchants.Enchants enchants;
     private transient dev.essence.core.reports.Reports reports;
     private transient dev.essence.core.timedranks.TimedRanks timedRanks;
@@ -451,6 +452,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             crates = new dev.essence.core.crates.Crates(this);
             confList.add(crates);
+
+            events = new dev.essence.core.events.Events(this);
+            confList.add(events);
 
             enchants = new dev.essence.core.enchants.Enchants(this);
             confList.add(enchants);
@@ -836,6 +840,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.crates != null) {
             this.crates.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.CRATES));
         }
+        if (this.events != null) {
+            this.events.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.EVENTS));
+        }
     }
 
     /**
@@ -1181,6 +1188,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
         configReload.register("claims.yml", claims::readCandidate, claims::applyCandidate);
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
+        configReload.register("events.yml", events::readCandidate, events::applyCandidate);
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
         configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
@@ -1644,6 +1652,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.timedranks.TimedRanks getTimedRanks() {
         return this.timedRanks;
+    }
+
+    /**
+     * The random events store: the event definitions and settings in {@code events.yml} and their scheduler.
+     *
+     * @return the store
+     */
+    public dev.essence.core.events.Events getEvents() {
+        return this.events;
     }
 
     /**
