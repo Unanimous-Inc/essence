@@ -65,7 +65,7 @@ public final class TimedRanks implements IConf {
 
     public TimedRanks(final Essence ess) {
         this.ess = ess;
-        this.config = new EssenceConfiguration(new File(ess.getDataFolder(), FILE_NAME));
+        this.config = new EssenceConfiguration(new File(ess.getDataFolder(), FILE_NAME), "/" + FILE_NAME);
         reloadConfig();
     }
 
