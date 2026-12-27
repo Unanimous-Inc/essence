@@ -842,6 +842,11 @@ max-fly-speed: 0.8
 # Set the maximum amount of mail that can be sent within a minute.
 mails-per-minute: 1000
 
+# Item factory: named templates in items.yml, edited by /itemfactory.
+item-factory:
+  max-templates: 100
+  menu-title: "Item Factory"
+
 # Set the maximum duration, in seconds, that /mute can be applied for.
 # Set to -1 to disable the limit. Players with the 'essence.mute.unlimited' permission can bypass this restriction.
 max-mute-time: -1
