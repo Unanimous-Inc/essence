@@ -19,7 +19,6 @@ package dev.essence.core.enchants;
 
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
