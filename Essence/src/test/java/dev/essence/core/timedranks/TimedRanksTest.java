@@ -90,7 +90,7 @@ public class TimedRanksTest {
     @AfterEach
     public void settle() throws IOException {
         this.restoreRanksFile();
-        for (final PlayerMock player : this.server.getPlayers()) {
+        for (final PlayerMock player : this.server.getOnlinePlayers()) {
             while (player.nextMessage() != null) {
                 // discard whatever the last case told the player
             }
