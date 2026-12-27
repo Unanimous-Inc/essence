@@ -100,6 +100,9 @@ commands:
     description: Creates, inspects and removes chest shops.
     usage: /<command> <create|remove|info|list|reload>
     aliases: [cshop]
+  punishments:
+    description: Shows a player's punishment history and manages punishment templates.
+    usage: /<command> [player|menu] — /<command> template <list|add|remove|apply>
   warps:
     description: Opens the warp category menu, edits warp categories and binds warp signs.
     usage: /<command> <browse|list|categories|info|category|icon|title|sign|reload>
@@ -1936,6 +1939,16 @@ permissions:
     description: Allows opening the /warps category menu and listing the warps you may use
   essence.warps.admin:
     description: Allows editing a warp's category, icon and title and binding warp signs
+    default: op
+  essence.punishments:
+    description: Allows using /punishments and reading your own punishment history
+  essence.punishments.view.others:
+    description: Allows reading another player's punishment history
+  essence.punishments.view.all:
+    description: Allows reading history entries recorded by other staff
+    default: op
+  essence.punishments.admin:
+    description: Allows adding, removing and applying punishment templates
     default: op
   essence.grindstone:
     description: Allows access to the /grindstone command

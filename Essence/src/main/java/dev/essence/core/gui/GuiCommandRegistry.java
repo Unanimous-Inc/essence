@@ -106,6 +106,7 @@ public final class GuiCommandRegistry {
         "chestshop list|list|chestshop",
         "market|browse|market",
         "warps browse|browse|warps",
+        "punishments menu|menu|punishments",
         "eco take|take <player> <amount>|eco",
         "eco set|set <player> <amount>|eco",
         "eco reset|reset <player>|eco||true",
