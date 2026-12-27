@@ -52,6 +52,7 @@ public class EssenceTimer implements Runnable {
         // term. Activity and expire checks share the pass, so a player's expiry is applied to the same User that
         // was just stamped instead of to whatever the user map resolves for them a moment later.
         final boolean afkModuleOn = ((Essence) this.ess).getModules().isEnabled(CoreModule.AFK);
+        final boolean moderationModuleOn = ((Essence) this.ess).getModules().isEnabled(CoreModule.MODERATION);
         final List<Player> players = new ArrayList<>(ess.getOnlinePlayers());
         final int playerCount = players.size();
         int visited = 0;
@@ -67,7 +68,9 @@ public class EssenceTimer implements Runnable {
                 if (afkModuleOn) {
                     user.checkActivity();
                 }
-                user.checkMuteTimeout(currentTime);
+                if (moderationModuleOn) {
+                    user.checkMuteTimeout(currentTime);
+                }
                 user.checkJailTimeout(currentTime);
                 user.resetInvulnerabilityAfterTeleport();
             } catch (final Exception e) {
