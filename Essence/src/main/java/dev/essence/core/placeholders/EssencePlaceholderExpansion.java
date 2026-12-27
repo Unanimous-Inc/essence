@@ -122,6 +122,9 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return user == null ? "" : ChatColor.stripColor(user.getDisplayName());
             case "warn_count":
                 return String.valueOf(plugin.getWarnings().get(player.getName()).size());
+            case "rank_expiry":
+                return dev.essence.core.timedranks.TimedRanks.formatDuration(
+                        plugin.getTimedRanks().remainingMillis(player.getUniqueId(), System.currentTimeMillis()));
             case "last_seen":
                 if (player.isOnline()) {
                     return "online";

@@ -246,6 +246,7 @@ public final class GuiCommandRegistry {
         "hologram|list|hologram",
         "npc|list|npc",
         "stats|[player]|stats",
+        "ranks|[player]",
         "daily",
         "votes|[player]",
         "claim list|list|claim",

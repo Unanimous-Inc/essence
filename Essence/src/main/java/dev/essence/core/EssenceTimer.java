@@ -54,6 +54,7 @@ public class EssenceTimer implements Runnable {
         final boolean afkModuleOn = this.moduleEnabled(CoreModule.AFK);
         final boolean moderationModuleOn = this.moduleEnabled(CoreModule.MODERATION);
         final boolean jailsModuleOn = this.moduleEnabled(CoreModule.JAILS);
+        final boolean timedRanksOn = this.moduleEnabled(CoreModule.TIMEDRANKS);
         final List<Player> players = new ArrayList<>(ess.getOnlinePlayers());
         final int playerCount = players.size();
         int visited = 0;
@@ -74,6 +75,9 @@ public class EssenceTimer implements Runnable {
                 }
                 if (jailsModuleOn) {
                     user.checkJailTimeout(currentTime);
+                }
+                if (timedRanksOn) {
+                    ((Essence) this.ess).getTimedRanks().expireDue(user.getUUID(), currentTime);
                 }
                 user.resetInvulnerabilityAfterTeleport();
             } catch (final Exception e) {

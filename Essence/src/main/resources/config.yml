@@ -141,6 +141,9 @@ modules:
   # Reports: /report files a player report, /reports is the staff review queue and reports.yml holds the queue.
   reports:
     enabled: true
+  # Timed ranks: /ranks and temporary permissions whose ranks live in timedranks.yml.
+  timedranks:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1873,6 +1876,11 @@ crates:
   close-delay-ticks: 20
   # Most keys '/crates give' issues in one command.
   max-give-amount: 64
+
+# Timed ranks: '/ranks' lists the ranks a player holds and '/ranks give' hands one out. Rank definitions live in
+# timedranks.yml; the duration here is used when a rank definition does not set its own duration-hours.
+timedranks:
+  default-duration-hours: 24
 
 ############################################################
 # +------------------------------------------------------+ #

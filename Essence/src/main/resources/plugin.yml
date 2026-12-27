@@ -423,6 +423,10 @@ commands:
     description: Quickly reply to the last player to message you.
     usage: /<command> <message>
     aliases: [er,reply,ereply]
+  ranks:
+    description: Lists timed ranks, hands them out and sells them.
+    usage: /<command> [player|list|give|buy]
+
   rtoggle:
     description: Change whether the recipient of the reply is last recipient or last sender
     usage: /<command> [player] [on|off]
@@ -712,6 +716,15 @@ commands:
     aliases: [eprice,price,eworth]
 
 permissions:
+  essence.ranks:
+    description: Allows listing the timed ranks you hold.
+    default: true
+  essence.ranks.others:
+    description: Allows listing another player's timed ranks.
+    default: op
+  essence.ranks.give:
+    description: Allows handing a timed rank to a player.
+    default: op
   essence.channel:
     description: Allows listing and switching chat channels.
     default: true

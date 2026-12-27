@@ -196,7 +196,18 @@ control — under an independent identity and adds features of its own.
   sent. The whole feature sits behind the `reports` module toggle, `/essence
   menu` has a **Reports** screen listing the queue, and `%essence_reports_open%`
   exposes how many reports still wait for a staff member.
-
+- **Timed ranks** — each rank in `timedranks.yml` is a permission node
+  granted to a player for a limited time (`permission`, `duration-hours` and
+  an optional `price`). Grants live in the same file with their expiry,
+  are handed out on join and removed by the timer once they run out.
+  `/ranks` lists the ranks you hold with the time left, `/ranks <player>`
+  lists another player's (`essence.ranks.others`), `/ranks list` shows the
+  ranks on sale, `/ranks buy <rank>` charges the rank's price through the
+  economy first and refuses when you cannot afford it, and
+  `/ranks give <player> <rank> [duration]` hands one out
+  (`essence.ranks.give`). `%essence_rank_expiry%` exposes the remaining time
+  through PlaceholderAPI. The whole feature sits behind the `timedranks`
+  module toggle and `essence.ranks`/`essence.ranks.others`/`essence.ranks.give`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -241,8 +252,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`,
-`gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
