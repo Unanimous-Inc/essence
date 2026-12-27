@@ -103,7 +103,7 @@ commands:
   warps:
     description: Opens the warp category menu, edits warp categories and binds warp signs.
     usage: /<command> <browse|list|categories|info|category|icon|title|sign|reload>
-    aliases: [ewarps]
+    aliases: [warpmenu]
   market:
     description: Browses the player market, lists items and buys listings.
     usage: /<command> <browse|sell|buy|cancel|claim|mine|permission|reload>
@@ -666,7 +666,7 @@ commands:
   warp:
     description: List all warps or warp to the specified location.
     usage: /<command> <pagenumber|warp> [player]
-    aliases: [ewarp,warps,ewarps]
+    aliases: [ewarp,ewarps]
   warpinfo:
     description: Finds location information for a specified warp.
     usage: /<command> <warp>
