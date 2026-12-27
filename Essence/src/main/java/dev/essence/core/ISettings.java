@@ -306,6 +306,14 @@ public interface ISettings extends IConf {
 
     int getMailsPerMinute();
 
+    boolean isMailAttachmentsEnabled();
+
+    boolean isMailItemAttachmentEnabled();
+
+    boolean isMailMoneyAttachmentEnabled();
+
+    BigDecimal getMaxMailMoneyAttachment();
+
     long getEconomyLagWarning();
 
     long getPermissionsLagWarning();

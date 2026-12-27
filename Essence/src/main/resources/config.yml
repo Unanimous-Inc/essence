@@ -847,6 +847,14 @@ item-factory:
   max-templates: 100
   menu-title: "Item Factory"
 
+# Attachments that /mail send may carry; /mail claim delivers them.
+mail:
+  attachments:
+    enabled: true
+    item-enabled: true
+    money-enabled: true
+    max-money: 10000
+
 # Set the maximum duration, in seconds, that /mute can be applied for.
 # Set to -1 to disable the limit. Players with the 'essence.mute.unlimited' permission can bypass this restriction.
 max-mute-time: -1

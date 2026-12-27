@@ -155,6 +155,15 @@ control — under an independent identity and adds features of its own.
   the templates a viewer holds `essence.itemfactory.template.<id>` for, and
   `item-factory` in `config.yml` tunes the menu title and template limit. The
   whole feature sits in the `items` module toggle.
+
+- **Mail attachments** — `/mail send <player> <message> -item` attaches the
+  item in your hand and `-money <amount>` attaches money, gated by
+  `essence.mail.attach.item`/`essence.mail.attach.money` and the
+  `mail.attachments` section in `config.yml` (`enabled`, `item-enabled`,
+  `money-enabled`, `max-money`). `/mail read` shows the attachment with the
+  message and `/mail claim` delivers it (`essence.mail.claim`): money through
+  the economy and items after an inventory room check. A refused mailbox write
+  leaves the item or money with the sender.
 - **Crates** — crate keys and weighted loot boxes. `/crates` lists the crates,
   `/crates preview <crate>` opens a GUI showing every drop with its chance,
   `/crates give <player> <crate> [amount]` issues keys, and `/crates set <crate>`
