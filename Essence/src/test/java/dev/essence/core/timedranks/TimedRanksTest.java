@@ -165,6 +165,35 @@ public class TimedRanksTest {
         buyer.disconnect();
     }
 
+    @Test
+    public void aChargeThatFailsPutsTheGrantBackAndTakesNothing() throws Exception {
+        final PlayerMock buyer = this.granted("ranks_buyer_charge_fail");
+        this.ess.getUser(buyer).setMoney(new BigDecimal("6000"));
+        final org.bukkit.event.Listener breaker = new org.bukkit.event.Listener() {
+            @org.bukkit.event.EventHandler
+            public void onBalance(final dev.essence.legacy.api.events.UserBalanceUpdateEvent event) {
+                if (event.getPlayer().getUniqueId().equals(buyer.getUniqueId())) {
+                    throw new IllegalStateException("the bank refused the withdrawal");
+                }
+            }
+        };
+        this.server.getPluginManager().registerEvents(breaker, this.ess);
+        try {
+            this.dispatch(buyer, "ranks buy vip");
+
+            assertEquals(0, this.ess.getUser(buyer).getMoney().compareTo(new BigDecimal("6000")),
+                    "a failed charge took money from the buyer anyway");
+            assertTrue(this.ess.getTimedRanks().stored(buyer.getUniqueId()).isEmpty(),
+                    "a failed charge left the vip grant in the file");
+            final String told = this.drain(buyer);
+            assertTrue(told.contains("could not be completed"),
+                    "the buyer was not told the charge failed: " + told);
+        } finally {
+            org.bukkit.event.HandlerList.unregisterAll(breaker);
+            buyer.disconnect();
+        }
+    }
+
     private PlayerMock granted(final String name, final String... nodes) {
         final PlayerMock player = this.server.addPlayer(name);
         for (final String node : nodes) {
