@@ -254,6 +254,8 @@ public final class GuiCommandRegistry {
         "claim wand|wand|claim",
         "report|<player> <reason>",
         "reports|list|reports",
+        "blocklog lookup|lookup [player]|blocklog",
+        "blocklog rollback|rollback <player> <minutes>|blocklog||true",
         "crates|preview <crate>",
         "customenchants|give <player> <enchant> [level]",
         "toggleshout",
