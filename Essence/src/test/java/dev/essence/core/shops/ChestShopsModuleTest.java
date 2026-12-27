@@ -20,6 +20,7 @@ package dev.essence.core.shops;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
+import dev.essence.core.config.EssenceConfiguration;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -33,6 +34,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -331,6 +333,79 @@ public class ChestShopsModuleTest {
         }
     }
 
+    @Test
+    public void aPlainDiamondInTheChestDoesNotStockARenamedShop() throws Exception {
+        final PlayerMock owner = addPlayer("shop_owner_nine", "1000");
+        final PlayerMock buyer = addPlayer("shop_buyer_nine", "1000");
+        faceChest(owner);
+        final ItemStack named = new ItemStack(Material.DIAMOND, 1);
+        final ItemMeta meta = named.getItemMeta();
+        meta.setDisplayName("Special");
+        named.setItemMeta(meta);
+        owner.getInventory().setItemInMainHand(named);
+        granted(owner, "essence.chestshop");
+        granted(owner, "essence.chestshops.create");
+        granted(buyer, "essence.chestshops.use");
+        placeChest();
+
+        Essence.TESTING = false;
+        try {
+            dispatch(owner, "chestshop create 100");
+            assertEquals(1, shopIds().size(), "the fixture never created a shop, so this case proves nothing");
+            final Block chest = this.world.getBlockAt(10, 64, 10);
+            stock(chest, Material.DIAMOND, 2);
+
+            interact(buyer, chest);
+
+            assertEquals(0, money(buyer).compareTo(new BigDecimal("1000")),
+                    "a shop selling a renamed diamond sold a plain one from the chest: " + money(buyer));
+            assertEquals(2, countIn(chestInventory(chest), Material.DIAMOND),
+                    "the chest lost a plain diamond that was not the item on sale");
+            assertEquals(0, countIn(buyer.getInventory(), Material.DIAMOND),
+                    "the buyer walked away with a plain diamond the shop did not sell");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aRefusedCreditLeavesTheBuyerTheirMoneyAndTheChestItsStock() throws Exception {
+        final PlayerMock owner = addPlayer("shop_owner_ten", "1000");
+        final PlayerMock buyer = addPlayer("shop_buyer_ten", "1000");
+        faceChest(owner);
+        owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(owner, "essence.chestshop");
+        granted(owner, "essence.chestshops.create");
+        granted(buyer, "essence.chestshops.use");
+        placeChest();
+
+        Essence.TESTING = false;
+        try {
+            dispatch(owner, "chestshop create 100");
+            assertEquals(1, shopIds().size(), "the fixture never created a shop, so this case proves nothing");
+            final Block chest = this.world.getBlockAt(10, 64, 10);
+            stock(chest, Material.DIAMOND, 2);
+            final File sellerFile = userFile(this.ess.getUser(owner));
+            replaceWithDirectory(sellerFile);
+            try {
+                interact(buyer, chest);
+            } finally {
+                restoreFile(sellerFile);
+            }
+
+            assertEquals(0, money(buyer).compareTo(new BigDecimal("1000")),
+                    "a sale whose credit was refused still charged the buyer: " + money(buyer));
+            assertEquals(0, money(owner).compareTo(new BigDecimal("1000")),
+                    "a refused credit credited the seller: " + money(owner));
+            assertEquals(2, countIn(chestInventory(chest), Material.DIAMOND),
+                    "a refused sale left the chest a diamond short");
+            assertEquals(0, countIn(buyer.getInventory(), Material.DIAMOND),
+                    "a refused sale handed the item over anyway");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
     private PlayerMock addPlayer(final String name, final String money) throws Exception {
         final PlayerMock player = this.server.addPlayer(name);
         final User user = this.ess.getUser(player);
@@ -418,6 +493,23 @@ public class ChestShopsModuleTest {
         } catch (final IOException ex) {
             throw new AssertionError("could not restore config.yml", ex);
         }
+    }
+
+    private File userFile(final User user) {
+        return new File(new File(this.ess.getDataFolder(), "userdata"), user.getConfigUUID() + ".yml");
+    }
+
+    /** Stands a directory where the player's data file goes, so every write to it is refused. */
+    private static void replaceWithDirectory(final File file) {
+        EssenceConfiguration.flushPendingWrites();
+        assertTrue(!file.exists() || file.delete(), "the file under test could not be removed: " + file);
+        assertTrue(file.mkdirs(), "a directory could not be created where the file was: " + file);
+    }
+
+    private static void restoreFile(final File file) {
+        assertTrue(!file.exists() || file.delete(),
+                "the directory standing in for the data file could not be removed: " + file);
+        EssenceConfiguration.flushPendingWrites();
     }
 
     private void writeModuleEnabled(final String id, final boolean enabled) {
