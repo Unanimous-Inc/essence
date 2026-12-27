@@ -65,13 +65,14 @@ modules:
   # Boss bars: /bossbar, bossbars.yml and the rainbow animation task.
   bossbar:
     enabled: true
-  # Jails: /jails, /setjail, /deljail, /togglejail and /jailedplayers.
+  # Jails: /jails, /setjail, /deljail, /togglejail and /jailedplayers. Off stops the timer's sentence-expiry pass.
   jails:
     enabled: true
   # Warnings: /warn and warn.yml.
   warnings:
     enabled: true
-  # Moderation: bans and kicks, /mute, /sudo, /socialspy and /vanish.
+  # Moderation: bans and kicks, /mute, /sudo, /socialspy and /vanish. Off stops the timer's mute-expiry pass;
+  # existing bans are still enforced at login.
   moderation:
     enabled: true
   # Chat: chat formatting, /msg, /r, /broadcast, /me, /ignore and /x.
@@ -80,7 +81,7 @@ modules:
   # Mail: /mail and the inbox notifications.
   mail:
     enabled: true
-  # AFK: /afk and the automatic away status.
+  # AFK: /afk and the automatic away status. Off stops the timer's activity pass.
   afk:
     enabled: true
   # Backup: /backup and the scheduled backup task.
