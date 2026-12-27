@@ -220,6 +220,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.holograms.Holograms holograms;
     private transient dev.essence.core.npcs.Npcs npcs;
     private transient dev.essence.core.auction.AuctionHouse auctionHouse;
+    private transient dev.essence.core.market.Market market;
     private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.rewards.Rewards rewards;
@@ -415,6 +416,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             auctionHouse = new dev.essence.core.auction.AuctionHouse(this);
             confList.add(auctionHouse);
+
+            market = new dev.essence.core.market.Market(this);
+            confList.add(market);
 
             stats = new dev.essence.core.stats.Stats(this);
             confList.add(stats);
@@ -674,6 +678,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.shops.ChestShopsListener(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.MARKET)) {
+            pm.registerEvents(new dev.essence.core.market.MarketListener(this), this);
+        }
+
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATS)) {
             pm.registerEvents(new dev.essence.core.stats.StatsListener(this), this);
         }
@@ -777,6 +785,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (this.auctionHouse != null) {
             this.auctionHouse.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.AUCTION_HOUSE));
+        }
+        if (this.market != null) {
+            this.market.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.MARKET));
         }
         if (this.stats != null) {
             this.stats.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATS));
@@ -899,6 +910,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (auctionHouse != null) {
             auctionHouse.shutdown();
+        }
+        if (market != null) {
+            market.shutdown();
         }
         if (stats != null) {
             stats.shutdown();
@@ -1120,6 +1134,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("holograms.yml", holograms::readCandidate, holograms::applyCandidate);
         configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
+        configReload.register("market.yml", market::readCandidate, market::applyCandidate);
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
         configReload.register("chest-shops.yml", chestShops::readCandidate, chestShops::applyCandidate);
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
@@ -1567,6 +1582,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.auction.AuctionHouse getAuctionHouse() {
         return this.auctionHouse;
+    }
+
+    /**
+     * The player market: the listings in {@code market.yml}, their claim boxes and the sale settlement.
+     *
+     * @return the store
+     */
+    public dev.essence.core.market.Market getMarket() {
+        return this.market;
     }
 
     /**
