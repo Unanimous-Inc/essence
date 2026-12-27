@@ -1652,6 +1652,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.timedranks.TimedRanks getTimedRanks() {
         return this.timedRanks;
+    }
+
+    /**
      * The random events store: the event definitions and settings in {@code events.yml} and their scheduler.
      *
      * @return the store
