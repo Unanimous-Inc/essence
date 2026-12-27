@@ -191,13 +191,58 @@ public class StatusApiModuleTest {
         assertEquals(200, this.get(secondPort, "/status", null).status(), "the restarted listener did not answer");
     }
 
+    @Test
+    public void unknownPathsAnswer404AndNonGetMethodsAnswer405() throws Exception {
+        this.writeStatusConfig("127.0.0.1", this.freePort(), "", true);
+        this.ess.reload();
+        final StatusApi api = this.ess.getStatusApi();
+        assertTrue(api.isRunning(), "the listener did not start");
+
+        final HttpReply missing = this.get(api.getBoundPort(), "/does-not-exist", null);
+        assertEquals(404, missing.status(), "an unknown path was not answered 404: [" + missing.body() + "]");
+        assertTrue(missing.body().contains("not found"),
+                "the 404 body did not say the path was not found: [" + missing.body() + "]");
+        final HttpReply post = this.request(api.getBoundPort(), "POST /status HTTP/1.1", null);
+        assertEquals(405, post.status(), "a POST to /status was not answered 405: [" + post.body() + "]");
+    }
+
+    @Test
+    public void aReloadWithASmallerCapacityKeepsTheNewestSamples() throws Exception {
+        this.writeStatusConfig("127.0.0.1", this.freePort(), "", true);
+        this.ess.reload();
+        final StatusApi api = this.ess.getStatusApi();
+        assertTrue(api.isRunning(), "the listener did not start");
+        for (final double sample : new double[] {18.0D, 17.5D, 16.0D, 15.25D, 19.0D}) {
+            api.recordTpsSample(sample);
+        }
+
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set("statusapi.sparkline-capacity", 3);
+        config.save(file);
+        this.ess.reload();
+        final StatusApi reloaded = this.ess.getStatusApi();
+        assertTrue(reloaded.isRunning(), "the listener did not restart on the reload");
+        final HttpReply reply = this.get(reloaded.getBoundPort(), "/status/sparkline", null);
+        assertEquals(200, reply.status(), "GET /status/sparkline was not answered 200: [" + reply.body() + "]");
+        assertTrue(reply.body().contains("\"capacity\":3"),
+                "the reloaded capacity was not applied: [" + reply.body() + "]");
+        assertTrue(reply.body().contains("\"samples\":[16.00,15.25,19.00]"),
+                "the reloaded ring buffer did not keep the newest samples: [" + reply.body() + "]");
+    }
+
     private HttpReply get(final int port, final String path, final String authorization) throws IOException {
+        return this.request(port, "GET " + path + " HTTP/1.1", authorization);
+    }
+
+    private HttpReply request(final int port, final String requestLine, final String authorization)
+            throws IOException {
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress("127.0.0.1", port), 3000);
             socket.setSoTimeout(3000);
             final OutputStream out = socket.getOutputStream();
             final StringBuilder request = new StringBuilder();
-            request.append("GET ").append(path).append(" HTTP/1.1\r\n");
+            request.append(requestLine).append("\r\n");
             request.append("Host: 127.0.0.1\r\n");
             if (authorization != null) {
                 request.append("Authorization: ").append(authorization).append("\r\n");
