@@ -86,6 +86,16 @@ control — under an independent identity and adds features of its own.
   live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
   feature sits behind the `rewards` module toggle and
   `essence.daily`/`essence.votes`/`essence.votes.give`.
+- **Claims** — `/claim wand` gives a stick that selects two corners, and
+  `/claim create <name>` protects the area between them for
+  `claims.price-per-block` times its block count, up to `claims.max-area`.
+  `delete`, `info`, `list`, `trust <player> [build|containers]`, `untrust`,
+  `flag <build|containers|pvp> <true|false>`, `sell <price>` and `buy <claim>`
+  manage the claim; untrusted players cannot build, open containers or fight
+  inside it, and a sale moves the claim and the asking price through the user
+  economy. Claims live in `claims.yml`, re-read by `/essence reload claims.yml`.
+  The whole feature sits behind the `claims` module toggle and
+  `essence.claim` (plus `essence.claim.admin`/`essence.claim.bypass`).
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -115,7 +125,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
