@@ -360,7 +360,7 @@ public class ClaimsModuleTest {
         this.ess.reload();
         writeClaimsFile("claims:\n"
                 + "  home:\n"
-                + "    owner: " + outsider.getUniqueId() + "\n"
+                + "    owner: 00000000-0000-0000-0000-000000000001\n"
                 + "    owner-name: someoneelse\n"
                 + "    world: claimWorld\n"
                 + "    min: {x: 10, y: 60, z: 10}\n"
