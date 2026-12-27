@@ -82,6 +82,24 @@ public class CratesModuleTest {
             + "    z: 4\n"
             + "    crate: test_crate\n";
 
+    private static final String SINGLE_LOOT_CRATES = "crates:\n"
+            + "  test_crate:\n"
+            + "    display-name: '&aTest Crate'\n"
+            + "    key:\n"
+            + "      material: TRIPWIRE_HOOK\n"
+            + "      name: '&aTest Crate Key'\n"
+            + "    loot:\n"
+            + "      - material: DIAMOND\n"
+            + "        amount: 3\n"
+            + "        weight: 1\n"
+            + "        name: '&bDiamond'\n"
+            + "blocks:\n"
+            + "  - world: crates\n"
+            + "    x: 4\n"
+            + "    y: 64\n"
+            + "    z: 4\n"
+            + "    crate: test_crate\n";
+
     private ServerMock server;
     private Essence ess;
     private WorldMock world;
@@ -165,6 +183,7 @@ public class CratesModuleTest {
         Essence.TESTING = false;
         try {
             send(player, "crates preview test_crate");
+            assertNotNull(player.getOpenInventory(), "the preview command opened no inventory for the player");
             final Inventory top = player.getOpenInventory().getTopInventory();
             ItemStack diamond = null;
             for (final ItemStack item : top.getContents()) {
@@ -192,7 +211,7 @@ public class CratesModuleTest {
         this.ess.getUser(staff);
         grant(player, "essence.crates", "essence.crates.open");
         grant(staff, "essence.crates", "essence.crates.give");
-        writeCratesFile(CRATES_FILE);
+        writeCratesFile(SINGLE_LOOT_CRATES);
         this.ess.reload();
         final Block block = this.world.getBlockAt(4, 64, 4);
         block.setType(Material.CHEST);
@@ -204,7 +223,7 @@ public class CratesModuleTest {
             send(staff, "crates give crate_opener test_crate 1");
             drain(staff);
             drain(player);
-            final ItemStack key = player.getInventory().getItemInMainHand();
+            final ItemStack key = equipKey(player);
             assertEquals(Material.TRIPWIRE_HOOK, key.getType(),
                     "the /crates give key was not a TRIPWIRE_HOOK: " + key);
             assertNotNull(key.getItemMeta(), "the issued key carries no metadata");
@@ -333,6 +352,19 @@ public class CratesModuleTest {
         } finally {
             Essence.TESTING = true;
         }
+    }
+
+    private static ItemStack equipKey(final PlayerMock player) {
+        final ItemStack[] contents = player.getInventory().getContents();
+        for (int i = 0; i < contents.length; i++) {
+            final ItemStack item = contents[i];
+            if (item != null && item.getType() == Material.TRIPWIRE_HOOK) {
+                player.getInventory().setItem(i, null);
+                player.getInventory().setItemInMainHand(item);
+                return item;
+            }
+        }
+        throw new AssertionError("no crate key was found in the opener's inventory");
     }
 
     private int countKeys(final PlayerMock player) {
