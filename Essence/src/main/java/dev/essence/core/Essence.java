@@ -223,6 +223,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.npcs.Npcs npcs;
     private transient dev.essence.core.auction.AuctionHouse auctionHouse;
     private transient dev.essence.core.market.Market market;
+    private transient dev.essence.core.punishments.Punishments punishments;
     private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.rewards.Rewards rewards;
@@ -437,6 +438,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             market = new dev.essence.core.market.Market(this);
             confList.add(market);
+
+            punishments = new dev.essence.core.punishments.Punishments(this);
+            confList.add(punishments);
 
             stats = new dev.essence.core.stats.Stats(this);
             confList.add(stats);
@@ -709,6 +713,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.MARKET)) {
             pm.registerEvents(new dev.essence.core.market.MarketListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.PUNISHMENTS)) {
+            pm.registerEvents(new dev.essence.core.punishments.PunishmentMenuListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.WARPS)) {
@@ -1183,6 +1191,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
         configReload.register("market.yml", market::readCandidate, market::applyCandidate);
+        configReload.register("punishments.yml", punishments::readCandidate, punishments::applyCandidate);
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
         configReload.register("chest-shops.yml", chestShops::readCandidate, chestShops::applyCandidate);
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
@@ -1661,6 +1670,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.events.Events getEvents() {
         return this.events;
+    }
+
+    /**
+     * The punishment store: the history and templates in {@code punishments.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.punishments.Punishments getPunishments() {
+        return this.punishments;
     }
 
     /**
