@@ -727,6 +727,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.enchants.EnchantListener(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.DEATH)) {
+            pm.registerEvents(new dev.essence.core.death.DeathListener(this), this);
+        }
+
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.TIMEDRANKS)) {
             pm.registerEvents(new dev.essence.core.timedranks.TimedRanksListener(this), this);
         }
