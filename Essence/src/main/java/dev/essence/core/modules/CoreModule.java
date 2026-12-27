@@ -81,6 +81,7 @@ public enum CoreModule implements FeatureModule {
     CRATES("crates", "crates"),
     EVENTS("events", "events"),
     PERWORLD("perworld", "worldspawn", "gamerule"),
+    PVP("pvp", "pvp"),
     ENCHANTS("enchants", "customenchants"),
     TIMEDRANKS("timedranks", "ranks"),
     DEATH("death", "death"),
