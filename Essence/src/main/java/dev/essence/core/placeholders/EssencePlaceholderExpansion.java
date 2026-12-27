@@ -21,6 +21,8 @@ import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.crates.CrateKey;
 import dev.essence.core.crates.Crates;
+import dev.essence.core.enchants.EnchantItem;
+import dev.essence.core.enchants.Enchants;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.DateUtil;
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
@@ -80,6 +82,9 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
         if (requested.startsWith("crate_keys_")) {
             return crateKeyCount(player.getPlayer(), requested.substring("crate_keys_".length()));
         }
+        if (requested.startsWith("enchant_level_")) {
+            return enchantLevel(player.getPlayer(), requested.substring("enchant_level_".length()));
+        }
         switch (requested) {
             case "name":
                 return player.getName() == null ? "" : player.getName();
@@ -117,6 +122,9 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return user == null ? "" : ChatColor.stripColor(user.getDisplayName());
             case "warn_count":
                 return String.valueOf(plugin.getWarnings().get(player.getName()).size());
+            case "rank_expiry":
+                return dev.essence.core.timedranks.TimedRanks.formatDuration(
+                        plugin.getTimedRanks().remainingMillis(player.getUniqueId(), System.currentTimeMillis()));
             case "last_seen":
                 if (player.isOnline()) {
                     return "online";
@@ -151,6 +159,10 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return crates() == null ? "0" : String.valueOf(crates().all().size());
             case "crate_list":
                 return crates() == null ? "" : String.join(", ", crates().all().keySet());
+            case "enchant_count":
+                return enchants() == null ? "0" : String.valueOf(enchants().all().size());
+            case "enchant_list":
+                return enchants() == null ? "" : String.join(", ", enchants().all().keySet());
             case "daily_streak":
             case "votes":
             case "vote_count":
@@ -162,9 +174,25 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return market() == null ? "0" : String.valueOf(market().lotsOf(player.getUniqueId()));
             case "market_cooldown":
                 return market() == null ? "0" : String.valueOf(market().cooldownRemaining(player.getUniqueId()));
+            case "reports_open":
+                return PlaceholderSupport.reports(plugin, player, identifier);
             default:
                 return null;
         }
+    }
+
+    private Enchants enchants() {
+        if (!plugin.getModules().isEnabled(CoreModule.ENCHANTS)) {
+            return null;
+        }
+        return plugin.getEnchants();
+    }
+
+    private String enchantLevel(final Player online, final String enchantId) {
+        if (online == null || enchants() == null || enchants().get(enchantId) == null) {
+            return "0";
+        }
+        return String.valueOf(EnchantItem.levelOf(plugin, online.getInventory().getItemInMainHand(), enchantId));
     }
 
     private dev.essence.core.market.Market market() {

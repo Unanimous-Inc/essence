@@ -1,0 +1,46 @@
+# Custom enchantments.
+#
+# Each entry under 'enchants:' is one enchantment:
+#   display-name: the name shown in lore, messages and the list ('&' colour codes allowed)
+#   trigger:      when its chance is rolled: hit, block-break or bow-shot
+#   chance:       the percent chance a matching trigger fires it (0..100)
+#   min-level:    the lowest level it can be given at (default 1)
+#   max-level:    the highest level it accepts (default 1)
+#   effects:      what it applies when it triggers, each scaled by the item's level:
+#     - type: damage  | amount: extra health points of damage dealt to the victim
+#       type: ignite  | amount: seconds the victim is set on fire
+#       type: slow    | amount: seconds of slowness applied to the victim
+#       type: heal    | amount: health points healed on the attacker
+#       type: exp     | amount: experience points given to the player (block-break or hit)
+#
+# Enchantments are stamped on items with '/customenchants apply <enchant> [level]' (or handed out as enchanted books
+# with '/customenchants give <player> <enchant> [level]') and shown in the item's lore. The whole feature is switched
+# by 'modules.enchants.enabled' in config.yml.
+
+enchants:
+  inferno:
+    display-name: '&cInferno'
+    trigger: hit
+    chance: 20
+    max-level: 3
+    effects:
+      - type: damage
+        amount: 1.5
+      - type: ignite
+        amount: 2
+  prospector:
+    display-name: '&aProspector'
+    trigger: block-break
+    chance: 25
+    max-level: 2
+    effects:
+      - type: exp
+        amount: 5
+  marksman:
+    display-name: '&bMarksman'
+    trigger: bow-shot
+    chance: 20
+    max-level: 3
+    effects:
+      - type: damage
+        amount: 2

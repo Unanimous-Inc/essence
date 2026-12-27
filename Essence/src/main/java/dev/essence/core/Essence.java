@@ -228,6 +228,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.rewards.Rewards rewards;
     private transient dev.essence.core.claims.Claims claims;
     private transient dev.essence.core.crates.Crates crates;
+    private transient dev.essence.core.enchants.Enchants enchants;
+    private transient dev.essence.core.reports.Reports reports;
+    private transient dev.essence.core.timedranks.TimedRanks timedRanks;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -448,6 +451,14 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             crates = new dev.essence.core.crates.Crates(this);
             confList.add(crates);
+
+            enchants = new dev.essence.core.enchants.Enchants(this);
+            confList.add(enchants);
+
+            reports = new dev.essence.core.reports.Reports(this);
+            confList.add(reports);
+            timedRanks = new dev.essence.core.timedranks.TimedRanks(this);
+            confList.add(timedRanks);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -706,6 +717,14 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CRATES)) {
             pm.registerEvents(new dev.essence.core.crates.CrateListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.ENCHANTS)) {
+            pm.registerEvents(new dev.essence.core.enchants.EnchantListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.TIMEDRANKS)) {
+            pm.registerEvents(new dev.essence.core.timedranks.TimedRanksListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHANNELS)) {
@@ -1162,6 +1181,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
         configReload.register("claims.yml", claims::readCandidate, claims::applyCandidate);
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
+        configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
+        configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
+        configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1616,6 +1638,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     }
 
     /**
+     * The timed ranks store: the rank definitions and per-player grants in {@code timedranks.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.timedranks.TimedRanks getTimedRanks() {
+        return this.timedRanks;
+    }
+
+    /**
      * The statistics store: the per-player counters in {@code stats.yml}, their sessions and the leaderboards.
      *
      * @return the store
@@ -1652,12 +1683,30 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     }
 
     /**
+     * The report store: every {@code /report} and what staff did with it, in {@code reports.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.reports.Reports getReports() {
+        return this.reports;
+    }
+
+    /**
      * The crate store: crate definitions, loot tables and bound crate blocks in {@code crates.yml}.
      *
      * @return the store
      */
     public dev.essence.core.crates.Crates getCrates() {
         return this.crates;
+    }
+
+    /**
+     * The enchantment store: custom enchantment definitions in {@code enchants.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.enchants.Enchants getEnchants() {
+        return this.enchants;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {

@@ -423,6 +423,10 @@ commands:
     description: Quickly reply to the last player to message you.
     usage: /<command> <message>
     aliases: [er,reply,ereply]
+  ranks:
+    description: Lists timed ranks, hands them out and sells them.
+    usage: /<command> [player|list|give|buy]
+
   rtoggle:
     description: Change whether the recipient of the reply is last recipient or last sender
     usage: /<command> [player] [on|off]
@@ -563,10 +567,21 @@ commands:
     description: Lists crates, previews loot, gives crate keys and binds crate blocks.
     usage: /<command> [preview <crate> | give <player> <crate> [amount] | set <crate> | remove]
     aliases: [ecrates, crate]
+  customenchants:
+    description: Lists custom enchantments, gives enchanted books and applies enchantments.
+    usage: /<command> [give <player> <enchant> [level] | apply <enchant> [level] | set <enchant> <chance>]
+    aliases: [cenchant, enchants]
   stats:
     description: Shows your statistics or the leaderboard for one of them.
     usage: /<command> [player] | /<command> top <kills|deaths|playtime|blocks-mined>
     aliases: [estats, statistics]
+  report:
+    description: Reports a player to staff.
+    usage: /<command> <player> <reason>
+  reports:
+    description: Reviews the player report queue.
+    usage: /<command> list [open|claimed|closed|dismissed] | info <id> | claim <id> | close <id> | dismiss <id>
+    aliases: [ereports]
   time:
     description: Display/Change the world time. Defaults to current world.
     usage: /<command> [set|add] [day|night|dawn|17:30|4pm|4000ticks] [worldname|all]
@@ -701,6 +716,15 @@ commands:
     aliases: [eprice,price,eworth]
 
 permissions:
+  essence.ranks:
+    description: Allows listing the timed ranks you hold.
+    default: true
+  essence.ranks.others:
+    description: Allows listing another player's timed ranks.
+    default: op
+  essence.ranks.give:
+    description: Allows handing a timed rank to a player.
+    default: op
   essence.channel:
     description: Allows listing and switching chat channels.
     default: true
@@ -1615,6 +1639,33 @@ permissions:
     default: op
   essence.daily:
     description: Allows access to the /daily command
+  essence.report:
+    description: Allows filing a report with /report
+    default: true
+  essence.reports:
+    description: Allows access to the /reports command
+    default: op
+  essence.reports.list:
+    description: Allows listing the report queue with /reports list
+    default: op
+  essence.reports.view:
+    description: Allows seeing every report in the queue, whatever its status
+    default: op
+  essence.reports.view.open:
+    description: Allows seeing reports still waiting for staff
+    default: op
+  essence.reports.view.claimed:
+    description: Allows seeing reports a staff member claimed
+    default: op
+  essence.reports.view.closed:
+    description: Allows seeing reports staff closed
+    default: op
+  essence.reports.view.dismissed:
+    description: Allows seeing reports staff dismissed
+    default: op
+  essence.reports.manage:
+    description: Allows claiming, closing and dismissing reports
+    default: op
   essence.votes:
     description: Allows access to the /votes command
   essence.votes.others:
@@ -1636,6 +1687,18 @@ permissions:
     default: op
   essence.crates.set:
     description: Allows binding and unbinding crate blocks with /crates set and /crates remove
+    default: op
+  essence.customenchants:
+    description: Allows access to the /customenchants command
+    default: true
+  essence.enchants.give:
+    description: Allows giving enchanted books with /customenchants give
+    default: op
+  essence.enchants.apply:
+    description: Allows applying a custom enchantment to the held item
+    default: true
+  essence.enchants.admin:
+    description: Allows changing an enchantment chance with /customenchants set
     default: op
   essence.rewards.multiplier.<multiplier>:
     description: Applies the named rewards payout multiplier to the bearer's daily and vote rewards

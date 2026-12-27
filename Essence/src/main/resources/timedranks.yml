@@ -1,0 +1,17 @@
+# Timed ranks: each rank is a permission node a player holds for a limited time.
+#   permission      the node the rank grants (defaults to essence.rank.<id>)
+#   duration-hours  how long a grant lasts when no duration is given
+#   price           what '/ranks buy <rank>' charges; 0 or omitted means the rank is not for sale
+ranks:
+  vip:
+    permission: 'essence.rank.vip'
+    duration-hours: 24
+    price: 5000.0
+  mvp:
+    permission: 'essence.rank.mvp'
+    duration-hours: 72
+    price: 15000.0
+
+# Grants are written by the plugin; each entry is a player UUID mapping rank ids to their expiry in epoch
+# milliseconds. Edit a value here to change when a rank ends, then run '/essence reload timedranks.yml'.
+grants: {}

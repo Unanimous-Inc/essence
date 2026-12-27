@@ -168,6 +168,17 @@ control — under an independent identity and adds features of its own.
   sits behind the `crates` module toggle and
   `essence.crates`/`essence.crates.open`/`essence.crates.preview`/
   `essence.crates.give`/`essence.crates.set`.
+- **Enchantments** — custom enchantments defined in `enchants.yml` (trigger:
+  `hit`, `block-break` or `bow-shot`; percent chance; level range; effects:
+  `damage`, `ignite`, `slow`, `heal`, `exp`). `/customenchants` lists them,
+  `/customenchants give <player> <enchant> [level]` issues an enchanted book and
+  `/customenchants apply <enchant> [level]` stamps the item in your hand, with
+  the enchantment and level shown in the item's lore. A matching hit, bow shot
+  or broken block rolls the chance and applies the effects; `/customenchants set
+  <enchant> <chance>` edits a chance and writes `enchants.yml`, re-read by
+  `/essence reload enchants.yml`. The whole feature sits behind the `enchants`
+  module toggle and `essence.customenchants`/`essence.enchants.give`/
+  `essence.enchants.apply`/`essence.enchants.admin`.
 - **Chat channels** — every chat line is formatted by the channel its sender
   speaks in. Channel definitions live under `chat.channels:` in `config.yml`,
   shipping `global`, `local` (only players in the sender's world receive it)
@@ -179,6 +190,32 @@ control — under an independent identity and adds features of its own.
   the one you are in, `/channel <name>` switches you, and tab completion lists
   the names. The whole feature sits behind the `channels` module toggle and
   `essence.channel`/`essence.channel.local`/`essence.channel.trade`.
+
+- **Reports** — `/report <player> <reason>` files a player report for staff,
+  refusing with the time left while the reporter is still on cooldown
+  (`reports.cooldown-seconds`) and capping the reason at
+  `reports.max-reason-length` characters. `/reports list [open|claimed|closed|dismissed]`,
+  `/reports info <id>`, `/reports claim <id>`, `/reports close <id>` and
+  `/reports dismiss <id>` are the staff queue: `essence.reports.list` lists,
+  `essence.reports.view` (or the per-status `essence.reports.view.<status>`)
+  decides which reports are visible, and `essence.reports.manage` claims and
+  resolves them. Each report is written to `reports.yml` before staff are shown
+  it, and a refused write puts the queue back and tells the reporter it was not
+  sent. The whole feature sits behind the `reports` module toggle, `/essence
+  menu` has a **Reports** screen listing the queue, and `%essence_reports_open%`
+  exposes how many reports still wait for a staff member.
+- **Timed ranks** — each rank in `timedranks.yml` is a permission node
+  granted to a player for a limited time (`permission`, `duration-hours` and
+  an optional `price`). Grants live in the same file with their expiry,
+  are handed out on join and removed by the timer once they run out.
+  `/ranks` lists the ranks you hold with the time left, `/ranks <player>`
+  lists another player's (`essence.ranks.others`), `/ranks list` shows the
+  ranks on sale, `/ranks buy <rank>` charges the rank's price through the
+  economy first and refuses when you cannot afford it, and
+  `/ranks give <player> <rank> [duration]` hands one out
+  (`essence.ranks.give`). `%essence_rank_expiry%` exposes the remaining time
+  through PlaceholderAPI. The whole feature sits behind the `timedranks`
+  module toggle and `essence.ranks`/`essence.ranks.others`/`essence.ranks.give`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -223,7 +260,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `crates`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

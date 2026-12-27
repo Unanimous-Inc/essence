@@ -135,6 +135,15 @@ modules:
   # Crates: /crates, physical crate blocks, crate keys and the loot tables in crates.yml.
   crates:
     enabled: true
+  # Enchantments: /customenchants, the enchantments in enchants.yml and the hit/block/bow trigger listener.
+  enchants:
+    enabled: true
+  # Reports: /report files a player report, /reports is the staff review queue and reports.yml holds the queue.
+  reports:
+    enabled: true
+  # Timed ranks: /ranks and temporary permissions whose ranks live in timedranks.yml.
+  timedranks:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1875,6 +1884,41 @@ crates:
   close-delay-ticks: 20
   # Most keys '/crates give' issues in one command.
   max-give-amount: 64
+
+# Timed ranks: '/ranks' lists the ranks a player holds and '/ranks give' hands one out. Rank definitions live in
+# timedranks.yml; the duration here is used when a rank definition does not set its own duration-hours.
+timedranks:
+  default-duration-hours: 24
+
+############################################################
+# +------------------------------------------------------+ #
+# |                      Enchantments                    | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Custom enchantments. Definitions live in enchants.yml; the setting below caps what the commands stamp.
+# The whole feature is switched by 'modules.enchants.enabled' above.
+
+enchants:
+  # The highest level '/customenchants give' and '/customenchants apply' may stamp on an item. An enchantment's
+  # own 'max-level' still applies on top of this cap.
+  max-level-cap: 10
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       Reports                        | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Player reports and the staff review queue. '/report <player> <reason>' files a report, '/reports' lists, shows,
+# claims, closes and dismisses them, and the review queue is one tab of '/essence menu'. Each report is written to
+# reports.yml before staff are shown it. The whole feature is switched by 'modules.reports.enabled' above.
+
+reports:
+  # Seconds a player must wait between two reports; 0 turns the cooldown off.
+  cooldown-seconds: 300
+  # The longest reason a report accepts, in characters.
+  max-reason-length: 160
 
 ############################################################
 # +------------------------------------------------------+ #
