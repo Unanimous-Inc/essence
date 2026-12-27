@@ -26,6 +26,7 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
@@ -77,6 +78,11 @@ public class ChannelsTest {
             MockBukkit.unmock();
             Essence.TESTING = false;
         }
+    }
+
+    @BeforeEach
+    public void enableChannels() throws IOException {
+        this.set("modules.channels.enabled", true);
     }
 
     @AfterEach
@@ -164,7 +170,7 @@ public class ChannelsTest {
         this.grant(speaker, "essence.channel");
         this.grant(speaker, "essence.channel.local");
 
-        assertTrue(this.server.dispatchCommand(speaker, "channel local"),
+        assertTrue(this.dispatch(speaker, "channel local"),
                 "/channel local was refused for a player holding essence.channel and essence.channel.local");
         assertEquals("local", this.ess.getChannels().getSelected(this.ess.getUser(speaker).getUUID()),
                 "/channel local did not select the local channel");
@@ -195,7 +201,7 @@ public class ChannelsTest {
         final PlayerMock speaker = this.server.addPlayer("channelSwitchDenied");
         this.grant(speaker, "essence.channel");
 
-        this.server.dispatchCommand(speaker, "channel trade");
+        this.dispatch(speaker, "channel trade");
 
         assertEquals("global", this.ess.getChannels().getSelected(this.ess.getUser(speaker).getUUID()),
                 "a player without essence.channel.trade was switched into the trade channel");
@@ -211,7 +217,7 @@ public class ChannelsTest {
         this.grant(speaker, "essence.channel");
         this.grant(speaker, "essence.channel.trade");
 
-        this.server.dispatchCommand(speaker, "channel trade");
+        this.dispatch(speaker, "channel trade");
 
         final User user = this.ess.getUser(speaker);
         assertEquals("trade", this.ess.getChannels().getSelected(user.getUUID()),
@@ -233,6 +239,15 @@ public class ChannelsTest {
     private void grant(final PlayerMock player, final String node) {
         assertNotNull(player.addAttachment(this.ess, node, true),
                 "could not attach the permission node " + node);
+    }
+
+    private boolean dispatch(final PlayerMock speaker, final String command) {
+        Essence.TESTING = false;
+        try {
+            return this.server.dispatchCommand(speaker, command);
+        } finally {
+            Essence.TESTING = true;
+        }
     }
 
     private AsyncPlayerChatEvent say(final PlayerMock speaker, final String message) {
