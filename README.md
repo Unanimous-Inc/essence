@@ -147,6 +147,17 @@ control — under an independent identity and adds features of its own.
   `/essence reload enchants.yml`. The whole feature sits behind the `enchants`
   module toggle and `essence.customenchants`/`essence.enchants.give`/
   `essence.enchants.apply`/`essence.enchants.admin`.
+- **Chat channels** — every chat line is formatted by the channel its sender
+  speaks in. Channel definitions live under `chat.channels:` in `config.yml`,
+  shipping `global`, `local` (only players in the sender's world receive it)
+  and `trade`; each takes a `format` (`{CHANNEL}`, `{GROUP}`, `{WORLD}`,
+  `{DISPLAYNAME}`, `{MESSAGE}`; empty keeps `chat.format`), a `permission`, a
+  `cooldown-seconds`, a `repeat-window-seconds` that refuses the same line
+  repeated inside the window, and a `local` flag. A refusal names the permission, the remaining
+  cooldown in seconds or the repeated line. `/channel` lists the channels and
+  the one you are in, `/channel <name>` switches you, and tab completion lists
+  the names. The whole feature sits behind the `channels` module toggle and
+  `essence.channel`/`essence.channel.local`/`essence.channel.trade`.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -183,7 +194,7 @@ modules:
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
-`chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
+`chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `crates`, `enchants`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
