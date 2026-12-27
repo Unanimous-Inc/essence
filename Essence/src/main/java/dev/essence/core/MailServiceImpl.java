@@ -6,7 +6,6 @@ import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.api.v2.services.mail.MailSender;
 import dev.essence.api.v2.services.mail.MailService;
 import dev.essence.core.utils.MailItemCodec;
-import dev.essence.core.utils.NumberUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.ServicePriority;
@@ -111,7 +110,7 @@ public class MailServiceImpl implements MailService {
                 body.append(tlLiteral("mailAttachmentItem", "Item", 1));
             }
         } else if (message.getAttachmentMoney() != null) {
-            body.append(tlLiteral("mailAttachmentMoney", NumberUtil.displayCurrency(message.getAttachmentMoney(), this.ess)));
+            body.append(tlLiteral("mailAttachmentMoney", message.getAttachmentMoney().toPlainString()));
         }
         return body.toString();
     }
