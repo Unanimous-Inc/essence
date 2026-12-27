@@ -574,6 +574,10 @@ commands:
   report:
     description: Reports a player to staff.
     usage: /<command> <player> <reason>
+  reports:
+    description: Reviews the player report queue.
+    usage: /<command> list [open|claimed|closed|dismissed] | info <id> | claim <id> | close <id> | dismiss <id>
+    aliases: [ereports]
   time:
     description: Display/Change the world time. Defaults to current world.
     usage: /<command> [set|add] [day|night|dawn|17:30|4pm|4000ticks] [worldname|all]
@@ -1619,6 +1623,27 @@ permissions:
   essence.report:
     description: Allows filing a report with /report
     default: true
+  essence.reports.list:
+    description: Allows listing the report queue with /reports list
+    default: op
+  essence.reports.view:
+    description: Allows seeing every report in the queue, whatever its status
+    default: op
+  essence.reports.view.open:
+    description: Allows seeing reports still waiting for staff
+    default: op
+  essence.reports.view.claimed:
+    description: Allows seeing reports a staff member claimed
+    default: op
+  essence.reports.view.closed:
+    description: Allows seeing reports staff closed
+    default: op
+  essence.reports.view.dismissed:
+    description: Allows seeing reports staff dismissed
+    default: op
+  essence.reports.manage:
+    description: Allows claiming, closing and dismissing reports
+    default: op
   essence.votes:
     description: Allows access to the /votes command
   essence.votes.others:
