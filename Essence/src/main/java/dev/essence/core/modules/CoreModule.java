@@ -77,6 +77,7 @@ public enum CoreModule implements FeatureModule {
     REPORTS("reports", "report", "reports"),
     CRATES("crates", "crates"),
     ENCHANTS("enchants", "customenchants"),
+    BLOCKLOG("blocklog", "blocklog"),
     GUI("gui"),
     SELECTORS("selectors"),
     PROTECT("protect"),
