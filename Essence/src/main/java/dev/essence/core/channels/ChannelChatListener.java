@@ -62,13 +62,15 @@ public final class ChannelChatListener implements Listener {
                 }
             }
         }
-        String format = FormatUtil.replaceFormat(channel.getFormat());
-        format = format.replace("{CHANNEL}", channel.getId())
-                .replace("{GROUP}", user.getGroup())
-                .replace("{WORLD}", this.ess.getSettings().getWorldAlias(player.getWorld().getName()))
-                .replace("{DISPLAYNAME}", "%1$s")
-                .replace("{MESSAGE}", "%2$s");
-        event.setFormat(format.replace("%", "%%").replace("%%1$s", "%1$s").replace("%%2$s", "%2$s"));
+        if (!channel.getFormat().isEmpty()) {
+            String format = FormatUtil.replaceFormat(channel.getFormat());
+            format = format.replace("{CHANNEL}", channel.getId())
+                    .replace("{GROUP}", user.getGroup())
+                    .replace("{WORLD}", this.ess.getSettings().getWorldAlias(player.getWorld().getName()))
+                    .replace("{DISPLAYNAME}", "%1$s")
+                    .replace("{MESSAGE}", "%2$s");
+            event.setFormat(format.replace("%", "%%").replace("%%1$s", "%1$s").replace("%%2$s", "%2$s"));
+        }
         channels.record(uuid, event.getMessage(), now);
     }
 }

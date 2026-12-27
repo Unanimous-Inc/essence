@@ -140,9 +140,9 @@ control — under an independent identity and adds features of its own.
   speaks in. Channel definitions live under `chat.channels:` in `config.yml`,
   shipping `global`, `local` (only players in the sender's world receive it)
   and `trade`; each takes a `format` (`{CHANNEL}`, `{GROUP}`, `{WORLD}`,
-  `{DISPLAYNAME}`, `{MESSAGE}`), a `permission`, a `cooldown-seconds`, a
-  `repeat-window-seconds` that refuses the same line repeated inside the
-  window, and a `local` flag. A refusal names the permission, the remaining
+  `{DISPLAYNAME}`, `{MESSAGE}`; empty keeps `chat.format`), a `permission`, a
+  `cooldown-seconds`, a `repeat-window-seconds` that refuses the same line
+  repeated inside the window, and a `local` flag. A refusal names the permission, the remaining
   cooldown in seconds or the repeated line. `/channel` lists the channels and
   the one you are in, `/channel <name>` switches you, and tab completion lists
   the names. The whole feature sits behind the `channels` module toggle and

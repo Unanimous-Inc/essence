@@ -1270,12 +1270,13 @@ chat:
     #  shout: '{WORLDNAME} &c[{GROUP}]&r &4{DISPLAYNAME}&7:&c {MESSAGE}'
 
   # Chat channels: '/channel <name>' switches which channel the sender speaks in. Each channel sets its own
-  # format (the placeholders {CHANNEL}, {DISPLAYNAME}, {MESSAGE}, {WORLD} and {GROUP} work as in chat.format),
-  # an optional permission node, a talking cooldown in seconds, and a repeat window in seconds during which the
-  # same words cannot be repeated. A local channel reaches only players in the sender's world.
+  # format (the placeholders {CHANNEL}, {DISPLAYNAME}, {MESSAGE}, {WORLD} and {GROUP} work as in chat.format;
+  # an empty format keeps the message's configured chat.format), an optional permission node, a talking
+  # cooldown in seconds, and a repeat window in seconds during which the same words cannot be repeated.
+  # A local channel reaches only players in the sender's world.
   channels:
     global:
-      format: '&7[{CHANNEL}]&r {DISPLAYNAME}&7:&r {MESSAGE}'
+      format: ''
       permission: ''
       cooldown-seconds: 0
       repeat-window-seconds: 0

@@ -39,7 +39,7 @@ public final class Channels {
             final String id = entry.getKey().toLowerCase(Locale.ENGLISH);
             final CommentedConfigurationNode node = entry.getValue();
             channels.put(id, new Channel(id,
-                    node.node("format").getString("&7[{CHANNEL}]&r {DISPLAYNAME}&7:&r {MESSAGE}"),
+                    node.node("format").getString(""),
                     node.node("permission").getString(""),
                     node.node("cooldown-seconds").getLong(0L),
                     node.node("repeat-window-seconds").getLong(0L),
