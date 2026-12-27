@@ -119,6 +119,9 @@ modules:
   # Rewards: /daily and /votes, with their payouts in rewards.yml.
   rewards:
     enabled: true
+  # Crates: /crates, physical crate blocks, crate keys and the loot tables in crates.yml.
+  crates:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -1717,6 +1720,27 @@ rewards:
   vote:
     # Money paid for one vote credited by '/votes give <player>'.
     money: 100
+
+############################################################
+# +------------------------------------------------------+ #
+# |                       Crates                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Crate keys and loot boxes. Definitions and loot tables live in crates.yml; the settings below shape what an
+# opening does. The whole feature is switched by 'modules.crates.enabled' above.
+
+crates:
+  animation:
+    # Roll the crate's loot reel in an inventory before the reward is handed over. Turn it off to give the reward
+    # immediately.
+    enabled: true
+    # Ticks the reel spins before the reward lands; 0 behaves like enabled: false.
+    ticks: 20
+  # Ticks the won reward stays on screen before the crate window closes.
+  close-delay-ticks: 20
+  # Most keys '/crates give' issues in one command.
+  max-give-amount: 64
 
 ############################################################
 # +------------------------------------------------------+ #
