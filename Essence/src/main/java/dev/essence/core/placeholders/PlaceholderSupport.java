@@ -63,6 +63,27 @@ public final class PlaceholderSupport {
         }
     }
 
+    /**
+     * The report placeholders: how many reports are still waiting for a staff member.
+     *
+     * @param ess the plugin
+     * @param player the player the placeholder is about, unused by the queue count but part of the seam
+     * @param identifier the placeholder name without the {@code essence_} prefix
+     * @return the value, or null when the identifier names no report placeholder
+     */
+    public static String reports(final Essence ess, final OfflinePlayer player, final String identifier) {
+        final dev.essence.core.reports.Reports reports = ess.getReports();
+        if (reports == null || identifier == null) {
+            return null;
+        }
+        switch (identifier.toLowerCase(java.util.Locale.ENGLISH)) {
+            case "reports_open":
+                return String.valueOf(reports.openCount());
+            default:
+                return null;
+        }
+    }
+
     public static boolean isAvailable() {
         if (available == null) {
             try {
