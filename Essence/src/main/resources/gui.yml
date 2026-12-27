@@ -40,6 +40,7 @@ titles:
   permissions: '&6&lEssence &8- &7Permissions of {target} {page}'
   config-live: '&6&lEssence &8- &7{file} {page}'
   modules: '&6&lEssence &8- &7Modules {page}'
+  rewards: '&6&lEssence &8- &7Rewards {page}'
   holograms: '&6&lEssence &8- &7Holograms {page}'
   hologram-detail: '&6&lEssence &8- &7Hologram {target} {page}'
   npcs: '&6&lEssence &8- &7NPCs {page}'
@@ -59,6 +60,8 @@ items:
   main-modules: LEVER
   module-on: LIME_DYE
   module-off: GRAY_DYE
+  main-rewards: SUNFLOWER
+  reward-setting: GOLD_INGOT
   hologram-create: NAME_TAG
   hologram: ARMOR_STAND
   hologram-line: NAME_TAG
@@ -204,6 +207,8 @@ messages:
   menu-configs: '&7Reload a configuration file.'
   menu-worlds: '&7List every world and set how it behaves.'
   menu-modules: '&7Switch any feature module on or off.'
+  menu-rewards: '&7Set the daily and vote reward amounts.'
+  reward-setting-hint: '&7Now: &e{value}  &8|  &aLeft-click &7to change it'
   module-enabled-hint: '&aEnabled  &8|  &7Left-click to turn it off'
   module-disabled-hint: '&cDisabled  &8|  &7Left-click to turn it on'
   module-settings-hint: '&eRight-click &7for settings'
