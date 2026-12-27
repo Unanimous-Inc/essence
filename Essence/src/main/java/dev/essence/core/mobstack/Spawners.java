@@ -28,6 +28,8 @@ import dev.essence.core.config.reload.ConfigDiff;
 import org.bukkit.Location;
 import org.bukkit.entity.EntityType;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.ConfigurateException;
+import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
 import java.util.Collection;
@@ -50,6 +52,7 @@ public final class Spawners implements IConf {
     private final Essence ess;
     private final EssenceConfiguration config;
     private volatile Map<String, SpawnerEntry> snapshot = Collections.emptyMap();
+    private final Object writeLock = new Object();
 
     /**
      * Loads the store from {@code spawners.yml} in the plugin data folder.
@@ -135,27 +138,76 @@ public final class Spawners implements IConf {
     }
 
     /**
-     * Registers or replaces the spawner on a block.
+     * Registers or replaces the spawner on a block, writing it to the file before the store serves it.
      *
      * @param location the block to mark
      * @param type the mob to spawn
      * @param intervalTicks the ticks between two spawns, or 0 for the configured default
      * @return the spawner registered
+     * @throws IllegalStateException when the file refused the write, with nothing changed
      */
     public SpawnerEntry set(final Location location, final EntityType type, final int intervalTicks) {
         final int interval = intervalTicks > 0 ? intervalTicks : defaultInterval();
-        return new SpawnerEntry(SpawnerEntry.keyOf(location), location.getWorld().getName(), location.getBlockX(),
-                location.getBlockY(), location.getBlockZ(), type, interval);
+        final String key = SpawnerEntry.keyOf(location);
+        synchronized (this.writeLock) {
+            final CommentedConfigurationNode held = this.config.getRootNode().copy();
+            final CommentedConfigurationNode node = this.config.getRootNode().node("spawners").node(key);
+            try {
+                node.node("world").set(location.getWorld().getName());
+                node.node("x").set(location.getBlockX());
+                node.node("y").set(location.getBlockY());
+                node.node("z").set(location.getBlockZ());
+                node.node("type").set(type.name());
+                node.node("interval").set(interval);
+            } catch (final SerializationException impossible) {
+                this.config.swap(held);
+                throw new IllegalStateException(FILE_NAME + " could not hold that spawner: " + impossible.getMessage(),
+                        impossible);
+            }
+            writeOrRestore(held);
+            publish();
+            return this.snapshot.get(key);
+        }
     }
 
     /**
-     * Removes the spawner on a block.
+     * Removes the spawner on a block, writing the file before the store stops serving it.
      *
      * @param location the marked block
      * @return true when there was a spawner to remove
+     * @throws IllegalStateException when the file refused the write, with the spawner kept
      */
     public boolean remove(final Location location) {
-        return false;
+        final String key = SpawnerEntry.keyOf(location);
+        if (!this.snapshot.containsKey(key)) {
+            return false;
+        }
+        synchronized (this.writeLock) {
+            final CommentedConfigurationNode held = this.config.getRootNode().copy();
+            try {
+                this.config.getRootNode().node("spawners").node(key).set(null);
+            } catch (final SerializationException impossible) {
+                this.config.swap(held);
+                throw new IllegalStateException(FILE_NAME + " could not clear that spawner: " + impossible.getMessage(),
+                        impossible);
+            }
+            writeOrRestore(held);
+            publish();
+            return true;
+        }
+    }
+
+    private void writeOrRestore(final CommentedConfigurationNode held) {
+        try {
+            this.config.writeNow();
+        } catch (final ConfigurateException refused) {
+            this.config.swap(held);
+            throw new IllegalStateException(FILE_NAME + " refused the write: " + refused.getMessage(), refused);
+        }
+    }
+
+    private void publish() {
+        this.snapshot = build(this.config.getRootNode());
     }
 
     private Settings settings() {
