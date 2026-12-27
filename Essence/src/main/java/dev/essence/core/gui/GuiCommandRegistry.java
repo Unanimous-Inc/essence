@@ -248,6 +248,7 @@ public final class GuiCommandRegistry {
         "hologram|list|hologram",
         "npc|list|npc",
         "stats|[player]|stats",
+        "cmdstats|top|cmdstats",
         "ranks|[player]",
         "events|list|events",
         "worldspawn|info",
