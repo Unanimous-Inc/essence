@@ -118,7 +118,7 @@ public class Commandreports extends EssenceCommand {
 
     private void claim(final Reports reports, final CommandSource sender, final Reports.Report report) throws TranslatableException {
         if (report.getStatus() == Reports.Status.CLAIMED) {
-            if (report.getHandler().equalsIgnoreCase(sender.getName())) {
+            if (report.getHandler().equalsIgnoreCase(sender.getSender().getName())) {
                 sender.sendTl("reportsClaimed", String.valueOf(report.getId()));
                 return;
             }
@@ -127,7 +127,7 @@ public class Commandreports extends EssenceCommand {
         if (!report.getStatus().isWaiting()) {
             throw new TranslatableException("reportsResolved", String.valueOf(report.getId()), report.getStatus().id());
         }
-        store(reports, report.getId(), Reports.Status.CLAIMED, sender.getName());
+        store(reports, report.getId(), Reports.Status.CLAIMED, sender.getSender().getName());
         sender.sendTl("reportsClaimed", String.valueOf(report.getId()));
     }
 
@@ -136,7 +136,7 @@ public class Commandreports extends EssenceCommand {
         if (!report.getStatus().isWaiting()) {
             throw new TranslatableException("reportsResolved", String.valueOf(report.getId()), report.getStatus().id());
         }
-        store(reports, report.getId(), status, sender.getName());
+        store(reports, report.getId(), status, sender.getSender().getName());
         sender.sendTl(status == Reports.Status.CLOSED ? "reportsClosed" : "reportsDismissed",
                 String.valueOf(report.getId()));
     }
