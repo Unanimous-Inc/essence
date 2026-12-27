@@ -23,6 +23,7 @@ import dev.essence.api.v2.services.WorldSpawn;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.Kit;
+import dev.essence.core.Warps;
 import dev.essence.core.User;
 import dev.essence.core.Warnings;
 import dev.essence.core.commands.PlayerNotFoundException;
@@ -111,6 +112,12 @@ public final class MenuManager {
     /** The settings an NPC's page offers, in display order. */
     private static final List<String> NPC_ACTIONS = Arrays.asList("type", "name", "command", "permission", "cooldown",
             "move", "delete");
+    /** One item row on a kit's settings page, followed by its zero-based index. */
+    private static final String KIT_ITEM_PREFIX = "item:";
+    /** The actions a kit's settings page offers, in display order. */
+    private static final List<String> KIT_SETTINGS_ACTIONS = Arrays.asList("additem", "delay", "delete");
+    /** The settings a warp's page offers, in display order. */
+    private static final List<String> WARP_SETTINGS_ACTIONS = Arrays.asList("category", "permission", "move", "delete");
     private static final String ECONOMY_SCREEN = "economy-detail";
     /** What a player picker hands its choice to: a player's detail page, or their balance page. */
     private static final String PURPOSE_INFO = "info";
@@ -835,6 +842,18 @@ public final class MenuManager {
             case NPC_DETAIL:
                 this.npcDetailClick(player, holder, entry, click);
                 break;
+            case KIT_SETTINGS:
+                this.kitSettingsClick(player, entry);
+                break;
+            case KIT_SETTINGS_DETAIL:
+                this.kitDetailClick(player, holder, entry, click);
+                break;
+            case WARP_SETTINGS:
+                this.warpSettingsClick(player, entry);
+                break;
+            case WARP_SETTINGS_DETAIL:
+                this.warpDetailClick(player, holder, entry, click);
+                break;
             case CONFIG_LIST:
                 if (click == ClickType.RIGHT) {
                     this.removeEntry(player, holder, index);
@@ -979,6 +998,10 @@ public final class MenuManager {
             this.open(player, MenuHolder.Type.HOLOGRAMS, 0, null, null, MenuHolder.Type.MODULES);
         } else if ("npcs".equals(moduleId)) {
             this.open(player, MenuHolder.Type.NPCS, 0, null, null, MenuHolder.Type.MODULES);
+        } else if ("kits".equals(moduleId)) {
+            this.open(player, MenuHolder.Type.KIT_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+        } else if ("warps".equals(moduleId)) {
+            this.open(player, MenuHolder.Type.WARP_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
         }
     }
 
@@ -1375,6 +1398,245 @@ public final class MenuManager {
             line = line.replace("{" + pairs[index] + "}", pairs[index + 1]);
         }
         this.refuse(player, line);
+    }
+
+    /** One click on the kit list: the create row asks for an id and an item, an id opens its page. */
+    private void kitSettingsClick(final Player player, final String entry) {
+        if (MODULE_CREATE_ENTRY.equals(entry)) {
+            this.promptModule(player, "kit-create-prompt", Arrays.asList("<id>", "<item>"),
+                    (creator, answers) -> createKit(creator, answers.get(0), answers.get(1)));
+            return;
+        }
+        this.open(player, MenuHolder.Type.KIT_SETTINGS_DETAIL, 0, entry, null, MenuHolder.Type.KIT_SETTINGS);
+    }
+
+    /** Creates a kit with one item and a zero delay, refusing a bad, duplicate or empty answer. */
+    void createKit(final Player player, final String rawId, final String rawItem) {
+        final String id = rawId == null ? "" : rawId.trim().toLowerCase(Locale.ENGLISH);
+        if (id.isEmpty() || !id.matches("[a-z0-9_-]{1,32}")) {
+            this.sayGui(player, "kit-bad-name", "name", rawId == null ? "" : rawId);
+            this.open(player, MenuHolder.Type.KIT_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (ess.getKits().matchKit(id) != null) {
+            this.sayGui(player, "kit-exists", "name", id);
+            this.open(player, MenuHolder.Type.KIT_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        final String item = rawItem == null ? "" : rawItem.trim();
+        if (item.isEmpty()) {
+            this.sayGui(player, "module-value-empty", "value", "item");
+            this.open(player, MenuHolder.Type.KIT_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (this.moduleWrite(player, () -> ess.getKits().addKit(id,
+                Collections.singletonList(item), 0L))) {
+            this.tell(player, "createdKit", id, 1, 0L);
+        }
+        this.open(player, MenuHolder.Type.KIT_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+    }
+
+    /** One click on a kit's page: item rows and the actions that edit the kit. */
+    private void kitDetailClick(final Player player, final MenuHolder holder, final String entry,
+                                final ClickType click) {
+        final String id = holder.getTarget();
+        if (id == null || ess.getKits().matchKit(id) == null) {
+            this.open(player, MenuHolder.Type.KIT_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (entry.startsWith(KIT_ITEM_PREFIX)) {
+            final int index = this.kitItemIndex(entry);
+            if (click == ClickType.RIGHT) {
+                if (ess.getKits().kitItems(id).size() <= 1) {
+                    this.sayGui(player, "kit-last-item");
+                } else if (this.moduleWrite(player, () -> ess.getKits().removeKitLine(id, index))) {
+                    this.sayGui(player, "kit-item-removed", "index", String.valueOf(index + 1));
+                }
+                this.open(player, MenuHolder.Type.KIT_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.KIT_SETTINGS);
+                return;
+            }
+            this.promptModule(player, "kit-item-prompt", Collections.singletonList("<item>"),
+                    (editor, answers) -> setKitItem(editor, id, index, answers.get(0)));
+            return;
+        }
+        if ("additem".equals(entry)) {
+            this.promptModule(player, "kit-additem-prompt", Collections.singletonList("<item>"),
+                    (editor, answers) -> addKitItem(editor, id, answers.get(0)));
+        } else if ("delay".equals(entry)) {
+            this.promptModule(player, "kit-delay-prompt", Collections.singletonList("<seconds>"),
+                    (editor, answers) -> setKitDelay(editor, id, answers.get(0)));
+        } else if ("delete".equals(entry)) {
+            this.promptModule(player, "module-delete-prompt", Collections.singletonList("<id>"),
+                    (deleter, answers) -> deleteKit(deleter, id, answers.get(0)));
+        }
+    }
+
+    /** Replaces one item line from the prompt, then redraws the kit's page. */
+    void setKitItem(final Player player, final String id, final int index, final String rawItem) {
+        final String item = rawItem == null ? "" : rawItem.trim();
+        if (item.isEmpty()) {
+            this.sayGui(player, "module-value-empty", "value", "item");
+        } else if (this.moduleWrite(player, () -> ess.getKits().setKitLine(id, index, item))) {
+            this.sayGui(player, "kit-item-set", "index", String.valueOf(index + 1));
+        }
+        this.open(player, MenuHolder.Type.KIT_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.KIT_SETTINGS);
+    }
+
+    /** Appends an item line from the prompt, then redraws the kit's page. */
+    void addKitItem(final Player player, final String id, final String rawItem) {
+        final String item = rawItem == null ? "" : rawItem.trim();
+        if (item.isEmpty()) {
+            this.sayGui(player, "module-value-empty", "value", "item");
+        } else if (this.moduleWrite(player, () -> ess.getKits().addKitLine(id, item))) {
+            this.sayGui(player, "kit-item-added", "id", id);
+        }
+        this.open(player, MenuHolder.Type.KIT_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.KIT_SETTINGS);
+    }
+
+    /** Writes the kit's cooldown from the prompt, refusing a negative or non-numeric answer. */
+    void setKitDelay(final Player player, final String id, final String rawSeconds) {
+        final String text = rawSeconds == null ? "" : rawSeconds.trim();
+        long seconds;
+        try {
+            seconds = Long.parseLong(text);
+        } catch (final NumberFormatException notANumber) {
+            seconds = -1L;
+        }
+        if (seconds < 0L) {
+            this.sayGui(player, "kit-bad-delay", "value", text);
+        } else if (this.moduleWrite(player, () -> ess.getKits().setKitDelay(id, seconds))) {
+            this.tell(player, "kitDelaySet", id, String.valueOf(seconds));
+        }
+        this.open(player, MenuHolder.Type.KIT_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.KIT_SETTINGS);
+    }
+
+    /** Deletes a kit once its name has been typed back, then returns to the list. */
+    void deleteKit(final Player player, final String id, final String typed) {
+        final String answer = typed == null ? "" : typed.trim();
+        if (!id.equalsIgnoreCase(answer)) {
+            this.sayGui(player, "module-delete-mismatch", "id", id);
+            this.open(player, MenuHolder.Type.KIT_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.KIT_SETTINGS);
+            return;
+        }
+        if (this.moduleWrite(player, () -> ess.getKits().removeKitIfPresent(id))) {
+            this.tell(player, "deleteKit", id);
+        }
+        this.open(player, MenuHolder.Type.KIT_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+    }
+
+    /** One click on the warp list: the create row asks for a name, a name opens its page. */
+    private void warpSettingsClick(final Player player, final String entry) {
+        if (MODULE_CREATE_ENTRY.equals(entry)) {
+            this.promptModule(player, "warp-create-prompt", Collections.singletonList("<name>"),
+                    (creator, answers) -> createWarp(creator, answers.get(0)));
+            return;
+        }
+        this.open(player, MenuHolder.Type.WARP_SETTINGS_DETAIL, 0, entry, null, MenuHolder.Type.WARP_SETTINGS);
+    }
+
+    /** Creates a warp at the player's position, refusing an empty or duplicate name. */
+    void createWarp(final Player player, final String rawName) {
+        final Warps warps = ess.getWarps();
+        final String name = rawName == null ? "" : rawName.trim();
+        if (name.isEmpty()) {
+            this.sayGui(player, "warp-bad-name");
+            this.open(player, MenuHolder.Type.WARP_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if (warps.isWarp(name)) {
+            this.sayGui(player, "warp-exists", "name", name);
+            this.open(player, MenuHolder.Type.WARP_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        try {
+            warps.setWarp(name, player.getLocation());
+            this.tell(player, "warpSet", name);
+        } catch (final Exception refused) {
+            this.refuse(player, this.message(player, "config-refused")
+                    .replace("{reason}", String.valueOf(refused.getMessage())));
+        }
+        this.open(player, MenuHolder.Type.WARP_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+    }
+
+    /** One click on a warp's page: each row asks for its field, or moves or deletes the warp. */
+    private void warpDetailClick(final Player player, final MenuHolder holder, final String entry,
+                                 final ClickType click) {
+        final Warps warps = ess.getWarps();
+        final String id = holder.getTarget();
+        if (id == null || !warps.isWarp(id)) {
+            this.open(player, MenuHolder.Type.WARP_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+            return;
+        }
+        if ("category".equals(entry)) {
+            this.promptModule(player, "warp-category-prompt", Collections.singletonList("<category>"),
+                    (editor, answers) -> setWarpCategory(editor, id, answers.get(0)));
+        } else if ("permission".equals(entry)) {
+            this.promptModule(player, "warp-permission-prompt", Collections.singletonList("<node>"),
+                    (editor, answers) -> setWarpPermission(editor, id, answers.get(0)));
+        } else if ("move".equals(entry)) {
+            try {
+                warps.setWarp(id, player.getLocation());
+                this.tell(player, "warpSet", id);
+            } catch (final Exception refused) {
+                this.refuse(player, this.message(player, "config-refused")
+                        .replace("{reason}", String.valueOf(refused.getMessage())));
+            }
+            this.open(player, MenuHolder.Type.WARP_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.WARP_SETTINGS);
+        } else if ("delete".equals(entry)) {
+            this.promptModule(player, "module-delete-prompt", Collections.singletonList("<name>"),
+                    (deleter, answers) -> deleteWarp(deleter, id, answers.get(0)));
+        }
+    }
+
+    /** Sets or clears a warp's category from the prompt, then redraws its page. */
+    void setWarpCategory(final Player player, final String id, final String rawCategory) {
+        final String category = rawCategory == null ? "" : rawCategory.trim();
+        final boolean clearing = category.isEmpty() || "none".equalsIgnoreCase(category) || "-".equals(category);
+        if (this.moduleWrite(player, () -> ess.getWarps().setWarpCategory(id, clearing ? "" : category))) {
+            this.tell(player, "warpCategorySet", id, clearing ? "none" : category);
+        }
+        this.open(player, MenuHolder.Type.WARP_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.WARP_SETTINGS);
+    }
+
+    /** Sets or clears a warp's permission node from the prompt, then redraws its page. */
+    void setWarpPermission(final Player player, final String id, final String rawNode) {
+        final String node = rawNode == null ? "" : rawNode.trim();
+        final boolean clearing = node.isEmpty() || "none".equalsIgnoreCase(node) || "-".equals(node);
+        if (this.moduleWrite(player, () -> ess.getWarps().setWarpPermission(id, clearing ? "" : node))) {
+            this.tell(player, "warpPermissionSet", id, clearing ? "none" : node);
+        }
+        this.open(player, MenuHolder.Type.WARP_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.WARP_SETTINGS);
+    }
+
+    /** Deletes a warp once its name has been typed back, then returns to the list. */
+    void deleteWarp(final Player player, final String id, final String typed) {
+        final String answer = typed == null ? "" : typed.trim();
+        if (!id.equalsIgnoreCase(answer)) {
+            this.sayGui(player, "module-delete-mismatch", "id", id);
+            this.open(player, MenuHolder.Type.WARP_SETTINGS_DETAIL, 0, id, null, MenuHolder.Type.WARP_SETTINGS);
+            return;
+        }
+        try {
+            ess.getWarps().removeWarp(id);
+            this.tell(player, "deleteWarp", id);
+        } catch (final Exception refused) {
+            this.refuse(player, this.message(player, "config-refused")
+                    .replace("{reason}", String.valueOf(refused.getMessage())));
+        }
+        this.open(player, MenuHolder.Type.WARP_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+    }
+
+    /** The index after {@code item:} on a kit page, or -1 when it is not a number. */
+    private int kitItemIndex(final String entry) {
+        try {
+            return Integer.parseInt(entry.substring(KIT_ITEM_PREFIX.length()));
+        } catch (final NumberFormatException notANumber) {
+            return -1;
+        }
+    }
+
+    private String orDash(final String value) {
+        return value == null || value.isEmpty() ? "-" : value;
     }
 
     /** One change to a module's own file, which throws when the store refuses the write. */
@@ -2632,6 +2894,12 @@ public final class MenuManager {
             case NPCS:
             case NPC_DETAIL:
                 return "essence.npc.admin";
+            case KIT_SETTINGS:
+            case KIT_SETTINGS_DETAIL:
+                return "essence.createkit";
+            case WARP_SETTINGS:
+            case WARP_SETTINGS_DETAIL:
+                return "essence.setwarp";
             default:
                 return null;
         }
@@ -3051,6 +3319,37 @@ public final class MenuManager {
                 final List<String> entries = new ArrayList<>();
                 if (target != null && ess.getNpcs().get(target) != null) {
                     entries.addAll(NPC_ACTIONS);
+                }
+                return entries;
+            }
+            case KIT_SETTINGS: {
+                final List<String> entries = new ArrayList<>();
+                entries.add(MODULE_CREATE_ENTRY);
+                final List<String> kits = new ArrayList<>(ess.getKits().getKitKeys());
+                Collections.sort(kits, String.CASE_INSENSITIVE_ORDER);
+                entries.addAll(kits);
+                return entries;
+            }
+            case KIT_SETTINGS_DETAIL: {
+                final List<String> entries = new ArrayList<>();
+                if (target != null && ess.getKits().matchKit(target) != null) {
+                    for (int index = 0; index < ess.getKits().kitItems(target).size(); index++) {
+                        entries.add(KIT_ITEM_PREFIX + index);
+                    }
+                    entries.addAll(KIT_SETTINGS_ACTIONS);
+                }
+                return entries;
+            }
+            case WARP_SETTINGS: {
+                final List<String> entries = new ArrayList<>();
+                entries.add(MODULE_CREATE_ENTRY);
+                entries.addAll(ess.getWarps().getList());
+                return entries;
+            }
+            case WARP_SETTINGS_DETAIL: {
+                final List<String> entries = new ArrayList<>();
+                if (target != null && ess.getWarps().isWarp(target)) {
+                    entries.addAll(WARP_SETTINGS_ACTIONS);
                 }
                 return entries;
             }
@@ -3537,8 +3836,9 @@ public final class MenuManager {
                 final String base = colorizeFor(player,
                         message(player, enabled ? "module-enabled-hint" : "module-disabled-hint"));
                 display = colorize((enabled ? "&a&l" : "&c&l") + entry);
-                lore = "holograms".equals(entry) || "npcs".equals(entry)
-                        ? base + "\n" + colorizeFor(player, message(player, "module-settings-hint")) : base;
+                final boolean settings = "holograms".equals(entry) || "npcs".equals(entry)
+                        || "kits".equals(entry) || "warps".equals(entry);
+                lore = settings ? base + "\n" + colorizeFor(player, message(player, "module-settings-hint")) : base;
                 itemKey = enabled ? "module-on" : "module-off";
                 break;
             }
@@ -3601,6 +3901,63 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "npc-setting-" + entry + "-hint")
                         .replace("{value}", npc == null ? "-" : this.npcSettingText(entry, npc)));
                 itemKey = "npc-setting-" + entry;
+                break;
+            }
+            case KIT_SETTINGS: {
+                if (MODULE_CREATE_ENTRY.equals(entry)) {
+                    display = colorize("&a&l" + colorizeFor(player, message(player, "kit-create-title")));
+                    lore = colorizeFor(player, message(player, "kit-create-hint"));
+                    itemKey = "kit-create";
+                } else {
+                    display = colorize("&e&l" + entry);
+                    lore = colorizeFor(player, message(player, "kit-settings-entry-hint")
+                            .replace("{items}", String.valueOf(ess.getKits().kitItems(entry).size()))
+                            .replace("{delay}", String.valueOf(ess.getKits().kitDelay(entry))));
+                    itemKey = "kit";
+                }
+                break;
+            }
+            case KIT_SETTINGS_DETAIL: {
+                final String kit = holder.getTarget();
+                if (entry.startsWith(KIT_ITEM_PREFIX)) {
+                    final int index = this.kitItemIndex(entry);
+                    final List<String> items = kit == null ? Collections.<String>emptyList() : ess.getKits().kitItems(kit);
+                    final String text = index < 0 || index >= items.size() ? "" : items.get(index);
+                    display = colorize("&e" + text);
+                    lore = colorizeFor(player, message(player, "kit-item-hint"));
+                    itemKey = "kit-item";
+                } else {
+                    display = colorize("&6&l" + colorizeFor(player, message(player, "kit-setting-" + entry)));
+                    lore = colorizeFor(player, message(player, "kit-setting-" + entry + "-hint")
+                            .replace("{value}", kit == null ? "-" : String.valueOf(ess.getKits().kitDelay(kit))));
+                    itemKey = "kit-setting-" + entry;
+                }
+                break;
+            }
+            case WARP_SETTINGS: {
+                if (MODULE_CREATE_ENTRY.equals(entry)) {
+                    display = colorize("&a&l" + colorizeFor(player, message(player, "warp-create-title")));
+                    lore = colorizeFor(player, message(player, "warp-create-hint"));
+                    itemKey = "warp-create";
+                } else {
+                    final String category = ess.getWarps().getWarpCategory(entry);
+                    final String permission = ess.getWarps().getWarpPermission(entry);
+                    display = colorize("&e&l" + entry);
+                    lore = colorizeFor(player, message(player, "warp-settings-entry-hint")
+                            .replace("{world}", String.valueOf(ess.getWarps().getWarpWorld(entry)))
+                            .replace("{category}", category.isEmpty() ? "-" : category)
+                            .replace("{permission}", permission.isEmpty() ? "-" : permission));
+                    itemKey = "warp";
+                }
+                break;
+            }
+            case WARP_SETTINGS_DETAIL: {
+                final String warp = holder.getTarget();
+                display = colorize("&6&l" + colorizeFor(player, message(player, "warp-setting-" + entry)));
+                lore = colorizeFor(player, message(player, "warp-setting-" + entry + "-hint")
+                        .replace("{category}", warp == null ? "-" : this.orDash(ess.getWarps().getWarpCategory(warp)))
+                        .replace("{permission}", warp == null ? "-" : this.orDash(ess.getWarps().getWarpPermission(warp))));
+                itemKey = "warp-setting-" + entry;
                 break;
             }
             default:
