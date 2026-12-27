@@ -40,6 +40,10 @@ commands:
     description: Gets the top balance values.
     usage: /<command> [page|force]
     aliases: [ebalancetop,baltop,ebaltop]
+  channel:
+    description: Lists the chat channels or switches which channel you speak in.
+    usage: /<command> [name]
+
   ban:
     description: Bans a player.
     usage: /<command> <player> [reason]
