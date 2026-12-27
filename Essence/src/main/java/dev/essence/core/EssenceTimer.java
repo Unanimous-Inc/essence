@@ -53,6 +53,7 @@ public class EssenceTimer implements Runnable {
         // was just stamped instead of to whatever the user map resolves for them a moment later.
         final boolean afkModuleOn = ((Essence) this.ess).getModules().isEnabled(CoreModule.AFK);
         final boolean moderationModuleOn = ((Essence) this.ess).getModules().isEnabled(CoreModule.MODERATION);
+        final boolean jailsModuleOn = ((Essence) this.ess).getModules().isEnabled(CoreModule.JAILS);
         final List<Player> players = new ArrayList<>(ess.getOnlinePlayers());
         final int playerCount = players.size();
         int visited = 0;
@@ -71,7 +72,9 @@ public class EssenceTimer implements Runnable {
                 if (moderationModuleOn) {
                     user.checkMuteTimeout(currentTime);
                 }
-                user.checkJailTimeout(currentTime);
+                if (jailsModuleOn) {
+                    user.checkJailTimeout(currentTime);
+                }
                 user.resetInvulnerabilityAfterTeleport();
             } catch (final Exception e) {
                 ess.getLogger().log(Level.WARNING, "EssenceTimer Error:", e);
