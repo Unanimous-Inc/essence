@@ -20,6 +20,7 @@ package dev.essence.core.shops;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.utils.NumberUtil;
+import dev.essence.legacy.api.MaxMoneyException;
 import dev.essence.legacy.api.events.UserBalanceUpdateEvent;
 import org.bukkit.block.Block;
 import org.bukkit.block.Chest;
@@ -94,17 +95,17 @@ public final class ChestShopsListener implements Listener {
         final User seller = this.ess.getUser(shop.getOwner());
         final BigDecimal tax = percentOf(price, shops.taxPercent());
         final BigDecimal net = price.subtract(tax);
-        removeOne(stock, shop.getItem());
-        try {
-            buyer.payUser(seller, net, UserBalanceUpdateEvent.Cause.COMMAND_SELL);
-        } catch (final Exception refused) {
-            stock.addItem(shop.getItem().clone());
-            buyer.sendTl("chestshopSaleFailed");
-            return;
-        }
         if (tax.signum() > 0) {
             buyer.takeMoney(tax, null, UserBalanceUpdateEvent.Cause.SPECIAL);
         }
+        try {
+            buyer.payUser(seller, net, UserBalanceUpdateEvent.Cause.COMMAND_SELL);
+        } catch (final Exception refused) {
+            refundTax(buyer, tax);
+            buyer.sendTl("chestshopSaleFailed");
+            return;
+        }
+        removeOne(stock, shop.getItem());
         player.getInventory().addItem(shop.getItem().clone());
         buyer.sendTl("chestshopBought", shop.getItem().getType().name(), NumberUtil.displayCurrency(price, this.ess),
                 shop.getOwnerName());
@@ -137,10 +138,21 @@ public final class ChestShopsListener implements Listener {
         return null;
     }
 
+    private static boolean matches(final ItemStack stack, final ItemStack sample) {
+        if (stack == null || sample == null || stack.getType() != sample.getType()) {
+            return false;
+        }
+        final ItemStack one = stack.clone();
+        one.setAmount(1);
+        final ItemStack wanted = sample.clone();
+        wanted.setAmount(1);
+        return one.isSimilar(wanted);
+    }
+
     private static int countOf(final Inventory inventory, final ItemStack sample) {
         int count = 0;
         for (final ItemStack stack : inventory.getContents()) {
-            if (stack != null && stack.getType() == sample.getType()) {
+            if (matches(stack, sample)) {
                 count += stack.getAmount();
             }
         }
@@ -151,7 +163,7 @@ public final class ChestShopsListener implements Listener {
         final ItemStack[] contents = inventory.getContents();
         for (int index = 0; index < contents.length; index++) {
             final ItemStack stack = contents[index];
-            if (stack != null && stack.getType() == sample.getType()) {
+            if (matches(stack, sample)) {
                 if (stack.getAmount() > 1) {
                     stack.setAmount(stack.getAmount() - 1);
                     inventory.setItem(index, stack);
@@ -160,6 +172,18 @@ public final class ChestShopsListener implements Listener {
                 }
                 return;
             }
+        }
+    }
+
+    private static void refundTax(final User buyer, final BigDecimal tax) {
+        if (tax.signum() <= 0) {
+            return;
+        }
+        try {
+            buyer.giveMoney(tax, null, UserBalanceUpdateEvent.Cause.SPECIAL);
+        } catch (final MaxMoneyException cannotRefund) {
+            Essence.getWrappedLogger().warning("the chest-shop tax of " + tax + " for " + buyer.getName()
+                    + " could not be refunded: " + cannotRefund.getMessage());
         }
     }
 
