@@ -141,6 +141,9 @@ modules:
   # Reports: /report files a player report, /reports is the staff review queue and reports.yml holds the queue.
   reports:
     enabled: true
+  # Timed ranks: /ranks and temporary permissions whose ranks live in timedranks.yml.
+  timedranks:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
