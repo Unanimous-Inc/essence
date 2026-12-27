@@ -84,6 +84,23 @@ control — under an independent identity and adds features of its own.
   by `/essence reload chest-shops.yml`. The whole feature sits behind the
   `chest-shops` module toggle and `essence.chestshops.use`/
   `essence.chestshops.create`/`essence.chestshops.admin`.
+- **Player market** — `/market` opens a browse screen of every listing you may
+  see; clicking one opens a confirmation screen that shows the item, its price
+  and the seller before the purchase settles. `/market sell <price>` lists the
+  item in your hand, `buy <id>`, `cancel <id>`, `claim`, `mine`, `browse [page]`,
+  `permission <id> <node|none>` and `reload` work the same listings from chat.
+  A sale takes `market.tax-percent` from the seller's proceeds and pays the rest
+  through the user economy; a refunded write puts the listing, the item and the
+  buyer's money back. A buyer is refused for a configured cooldown after each
+  purchase (`market.buy-cooldown-seconds`) and told how long is left. A listing
+  with a `permission` is hidden from and unbuyable by players without that node;
+  look for one that has expired in `/market claim`. Listings live in
+  `market.yml` through `market:` config keys (`max-lots-per-player`,
+  `listing-fee-percent`, `tax-percent`, `default-duration-hours`,
+  `expire-check-seconds`, `buy-cooldown-seconds`), re-read by
+  `/essence reload market.yml`. The whole feature sits behind the `market`
+  module toggle and `essence.market`/`essence.market.sell`/`essence.market.use`/
+  `essence.market.admin`.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -152,7 +169,7 @@ modules:
 
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
-`auction-house`, `chest-shops`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
+`auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `crates`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
