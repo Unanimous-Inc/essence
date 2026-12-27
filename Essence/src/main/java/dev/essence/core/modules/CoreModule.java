@@ -46,6 +46,7 @@ public enum CoreModule implements FeatureModule {
     BOUNTIES("bounties", "bounty"),
     TRADE("trade", "trade"),
     BOSSBAR("bossbar", "bossbar"),
+    HUD("hud", "hud"),
     JAILS("jails", "jails", "setjail", "deljail", "togglejail", "jailedplayers"),
     WARNINGS("warnings", "warn"),
     MODERATION("moderation", "ban", "banip", "tempban", "tempbanip", "unban", "unbanip", "kick", "kickall", "mute",

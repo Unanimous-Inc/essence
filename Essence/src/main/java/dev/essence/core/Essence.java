@@ -179,6 +179,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient Bounties bounties;
     private transient dev.essence.core.trade.TradeManager trades;
     private transient dev.essence.core.bossbar.BossBars bossBars;
+    private transient dev.essence.core.hud.Hud hud;
     private transient dev.essence.core.geoip.GeoIPListener geoIP;
     // Held so a reload re-registers this one listener instead of retaining another per reload.
     private transient EssencePluginListener pluginListener;
@@ -432,6 +433,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             bossBars = new dev.essence.core.bossbar.BossBars(this);
             confList.add(bossBars);
+
+            hud = new dev.essence.core.hud.Hud(this);
+            confList.add(hud);
 
             holograms = new dev.essence.core.holograms.Holograms(this);
             confList.add(holograms);
@@ -839,6 +843,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.bossbar.BossBarListener(bossBars), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.HUD) && this.hud != null) {
+            pm.registerEvents(new dev.essence.core.hud.HudListener(this.hud), this);
+        }
+
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.JAILS)) {
             jails.resetListener();
         }
@@ -862,6 +870,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private void applyModuleTasks() {
         if (this.bossBars != null) {
             this.bossBars.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.BOSSBAR));
+        }
+        if (this.hud != null) {
+            this.hud.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.HUD));
         }
         if (this.menus != null) {
             this.menus.setExpiryTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.GUI));
@@ -1017,6 +1028,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (cmdStats != null) {
             cmdStats.shutdown();
+        }
+        if (hud != null) {
+            hud.setTaskActive(false);
         }
         getServer().getScheduler().cancelTasks(this);
 
@@ -1232,6 +1246,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("warn.yml", warnings::readCandidate, warnings::applyCandidate);
         configReload.register("bounties.yml", bounties::readCandidate, bounties::applyCandidate);
         configReload.register("bossbars.yml", bossBars::readCandidate, bossBars::applyCandidate);
+        configReload.register("hud.yml", hud::readCandidate, hud::applyCandidate);
         configReload.register("holograms.yml", holograms::readCandidate, holograms::applyCandidate);
         configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
@@ -1851,6 +1866,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
     public dev.essence.core.bossbar.BossBars getBossBars() {
         return bossBars;
+    }
+
+    /**
+     * The HUD store: the per-player scoreboard, boss bar and tab list layout in {@code hud.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.hud.Hud getHud() {
+        return this.hud;
     }
 
     @Override

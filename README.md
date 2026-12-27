@@ -287,6 +287,21 @@ control — under an independent identity and adds features of its own.
   `%essence_achievements_total%` and `%essence_achievements_<id>%`. The whole
   feature sits behind the `quests` module toggle and
   `essence.quests`/`essence.achievements`.
+
+- **HUD** — `hud.yml` defines per-permission scoreboard sidebars, a boss bar
+  (title, progress, colour, duration) and a tab list header/footer, refreshed by
+  a task that runs only while the `hud` module is on. Lines resolve the built-in
+  placeholders (`%player_name%`, `%online%`, `%essence_balance%`, …) and every
+  PlaceholderAPI placeholder when PlaceholderAPI is installed. `/hud` toggles
+  all sections, `/hud <scoreboard|bossbar|tablist> [on|off]` toggles one, and
+  `/hud status` reports what is showing; each player's choice is written to
+  `hud.yml` before it is served. Each section is gated by its configured
+  permission node, `/essence reload hud.yml` re-reads the file, and
+  `%essence_hud_visible%` exposes whether the player sees any HUD section. The
+  whole feature sits behind the `hud` module toggle and `essence.hud` plus
+  `essence.hud.scoreboard`/`essence.hud.bossbar`/`essence.hud.tablist`/
+  `essence.hud.staff`.
+
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -333,7 +348,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `gui`,
+`events`, `blocklog`, `perworld`, `hud`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

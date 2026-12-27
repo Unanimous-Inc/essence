@@ -74,6 +74,9 @@ modules:
   # Boss bars: /bossbar, bossbars.yml and the rainbow animation task.
   bossbar:
     enabled: true
+  # HUD: /hud, hud.yml, the scoreboard sidebar, boss bar and tab list update task.
+  hud:
+    enabled: true
   # Jails: /jails, /setjail, /deljail, /togglejail and /jailedplayers. Off stops the timer's sentence-expiry pass.
   jails:
     enabled: true

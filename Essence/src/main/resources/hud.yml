@@ -1,0 +1,46 @@
+# HUD: the per-player scoreboard sidebar, boss bar and tab list header/footer.
+# Each section is shown only to a player holding its permission node and not hidden with '/hud'.
+# Placeholders: %player_name%, %player_displayname%, %player_world%, %online%, %max_players%,
+# %essence_balance%, plus every PlaceholderAPI placeholder when PlaceholderAPI is installed.
+
+# Ticks between two HUD refreshes.
+update-ticks: 20
+
+# Scoreboard layouts, picked in file order: the first profile whose permission the player holds wins.
+# Leave permission empty to show the layout to every player.
+scoreboards:
+  staff:
+    permission: essence.hud.staff
+    title: '&c&lSTAFF HUD'
+    lines:
+      - '&7Staff: &f%player_name%'
+      - '&7World: &f%player_world%'
+      - '&7Online: &f%online%'
+  default:
+    permission: essence.hud.scoreboard
+    title: '&6&lESSENCE'
+    lines:
+      - '&7Player: &f%player_name%'
+      - '&7Balance: &f%essence_balance%'
+      - '&7Online: &f%online%/%max_players%'
+
+# Boss bar shown to players holding the permission node. duration-seconds: 0 keeps it on screen.
+bossbar:
+  enabled: true
+  permission: essence.hud.bossbar
+  title: '&dWelcome, %player_name%!'
+  progress: 1.0
+  colour: purple
+  duration-seconds: 30
+
+# Tab list header and footer, joined line by line with newlines.
+tablist:
+  enabled: true
+  permission: essence.hud.tablist
+  header:
+    - '&6&lEssence'
+  footer:
+    - '&7Online: &f%online%'
+
+# Player toggles written by '/hud'; omit an entry (or leave it true) to use the default showing state.
+players: {}

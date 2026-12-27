@@ -177,6 +177,10 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return enchants() == null ? "" : String.join(", ", enchants().all().keySet());
             case "blocklog_count":
                 return String.valueOf(plugin.getBlockLog() == null ? 0 : plugin.getBlockLog().entries().size());
+            case "hud_visible":
+            case "hud_enabled":
+                return bool(plugin.getHud() != null && player.isOnline() && player.getPlayer() != null
+                        && plugin.getHud().anyVisible(player.getPlayer()));
             case "daily_streak":
             case "votes":
             case "vote_count":

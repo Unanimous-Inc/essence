@@ -223,6 +223,7 @@ public final class GuiCommandRegistry {
         "channel|[name]",
         "broadcast|<text>",
         "broadcastworld|<world> <text>",
+        "hud|status|hud",
         "bossbar set|set <id> <text>|bossbar",
         "bossbar remove|remove <id>|bossbar||true",
         "bossbar list|list|bossbar",

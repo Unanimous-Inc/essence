@@ -64,6 +64,10 @@ commands:
     description: Shows a persistent boss bar with gradient text to every player.
     usage: /<command> set <id> <text> [-g <gradient>] [-c <colour>] [-s <style>] | /<command> remove <id> | /<command> list
     aliases: [ebossbar]
+  hud:
+    description: Toggles your HUD scoreboard, boss bar and tab list.
+    usage: /<command> [on|off|status] | /<command> <scoreboard|bossbar|tablist> [on|off]
+    aliases: [ehud]
   bottom:
     description: Teleport to the lowest block at your current position.
     usage: /<command>
@@ -916,6 +920,21 @@ permissions:
     description: Allows the bearer to include URLs in the book title
   essence.bossbar:
     description: Allows access to the /bossbar command
+  essence.hud:
+    description: Allows using /hud and seeing the HUD
+    default: true
+  essence.hud.scoreboard:
+    description: Shows the HUD scoreboard sidebar
+    default: true
+  essence.hud.bossbar:
+    description: Shows the HUD boss bar
+    default: true
+  essence.hud.tablist:
+    description: Shows the HUD tab list header and footer
+    default: true
+  essence.hud.staff:
+    description: Uses the staff HUD scoreboard layout
+    default: op
   essence.bottom:
     description: Allows access to the /bottom command
   essence.bounty:
