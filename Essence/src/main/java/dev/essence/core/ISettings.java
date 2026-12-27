@@ -10,7 +10,7 @@ import org.bukkit.event.EventPriority;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.File;
-import java.math.BigDecimal;
+import BigDecimal;
 import java.text.NumberFormat;
 import java.util.List;
 import java.util.Map;
@@ -305,6 +305,14 @@ public interface ISettings extends IConf {
     double getMaxWalkSpeed();
 
     int getMailsPerMinute();
+
+    boolean isMailAttachmentsEnabled();
+
+    boolean isMailItemAttachmentEnabled();
+
+    boolean isMailMoneyAttachmentEnabled();
+
+    BigDecimal getMaxMailMoneyAttachment();
 
     long getEconomyLagWarning();
 

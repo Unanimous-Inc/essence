@@ -34,7 +34,7 @@ import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.serialize.SerializationException;
 
 import java.io.File;
-import java.math.BigDecimal;
+import BigDecimal;
 import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
@@ -1855,6 +1855,26 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     @Override
     public int getMailsPerMinute() {
         return mailsPerMinute;
+    }
+
+    @Override
+    public boolean isMailAttachmentsEnabled() {
+        return config.getBoolean("mail.attachments.enabled", true);
+    }
+
+    @Override
+    public boolean isMailItemAttachmentEnabled() {
+        return config.getBoolean("mail.attachments.item-enabled", true);
+    }
+
+    @Override
+    public boolean isMailMoneyAttachmentEnabled() {
+        return config.getBoolean("mail.attachments.money-enabled", true);
+    }
+
+    @Override
+    public BigDecimal getMaxMailMoneyAttachment() {
+        return new BigDecimal(config.getString("mail.attachments.max-money", "10000"));
     }
 
     private long _getEconomyLagWarning() {
