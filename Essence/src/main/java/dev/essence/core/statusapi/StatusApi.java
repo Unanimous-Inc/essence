@@ -145,10 +145,45 @@ public final class StatusApi implements IConf {
         return port < 0 || port > 65535 ? DEFAULT_PORT : port;
     }
 
-    private record SettingsSnapshot(String host, int port, int sampleSeconds, int sparklineCapacity, String token) {
+    private static final class SettingsSnapshot {
+
+        private final String host;
+        private final int port;
+        private final int sampleSeconds;
+        private final int sparklineCapacity;
+        private final String token;
+
+        private SettingsSnapshot(final String host, final int port, final int sampleSeconds,
+                final int sparklineCapacity, final String token) {
+            this.host = host;
+            this.port = port;
+            this.sampleSeconds = sampleSeconds;
+            this.sparklineCapacity = sparklineCapacity;
+            this.token = token;
+        }
 
         static SettingsSnapshot defaults() {
             return new SettingsSnapshot(DEFAULT_HOST, DEFAULT_PORT, DEFAULT_SAMPLE_SECONDS, DEFAULT_SPARKLINE_CAPACITY, "");
+        }
+
+        String host() {
+            return this.host;
+        }
+
+        int port() {
+            return this.port;
+        }
+
+        int sampleSeconds() {
+            return this.sampleSeconds;
+        }
+
+        int sparklineCapacity() {
+            return this.sparklineCapacity;
+        }
+
+        String token() {
+            return this.token;
         }
     }
 }
