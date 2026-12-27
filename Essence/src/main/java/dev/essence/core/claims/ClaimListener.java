@@ -90,7 +90,11 @@ public final class ClaimListener implements Listener {
             return false;
         }
         final ItemMeta meta = item.getItemMeta();
-        return meta != null && meta.hasDisplayName() && WAND_NAME.equals(ChatColor.stripColor(meta.getDisplayName()));
+        if (meta == null) {
+            return false;
+        }
+        final String name = meta.getDisplayName();
+        return name != null && ChatColor.stripColor(name).contains(WAND_NAME);
     }
 
     /**

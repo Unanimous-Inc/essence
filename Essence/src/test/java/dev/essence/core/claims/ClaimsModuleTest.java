@@ -424,6 +424,8 @@ public class ClaimsModuleTest {
         for (final String node : nodes) {
             this.attachments.add(player.addAttachment(this.ess, node, true));
         }
+        this.attachments.add(player.addAttachment(this.ess, "essence.build", true));
+        this.attachments.add(player.addAttachment(this.ess, "essence.use", true));
         player.teleport(new Location(this.world, x, y, z));
         player.setHealth(20.0D);
         return player;
@@ -432,12 +434,17 @@ public class ClaimsModuleTest {
     private void select(final PlayerMock player, final int x1, final int y1, final int z1, final int x2, final int y2,
             final int z2) {
         final org.bukkit.inventory.ItemStack wand = ClaimListener.wand();
+        assertTrue(ClaimListener.isWand(wand), "fixture: the wand factory item is not recognised as a claim wand");
+        assertTrue(this.ess.getModules().isEnabled("claims"), "fixture: the claims module is not enabled");
+        player.getInventory().setItemInMainHand(wand);
         final PlayerInteractEvent first = new PlayerInteractEvent(player, Action.LEFT_CLICK_BLOCK, wand,
                 this.world.getBlockAt(x1, y1, z1), BlockFace.UP);
         this.server.getPluginManager().callEvent(first);
+        assertTrue(first.isCancelled(), "fixture: the claim wand listener did not hear the first corner click");
         final PlayerInteractEvent second = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK, wand,
                 this.world.getBlockAt(x2, y2, z2), BlockFace.UP);
         this.server.getPluginManager().callEvent(second);
+        assertTrue(second.isCancelled(), "fixture: the claim wand listener did not hear the second corner click");
         drain(player);
     }
 
