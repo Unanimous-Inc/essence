@@ -228,6 +228,18 @@ control — under an independent identity and adds features of its own.
   event's permission, the chest lands after the fall time with loot drawn
   from the table and is removed after the despawn time. The whole feature sits
   behind the `events` module toggle and `essence.events`/`essence.events.start`.
+
+- **Block log** — every completed block placement and break is recorded with
+  the player, block type, coordinates and time in `blocklog.yml`, written before
+  it is served and kept within `blocklog.max-entries`, `blocklog.retention-hours`
+  and `blocklog.lookup-limit`; `/blocklog lookup [player]` lists entries and
+  `/blocklog rollback <player> <minutes>` previews restoring broken blocks and
+  clearing placed ones, applying only after `/blocklog confirm` (or
+  `/blocklog cancel`). Entries survive restart and are re-read by
+  `/essence reload blocklog.yml`. The whole feature sits behind the `blocklog`
+  module toggle and `essence.blocklog`/`essence.blocklog.lookup`/
+  `essence.blocklog.rollback`.
+
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -272,8 +284,8 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
 `chat`, `channels`, `mail`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
-`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`,
-`events`, `gui`,
+`utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `enchants`, `timedranks`,
+`events`, `blocklog`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
