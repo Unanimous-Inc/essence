@@ -1167,7 +1167,26 @@ market:
 
 ############################################################
 # +------------------------------------------------------+ #
-# |                     Chest shops                      | #
+# |                        Warps                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Categories the /warps menu shows as its first screen. Each category has a title and an icon material name; a warp
+# whose file names a category this config does not declare still gets a category of its own, shown under its id.
+# A category with no warp the viewer may use is left out of that viewer's menu and listing.
+
+warps:
+  categories:
+    default:
+      title: "&6Warps"
+      icon: COMPASS
+    pvp:
+      title: "&cPvP"
+      icon: DIAMOND_SWORD
+
+############################################################
+# +------------------------------------------------------+ #
+# |                     Chest shops                      #
 # +------------------------------------------------------+ #
 ############################################################
 
