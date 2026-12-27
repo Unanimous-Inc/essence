@@ -25,6 +25,7 @@ import org.bukkit.World;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
 import org.bukkit.entity.Zombie;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.mockito.Mockito;
@@ -96,7 +97,9 @@ public class MobStackModuleTest {
             player.disconnect();
         }
         for (final Entity entity : new ArrayList<>(this.world.getEntities())) {
-            entity.remove();
+            if (!(entity instanceof Player)) {
+                entity.remove();
+            }
         }
         final File file = storeFile();
         if (file.isDirectory()) {
@@ -230,6 +233,7 @@ public class MobStackModuleTest {
         this.ess.reload();
         final Location block = new Location(this.world, 400, 64, 400);
         block.getBlock().setType(Material.SPAWNER);
+        this.world.loadChunk(block.getBlockX() >> 4, block.getBlockZ() >> 4);
         this.ess.getSpawners().set(block, EntityType.ZOMBIE, 100);
 
         this.ess.getSpawnerRunner().run(1000L);
@@ -244,6 +248,7 @@ public class MobStackModuleTest {
     public void theModuleSwitchStopsStackingAndSpawning() {
         final Location block = new Location(this.world, 500, 64, 500);
         block.getBlock().setType(Material.SPAWNER);
+        this.world.loadChunk(block.getBlockX() >> 4, block.getBlockZ() >> 4);
         this.ess.getSpawners().set(block, EntityType.ZOMBIE, 20);
         writeConfig("modules.mobstack.enabled", false);
         this.ess.reload();
@@ -259,7 +264,7 @@ public class MobStackModuleTest {
 
     @Test
     public void theSpawnerAdminNodeGuardsTheCustomSpawnerCommands() throws Exception {
-        final PlayerMock player = addPlayer("stack_player_three");
+        final PlayerMock player = addPlayer("stack_player_three", "essence.spawner");
         Essence.TESTING = false;
         try {
             final String out = dispatchForOutput(player, "spawner set zombie");
