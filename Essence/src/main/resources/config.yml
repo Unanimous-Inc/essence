@@ -153,6 +153,9 @@ modules:
   # Block log: /blocklog lookup and rollback, with the history in blocklog.yml.
   blocklog:
     enabled: true
+  # Per-world spawns: /worldspawn, /gamerule and the per-world spawn points in perworld.yml.
+  perworld:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
