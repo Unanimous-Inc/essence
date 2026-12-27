@@ -29,6 +29,7 @@ import org.bukkit.block.Chest;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -301,6 +302,29 @@ public class ChestShopsModuleTest {
             dispatch(owner, "chestshop remove");
 
             assertEquals(0, shopIds().size(), "/chestshop remove left the shop in chest-shops.yml");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void breakingTheShopChestDropsTheShop() throws Exception {
+        final PlayerMock owner = addPlayer("shop_owner_eight", "1000");
+        faceChest(owner);
+        owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(owner, "essence.chestshop");
+        granted(owner, "essence.chestshops.create");
+        placeChest();
+
+        Essence.TESTING = false;
+        try {
+            dispatch(owner, "chestshop create 100");
+            assertEquals(1, shopIds().size(), "the fixture never created a shop, so this case proves nothing");
+
+            this.server.getPluginManager().callEvent(
+                    new BlockBreakEvent(this.world.getBlockAt(10, 64, 10), owner));
+
+            assertEquals(0, shopIds().size(), "breaking the chest left its shop in chest-shops.yml");
         } finally {
             Essence.TESTING = true;
         }
