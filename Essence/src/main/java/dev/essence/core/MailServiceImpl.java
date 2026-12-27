@@ -5,9 +5,14 @@ import dev.essence.api.v2.events.UserMailEvent;
 import dev.essence.api.v2.services.mail.MailMessage;
 import dev.essence.api.v2.services.mail.MailSender;
 import dev.essence.api.v2.services.mail.MailService;
+import dev.essence.core.utils.MailItemCodec;
+import dev.essence.core.utils.NumberUtil;
 import org.bukkit.Bukkit;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.ServicePriority;
 
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -17,8 +22,10 @@ import static dev.essence.core.I18n.tlLiteral;
 
 public class MailServiceImpl implements MailService {
     private final transient ThreadLocal<SimpleDateFormat> df = ThreadLocal.withInitial(() -> new SimpleDateFormat("yyyy/MM/dd HH:mm"));
+    private final IEssence ess;
 
     public MailServiceImpl(IEssence ess) {
+        this.ess = ess;
         ess.getServer().getServicesManager().register(MailService.class, this, ess, ServicePriority.Normal);
     }
 
@@ -29,7 +36,12 @@ public class MailServiceImpl implements MailService {
 
     @Override
     public void sendMail(IUser recipient, MailSender sender, String message, long expireAt) {
-        sendMail(recipient, new MailMessage(false, false, sender.getName(), sender.getUUID(), System.currentTimeMillis(), expireAt, message));
+        sendMail(recipient, sender, message, expireAt, null, null);
+    }
+
+    @Override
+    public void sendMail(IUser recipient, MailSender sender, String message, long expireAt, String attachmentItem, BigDecimal attachmentMoney) {
+        sendMail(recipient, new MailMessage(false, false, sender.getName(), sender.getUUID(), System.currentTimeMillis(), expireAt, message, attachmentItem, attachmentMoney));
     }
 
     @Override
@@ -62,7 +74,7 @@ public class MailServiceImpl implements MailService {
 
     @Override
     public String getMailLine(MailMessage mail) {
-        final String message = mail.getMessage();
+        final String message = displayMessage(mail);
         if (mail.isLegacy()) {
             return tlLiteral("mailMessage", message);
         }
@@ -86,6 +98,21 @@ public class MailServiceImpl implements MailService {
         if (message.isLegacy()) {
             return new Object[] {message.getMessage()};
         }
-        return new Object[] {df.get().format(new Date(message.getTimeSent())), message.getSenderUsername(), message.getMessage()};
+        return new Object[] {df.get().format(new Date(message.getTimeSent())), message.getSenderUsername(), displayMessage(message)};
+    }
+
+    private String displayMessage(final MailMessage message) {
+        final StringBuilder body = new StringBuilder(message.getMessage() == null ? "" : message.getMessage());
+        if (message.getAttachmentItem() != null) {
+            try {
+                final ItemStack item = MailItemCodec.decode(message.getAttachmentItem());
+                body.append(tlLiteral("mailAttachmentItem", MailItemCodec.label(item), item.getAmount()));
+            } catch (final IOException refused) {
+                body.append(tlLiteral("mailAttachmentItem", "Item", 1));
+            }
+        } else if (message.getAttachmentMoney() != null) {
+            body.append(tlLiteral("mailAttachmentMoney", NumberUtil.displayCurrency(message.getAttachmentMoney(), this.ess)));
+        }
+        return body.toString();
     }
 }

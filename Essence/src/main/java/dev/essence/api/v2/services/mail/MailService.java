@@ -2,6 +2,8 @@ package dev.essence.api.v2.services.mail;
 
 import dev.essence.legacy.api.IUser;
 
+import java.math.BigDecimal;
+
 /**
  * This interface provides access to core Essence mailing functions, allowing API users to send messages to {@link IUser IUser's }.
  */
@@ -22,6 +24,18 @@ public interface MailService {
      * @param expireAt  The millisecond epoch at which this message expires, or 0 if the message doesn't expire.
      */
     void sendMail(IUser recipient, MailSender sender, String message, long expireAt);
+
+    /**
+     * Sends a message carrying an optional item or money attachment.
+     *
+     * @param recipient The {@link IUser} which to send the message to.
+     * @param sender    The {@link MailSender} which sent the message.
+     * @param message   The message content.
+     * @param expireAt  The millisecond epoch at which this message expires, or 0 if the message doesn't expire.
+     * @param attachmentItem The encoded item attachment, or null.
+     * @param attachmentMoney The money amount attached, or null.
+     */
+    void sendMail(IUser recipient, MailSender sender, String message, long expireAt, String attachmentItem, BigDecimal attachmentMoney);
 
     /**
      * Sends a legacy message to the user without any advanced features.
