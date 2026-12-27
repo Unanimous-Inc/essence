@@ -230,6 +230,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.crates.Crates crates;
     private transient dev.essence.core.enchants.Enchants enchants;
     private transient dev.essence.core.reports.Reports reports;
+    private transient dev.essence.core.blocklog.BlockLog blockLog;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -456,6 +457,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             reports = new dev.essence.core.reports.Reports(this);
             confList.add(reports);
+
+            blockLog = new dev.essence.core.blocklog.BlockLog(this);
+            confList.add(blockLog);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -791,6 +795,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CLAIMS) && this.claims != null) {
             pm.registerEvents(new dev.essence.core.claims.ClaimListener(this, this.claims), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.BLOCKLOG) && this.blockLog != null) {
+            pm.registerEvents(new dev.essence.core.blocklog.BlockLogListener(this, this.blockLog), this);
         }
     }
 
@@ -1176,6 +1184,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
+        configReload.register("blocklog.yml", blockLog::readCandidate, blockLog::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
         configReload.register("worth.yml", worth::readCandidate, worth::applyCandidate);
@@ -1672,6 +1681,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.reports.Reports getReports() {
         return this.reports;
+    }
+
+    /**
+     * The block-change log: place and break entries in {@code blocklog.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.blocklog.BlockLog getBlockLog() {
+        return this.blockLog;
     }
 
     /**
