@@ -1,0 +1,3 @@
+# Per-world spawn points: '/worldspawn set' writes the world you stand in, and joining or respawning players are
+# sent there by the perworld module. Each entry holds the coordinates of one world's spawn.
+spawns: {}

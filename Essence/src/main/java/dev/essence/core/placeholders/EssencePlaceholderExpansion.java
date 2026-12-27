@@ -125,6 +125,15 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             case "rank_expiry":
                 return dev.essence.core.timedranks.TimedRanks.formatDuration(
                         plugin.getTimedRanks().remainingMillis(player.getUniqueId(), System.currentTimeMillis()));
+            case "world_spawn":
+                if (player.isOnline() && player.getPlayer() != null) {
+                    final org.bukkit.Location spawn = plugin.getWorldSpawns()
+                            .spawn(player.getPlayer().getWorld().getName());
+                    if (spawn != null) {
+                        return spawn.getBlockX() + ", " + spawn.getBlockY() + ", " + spawn.getBlockZ();
+                    }
+                }
+                return "";
             case "last_seen":
                 if (player.isOnline()) {
                     return "online";

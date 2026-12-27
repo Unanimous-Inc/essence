@@ -78,6 +78,7 @@ public enum CoreModule implements FeatureModule {
     REPORTS("reports", "report", "reports"),
     CRATES("crates", "crates"),
     EVENTS("events", "events"),
+    PERWORLD("perworld", "worldspawn", "gamerule"),
     ENCHANTS("enchants", "customenchants"),
     TIMEDRANKS("timedranks", "ranks"),
     BLOCKLOG("blocklog", "blocklog"),

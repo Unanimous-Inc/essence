@@ -250,6 +250,8 @@ public final class GuiCommandRegistry {
         "stats|[player]|stats",
         "ranks|[player]",
         "events|list|events",
+        "worldspawn|info",
+        "gamerule|<world> <rule> <value>",
         "daily",
         "votes|[player]",
         "claim list|list|claim",
