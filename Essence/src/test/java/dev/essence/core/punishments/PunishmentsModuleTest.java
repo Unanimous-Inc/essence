@@ -114,7 +114,7 @@ public class PunishmentsModuleTest {
     @Test
     public void aWarningIsRecordedAndCarriesItsReason() throws Exception {
         final PlayerMock staff = addPlayer("punish_staff_two", "essence.warn", "essence.punishments",
-                "essence.punishments.view");
+                "essence.punishments.view", "essence.punishments.view.others");
         final PlayerMock target = addPlayer("punish_target_two");
 
         Essence.TESTING = false;
@@ -194,14 +194,13 @@ public class PunishmentsModuleTest {
     @Test
     public void aRefusedWriteIsAnsweredWithTheRefusal() throws Exception {
         final PlayerMock admin = addPlayer("punish_admin_six", "essence.punishments", "essence.punishments.admin");
-        final File file = storeFile();
-        if (file.exists() && file.delete()) {
-            assertTrue(file.mkdir(), "the fixture could not stand a directory where punishments.yml goes");
-        } else {
-            assertTrue(file.mkdir(), "the fixture could not stand a directory where punishments.yml goes");
-        }
-
         Essence.TESTING = false;
+        dispatch(admin, "punishments template add seed KICK - the seeded template");
+        final File file = storeFile();
+        assertTrue(file.exists(), "the fixture never got a punishments.yml to stand a directory in place of");
+        assertTrue(file.delete(), "the fixture could not clear punishments.yml");
+        assertTrue(file.mkdir(), "the fixture could not stand a directory where punishments.yml goes");
+
         try {
             final String out = dispatchForOutput(admin,
                     "punishments template add grief BAN - breaking the rules");
