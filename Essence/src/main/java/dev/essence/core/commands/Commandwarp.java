@@ -3,6 +3,7 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
+import dev.essence.core.Warps;
 import dev.essence.core.api.IWarps;
 import dev.essence.core.metrics.MetricsAccess;
 import dev.essence.core.metrics.MetricsCatalog;
@@ -118,7 +119,7 @@ public class Commandwarp extends EssenceCommand {
         final BigDecimal fullCharge = chargeWarp.getCommandCost(user).add(chargeCmd.getCommandCost(user));
         final Trade charge = new Trade(fullCharge, ess);
         charge.isAffordableFor(owner);
-        final String statedPermission = ess.getWarps().getWarpPermission(name);
+        final String statedPermission = ((Warps) ess.getWarps()).getWarpPermission(name);
         if (!statedPermission.isEmpty()) {
             if (!owner.isAuthorized(statedPermission)) {
                 throw new TranslatableException("warpUsePermission");
@@ -140,7 +141,7 @@ public class Commandwarp extends EssenceCommand {
     }
 
     private boolean warpAllowed(final IUser user, final String warpName) {
-        final String stated = ess.getWarps().getWarpPermission(warpName);
+        final String stated = ((Warps) ess.getWarps()).getWarpPermission(warpName);
         if (!stated.isEmpty()) {
             return user != null && user.isAuthorized(stated);
         }
