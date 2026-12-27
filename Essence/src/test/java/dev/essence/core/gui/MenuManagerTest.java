@@ -153,7 +153,8 @@ public class MenuManagerTest {
         assertEquals(MenuHolder.Type.MAIN, holder.getType());
         assertEquals(0, holder.getPage());
         assertEquals(Arrays.asList("homes", "warps", "kits", "teleport", "economy", "moderation",
-                "worlds", "info", "exp", "commands", "warnings", "mail", "settings", "modules", "rewards"),
+                "worlds", "info", "exp", "commands", "warnings", "mail", "settings", "modules", "rewards",
+                "reports"),
                 holder.getEntries(),
                 "the main menu carries one tab per family, in its own order");
         assertEquals(54, top.getSize());
