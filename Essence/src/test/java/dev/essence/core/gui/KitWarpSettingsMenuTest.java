@@ -289,6 +289,7 @@ public class KitWarpSettingsMenuTest {
     }
 
     private void answer(final PlayerMock player, final String text) {
+        this.server.getScheduler().performTicks(1L);
         assertTrue(this.menus.handleChat(player, text), "the click did not leave a prompt to answer");
         this.server.getScheduler().performTicks(2L);
     }
