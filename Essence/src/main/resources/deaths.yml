@@ -1,0 +1,4 @@
+# Death module storage: stored corpses and temporary death bans, written before served.
+# Each corpse keeps the dropped items serialized as YAML.
+deaths: {}
+bans: {}
