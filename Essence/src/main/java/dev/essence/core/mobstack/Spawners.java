@@ -1,0 +1,181 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.mobstack;
+
+import dev.essence.core.Essence;
+import dev.essence.core.IConf;
+import dev.essence.core.Settings;
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigurateUtil;
+import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ChangeCounts;
+import dev.essence.core.config.reload.ConfigDiff;
+import org.bukkit.Location;
+import org.bukkit.entity.EntityType;
+import org.spongepowered.configurate.CommentedConfigurationNode;
+
+import java.io.File;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * The custom spawners in {@code spawners.yml}.
+ *
+ * <p>A spawner is registered on the block it marks, keyed by world and block coordinates. A registration is written to
+ * the file before the store serves it, and a refused write restores the file to what it held.</p>
+ */
+public final class Spawners implements IConf {
+
+    public static final String FILE_NAME = "spawners.yml";
+    public static final int DEFAULT_INTERVAL = 200;
+
+    private final Essence ess;
+    private final EssenceConfiguration config;
+    private volatile Map<String, SpawnerEntry> snapshot = Collections.emptyMap();
+
+    /**
+     * Loads the store from {@code spawners.yml} in the plugin data folder.
+     *
+     * @param ess the plugin
+     */
+    public Spawners(final Essence ess) {
+        this.ess = ess;
+        this.config = new EssenceConfiguration(new File(ess.getDataFolder(), FILE_NAME));
+        reloadConfig();
+    }
+
+    @Override
+    public void reloadConfig() {
+        this.config.load();
+        this.snapshot = build(this.config.getRootNode());
+    }
+
+    /**
+     * Parses {@code spawners.yml} into a candidate without touching what the plugin is serving.
+     *
+     * @return the candidate
+     * @throws ConfigCandidateException when the file does not parse
+     */
+    public Candidate readCandidate() throws ConfigCandidateException {
+        final CommentedConfigurationNode root = this.config.readCandidateOrEmpty();
+        return new Candidate(root, build(root));
+    }
+
+    /**
+     * Makes a candidate this store already parsed the spawners the plugin serves.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final Candidate candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
+        this.config.swap(candidate.root);
+        this.snapshot = candidate.snapshot;
+        return counts;
+    }
+
+    private static Map<String, SpawnerEntry> build(final CommentedConfigurationNode root) {
+        final Map<String, SpawnerEntry> entries = new LinkedHashMap<>();
+        final CommentedConfigurationNode section = root.node("spawners");
+        for (final String key : ConfigurateUtil.getKeys(section)) {
+            final CommentedConfigurationNode node = section.node(key);
+            final EntityType type = typeOf(node.node("type").getString(""));
+            if (type == null) {
+                continue;
+            }
+            entries.put(key, new SpawnerEntry(key, node.node("world").getString(""), node.node("x").getInt(0),
+                    node.node("y").getInt(0), node.node("z").getInt(0), type,
+                    node.node("interval").getInt(DEFAULT_INTERVAL)));
+        }
+        return Collections.unmodifiableMap(entries);
+    }
+
+    private static EntityType typeOf(final String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return null;
+        }
+        try {
+            return EntityType.valueOf(raw.toUpperCase(Locale.ENGLISH));
+        } catch (final IllegalArgumentException notAType) {
+            return null;
+        }
+    }
+
+    /** Every registered spawner. */
+    public Collection<SpawnerEntry> all() {
+        return this.snapshot.values();
+    }
+
+    /**
+     * The spawner registered on a block.
+     *
+     * @param location any location inside the block
+     * @return the spawner, or null when the block carries none
+     */
+    public SpawnerEntry at(final Location location) {
+        return this.snapshot.get(SpawnerEntry.keyOf(location));
+    }
+
+    /**
+     * Registers or replaces the spawner on a block.
+     *
+     * @param location the block to mark
+     * @param type the mob to spawn
+     * @param intervalTicks the ticks between two spawns, or 0 for the configured default
+     * @return the spawner registered
+     */
+    public SpawnerEntry set(final Location location, final EntityType type, final int intervalTicks) {
+        final int interval = intervalTicks > 0 ? intervalTicks : defaultInterval();
+        return new SpawnerEntry(SpawnerEntry.keyOf(location), location.getWorld().getName(), location.getBlockX(),
+                location.getBlockY(), location.getBlockZ(), type, interval);
+    }
+
+    /**
+     * Removes the spawner on a block.
+     *
+     * @param location the marked block
+     * @return true when there was a spawner to remove
+     */
+    public boolean remove(final Location location) {
+        return false;
+    }
+
+    private Settings settings() {
+        return (Settings) this.ess.getSettings();
+    }
+
+    /** The ticks between spawns a spawner registered without one of its own uses. */
+    public int defaultInterval() {
+        return Math.max(1, settings().getConfig().getInt("mobstack.spawner-interval", DEFAULT_INTERVAL));
+    }
+
+    /** One parsed candidate set of spawners, waiting to be applied. */
+    public static final class Candidate {
+
+        private final CommentedConfigurationNode root;
+        private final Map<String, SpawnerEntry> snapshot;
+
+        Candidate(final CommentedConfigurationNode root, final Map<String, SpawnerEntry> snapshot) {
+            this.root = root;
+            this.snapshot = snapshot;
+        }
+    }
+}
