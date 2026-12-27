@@ -37,6 +37,7 @@ import dev.essence.core.npcs.Npcs;
 import dev.essence.core.config.edit.ConfigDocument;
 import dev.essence.core.config.reload.ConfigReloadService;
 import dev.essence.core.modules.FeatureModule;
+import dev.essence.core.quests.Quest;
 import dev.essence.core.config.reload.ReloadReport;
 import dev.essence.core.placeholders.PlaceholderSupport;
 import dev.essence.core.reports.Reports;
@@ -84,7 +85,7 @@ public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation", "worlds",
-            "info", "exp", "commands", "warnings", "mail", "settings", "modules", "rewards", "reports");
+            "info", "exp", "commands", "warnings", "mail", "settings", "quests", "modules", "rewards", "reports");
     /** The reward payouts the rewards screen edits, each a config path under {@code rewards:}. */
     private static final List<String> REWARD_SETTINGS = Collections.unmodifiableList(Arrays.asList(
             "rewards.daily.money-per-day", "rewards.daily.max-streak-days", "rewards.daily.cooldown-hours",
@@ -228,6 +229,15 @@ public final class MenuManager {
 
     public void openMain(final Player player) {
         open(player, MenuHolder.Type.MAIN, 0);
+    }
+
+    /**
+     * Opens the quests and achievements progress screen for the viewer.
+     *
+     * @param player who may see the screen
+     */
+    public void openQuests(final Player player) {
+        open(player, MenuHolder.Type.QUESTS, 0, null, null, MenuHolder.Type.MAIN);
     }
 
     public void open(final Player player, final MenuHolder.Type type, final int page) {
@@ -827,6 +837,9 @@ public final class MenuManager {
                 break;
             }
             case CONFIG_LIVE:
+                break;
+            case QUESTS:
+                open(player, MenuHolder.Type.QUESTS, 0, null, null, MenuHolder.Type.MAIN);
                 break;
             case MODULES:
                 if (click == ClickType.RIGHT) {
@@ -2038,6 +2051,8 @@ public final class MenuManager {
         }
         if ("reports".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.REPORTS, 0, null, null, MenuHolder.Type.MAIN);
+        if ("quests".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.QUESTS, 0, null, null, MenuHolder.Type.MAIN);
             return;
         }
         if ("modules".equalsIgnoreCase(entry)) {
@@ -3020,6 +3035,8 @@ public final class MenuManager {
             case WARP_SETTINGS:
             case WARP_SETTINGS_DETAIL:
                 return "essence.setwarp";
+            case QUESTS:
+                return "essence.quests";
             default:
                 return null;
         }
@@ -3050,6 +3067,9 @@ public final class MenuManager {
         }
         if ("worlds".equals(entry)) {
             return "essence.world";
+        }
+        if ("quests".equals(entry)) {
+            return "essence.quests";
         }
         if ("modules".equals(entry)) {
             return "essence.config.config.yml";
@@ -3411,6 +3431,13 @@ public final class MenuManager {
             }
             case CONFIG_LIVE:
                 return target == null ? Collections.<String>emptyList() : this.configBrowser.keys(target);
+            case QUESTS: {
+                final List<String> ids = new ArrayList<>();
+                for (final Quest quest : ess.getQuests().all()) {
+                    ids.add(quest.getId());
+                }
+                return ids;
+            }
             case MODULES: {
                 final List<String> ids = new ArrayList<>();
                 for (final FeatureModule module : ess.getModules().modules()) {
@@ -3966,6 +3993,29 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "config-entry-hint"));
                 itemKey = "config";
                 break;
+            case QUESTS: {
+                final Quest quest = ess.getQuests().get(entry);
+                if (quest == null) {
+                    return item("fallback", colorize("&e" + entry), null);
+                }
+                final boolean done = ess.getQuests().isCompleted(player.getUniqueId(), quest.getId());
+                display = colorize((done ? "&a&l" : "&e&l") + quest.getName());
+                final StringBuilder questLore = new StringBuilder();
+                if (!quest.getDescription().isEmpty()) {
+                    questLore.append(colorizeFor(player, quest.getDescription()));
+                }
+                final String line = done ? message(player, "quest-done")
+                        : message(player, "quest-progress")
+                                .replace("{progress}", String.valueOf(ess.getQuests().progress(player.getUniqueId(), quest)))
+                                .replace("{target}", String.valueOf(quest.getAmount()));
+                if (questLore.length() > 0) {
+                    questLore.append('\n');
+                }
+                questLore.append(colorizeFor(player, line));
+                lore = questLore.toString();
+                itemKey = quest.getKind() == Quest.Kind.QUEST ? "quest" : "achievement";
+                break;
+            }
             case MODULES: {
                 final boolean enabled = ess.getModules().isEnabled(entry);
                 final String base = colorizeFor(player,
