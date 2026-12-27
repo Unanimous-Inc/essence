@@ -405,6 +405,16 @@ public final class Npcs implements IConf {
         return (Settings) this.ess.getSettings();
     }
 
+    /**
+     * Whether a name is an entity type an NPC can spawn as.
+     *
+     * @param name the entity type name
+     * @return true when it is a living, spawnable entity type
+     */
+    public static boolean isValidType(final String name) {
+        return parseType(name) != null;
+    }
+
     private static EntityType parseType(final String name) {
         if (name == null || name.trim().isEmpty()) {
             return null;
