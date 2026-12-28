@@ -674,7 +674,8 @@ lists `max-mute-time`, `max-tempban-time`, `mute-commands`, `socialspy-commands`
 and the socialspy switches; chat lists `chat.radius`, the shout and question
 switches, `chat.paper-chat-events` and the last-message-reply settings; and afk
 lists `auto-afk`, `auto-afk-timeout`, its cancel, freeze and sleep switches,
-`afk-list-name`, `broadcast-afk-message` and `afk-timeout-commands`. Durations
+`afk-list-name`, `broadcast-afk-message` and `afk-timeout-commands` when set.
+Durations
 accept a whole number of seconds from 1 or `-1` for no limit, the chat radius
 and reply timeout accept zero or more whole seconds, and switches accept `true`
 or `false`. List settings such as `mute-commands` and `afk-timeout-commands`

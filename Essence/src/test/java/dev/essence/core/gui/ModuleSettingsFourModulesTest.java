@@ -183,11 +183,6 @@ public class ModuleSettingsFourModulesTest {
         assertEquals(-1L, this.config().getLong("auto-afk-timeout", -1L),
                 "a refused afk timeout reached the config");
 
-        this.openModuleScreen(player, "afk", "afk-timeout-commands");
-        this.clickEntry(player, "afk-timeout-commands");
-        final String listSaid = this.messages(player);
-        assertTrue(listSaid.contains("read only"),
-                "the afk-timeout-commands list row must say it is read-only: " + listSaid);
     }
 
     @Test
