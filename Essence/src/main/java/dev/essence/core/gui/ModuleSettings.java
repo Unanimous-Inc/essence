@@ -70,6 +70,13 @@ final class ModuleSettings {
         return Collections.unmodifiableMap(refusals);
     }
 
+    /** The teleport module's keys: the safety, delay and cooldown settings of the top-level config. */
+    private static final Set<String> TELEPORT_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "teleport-safety", "force-disable-teleport-safety", "force-safe-teleport-location",
+            "consider-world-height-for-teleport-safety", "is-water-safe", "teleport-passenger-dismount",
+            "force-passenger-teleportation", "teleport-cooldown", "teleport-delay", "teleport-invulnerability",
+            "teleport-to-center")));
+
     /** The economy module's keys: the money format, the starting balance and what baltop shows. */
     private static final Set<String> ECONOMY_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "currency-symbol", "currency-symbol-suffix", "starting-balance", "show-zero-baltop",
@@ -152,6 +159,9 @@ final class ModuleSettings {
         files.put("selectors", "config.yml");
         files.put("protect", "config.yml");
         files.put("antibuild", "config.yml");
+        files.put("teleport", "config.yml");
+        files.put("random-teleport", "tpr.yml");
+        files.put("backup", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -363,12 +373,58 @@ final class ModuleSettings {
         if (refusal != null) {
             return ModuleSettingChecks.accepts(key, value) ? null : refusal;
         }
+        if ("teleport-cooldown".equals(key) || "teleport-delay".equals(key)
+                || "teleport-invulnerability".equals(key)) {
+            return inRange(value, 0, 3600) ? null : "teleport-bad-seconds";
+        }
+        if ("backup.interval".equals(key)) {
+            return inRange(value, 1, 10080) ? null : "backup-bad-interval";
+        }
+        if ("default-location".equals(key)) {
+            return value.isEmpty() ? "rtp-bad-location" : null;
+        }
+        if ("default-world".equals(key)) {
+            return value.isEmpty() || value.contains(" ") ? "world-bad-default" : null;
+        }
+        if (key.endsWith(".settings.view-distance")) {
+            return inRange(value, 2, 32) ? null : "world-bad-view-distance";
+        }
+        if (key.endsWith(".settings.difficulty")) {
+            return "PEACEFUL".equalsIgnoreCase(value) || "EASY".equalsIgnoreCase(value)
+                    || "NORMAL".equalsIgnoreCase(value) || "HARD".equalsIgnoreCase(value)
+                    ? null : "world-bad-difficulty";
+        }
+        if (key.endsWith(".settings.gamemode")) {
+            return "SURVIVAL".equalsIgnoreCase(value) || "CREATIVE".equalsIgnoreCase(value)
+                    || "ADVENTURE".equalsIgnoreCase(value) || "SPECTATOR".equalsIgnoreCase(value)
+                    ? null : "world-bad-gamemode";
+        }
+        if (isToggle(key)) {
+            return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
+        }
         return null;
     }
 
     private static boolean numberAtLeast(final String value, final double min) {
         try {
             return new BigDecimal(value).compareTo(BigDecimal.valueOf(min)) >= 0;
+        } catch (final NumberFormatException notANumber) {
+            return false;
+        }
+    }
+
+    private static boolean isToggle(final String key) {
+        return TELEPORT_KEYS.contains(key) && !"teleport-cooldown".equals(key) && !"teleport-delay".equals(key)
+                && !"teleport-invulnerability".equals(key)
+                || "backup.always-run".equals(key)
+                || key.endsWith(".settings.pvp") || key.endsWith(".keep-spawn-loaded")
+                || key.endsWith(".settings.enforce-gamemode");
+    }
+
+    private static boolean inRange(final String value, final int min, final int max) {
+        try {
+            final int number = Integer.parseInt(value);
+            return number >= min && number <= max;
         } catch (final NumberFormatException notANumber) {
             return false;
         }
@@ -499,6 +555,15 @@ final class ModuleSettings {
         }
         if ("antibuild".equals(moduleId)) {
             return ANTIBUILD_KEYS.contains(key);
+        }
+        if ("teleport".equals(moduleId)) {
+            return TELEPORT_KEYS.contains(key);
+        }
+        if ("random-teleport".equals(moduleId)) {
+            return "default-location".equals(key) || "excluded-biomes".equals(key);
+        }
+        if ("backup".equals(moduleId)) {
+            return key.startsWith("backup.");
         }
         return false;
     }
