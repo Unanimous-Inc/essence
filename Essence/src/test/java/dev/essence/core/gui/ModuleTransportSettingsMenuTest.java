@@ -337,8 +337,11 @@ public class ModuleTransportSettingsMenuTest {
 
     @Test
     public void aModuleSwitchedOffStillOffersItsKeyScreenAndEdit() {
-        ((dev.essence.core.Settings) this.ess.getSettings()).getConfig()
-                .set("modules.teleport.enabled", Boolean.FALSE);
+        final File configFile = new File(this.ess.getDataFolder(), "config.yml");
+        final org.bukkit.configuration.file.YamlConfiguration config =
+                org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(configFile);
+        config.set("modules.teleport.enabled", Boolean.FALSE);
+        config.save(configFile);
         this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
         this.server.getScheduler().performTicks(3L);
         assertFalse(this.ess.getModules().isEnabled("teleport"), "the teleport module did not switch off");
