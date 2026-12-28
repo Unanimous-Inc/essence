@@ -252,6 +252,40 @@ public class ModuleTransportSettingsMenuTest {
     }
 
     @Test
+    public void theWorldsScreenEditsTheDifficultyAndRefusesAnUnknownOne() {
+        final PlayerMock player = this.editor("WorldsDifficulty");
+        this.openModuleScreen(player, "worlds", "worlds.settingsWorld.settings.difficulty");
+
+        this.clickEntry(player, "worlds.settingsWorld.settings.difficulty");
+        this.answer(player, "HARD");
+        assertEquals("HARD", this.ess.getWorlds().getEntry("settingsWorld").settings().difficulty().name(),
+                "the difficulty typed into the worlds screen did not reach the store: " + this.messages(player));
+
+        this.clickEntry(player, "worlds.settingsWorld.settings.difficulty");
+        this.answer(player, "SUPERHARD");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"),
+                "an unknown difficulty has to tell the admin nothing was changed: " + said);
+        assertEquals("HARD", this.ess.getWorlds().getEntry("settingsWorld").settings().difficulty().name(),
+                "an unknown difficulty reached the running store");
+    }
+
+    @Test
+    public void theWorldsScreenRefusesADefaultWorldWithASpace() {
+        final PlayerMock player = this.editor("WorldsDefault");
+        this.openModuleScreen(player, "worlds", "default-world");
+
+        this.clickEntry(player, "default-world");
+        this.answer(player, "two words");
+
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"),
+                "a default world with a space has to tell the admin nothing was changed: " + said);
+        assertEquals("settingsWorld", this.ess.getWorlds().getDefaultWorldName(),
+                "a malformed default world reached the running store");
+    }
+
+    @Test
     public void aModuleSwitchedOffStillOffersItsKeyScreenAndEdit() {
         this.ess.getSettings().getConfig().set("modules.teleport.enabled", Boolean.FALSE);
         this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
