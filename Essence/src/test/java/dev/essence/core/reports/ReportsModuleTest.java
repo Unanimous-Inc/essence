@@ -321,6 +321,37 @@ public class ReportsModuleTest {
     }
 
     @Test
+    public void aDismissedReportLetsTheSamePairFileAgain() {
+        final PlayerMock reporter = this.server.addPlayer("report_dismissed");
+        final PlayerMock target = this.server.addPlayer("report_dismissed_target");
+        final PlayerMock staff = this.server.addPlayer("report_dismissed_staff");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        this.ess.getUser(staff);
+        grant(reporter, "essence.report");
+        grant(staff, "essence.reports", "essence.reports.list", "essence.reports.view", "essence.reports.manage");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            drain(reporter);
+            send(staff, "reports dismiss 1");
+            final String dismissed = plain(drain(staff));
+            assertTrue(dismissed.contains("dismissed"), "dismissing the report was not confirmed: [" + dismissed + "]");
+
+            send(reporter, "report " + target.getName() + " second offence");
+            final String said = plain(drain(reporter));
+            assertTrue(said.contains("was sent to staff"),
+                    "a new report about the same player after a dismissal was refused: [" + said + "]");
+            assertTrue(readReportsFile().contains("second offence"),
+                    "the new report after the dismissal was not written to reports.yml: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aRefusedWriteReportsThatNothingWasSent() throws Exception {
         final PlayerMock reporter = this.server.addPlayer("report_refused");
         final PlayerMock target = this.server.addPlayer("report_refused_target");
