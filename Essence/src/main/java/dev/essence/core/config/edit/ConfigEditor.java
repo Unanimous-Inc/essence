@@ -37,7 +37,8 @@ import java.util.List;
  * per warp.</p>
  */
 public final class ConfigEditor {
-    private static final List<String> FIXED = Arrays.asList("config.yml", "kits.yml", "tpr.yml", "quests.yml", "messages");
+    private static final List<String> FIXED = Arrays.asList("config.yml", "kits.yml", "tpr.yml", "quests.yml",
+            "events.yml", "perworld.yml", "pvp.yml", "messages");
 
     private final IEssence ess;
     private final ConfigReloadService reload;
