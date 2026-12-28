@@ -237,6 +237,7 @@ public class ModuleKeySettingsMenuTest {
         final PermissionAttachment attachment = plain.addAttachment(this.ess);
         attachment.setPermission("essence.essence", true);
         attachment.setPermission("essence.gui.use", true);
+        attachment.setPermission("essence.config.config.yml", true);
         this.menus.open(plain, MenuHolder.Type.MAIN, 0);
         this.clickEntry(plain, "modules");
         this.rightClickEntry(plain, "pvp");
@@ -302,7 +303,7 @@ public class ModuleKeySettingsMenuTest {
     /** Answers the pending prompt and lets the scheduled write run. */
     private void answer(final PlayerMock player, final String text) {
         assertTrue(this.menus.handleChat(player, text), "the click did not leave a prompt to answer");
-        this.server.getScheduler().performTicks(2L);
+        this.server.getScheduler().performTicks(4L);
     }
 
     private MenuHolder holder(final PlayerMock player) {
