@@ -243,5 +243,9 @@ It is not a plugin restart, and it will not apply:
 - player data that is already loaded: editing a file in `userdata/` under a player who is
   online does not change what that player sees until they rejoin or the server restarts.
 
+`/essence reload <file>` re-reads one file by name, for example `/essence reload hud.yml`
+or `/essence reload quests.yml`; adding the name to `watched-config-files` in `config.yml`
+makes `/essence reload` pick up an edit to that file once it stops changing.
+
 There is no separate permission node for the reload: it is covered by `essence.essence`,
 the node for `/essence` itself, which defaults to op.
