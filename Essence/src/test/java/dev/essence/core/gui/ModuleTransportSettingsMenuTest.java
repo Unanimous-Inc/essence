@@ -336,7 +336,7 @@ public class ModuleTransportSettingsMenuTest {
     }
 
     @Test
-    public void aModuleSwitchedOffStillOffersItsKeyScreenAndEdit() {
+    public void aModuleSwitchedOffStillOffersItsKeyScreenAndEdit() throws Exception {
         final File configFile = new File(this.ess.getDataFolder(), "config.yml");
         final org.bukkit.configuration.file.YamlConfiguration config =
                 org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(configFile);
