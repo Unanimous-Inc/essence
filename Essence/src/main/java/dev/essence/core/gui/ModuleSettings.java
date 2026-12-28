@@ -88,7 +88,7 @@ final class ModuleSettings {
     /** The kits module's keys. */
     private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit")));
+            "use-nbt-serialization-in-createkit", "allow-old-id-signs")));
 
     /** The signs module's keys; the two sign lists are listed but stay read-only on the screen. */
     private static final Set<String> SIGNS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -273,6 +273,14 @@ final class ModuleSettings {
             }
         }
         final String value = text == null ? "" : text.trim();
+        if ("sign-use-per-second".equals(key)) {
+            try {
+                final int rate = Integer.parseInt(value);
+                return rate >= 1 && rate <= 20 ? null : "signs-bad-rate";
+            } catch (final NumberFormatException notANumber) {
+                return "signs-bad-rate";
+            }
+        }
         if ("currency-symbol".equals(key)) {
             return value.length() == 1 && !Character.isDigit(value.charAt(0)) ? null : "economy-bad-symbol";
         }
