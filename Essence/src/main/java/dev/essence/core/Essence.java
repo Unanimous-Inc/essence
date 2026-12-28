@@ -1506,6 +1506,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
                 return true;
             }
 
+            if (this.cmdStats != null) {
+                this.cmdStats.record(command.getName(), user == null ? null : user.getUUID());
+            }
+
             // Run the command
             try {
                 if (user == null) {
