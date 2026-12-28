@@ -404,26 +404,19 @@ public class PlaceholderModuleTest {
     @Test
     public void aSwitchedOffModuleOfTheSecondGroupAnswersNoPlaceholders() throws IOException {
         final PlayerMock subject = this.player("ph_second_off");
-        final String[][] cases = {
-            {"worth", "worth_multiplier"},
-            {"trade", "trade_trading"},
-            {"jails", "jail_name"},
-            {"warnings", "warn_last_reason"},
-            {"bounties", "bounty_count"},
-            {"kits", "kit_cooldown_tools"},
-            {"channels", "channel"},
-            {"mobstack", "spawners_count"},
-        };
+        final String[] modules = {"worth", "trade", "jails", "warnings", "bounties", "kits", "channels", "mobstack"};
+        final String[] ids = {"worth_multiplier", "trade_trading", "jail_name", "warn_last_reason",
+                "bounty_count", "kit_cooldown_tools", "channel", "spawners_count"};
         final File file = new File(this.ess.getDataFolder(), "config.yml");
         final byte[] shipped = Files.readAllBytes(file.toPath());
         try {
-            for (final String[] entry : cases) {
-                this.writeModuleEnabled(file, entry[0], false);
+            for (final String module : modules) {
+                this.writeModuleEnabled(file, module, false);
             }
             this.ess.reload();
-            for (final String[] entry : cases) {
-                assertNull(this.placeholder(subject, entry[1]),
-                        "module " + entry[0] + " is off but " + entry[1] + " still answered");
+            for (int i = 0; i < modules.length; i++) {
+                assertNull(this.placeholder(subject, ids[i]),
+                        "module " + modules[i] + " is off but " + ids[i] + " still answered");
             }
         } finally {
             Files.write(file.toPath(), shipped);
