@@ -299,6 +299,13 @@ final class ModuleSettings {
                 return "economy-bad-baltop-limit";
             }
         }
+        if ("spawnmob-limit".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "mobs-bad-limit";
+            } catch (final NumberFormatException notANumber) {
+                return "mobs-bad-limit";
+            }
+        }
         if ("claims.max-area".equals(key)) {
             try {
                 return Long.parseLong(value) > 0L ? null : "claim-bad-area";
