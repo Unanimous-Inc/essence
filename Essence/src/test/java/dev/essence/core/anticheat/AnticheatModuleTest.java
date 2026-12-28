@@ -71,10 +71,6 @@ public class AnticheatModuleTest {
     @BeforeAll
     public void loadServerAndPlugin() {
         this.server = MockBukkit.mock();
-        final PluginMock nochat = MockBukkit.createMockPlugin("NoCheatPlus");
-        if (!this.server.getPluginManager().isPluginEnabled(nochat)) {
-            this.server.getPluginManager().enablePlugin(nochat);
-        }
         this.server.addSimpleWorld("anticheatWorld");
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
@@ -281,7 +277,12 @@ public class AnticheatModuleTest {
     public void theStatusCommandReportsDetectedHooks() {
         final PlayerMock admin = this.server.addPlayer("ac_admin");
         this.ess.getUser(admin);
-        grant(admin, "essence.anticheat.admin");
+        grant(admin, "essence.anticheat", "essence.anticheat.admin");
+        final PluginMock nochat = MockBukkit.createMockPlugin("NoCheatPlus");
+        if (!this.server.getPluginManager().isPluginEnabled(nochat)) {
+            this.server.getPluginManager().enablePlugin(nochat);
+        }
+        this.ess.reload();
         Essence.TESTING = false;
         try {
             this.server.dispatchCommand(admin, "anticheat status");
