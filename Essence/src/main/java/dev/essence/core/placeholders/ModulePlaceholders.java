@@ -20,6 +20,7 @@ package dev.essence.core.placeholders;
 import dev.essence.core.Essence;
 import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
+import dev.essence.core.blocklog.BlockEntry;
 import dev.essence.core.death.Deaths;
 import dev.essence.core.events.Events;
 import dev.essence.core.holograms.Hologram;
@@ -86,7 +87,11 @@ final class ModulePlaceholders {
         if (visibilityValue != null) {
             return visibilityValue;
         }
-        return timedRanks(plugin, player, identifier);
+        final String timedRanksValue = timedRanks(plugin, player, identifier);
+        if (timedRanksValue != null) {
+            return timedRanksValue;
+        }
+        return blockLog(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -312,5 +317,21 @@ final class ModulePlaceholders {
             default:
                 return null;
         }
+    }
+
+    private static String blockLog(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!"blocklog_player".equals(identifier)) {
+            return null;
+        }
+        if (!plugin.getModules().isEnabled(CoreModule.BLOCKLOG) || plugin.getBlockLog() == null) {
+            return null;
+        }
+        int count = 0;
+        for (final BlockEntry entry : plugin.getBlockLog().entries()) {
+            if (entry.getPlayer().equals(player.getUniqueId())) {
+                count++;
+            }
+        }
+        return String.valueOf(count);
     }
 }
