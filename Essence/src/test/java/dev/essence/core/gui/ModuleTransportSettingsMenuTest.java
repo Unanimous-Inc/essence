@@ -328,6 +328,14 @@ public class ModuleTransportSettingsMenuTest {
     }
 
     @Test
+    public void worldsYmlIsAnEditableDocumentUnderItsOwnConfigNode() {
+        assertTrue(this.ess.getConfigEditor().knows("worlds.yml"),
+                "worlds.yml is not offered by the config editor, so its key screen cannot save");
+        assertEquals("essence.config.worlds.yml", this.ess.getConfigEditor().node("worlds.yml"),
+                "the worlds document's node is not derived from its reload target");
+    }
+
+    @Test
     public void aModuleSwitchedOffStillOffersItsKeyScreenAndEdit() {
         this.ess.getSettings().getConfig().set("modules.teleport.enabled", Boolean.FALSE);
         this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
