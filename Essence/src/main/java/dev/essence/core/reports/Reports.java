@@ -188,6 +188,26 @@ public final class Reports implements IConf {
     }
 
     /**
+     * The report still waiting for staff that names this reporter-target pair, if any.
+     *
+     * @param reporter the reporting player's UUID
+     * @param target the reported player's UUID
+     * @return the waiting report, or null when the pair has none
+     */
+    public Report waitingReportBy(final UUID reporter, final UUID target) {
+        if (reporter == null || target == null) {
+            return null;
+        }
+        for (final Report report : this.snapshot.all()) {
+            if (report.getStatus().isWaiting()
+                    && reporter.equals(report.getReporter()) && target.equals(report.getTarget())) {
+                return report;
+            }
+        }
+        return null;
+    }
+
+    /**
      * How long the player must wait before filing another report.
      *
      * @param reporter the reporting player's UUID
