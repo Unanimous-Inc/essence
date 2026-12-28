@@ -261,6 +261,8 @@ messages:
   home-bad-limit: '&cNothing was changed, a home limit has to be a whole number of 1 or more.'
   spawn-bad-priority: '&cNothing was changed, the priority must be none, lowest, low, normal, high or highest.'
   spawn-bad-location: '&cNothing was changed, type a location name or none.'
+  module-settings-row: '&e&lModule settings'
+  module-settings-row-hint: '&7The config.yml keys this module reads'
   module-setting-read-only-click: '&c{path} is read only here, edit it in config.yml.'
   module-value-empty: '&cNothing was changed, the {value} cannot be empty.'
   module-delete-prompt: '&cType the id to confirm the delete'

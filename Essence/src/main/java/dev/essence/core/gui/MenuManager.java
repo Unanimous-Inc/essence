@@ -4335,7 +4335,11 @@ public final class MenuManager {
                 break;
             }
             case KIT_SETTINGS: {
-                if (MODULE_CREATE_ENTRY.equals(entry)) {
+                if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+                    display = colorize(colorizeFor(player, message(player, "module-settings-row")));
+                    lore = colorizeFor(player, message(player, "module-settings-row-hint"));
+                    itemKey = "module-setting";
+                } else if (MODULE_CREATE_ENTRY.equals(entry)) {
                     display = colorize("&a&l" + colorizeFor(player, message(player, "kit-create-title")));
                     lore = colorizeFor(player, message(player, "kit-create-hint"));
                     itemKey = "kit-create";
@@ -4366,7 +4370,11 @@ public final class MenuManager {
                 break;
             }
             case WARP_SETTINGS: {
-                if (MODULE_CREATE_ENTRY.equals(entry)) {
+                if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+                    display = colorize(colorizeFor(player, message(player, "module-settings-row")));
+                    lore = colorizeFor(player, message(player, "module-settings-row-hint"));
+                    itemKey = "module-setting";
+                } else if (MODULE_CREATE_ENTRY.equals(entry)) {
                     display = colorize("&a&l" + colorizeFor(player, message(player, "warp-create-title")));
                     lore = colorizeFor(player, message(player, "warp-create-hint"));
                     itemKey = "warp-create";
