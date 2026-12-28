@@ -98,6 +98,11 @@ final class ModuleSettings {
     private static final Set<String> MOBS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "spawnmob-limit")));
 
+    /** The utilities module's keys. */
+    private static final Set<String> UTILITIES_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "heal-cooldown", "remove-effects-on-heal", "near-radius", "send-fly-enable-on-join",
+            "world-time-permissions", "max-walk-speed", "max-fly-speed")));
+
     /** Every switch this screen offers, which takes true or false and nothing else. */
     private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
@@ -150,6 +155,7 @@ final class ModuleSettings {
         files.put("blocklog", "config.yml");
         files.put("signs", "config.yml");
         files.put("mobs", "config.yml");
+        files.put("utilities", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -469,6 +475,9 @@ final class ModuleSettings {
         }
         if ("mobs".equals(moduleId)) {
             return MOBS_KEYS.contains(key);
+        }
+        if ("utilities".equals(moduleId)) {
+            return UTILITIES_KEYS.contains(key);
         }
         return false;
     }
