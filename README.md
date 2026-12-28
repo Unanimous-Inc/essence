@@ -470,6 +470,10 @@ position and deleted; NPCs can be created and have their entity type, name,
 click command, permission and per-NPC click cooldown changed, moved or
 deleted. Each edit writes the module's own file through the same store the
 commands use, so its messages and its refusal on a failed write are the same.
+A **Config settings** row on each of those two screens opens the module's key
+screen: `holograms.line-spacing`, `holograms.max-lines` and
+`holograms.refresh-seconds`, or `npcs.default-type` and
+`npcs.click-cooldown-ms`, from `config.yml`.
 
 The same right-click opens **kits** (`essence.createkit`) and **warps**
 (`essence.setwarp`): a kit's items and cooldown can be created, changed,
@@ -479,8 +483,8 @@ own permission node, when set, is the node `/warp` checks instead of
 `essence.warps.<name>`.
 
 Right-clicking **channels**, **timedranks**, **events**, **perworld**, **pvp**,
-**economy**, **crates**, **enchants**, **items**, **death** or **cmdstats**
-opens that module's key screen: `chat.channels.<name>.<field>`,
+**economy**, **crates**, **enchants**, **items**, **death**, **cmdstats**,
+**quests** or **blocklog** opens that module's key screen: `chat.channels.<name>.<field>`,
 `timedranks.default-duration-hours`, `crates.*`, `enchants.*`, `item-factory.*`,
 every `death.*` key including the `death.worlds.<world>.*` overrides and
 `cmdstats.*` from `config.yml`, `events.yml`'s
