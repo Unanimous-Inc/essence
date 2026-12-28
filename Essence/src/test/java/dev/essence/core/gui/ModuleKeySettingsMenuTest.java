@@ -188,6 +188,26 @@ public class ModuleKeySettingsMenuTest {
     }
 
     @Test
+    public void thePvpScreenEditsAWorldOverride() throws Exception {
+        final File file = new File(this.ess.getDataFolder(), "pvp.yml");
+        final String body = new String(Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        Files.write(file.toPath(), body.replace("worlds: {}", "worlds:\n  settingsWorld: true\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("pvp.yml"), results -> { });
+        this.server.getScheduler().performTicks(3L);
+        assertTrue(this.ess.getPvp().isAllowed("settingsWorld"),
+                "the world override written into pvp.yml was not served as true");
+
+        final PlayerMock player = this.editor("PvpWorldSettings");
+        this.openModuleScreen(player, "pvp", "worlds.settingsWorld");
+        this.clickEntry(player, "worlds.settingsWorld");
+        this.answer(player, "false");
+
+        assertFalse(this.ess.getPvp().isAllowed("settingsWorld"),
+                "the world override typed into the pvp screen was not served as false: " + this.messages(player));
+    }
+
+    @Test
     public void aRefusedWriteLeavesTheFileAndTheStoreAloneAndSaysSo() throws Exception {
         final PlayerMock player = this.editor("RefusedKeySettings");
         this.openModuleScreen(player, "pvp", "default");
