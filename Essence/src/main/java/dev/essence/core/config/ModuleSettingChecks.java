@@ -44,7 +44,11 @@ public final class ModuleSettingChecks {
         LOTS("a whole number of lots from 1", 1, Integer.MAX_VALUE, false),
         PRICE("a price from 0", 0, Double.MAX_VALUE, true),
         HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
-        SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false);
+        SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false),
+        COUNT("a whole number from 1", 1, Integer.MAX_VALUE, false),
+        DISTANCE("a number of blocks from 0", 0, Double.MAX_VALUE, true),
+        TICKS("a whole number of ticks from 1", 1, 72000, false),
+        COOLDOWN("a whole number of seconds from 1", 1, 3600, false);
 
         private final String description;
         private final double min;
@@ -99,6 +103,9 @@ public final class ModuleSettingChecks {
         keys.put("market", Collections.unmodifiableList(Arrays.asList(
                 "max-lots-per-player", "listing-fee-percent", "tax-percent",
                 "default-duration-hours", "expire-check-seconds", "buy-cooldown-seconds")));
+        keys.put("trade", Collections.unmodifiableList(Arrays.asList("request-timeout-seconds")));
+        keys.put("mobstack", Collections.unmodifiableList(Arrays.asList(
+                "max-stack", "radius", "spawner-interval")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -109,6 +116,10 @@ public final class ModuleSettingChecks {
                 kinds.put(module.getKey() + "." + key, kindOf(key));
             }
         }
+        kinds.put("trade.request-timeout-seconds", Kind.COOLDOWN);
+        kinds.put("mobstack.max-stack", Kind.COUNT);
+        kinds.put("mobstack.radius", Kind.DISTANCE);
+        kinds.put("mobstack.spawner-interval", Kind.TICKS);
         return Collections.unmodifiableMap(kinds);
     }
 
