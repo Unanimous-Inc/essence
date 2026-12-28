@@ -106,7 +106,11 @@ final class ModulePlaceholders {
         if (worthValue != null) {
             return worthValue;
         }
-        return trade(plugin, player, identifier);
+        final String tradeValue = trade(plugin, player, identifier);
+        if (tradeValue != null) {
+            return tradeValue;
+        }
+        return jails(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -395,5 +399,24 @@ final class ModulePlaceholders {
 
     private static String bool(final boolean value) {
         return value ? "true" : "false";
+    }
+
+    private static String jails(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.JAILS) || plugin.getJails() == null) {
+            return null;
+        }
+        final User user = plugin.getUser(player.getUniqueId());
+        switch (identifier) {
+            case "jail_name":
+                return user == null || !user.isJailed() || user.getJail() == null ? "" : user.getJail();
+            case "jail_remaining": {
+                if (user == null || !user.isJailed() || user.getJailTimeout() <= 0L) {
+                    return "0";
+                }
+                return String.valueOf(Math.max(0L, user.getJailTimeout() - System.currentTimeMillis()) / 1000L);
+            }
+            default:
+                return null;
+        }
     }
 }
