@@ -518,6 +518,7 @@ store directly and keep answering while their module is switched off.
 | HUD | `%essence_hud_visible%` (alias `%essence_hud_enabled%`: whether the player sees any HUD section) |
 | PvP | `%essence_pvp_<world>%` (whether PvP is allowed in that world) |
 | command statistics | `%essence_command_uses_<command>%` (the player's own run count) |
+| anticheat | `%essence_anticheat_frozen%` (whether the player is frozen), `%essence_anticheat_frozen_count%` (online players frozen), `%essence_anticheat_hooks%` (anti-cheat plugins hooked) |
 | banks | `%essence_bank_<currency>%` (the player's balance in that currency) |
 
 ## Modules

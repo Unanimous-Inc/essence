@@ -316,7 +316,8 @@ public final class PlaceholderSupport {
      * @return the value, or null when the identifier names no anticheat placeholder
      */
     public static String anticheat(final Essence ess, final OfflinePlayer player, final String identifier) {
-        if (ess.getAnticheat() == null || identifier == null) {
+        if (ess.getAnticheat() == null || identifier == null
+                || !ess.getModules().isEnabled(dev.essence.core.modules.CoreModule.ANTICHEAT)) {
             return null;
         }
         switch (identifier.toLowerCase(java.util.Locale.ENGLISH)) {

@@ -113,6 +113,7 @@ final class ModuleSettings {
         files.put("reports", "config.yml");
         files.put("banks", "config.yml");
         files.put("stats", "config.yml");
+        files.put("anticheat", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -354,6 +355,9 @@ final class ModuleSettings {
         }
         if ("kits".equals(moduleId)) {
             return KITS_KEYS.contains(key);
+        }
+        if ("anticheat".equals(moduleId)) {
+            return key.startsWith("anticheat.");
         }
         return false;
     }

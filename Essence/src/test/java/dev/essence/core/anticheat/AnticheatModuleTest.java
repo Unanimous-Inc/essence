@@ -22,6 +22,7 @@ import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
+import dev.essence.core.placeholders.PlaceholderSupport;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -142,6 +143,8 @@ public class AnticheatModuleTest {
             final String said = plain(drain(staff));
             assertTrue(said.toLowerCase().contains("froze"),
                     "freeze did not tell the staff member the player was frozen: [" + said + "]");
+            assertEquals("true", PlaceholderSupport.resolve(this.ess, target, "anticheat_frozen"),
+                    "the anticheat frozen placeholder did not report the frozen player");
             final String title = target.nextTitle();
             assertNotNull(title, "freeze did not show the frozen player a title");
             assertTrue(plain(title).toLowerCase().contains("frozen"),
