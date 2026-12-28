@@ -256,7 +256,6 @@ public final class PlaceholderSupport {
         return String.valueOf(ess.getCmdStats().playerUses(player.getUniqueId(), name));
     }
 
-
     /**
      * The ticket placeholders: how many tickets are still waiting for a staff member, zero while the module is off.
      *
