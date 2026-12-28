@@ -17,6 +17,8 @@
  */
 package dev.essence.core.gui;
 
+import dev.essence.core.config.ModuleSettingChecks;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -45,6 +47,24 @@ final class ModuleSettings {
 
     /** The channels module reads its channels from {@code config.yml}. */
     private static final String CHANNEL_PREFIX = "chat.channels.";
+
+    /** The keys {@link ModuleSettingChecks} validates, with the message each refusal names. */
+    private static final Map<String, String> MODULE_REFUSALS = moduleRefusals();
+
+    private static Map<String, String> moduleRefusals() {
+        final Map<String, String> refusals = new LinkedHashMap<>();
+        refusals.put("holograms.line-spacing", "hologram-bad-spacing");
+        refusals.put("holograms.max-lines", "hologram-bad-lines");
+        refusals.put("holograms.refresh-seconds", "hologram-bad-refresh");
+        refusals.put("npcs.default-type", "npc-bad-default-type");
+        refusals.put("npcs.click-cooldown-ms", "npc-bad-cooldown-ms");
+        refusals.put("quests.announce-achievements", "quest-bad-toggle");
+        refusals.put("blocklog.max-entries", "blocklog-bad-entries");
+        refusals.put("blocklog.retention-hours", "blocklog-bad-retention");
+        refusals.put("blocklog.lookup-limit", "blocklog-bad-lookup-limit");
+        refusals.put("blocklog.confirm-seconds", "blocklog-bad-confirm-seconds");
+        return Collections.unmodifiableMap(refusals);
+    }
 
     /** The economy module's keys: the money format, the starting balance and what baltop shows. */
     private static final Set<String> ECONOMY_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -220,6 +240,10 @@ final class ModuleSettings {
         }
         if ("scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "hud-bad-toggle";
+        }
+        final String refusal = MODULE_REFUSALS.get(key);
+        if (refusal != null) {
+            return ModuleSettingChecks.accepts(key, value) ? null : refusal;
         }
         return null;
     }
