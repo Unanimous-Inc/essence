@@ -509,6 +509,23 @@ character, a starting balance a number of zero or more, and a baltop size a
 positive count or `-1` for no limit. A list row such as `cmdstats.excluded` is
 shown read-only and says it is edited in `config.yml`.
 
+Right-clicking **homes** or **spawn** opens that module's key screen, and the
+**kits** and **warps** list screens each carry a **Module settings** row that
+opens theirs. Homes lists `world-home-permissions`, `compass-towards-home-perm`,
+`spawn-if-no-home`, `confirm-home-overwrite` and every
+`sethome-multiple.<rank>` count; warps lists `per-warp-permission` and each
+`warps.categories.<id>.title` and `.icon`; spawn lists `spawn-on-join`,
+`respawn-at-home`, `respawn-at-home-bed`, `respawn-at-anchor`,
+`random-spawn-location`, `random-respawn-location`,
+`respawn-listener-priority` and `spawn-join-listener-priority`; kits lists
+`kit-auto-equip`, `skip-used-one-time-kits-from-kit-list`,
+`pastebin-createkit` and `use-nbt-serialization-in-createkit`. Switches take
+`true` or `false`, a home limit a whole number of 1 or more, the two listener
+priorities one of `none`, `lowest`, `low`, `normal`, `high` or `highest`, and
+the two random locations a name or `none`; anything else is refused before
+`config.yml` is touched. A `spawn-on-join` written as a group list is shown
+read-only, and the screen still edits while its module is switched off.
+
 The same key screen opens **auction-house**, **chest-shops** and **market**
 from `config.yml`: auction house lists `max-lots-per-player`,
 `listing-fee-percent`, `sale-tax-percent`, `default-duration-hours` and
