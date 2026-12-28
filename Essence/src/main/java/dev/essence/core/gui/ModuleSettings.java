@@ -135,6 +135,9 @@ final class ModuleSettings {
     }
 
     private static boolean belongs(final String moduleId, final String key) {
+        if ("crates".equals(moduleId)) {
+            return key.startsWith("crates.");
+        }
         if ("channels".equals(moduleId)) {
             return key.startsWith(CHANNEL_PREFIX);
         }
