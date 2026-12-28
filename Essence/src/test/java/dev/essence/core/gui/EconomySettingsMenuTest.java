@@ -43,6 +43,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -222,8 +223,9 @@ public class EconomySettingsMenuTest {
         final PlayerMock player = this.editor("EconomyKeys");
         this.openModuleSettings(player, "economy");
         final List<String> entries = this.holder(player).getEntries();
-        for (final String key : new String[]{"currency-symbol", "currency-symbol-suffix", "starting-balance",
-                "show-zero-baltop", "baltop-entry-limit"}) {
+        final List<String> expected = Arrays.asList("currency-symbol", "currency-symbol-suffix",
+                "starting-balance", "show-zero-baltop", "baltop-entry-limit");
+        for (final String key : expected) {
             assertTrue(entries.contains(key), "the economy screen does not offer " + key + ": " + entries);
         }
         assertFalse(entries.contains("max-money"), "the economy screen offered a key that is not its own: "
