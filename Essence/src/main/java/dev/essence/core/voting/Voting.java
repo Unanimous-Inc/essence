@@ -23,7 +23,6 @@ import dev.essence.core.Settings;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
 import org.bukkit.Bukkit;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurateException;
@@ -341,7 +340,7 @@ public final class Voting implements IConf {
     private static Record nextRecord(final Record before, final String name, final String siteId,
                                      final String today) {
         final String yesterday = LocalDate.parse(today).minusDays(1L).toString();
-        int streak;
+        final int streak;
         if (today.equals(before.getLastDay())) {
             streak = before.getStreak();
         } else if (yesterday.equals(before.getLastDay())) {
