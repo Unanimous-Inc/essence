@@ -384,6 +384,15 @@ public class Worth implements IConf {
         return this.config.getFile();
     }
 
+    /**
+     * The live configuration the worth store serves its prices from.
+     *
+     * @return the configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
     @Override
     public void reloadConfig() {
         this.config.load();

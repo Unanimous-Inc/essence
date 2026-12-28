@@ -185,6 +185,12 @@ final class ConfigBrowser {
         if ("hud.yml".equals(id)) {
             return this.ess.getHud().getConfig();
         }
+        if ("worth.yml".equals(id)) {
+            return this.ess.getWorth().getConfig();
+        }
+        if ("bounties.yml".equals(id)) {
+            return this.ess.getBounties().getConfig();
+        }
         return null;
     }
 
