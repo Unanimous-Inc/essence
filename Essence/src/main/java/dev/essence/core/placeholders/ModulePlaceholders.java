@@ -98,7 +98,15 @@ final class ModulePlaceholders {
         if (blockLogValue != null) {
             return blockLogValue;
         }
-        return worth(plugin, player, identifier);
+        final String WORTHValue = WORTH(plugin, player, identifier);
+        if (WORTHValue != null) {
+            return WORTHValue;
+        }
+        final String worthValue = worth(plugin, player, identifier);
+        if (worthValue != null) {
+            return worthValue;
+        }
+        return trade(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -366,5 +374,26 @@ final class ModulePlaceholders {
             default:
                 return null;
         }
+    }
+
+    private static String trade(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.TRADE) || plugin.getTrades() == null) {
+            return null;
+        }
+        switch (identifier) {
+            case "trade_pending":
+                return bool(plugin.getTrades().hasIncomingRequest(player.getUniqueId()));
+            case "trade_outgoing":
+                return bool(plugin.getTrades().hasOutgoingRequest(player.getUniqueId()));
+            case "trade_trading":
+                return bool(plugin.getTrades().isTrading(player.getUniqueId()));
+            default:
+                return null;
+        }
+    }
+
+
+    private static String bool(final boolean value) {
+        return value ? "true" : "false";
     }
 }
