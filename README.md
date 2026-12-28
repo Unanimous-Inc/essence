@@ -153,7 +153,8 @@ control — under an independent identity and adds features of its own.
   `spawners.yml`, written before the store serves them, and a repeating task
   spawns each one on its interval (the `mobstack.spawner-interval` default when
   none was given) while the `mobstack` module is on. `/essence reload
-  spawners.yml` re-reads the file.
+  spawners.yml` re-reads the file. `%essence_spawners_count%` counts the
+  configured spawners and `%essence_spawners_world%` those in the player's world.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -238,7 +239,8 @@ control — under an independent identity and adds features of its own.
   cooldown in seconds or the repeated line. `/channel` lists the channels and
   the one you are in, `/channel <name>` switches you, and tab completion lists
   the names. The whole feature sits behind the `channels` module toggle and
-  `essence.channel`/`essence.channel.local`/`essence.channel.trade`.
+  `essence.channel`/`essence.channel.local`/`essence.channel.trade`. `%essence_channel%`
+  names the channel the player currently speaks in.
 
 - **Reports** — `/report <player> <reason>` files a player report for staff
   (`essence.report`), refusing with the time left while the reporter is still on
