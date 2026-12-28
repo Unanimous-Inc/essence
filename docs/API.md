@@ -490,8 +490,7 @@ or an entity is not — hop back with `runTask` as above.
 
 Essence can answer a small read-only HTTP surface for uptime monitors, status pages and anything
 else that wants TPS without a Minecraft client. It is not part of the plugin API: it publishes no
-Java types, and a monitor reads three JSON documents. It is the network view of the numbers
-`/essence debug` prints, and it is off unless the `statusapi` module is on.
+Java types, and a monitor reads three JSON documents. It is off unless the `statusapi` module is on.
 
 ### Settings
 
@@ -540,7 +539,7 @@ Every route takes `GET`. The response is one line of JSON with
 | `/players` | The online player names and their count |
 | `/status/sparkline` | The TPS samples kept in the ring buffer, oldest first |
 
-Samples below are the actual documents the routes answer, abbreviated where noted.
+The documents below show the shape each route answers; the field tables give the meaning of each value.
 
 ### `GET /status`
 
