@@ -594,6 +594,7 @@ final class ModuleSettings {
         }
         if ("kits".equals(moduleId)) {
             return KITS_KEYS.contains(key);
+        }
         if ("warnings".equals(moduleId)) {
             return WARNINGS_KEYS.contains(key);
         }
@@ -605,7 +606,6 @@ final class ModuleSettings {
         }
         if ("afk".equals(moduleId)) {
             return AFK_KEYS.contains(key);
-        }
         }
         if ("anticheat".equals(moduleId)) {
             return key.startsWith("anticheat.");
