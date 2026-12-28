@@ -76,6 +76,7 @@ final class ModuleSettings {
         files.put("bounties", "bounties.yml");
         files.put("trade", "config.yml");
         files.put("mobstack", "config.yml");
+        files.put("taxing", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -326,6 +327,9 @@ final class ModuleSettings {
         }
         if ("mobstack".equals(moduleId)) {
             return key.startsWith("mobstack.");
+        }
+        if ("taxing".equals(moduleId)) {
+            return key.startsWith("taxing.");
         }
         return false;
     }

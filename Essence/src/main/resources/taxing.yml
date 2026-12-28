@@ -1,0 +1,10 @@
+# Record of the scheduled tax and payout runs: '/tax' shows the last run and when the next is due. The amounts and
+# the interval live under 'taxing' in config.yml; this file is written before any balance moves, and a refused write
+# leaves every balance as it was.
+next-run: 0
+last-run:
+  at: 0
+  taxed-players: 0
+  tax-total: 0.0
+  paid-players: 0
+  payout-total: 0.0

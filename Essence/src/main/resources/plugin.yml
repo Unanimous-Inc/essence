@@ -627,6 +627,9 @@ commands:
     description: Opens a help ticket or works the staff queue.
     usage: /<command> create <message> | list | info <id> | claim <id> | reply <id> <message> | close <id>
     aliases: [tickets]
+  tax:
+    description: Shows the last scheduled tax and payout run and when the next one is due.
+    usage: /<command> [run]
   quests:
     description: Opens your quest progress, or lists another player's quests.
     usage: /<command> [player] | /<command> reset <player>
@@ -1820,6 +1823,12 @@ permissions:
     default: op
   essence.tickets.close:
     description: Allows closing a ticket with /ticket close
+    default: op
+  essence.tax:
+    description: Allows access to the /tax command
+    default: op
+  essence.tax.admin:
+    description: Allows reading the tax results and running a tax pass on demand
     default: op
   essence.votes:
     description: Allows access to the /votes command
