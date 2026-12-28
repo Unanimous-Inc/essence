@@ -258,6 +258,35 @@ public class ReportsModuleTest {
     }
 
     @Test
+    public void aDifferentReportedPlayerIsStillAcceptedWhileOneWaits() {
+        final PlayerMock reporter = this.server.addPlayer("report_other");
+        final PlayerMock firstTarget = this.server.addPlayer("report_other_first");
+        final PlayerMock secondTarget = this.server.addPlayer("report_other_second");
+        this.ess.getUser(reporter);
+        this.ess.getUser(firstTarget);
+        this.ess.getUser(secondTarget);
+        grant(reporter, "essence.report");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + firstTarget.getName() + " first offence");
+            drain(reporter);
+            send(reporter, "report " + secondTarget.getName() + " second offence");
+            final String said = plain(drain(reporter));
+            assertTrue(said.contains("was sent to staff"),
+                    "a report about a different player was refused while another waited: [" + said + "]");
+            final String file = readReportsFile();
+            assertTrue(file.contains(secondTarget.getName()),
+                    "the report about the other player was not written to reports.yml: [" + file + "]");
+            assertTrue(file.contains("second offence"),
+                    "the reason of the second report was not written to reports.yml: [" + file + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aRefusedWriteReportsThatNothingWasSent() throws Exception {
         final PlayerMock reporter = this.server.addPlayer("report_refused");
         final PlayerMock target = this.server.addPlayer("report_refused_target");
