@@ -41,6 +41,7 @@ import dev.essence.core.quests.Quest;
 import dev.essence.core.config.reload.ReloadReport;
 import dev.essence.core.placeholders.PlaceholderSupport;
 import dev.essence.core.reports.Reports;
+import dev.essence.core.tickets.Tickets;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.TranslatableException;
 import net.kyori.adventure.text.Component;
@@ -85,7 +86,8 @@ public final class MenuManager {
 
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation", "worlds",
-            "info", "exp", "commands", "warnings", "mail", "settings", "quests", "modules", "rewards", "reports");
+            "info", "exp", "commands", "warnings", "mail", "settings", "quests", "modules", "rewards", "reports",
+            "tickets");
     /** The reward payouts the rewards screen edits, each a config path under {@code rewards:}. */
     private static final List<String> REWARD_SETTINGS = Collections.unmodifiableList(Arrays.asList(
             "rewards.daily.money-per-day", "rewards.daily.max-streak-days", "rewards.daily.cooldown-hours",
@@ -856,6 +858,12 @@ public final class MenuManager {
                 break;
             case REPORTS:
                 this.reportsClick(player, holder, entry);
+                break;
+            case TICKETS:
+                open(player, MenuHolder.Type.TICKET_DETAIL, holder.getPage(), entry, null, MenuHolder.Type.TICKETS);
+                break;
+            case TICKET_DETAIL:
+                this.ticketDetailClick(player, holder, entry);
                 break;
             case HOLOGRAMS:
                 this.hologramsClick(player, entry);
@@ -1802,6 +1810,81 @@ public final class MenuManager {
         }
         user.sendTl("reportsClaimed", String.valueOf(report.getId()));
         open(player, MenuHolder.Type.REPORTS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
+    }
+
+    /** One click on a ticket page: claim or close the ticket, then draw the page as it now stands. */
+    private void ticketDetailClick(final Player player, final MenuHolder holder, final String entry) {
+        final User user = ess.getUser(player);
+        if (user == null || !user.isAuthorized("essence.tickets.view")) {
+            this.refuseLikeCommand(player, user, "essence.tickets.view", "ticket");
+            return;
+        }
+        final Tickets.Ticket ticket = holder.getTarget() == null ? null
+                : ess.getTickets().get(ticketId(holder.getTarget()));
+        if (ticket == null) {
+            open(player, MenuHolder.Type.TICKETS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
+            return;
+        }
+        if ("claim".equals(entry)) {
+            if (!user.isAuthorized("essence.tickets.claim")) {
+                this.refuseLikeCommand(player, user, "essence.tickets.claim", "ticket");
+                return;
+            }
+            try {
+                ess.getTickets().claim(ticket.getId(), user.getName());
+            } catch (final IllegalStateException refused) {
+                Essence.getWrappedLogger().severe("tickets.yml refused the claim of ticket " + ticket.getId() + ": "
+                        + refused.getMessage());
+                user.sendTl("ticketsNotSaved");
+                return;
+            }
+            user.sendTl("ticketsClaimed", String.valueOf(ticket.getId()));
+        } else if ("close".equals(entry)) {
+            if (!user.isAuthorized("essence.tickets.close")) {
+                this.refuseLikeCommand(player, user, "essence.tickets.close", "ticket");
+                return;
+            }
+            try {
+                ess.getTickets().close(ticket.getId(), user.getName());
+            } catch (final IllegalStateException refused) {
+                Essence.getWrappedLogger().severe("tickets.yml refused the close of ticket " + ticket.getId() + ": "
+                        + refused.getMessage());
+                user.sendTl("ticketsNotSaved");
+                return;
+            }
+            user.sendTl("ticketsClosed", String.valueOf(ticket.getId()));
+        }
+        open(player, MenuHolder.Type.TICKET_DETAIL, holder.getPage(), String.valueOf(ticket.getId()), null,
+                MenuHolder.Type.TICKETS);
+    }
+
+    /** The ticket id an entry names, or -1 when the text is not a number. */
+    private static int ticketId(final String text) {
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (final RuntimeException notANumber) {
+            return -1;
+        }
+    }
+
+    /** The statuses a staff member may see: every status with {@code essence.tickets.view}, else one per node. */
+    private static List<Tickets.Status> ticketStatuses(final User user) {
+        final List<Tickets.Status> allowed = new ArrayList<>();
+        if (user == null) {
+            return allowed;
+        }
+        if (user.isAuthorized("essence.tickets.view")) {
+            for (final Tickets.Status status : Tickets.Status.values()) {
+                allowed.add(status);
+            }
+            return allowed;
+        }
+        for (final Tickets.Status status : Tickets.Status.values()) {
+            if (user.isAuthorized("essence.tickets.view." + status.id())) {
+                allowed.add(status);
+            }
+        }
+        return allowed;
     }
 
     /** The statuses a staff member may see: every status with {@code essence.reports.view}, else one per node. */
@@ -3102,6 +3185,9 @@ public final class MenuManager {
                 return "essence.setwarp";
             case QUESTS:
                 return "essence.quests";
+            case TICKETS:
+            case TICKET_DETAIL:
+                return "essence.tickets.view";
             default:
                 return null;
         }
@@ -3135,6 +3221,9 @@ public final class MenuManager {
         }
         if ("quests".equals(entry)) {
             return "essence.quests";
+        }
+        if ("tickets".equals(entry)) {
+            return "essence.tickets.view";
         }
         if ("modules".equals(entry)) {
             return "essence.config.config.yml";
@@ -3520,6 +3609,22 @@ public final class MenuManager {
                     ids.add(String.valueOf(report.getId()));
                 }
                 return ids;
+            }
+            case TICKETS: {
+                final List<String> ids = new ArrayList<>();
+                for (final Tickets.Ticket ticket : ess.getTickets().visible(ticketStatuses(user))) {
+                    ids.add(String.valueOf(ticket.getId()));
+                }
+                return ids;
+            }
+            case TICKET_DETAIL: {
+                final List<String> entries = new ArrayList<>();
+                final Tickets.Ticket ticket = target == null ? null : ess.getTickets().get(ticketId(target));
+                if (ticket != null && ticket.getStatus().isWaiting()) {
+                    entries.add("claim");
+                    entries.add("close");
+                }
+                return entries;
             }
             case HOLOGRAMS: {
                 final List<String> entries = new ArrayList<>();
@@ -4107,6 +4212,23 @@ public final class MenuManager {
                 lore = colorizeFor(player, message(player, "reward-setting-hint")
                         .replace("{value}", this.configValue(entry)));
                 itemKey = "reward-setting";
+                break;
+            }
+            case TICKETS: {
+                final Tickets.Ticket ticket = ess.getTickets().get(ticketId(entry));
+                display = ticket == null ? colorize("&e" + entry)
+                        : colorize("&e&l#" + ticket.getId() + " &7" + ticket.getCreatorName());
+                lore = ticket == null ? null : colorizeFor(player, message(player, "ticket-entry-hint")
+                        .replace("{status}", ticket.getStatus().id())
+                        .replace("{message}", ticket.getMessage())
+                        .replace("{handler}", ticket.getHandler().isEmpty() ? "-" : ticket.getHandler()));
+                itemKey = "ticket";
+                break;
+            }
+            case TICKET_DETAIL: {
+                display = colorize("&e" + entry);
+                lore = colorizeFor(player, message(player, "ticket-" + entry + "-hint"));
+                itemKey = "ticket";
                 break;
             }
             case REPORTS: {
