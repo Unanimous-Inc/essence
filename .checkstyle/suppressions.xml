@@ -4,4 +4,6 @@
     <suppress files=".*[\\/]test[\\/]java[\\/].*" checks="RequireExplicitVisibilityModifier"/>
     <!-- Vendor-renamed sources keep their upstream Javadoc state; API packages still require Javadoc. -->
     <suppress files="dev[\\/]essence[\\/](?!.*(?:^|[\\/])api[\\/]).*" checks="MissingJavadoc(Method|Type)"/>
+    <!-- The JDK's embedded HTTP server lives under com.sun.net.httpserver; the vote listener is its only user. -->
+    <suppress files="dev[\\/]essence[\\/]core[\\/]voting[\\/]VoteHttpListener\.java" checks="IllegalImport"/>
 </suppressions>
