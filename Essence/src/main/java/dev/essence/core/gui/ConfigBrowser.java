@@ -17,7 +17,6 @@
  */
 package dev.essence.core.gui;
 
-import dev.essence.api.v2.services.WorldEntry;
 import dev.essence.core.Essence;
 import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.config.reload.ReloadResult;
@@ -220,12 +219,6 @@ final class ConfigBrowser {
 
     /** A file whose live state is typed records rather than a tree: a few rows that name what the plugin serves. */
     private void summarize(final String id, final Snapshot snapshot) {
-        if ("worlds.yml".equals(id)) {
-            for (final Map.Entry<String, WorldEntry> entry : this.ess.getWorlds().getEntries().entrySet()) {
-                snapshot.put(entry.getKey(), this.worldValue(entry.getValue()), "WORLD");
-            }
-            return;
-        }
         if ("warps".equals(id)) {
             for (final String warp : this.ess.getWarps().getList()) {
                 snapshot.put(warp, this.warpValue(warp), "WARP");
@@ -238,18 +231,6 @@ final class ConfigBrowser {
             return;
         }
         snapshot.put("storage", "one file per player", "HOMES");
-    }
-
-    private String worldValue(final WorldEntry entry) {
-        if (entry == null) {
-            return "";
-        }
-        final StringBuilder value = new StringBuilder();
-        value.append(entry.type() == null ? "NORMAL" : entry.type().name());
-        if (entry.settings() != null && entry.settings().difficulty() != null) {
-            value.append(", difficulty ").append(entry.settings().difficulty().name());
-        }
-        return value.toString();
     }
 
     private String warpValue(final String warp) {
