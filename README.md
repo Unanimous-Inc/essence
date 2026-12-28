@@ -370,8 +370,11 @@ control — under an independent identity and adds features of its own.
   another machine set `statusapi.host: 0.0.0.0` (or put a reverse proxy in
   front of the loopback port) and open `statusapi.port`, then request
   `curl http://127.0.0.1:8099/status`. Setting `statusapi.token` requires
-  `Authorization: Bearer <token>` on every request. The listener follows the
-  `statusapi` module toggle and stops on reload or shutdown.
+  `Authorization: Bearer <token>` on every request. The listener follows
+  `modules.statusapi.enabled`: a reload that turns the module off closes the
+  port and one that turns it back on opens it, and shutdown closes it. `0` as
+  the port asks the operating system for a free one. The JSON documents, the
+  refusal codes and the sample responses are in [docs/API.md](docs/API.md).
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
