@@ -248,6 +248,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.timedranks.TimedRanks timedRanks;
     private transient dev.essence.core.blocklog.BlockLog blockLog;
     private transient dev.essence.core.quests.Quests quests;
+    private transient dev.essence.core.statusapi.StatusApi statusApi;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -516,6 +517,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             confList.add(blockLog);
             quests = new dev.essence.core.quests.Quests(this);
             confList.add(quests);
+
+            statusApi = new dev.essence.core.statusapi.StatusApi(this);
+            confList.add(statusApi);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -940,6 +944,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.spawnerRunner != null) {
             this.spawnerRunner.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.MOBSTACK));
         }
+        if (this.statusApi != null) {
+            this.statusApi.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATUSAPI));
+        }
     }
 
     /**
@@ -1052,6 +1059,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (npcs != null) {
             npcs.shutdown();
+        }
+        if (statusApi != null) {
+            statusApi.shutdown();
         }
         if (auctionHouse != null) {
             auctionHouse.shutdown();
@@ -1964,6 +1974,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.quests.Quests getQuests() {
         return this.quests;
+    }
+
+    /**
+     * The status API store: the read-only HTTP server configured by {@code statusapi} in config.yml.
+     *
+     * @return the store
+     */
+    public dev.essence.core.statusapi.StatusApi getStatusApi() {
+        return this.statusApi;
     }
 
     public dev.essence.core.bossbar.BossBars getBossBars() {
