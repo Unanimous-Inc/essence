@@ -540,6 +540,39 @@ Every route takes `GET`. The response is one line of JSON with
 | `/players` | The online player names and their count |
 | `/status/sparkline` | The TPS samples kept in the ring buffer, oldest first |
 
+Samples below are the actual documents the routes answer, abbreviated where noted.
+
+### `GET /status`
+
+```json
+{"tps":20.00,"online":3,"maxPlayers":20,"uptimeSeconds":412}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `tps` | number, two decimals | the most recent TPS figure the server reports, clamped to 0–20 |
+| `online` | integer | players online |
+| `maxPlayers` | integer | the server's player cap |
+| `uptimeSeconds` | integer | seconds since the listener opened, never negative |
+
+### `GET /players`
+
+```json
+{"count":2,"players":["Alicia","Mika"]}
+```
+
+`count` is the length of `players`, which lists the online names in the order the server gives them.
+
+### `GET /status/sparkline`
+
+```json
+{"capacity":60,"samples":[19.97,20.00,20.00]}
+```
+
+`samples` is the ring buffer oldest first, two decimals each, and `capacity` is
+`statusapi.sparkline-capacity`. The array is empty until the first `sample-seconds` interval has
+passed.
+
 ## The compatibility contract
 
 Essence publishes a pin of its API surface and a test that enforces it, so a change that would break
