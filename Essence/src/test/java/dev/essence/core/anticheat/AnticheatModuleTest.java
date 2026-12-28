@@ -18,12 +18,16 @@
 package dev.essence.core.anticheat;
 
 import dev.essence.core.Essence;
+import dev.essence.core.ProviderFactory;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import dev.essence.legacy.provider.KnownCommandsProvider;
+import dev.essence.legacy.provider.Provider;
 import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
 import org.bukkit.Location;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.inventory.ClickType;
@@ -48,7 +52,9 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -281,6 +287,7 @@ public class AnticheatModuleTest {
         final PlayerMock admin = this.server.addPlayer("ac_admin");
         this.ess.getUser(admin);
         grant(admin, "essence.anticheat", "essence.anticheat.admin");
+        installKnownCommandsProvider();
         final PluginMock nochat = MockBukkit.createMockPlugin("NoCheatPlus");
         if (!this.server.getPluginManager().isPluginEnabled(nochat)) {
             this.server.getPluginManager().enablePlugin(nochat);
@@ -324,6 +331,25 @@ public class AnticheatModuleTest {
                     "with the anticheat module off /essence menu staff still opened: [" + menuSaid + "]");
         } finally {
             Essence.TESTING = true;
+        }
+    }
+
+    /** TESTING skips provider selection, and enabling another plugin asks Essence for the known commands. */
+    @SuppressWarnings("unchecked")
+    private void installKnownCommandsProvider() {
+        try {
+            final Field field = ProviderFactory.class.getDeclaredField("providers");
+            field.setAccessible(true);
+            final Map<Class<? extends Provider>, Provider> providers =
+                    (Map<Class<? extends Provider>, Provider>) field.get(this.ess.getProviders());
+            providers.put(KnownCommandsProvider.class, new KnownCommandsProvider() {
+                @Override
+                public Map<String, Command> getKnownCommands() {
+                    return Collections.emptyMap();
+                }
+            });
+        } catch (final ReflectiveOperationException ex) {
+            throw new AssertionError("ProviderFactory no longer keeps its selected providers in a providers field", ex);
         }
     }
 
