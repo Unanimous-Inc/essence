@@ -52,7 +52,9 @@ public final class GuiCommandRegistry {
      * as {@code entry-id|node}. The command refuses without that node, so the menu must not
      * offer the entry without it.
      */
-    private static final String[] NODES = {"time|essence.time.set",
+    private static final String[] NODES = {"vote|essence.vote",
+        "vote reset|essence.vote.admin",
+        "time|essence.time.set",
         "exp|essence.exp.give",
         "warn list|essence.warn.list",
         "warn clear|essence.warn.clear",
@@ -261,8 +263,8 @@ public final class GuiCommandRegistry {
         "gamerule|<world> <rule> <value>",
         "daily",
         "votes|[player]",
-        "vote|top|vote",
-        "vote reset|reset <player>|vote.admin",
+        "vote|[top]",
+        "vote reset|reset <player>",
         "claim list|list|claim",
         "claim wand|wand|claim",
         "report|<player> <reason>",
