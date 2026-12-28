@@ -19,63 +19,66 @@ count — they are untranslated in every language on purpose — and so is anyth
 
 ## Where the bundles stand
 
-44 locale bundles plus the two English ones, base 1737 keys. Counted after the repairs in this page.
+45 locale bundles plus the two English ones, base 2602 keys. Counted at `ab631db0a`; a key counts
+as carried English when the bundle's value is the base's exactly and the base's value is a sentence, so a
+value that starts with `/` or is only placeholders, brackets and colour tags is left out.
 
 | locale | keys | missing | carried English |
 | --- | ---: | ---: | ---: |
-| `bg` | 851 | 886 | 0 |
-| `bs` | 217 | 1520 | 0 |
-| `cs` | 1633 | 104 | 0 |
-| `da` | 655 | 1082 | 3 |
-| `de` | 1629 | 108 | 1 |
-| `el` | 460 | 1277 | 0 |
-| `es` | 1571 | 166 | 2 |
-| `et` | 1300 | 437 | 0 |
-| `eu` | 360 | 1377 | 0 |
-| `fi` | 959 | 778 | 0 |
-| `fil_PH` | 604 | 1133 | 0 |
-| `fr` | 1629 | 108 | 1 |
-| `ga_IE` | 1 | 1736 | 0 |
-| `gv_IM` | 0 | 1737 | 0 |
-| `he` | 829 | 908 | 0 |
-| `hi_IN` | 26 | 1711 | 0 |
-| `hr` | 444 | 1293 | 1 |
-| `hu` | 1633 | 104 | 0 |
-| `is_IS` | 0 | 1737 | 0 |
-| `it` | 1629 | 108 | 9 |
-| `ja` | 1408 | 329 | 0 |
-| `ko` | 1629 | 108 | 0 |
-| `lol_US` | 778 | 959 | 0 |
-| `lt` | 1102 | 635 | 24 |
-| `lv_LV` | 926 | 811 | 0 |
-| `mn_MN` | 1 | 1736 | 0 |
-| `nl` | 1221 | 516 | 0 |
-| `no` | 1087 | 650 | 0 |
-| `pl` | 1629 | 108 | 0 |
-| `pt` | 1386 | 351 | 0 |
-| `pt_BR` | 1620 | 117 | 1 |
-| `ro` | 843 | 894 | 5 |
-| `ru` | 1633 | 104 | 0 |
-| `si_LK` | 14 | 1723 | 0 |
-| `sk` | 1633 | 104 | 0 |
-| `sr` | 12 | 1725 | 0 |
-| `sr_CS` | 725 | 1012 | 0 |
-| `sv` | 1108 | 629 | 3 |
-| `th` | 582 | 1155 | 0 |
-| `tr` | 1269 | 468 | 0 |
-| `uk` | 1629 | 108 | 0 |
-| `vi` | 1342 | 395 | 2 |
-| `zh` | 1633 | 104 | 0 |
-| `zh_HK` | 1294 | 443 | 3 |
-| `zh_TW` | 1629 | 108 | 0 |
+| `bg` | 851 | 1752 | 0 |
+| `bs` | 217 | 2385 | 0 |
+| `cs` | 1633 | 970 | 9 |
+| `da` | 655 | 1948 | 14 |
+| `de` | 1629 | 974 | 17 |
+| `el` | 460 | 2143 | 3 |
+| `es` | 1571 | 1032 | 19 |
+| `et` | 1300 | 1303 | 1 |
+| `eu` | 360 | 2243 | 0 |
+| `fi` | 959 | 1644 | 9 |
+| `fil_PH` | 604 | 1999 | 6 |
+| `fr` | 1629 | 974 | 15 |
+| `ga_IE` | 1 | 2601 | 0 |
+| `gv_IM` | 0 | 2602 | 0 |
+| `he` | 829 | 1774 | 0 |
+| `hi_IN` | 26 | 2576 | 0 |
+| `hr` | 444 | 2159 | 4 |
+| `hu` | 1633 | 970 | 10 |
+| `is_IS` | 0 | 2602 | 0 |
+| `it` | 1629 | 974 | 27 |
+| `ja` | 1408 | 1195 | 3 |
+| `ko` | 1629 | 974 | 5 |
+| `lol_US` | 778 | 1825 | 6 |
+| `lt` | 1102 | 1501 | 42 |
+| `lv_LV` | 926 | 1677 | 2 |
+| `mn_MN` | 1 | 2601 | 0 |
+| `nl` | 1221 | 1382 | 12 |
+| `no` | 1087 | 1516 | 3 |
+| `pl` | 1629 | 974 | 14 |
+| `pt` | 1386 | 1217 | 9 |
+| `pt_BR` | 1620 | 983 | 22 |
+| `ro` | 843 | 1760 | 15 |
+| `ru` | 1633 | 970 | 3 |
+| `si_LK` | 14 | 2588 | 0 |
+| `sk` | 1633 | 970 | 14 |
+| `sr` | 12 | 2590 | 0 |
+| `sr_CS` | 725 | 1878 | 8 |
+| `sv` | 1108 | 1495 | 13 |
+| `th` | 582 | 2021 | 1 |
+| `tr` | 1269 | 1334 | 1 |
+| `uk` | 1629 | 974 | 7 |
+| `vi` | 1342 | 1261 | 16 |
+| `zh` | 1633 | 970 | 12 |
+| `zh_HK` | 1294 | 1309 | 12 |
+| `zh_TW` | 1629 | 974 | 4 |
 
 
-Two of these are not translation work at all: `gv_IM` (Manx), `is_IS` (Icelandic), `mn_MN` (Mongolian), `ga_IE`
-(Irish) and `sr` hold between 0 and 12 keys, so they are empty exports rather than bundles. `lol_US` is deliberately
-English by nature.
+Four of these hold fewer than fifteen keys — `gv_IM` (Manx, 0), `is_IS` (Icelandic, 0), `ga_IE` (Irish, 1),
+`mn_MN` (Mongolian, 1) — and `sr` (12) is barely more, so they are empty exports rather than bundles. `lol_US` is
+deliberately English by nature.
 
-`en_GB` is complete against the base (1737 keys, 77 of them differing in British spelling), and `en` mirrors the base
-exactly. Both are enforced by `MessageBundleParityTest`.
+`en_GB` is complete against the base (2602 keys, 77 of them differing in British spelling), and `en` is complete
+too and matches the base value for value once MessageFormat escaping is normalised (39 values differ only in `''`
+against `'`). Both are enforced by `MessageBundleParityTest`.
 
 ## Repaired here
 
@@ -95,28 +98,53 @@ Nothing in this table was machine-translated and nothing English was pasted into
 back to a sentence the plugin ships and a maintainer wrote; a guessed sentence does not, so the guess is the worse of
 the two. Each entry below is real work for someone who speaks the language.
 
-**Carried English, by locale (55 keys).** The ban-refusal lines are the ones players see most: `banJoin`,
-`banIpJoin` and `tempbanJoin` are English in `da`, `es`, `lt`, `pt_BR`, `ro`, `sv`, `vi` and `zh_HK`.
+**Carried English, by locale (358 keys).** A value that is byte-for-byte the base's is the one a
+translation missed without leaving a gap: the file looks complete and the line still reads English.
+The `pong`, `north`/`east`/`south`/`west` family and `chatTypeLocal` are the ones that repeat most.
 
 | locale | keys |
 | --- | --- |
-| `da` | `banIpJoin`, `banJoin`, `tempbanJoin` |
-| `de` | `versionDevDivergedBranch` |
-| `es` | `banIpJoin`, `tempbanJoin` |
-| `fr` | `serverSnapshot` |
-| `hr` | `godMode` |
-| `it` | `essenceCommandUsage3Description`, `tempbanJoin`, `toggleshoutCommandDescription`, `toggleshoutCommandUsage1Description`, `unlimitedCommandUsage1Description`, `unlimitedCommandUsage2Description`, `unlimitedCommandUsage3Description`, `versionDevDivergedBranch`, `versionOutputEconLayer` |
-| `lt` | `banIpJoin`, `banJoin`, `cleaned`, `cleaning`, `commandHelpFailedForPlugin`, `configFileMoveError`, `connectionFailed`, `creatingConfigFromTemplate`, `duplicatedUserdata`, `essenceHelp1`, `essenceHelp2`, `failedToCloseConfig`, `failedToCreateConfig`, `failedToWriteConfig`, `geoIpUrlEmpty`, `geoIpUrlInvalid`, `invalidNumber`, `mobSpawnLimit`, `recipeBadIndex`, `tempbanJoin`, `upgradingFilesError`, `userdataMoveBackError`, `userdataMoveError`, `usingTempFolderForTesting` |
-| `pt_BR` | `tempbanJoin` |
-| `ro` | `banIpJoin`, `banJoin`, `homeRenamed`, `noMetaJson`, `tempbanJoin` |
-| `sv` | `banIpJoin`, `banJoin`, `tempbanJoin` |
-| `vi` | `banJoin`, `tempbanJoin` |
-| `zh_HK` | `banIpJoin`, `banJoin`, `tempbanJoin` |
+| `cs` | `chatTypeLocal`, `helpOp`, `itemId`, `listAfkTag`, `localFormat`, `pingCommandDescription`, `pong`, `recipeGrid`, `whoisUuid` |
+| `da` | `banIpJoin`, `banJoin`, `chatTypeLocal`, `east`, `north`, `northEast`, `northWest`, `pong`, `south`, `southEast`, `southWest`, `spectator`, `tempbanJoin`, `west` |
+| `de` | `chatTypeLocal`, `itemId`, `localFormat`, `mobsAvailable`, `nearbyPlayersList`, `north`, `northWest`, `pingCommandDescription`, `recipeGrid`, `socialSpyPrefix`, `south`, `southWest`, `versionDevDivergedBranch`, `west`, `whoisOp`, `whoisTop`, `whoisUuid` |
+| `el` | `chatTypeLocal`, `chatTypeSpy`, `versionOutputFine` |
+| `es` | `banIpJoin`, `chatTypeLocal`, `east`, `errorWithMessage`, `itemId`, `nearbyPlayersList`, `north`, `northEast`, `northWest`, `recipeGrid`, `south`, `southEast`, `southWest`, `tempbanJoin`, `versionOutputFine`, `versionOutputUnsupported`, `versionOutputWarn`, `west`, `whoisWhitelist` |
+| `et` | `pong` |
+| `fi` | `east`, `north`, `northEast`, `northWest`, `pong`, `south`, `southEast`, `southWest`, `west` |
+| `fil_PH` | `consoleName`, `east`, `north`, `northEast`, `northWest`, `pong` |
+| `fr` | `chatTypeLocal`, `consoleName`, `east`, `listAfkTag`, `minute`, `minutes`, `nearbyPlayersList`, `north`, `northEast`, `questionFormat`, `recipeGrid`, `serverSnapshot`, `socialSpyPrefix`, `south`, `southEast` |
+| `hr` | `cooldownWithMessage`, `godMode`, `listAfkTag`, `pong` |
+| `hu` | `chatTypeLocal`, `itemId`, `localFormat`, `nearbyPlayersList`, `pingCommandDescription`, `pong`, `recipeGrid`, `socialSpyPrefix`, `whoisOp`, `whoisUuid` |
+| `it` | `broadcast`, `chatTypeLocal`, `consoleName`, `east`, `essenceCommandUsage3Description`, `itemId`, `listAfkTag`, `localFormat`, `nearbyPlayersList`, `north`, `northEast`, `pingCommandDescription`, `pong`, `recipeGrid`, `socialSpyPrefix`, `south`, `southEast`, `tempbanJoin`, `toggleshoutCommandDescription`, `toggleshoutCommandUsage1Description`, `unlimitedCommandUsage1Description`, `unlimitedCommandUsage2Description`, `unlimitedCommandUsage3Description`, `versionDevDivergedBranch`, `versionOutputEconLayer`, `whoisUuid`, `whoisWhitelist` |
+| `ja` | `broadcast`, `chatTypeLocal`, `pong` |
+| `ko` | `east`, `itemId`, `pong`, `recipeGrid`, `whoisUuid` |
+| `lol_US` | `meSender`, `minute`, `none`, `north`, `northEast`, `northWest` |
+| `lt` | `alertBroke`, `alertPlaced`, `alertUsed`, `banIpJoin`, `banJoin`, `chatTypeSpy`, `cleaned`, `cleaning`, `commandHelpFailedForPlugin`, `configFileMoveError`, `connectionFailed`, `creatingConfigFromTemplate`, `duplicatedUserdata`, `east`, `essenceHelp1`, `essenceHelp2`, `failedToCloseConfig`, `failedToCreateConfig`, `failedToWriteConfig`, `geoIpUrlEmpty`, `geoIpUrlInvalid`, `invalidNumber`, `is`, `mobSpawnLimit`, `north`, `northEast`, `northWest`, `pong`, `recipeBadIndex`, `recipeNothing`, `south`, `southEast`, `southWest`, `spawned`, `spectator`, `tempbanJoin`, `upgradingFilesError`, `userdataMoveBackError`, `userdataMoveError`, `usingTempFolderForTesting`, `walking`, `west` |
+| `lv_LV` | `chatTypeSpy`, `pong` |
+| `nl` | `bed`, `bedNull`, `chatTypeLocal`, `consoleName`, `helpOp`, `is`, `itemId`, `north`, `northWest`, `pong`, `spectator`, `west` |
+| `no` | `north`, `pong`, `south` |
+| `pl` | `chatTypeLocal`, `east`, `itemId`, `localFormat`, `nearbyPlayersList`, `pingCommandDescription`, `pong`, `recipeGrid`, `socialSpyPrefix`, `south`, `southEast`, `southWest`, `west`, `whoisUuid` |
+| `pt` | `east`, `north`, `northEast`, `pingCommandDescription`, `pong`, `south`, `southEast`, `southWest`, `west` |
+| `pt_BR` | `chatTypeLocal`, `consoleName`, `itemId`, `kits`, `listAfkTag`, `localFormat`, `mobsAvailable`, `nearbyPlayersList`, `north`, `northEast`, `pingCommandDescription`, `pong`, `realName`, `recipeGrid`, `south`, `southEast`, `southWest`, `tempbanJoin`, `warps`, `whoisAFK`, `whoisOp`, `whoisUuid` |
+| `ro` | `banIpJoin`, `banJoin`, `east`, `homeRenamed`, `noMetaJson`, `north`, `northEast`, `northWest`, `pong`, `south`, `southEast`, `southWest`, `spectator`, `tempbanJoin`, `west` |
+| `ru` | `itemId`, `recipeGrid`, `whoisUuid` |
+| `sk` | `chatTypeLocal`, `chatTypeSpy`, `helpOp`, `itemId`, `listAfkTag`, `localFormat`, `nearbyPlayersList`, `pingCommandDescription`, `pong`, `recipeGrid`, `socialSpyPrefix`, `whoisAFK`, `whoisUuid`, `whoisWhitelist` |
+| `sr_CS` | `chatTypeSpy`, `east`, `north`, `northEast`, `northWest`, `pong`, `spectator`, `west` |
+| `sv` | `banIpJoin`, `banJoin`, `east`, `north`, `northEast`, `northWest`, `pong`, `south`, `southEast`, `southWest`, `spectator`, `tempbanJoin`, `west` |
+| `th` | `chatTypeSpy` |
+| `tr` | `pong` |
+| `uk` | `chatTypeSpy`, `itemId`, `listAfkTag`, `recipeGrid`, `socialSpyPrefix`, `whoisAFK`, `whoisUuid` |
+| `vi` | `banJoin`, `chatTypeSpy`, `east`, `itemId`, `localFormat`, `north`, `northEast`, `northWest`, `pingCommandDescription`, `pong`, `recipeGrid`, `south`, `southEast`, `southWest`, `tempbanJoin`, `west` |
+| `zh` | `chatTypeLocal`, `east`, `localFormat`, `north`, `northEast`, `northWest`, `recipeGrid`, `socialSpyPrefix`, `south`, `southEast`, `southWest`, `west` |
+| `zh_HK` | `banIpJoin`, `banJoin`, `east`, `north`, `northEast`, `northWest`, `south`, `southEast`, `southWest`, `spectator`, `tempbanJoin`, `west` |
+| `zh_TW` | `chatTypeLocal`, `localFormat`, `recipeGrid`, `socialSpyPrefix` |
 
-**Missing keys, largest first.** `bs` (1520), `eu` (1377), `hr` (1293), `el` (1277), `th` (1155), `fil_PH` (1133),
-`da` (1082), `sr_CS` (1012), `lol_US` (959), `he` (908), `ro` (894), `bg` (886), `lv_LV` (811), `fi` (778),
-`vi` (395), `pt` (351), `ja` (329). The bundles sitting at exactly 104 missing are the ones that tracked the base
-until the 26.4 message wave and stopped there.
+**Missing keys, largest first.** `bs` (2385), `eu` (2243), `hr` (2159), `el` (2143), `th` (2021),
+`fil_PH` (1999), `da` (1948), `sr_CS` (1878), `lol_US` (1825), `he` (1774), `ro` (1760), `bg` (1752),
+`lv_LV` (1677), `fi` (1644), `no` (1516), `lt` (1501), `nl` (1382), `tr` (1334), `zh_HK` (1309),
+`et` (1303), `vi` (1261), `pt` (1217), `ja` (1195). The bundles sitting at 970 or 974 missing are the
+ones that tracked the base until a message wave and stopped there: `cs`, `hu`, `ru`, `sk` and `zh` at
+970, and `de`, `fr`, `it`, `ko`, `pl`, `uk` and `zh_TW` at 974.
 
 **Argument shapes (57 keys, 20 bundles).** Separate from English text: a translation that passes a different set of
 `MessageFormat` arguments than the base renders a value the player needs as nothing, or a missing argument as literal

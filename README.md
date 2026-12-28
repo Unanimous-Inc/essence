@@ -370,8 +370,11 @@ control — under an independent identity and adds features of its own.
   another machine set `statusapi.host: 0.0.0.0` (or put a reverse proxy in
   front of the loopback port) and open `statusapi.port`, then request
   `curl http://127.0.0.1:8099/status`. Setting `statusapi.token` requires
-  `Authorization: Bearer <token>` on every request. The listener follows the
-  `statusapi` module toggle and stops on reload or shutdown.
+  `Authorization: Bearer <token>` on every request. The listener follows
+  `modules.statusapi.enabled`: a reload that turns the module off closes the
+  port and one that turns it back on opens it, and shutdown closes it. `0` as
+  the port asks the operating system for a free one. The JSON documents, the
+  refusal codes and the sample responses are in [docs/API.md](docs/API.md).
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -396,8 +399,13 @@ Essence registers a PlaceholderAPI expansion with the identifier `essence`, so
 every `%essence_*%` placeholder below resolves in scoreboards, holograms, tab
 lists, chat and any other PlaceholderAPI-compatible plugin once
 [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) is installed. A
-placeholder belongs to a module and is left unanswered while that module is
-switched off under `modules:` in `config.yml`.
+placeholder is left unanswered only where it resolves through a module's own
+gate: crates, enchants, market, the visible-warp listings (`%essence_warps%`
+and `%essence_warp_categories%`), quests and achievements, command statistics,
+tickets, stats, auction house, chest shops, punishments, events, death,
+holograms, NPCs, timed ranks and block log. The rest — `%essence_balance%`,
+`%essence_kit_count%` and `%essence_reports_open%` among them — read their
+store directly and keep answering while their module is switched off.
 
 | Module | Placeholders |
 | --- | --- |
@@ -479,9 +487,10 @@ from `config.yml`: auction house lists `max-lots-per-player`,
 `expire-check-seconds`; chest shops lists `tax-percent`, `min-price` and
 `max-price`; market lists `max-lots-per-player`, `listing-fee-percent`,
 `tax-percent`, `default-duration-hours`, `expire-check-seconds` and
-`buy-cooldown-seconds`. Percentages accept 0 to 100, lot counts and hours a
-whole number from 1, prices any number from 0 and the second intervals a whole
-number from 0, so a value outside them is refused before the file is written.
+`buy-cooldown-seconds`. Percentages accept 0 to 100, lot counts a whole
+number from 1, hours any number from 1, prices any number from 0 and the second
+intervals a whole number from 0, so a value outside them is refused before the
+file is written.
 
 ```yaml
 modules:

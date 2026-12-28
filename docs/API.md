@@ -486,6 +486,124 @@ public final class JoinListener implements Listener {
 This event fires **off the main thread**. Reading the user is fine; touching the world, an inventory
 or an entity is not — hop back with `runTask` as above.
 
+## The status API
+
+Essence can answer a small read-only HTTP surface for uptime monitors, status pages and anything
+else that wants TPS without a Minecraft client. It is not part of the plugin API: it publishes no
+Java types, and a monitor reads three JSON documents. It is off unless the `statusapi` module is on.
+
+### Settings
+
+The module switch and the listener settings live in `config.yml`:
+
+```yaml
+modules:
+  statusapi:
+    enabled: true
+statusapi:
+  # Bind address; 127.0.0.1 serves only this machine.
+  host: 127.0.0.1
+  # TCP port the status server listens on.
+  port: 8099
+  # Seconds between the TPS samples kept for '/status/sparkline'.
+  sample-seconds: 5
+  # How many recent TPS samples '/status/sparkline' returns.
+  sparkline-capacity: 60
+  # Bearer token every request must send as 'Authorization: Bearer <token>'; empty allows unauthenticated reads.
+  token: ''
+```
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `modules.statusapi.enabled` | `true` | The module toggle; off closes the listener |
+| `statusapi.host` | `127.0.0.1` | The address the listener binds. The default serves only the machine the server runs on; `0.0.0.0` opens it to the network |
+| `statusapi.port` | `8099` | The TCP port. `0` asks the operating system for a free port, which the console line names; a value outside 0–65535 falls back to 8099 |
+| `statusapi.sample-seconds` | `5` | How often a TPS sample is taken for `/status/sparkline`; a value below 1 is read as 1 |
+| `statusapi.sparkline-capacity` | `60` | How many samples the ring buffer keeps; a value below 1 is read as 1 |
+| `statusapi.token` | empty | When set, every request must send `Authorization: Bearer <token>` |
+
+The listener opens with the plugin when the module is on, follows the toggle on
+`/essence reload`, and closes on shutdown. A reload that changes `host` or `port` rebinds on the new
+address; a change to `token` applies to the next request without a restart. A bind failure is
+reported as `statusapi could not open the listener: <reason>` and the plugin keeps running without
+the API.
+
+### Routes
+
+Every route takes `GET`. The response is one line of JSON with
+`Content-Type: application/json; charset=utf-8` and `Connection: close`.
+
+| Route | Answers |
+| --- | --- |
+| `/status` | TPS, the online count, the player cap and how long the listener has been up |
+| `/players` | The online player names and their count |
+| `/status/sparkline` | The TPS samples kept in the ring buffer, oldest first |
+
+The documents below show the shape each route answers; the field tables give the meaning of each value.
+
+### `GET /status`
+
+```json
+{"tps":20.00,"online":3,"maxPlayers":20,"uptimeSeconds":412}
+```
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `tps` | number, two decimals | the most recent TPS figure the server reports, clamped to 0–20 |
+| `online` | integer | players online |
+| `maxPlayers` | integer | the server's player cap |
+| `uptimeSeconds` | integer | seconds since the listener opened, never negative |
+
+### `GET /players`
+
+```json
+{"count":2,"players":["Alicia","Mika"]}
+```
+
+`count` is the length of `players`, which lists the online names in the order the server gives them.
+
+### `GET /status/sparkline`
+
+```json
+{"capacity":60,"samples":[19.97,20.00,20.00]}
+```
+
+`samples` is the ring buffer oldest first, two decimals each, and `capacity` is
+`statusapi.sparkline-capacity`. The array is empty until the first `sample-seconds` interval has
+passed.
+
+### Refusals
+
+A refused request answers the same one-line JSON shape with an `error` field and the status code:
+
+| Status | Body | When |
+| --- | --- | --- |
+| `401` | `{"error":"unauthorized"}` | `statusapi.token` is set and the request does not carry `Authorization: Bearer <token>` with that exact value |
+| `405` | `{"error":"method not allowed"}` | the request is not `GET` |
+| `404` | `{"error":"not found"}` | the path is none of the three routes above |
+
+The method is checked first, then the token, so an unauthenticated `POST` gets `405` and an
+unauthenticated `GET` to an unknown path gets `401` rather than `404` — a monitor without the token
+learns nothing about which routes exist.
+
+### Calling it
+
+```sh
+curl http://127.0.0.1:8099/status
+curl http://127.0.0.1:8099/players
+curl http://127.0.0.1:8099/status/sparkline
+```
+
+With `statusapi.token` set, add the header:
+
+```sh
+curl -H 'Authorization: Bearer <token>' http://127.0.0.1:8099/status
+```
+
+The loopback default is reachable only from the server itself; a monitor on another machine needs
+`statusapi.host: 0.0.0.0`, a reverse proxy in front of `127.0.0.1:8099`, or the queries run from the
+server's own shell.
+
 ## The compatibility contract
 
 Essence publishes a pin of its API surface and a test that enforces it, so a change that would break
