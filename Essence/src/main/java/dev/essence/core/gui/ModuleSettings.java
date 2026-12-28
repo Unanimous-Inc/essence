@@ -51,6 +51,10 @@ final class ModuleSettings {
             "currency-symbol", "currency-symbol-suffix", "starting-balance", "show-zero-baltop",
             "baltop-entry-limit")));
 
+    /** The homes module's switches; its home limits are the {@code sethome-multiple.<rank>} leaves. */
+    private static final Set<String> HOMES_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite")));
+
     private ModuleSettings() {
     }
 
@@ -73,6 +77,7 @@ final class ModuleSettings {
         files.put("claims", "config.yml");
         files.put("hud", "hud.yml");
         files.put("taxing", "config.yml");
+        files.put("homes", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -273,6 +278,9 @@ final class ModuleSettings {
         }
         if ("taxing".equals(moduleId)) {
             return key.startsWith("taxing.");
+        }
+        if ("homes".equals(moduleId)) {
+            return HOMES_KEYS.contains(key) || key.startsWith("sethome-multiple.");
         }
         return false;
     }
