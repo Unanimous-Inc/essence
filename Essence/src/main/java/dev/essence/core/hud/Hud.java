@@ -114,6 +114,10 @@ public final class Hud implements IConf {
         this.snapshot = candidate.snapshot;
         this.prefs = candidate.prefs;
         reapply();
+        if (this.active) {
+            stopTask();
+            startTask();
+        }
         return counts;
     }
 
