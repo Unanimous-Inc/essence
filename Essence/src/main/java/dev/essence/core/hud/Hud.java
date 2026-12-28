@@ -608,8 +608,40 @@ public final class Hud implements IConf {
         return HudBars.isShown(player.getUniqueId());
     }
 
-    int updateTicks() {
+    /**
+     * The ticks between two HUD refreshes, from {@code update-ticks}.
+     *
+     * @return the update interval in ticks
+     */
+    public int updateTicks() {
         return this.snapshot.updateTicks;
+    }
+
+    /**
+     * Whether the scoreboard sidebar is enabled in {@code hud.yml}.
+     *
+     * @return true when scoreboard layouts are shown
+     */
+    public boolean scoreboardsEnabled() {
+        return this.snapshot.scoreboardsEnabled;
+    }
+
+    /**
+     * Whether the HUD boss bar is enabled in {@code hud.yml}.
+     *
+     * @return true when the boss bar section is enabled
+     */
+    public boolean bossBarEnabled() {
+        return this.snapshot.bossBar.enabled;
+    }
+
+    /**
+     * Whether the HUD tab list is enabled in {@code hud.yml}.
+     *
+     * @return true when the tab list section is enabled
+     */
+    public boolean tabListEnabled() {
+        return this.snapshot.tabList.enabled;
     }
 
     private static final class Board {
