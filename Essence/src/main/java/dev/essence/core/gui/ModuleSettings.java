@@ -17,6 +17,7 @@
  */
 package dev.essence.core.gui;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -106,6 +107,13 @@ final class ModuleSettings {
         final String value = text == null ? "" : text.trim();
         if ("currency-symbol".equals(key)) {
             return value.length() == 1 && !Character.isDigit(value.charAt(0)) ? null : "economy-bad-symbol";
+        }
+        if ("starting-balance".equals(key)) {
+            try {
+                return new BigDecimal(value).compareTo(BigDecimal.ZERO) < 0 ? "economy-bad-balance" : null;
+            } catch (final NumberFormatException notANumber) {
+                return "economy-bad-balance";
+            }
         }
         return null;
     }
