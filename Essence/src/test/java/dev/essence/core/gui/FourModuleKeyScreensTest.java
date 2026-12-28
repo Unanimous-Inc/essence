@@ -128,7 +128,14 @@ public class FourModuleKeyScreensTest {
     }
 
     @Test
-    public void theSignsScreenShowsTheSignListReadOnly() {
+    public void theSignsScreenShowsTheSignListReadOnly() throws Exception {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final String body = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        Files.write(file.toPath(), body.replace("enabledSigns:\n", "enabledSigns:\n  - color\n")
+                .getBytes(StandardCharsets.UTF_8));
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(3L);
+
         final PlayerMock player = this.editor("SignsListGate");
         this.openModuleScreen(player, "signs", "enabledSigns");
 
@@ -312,8 +319,7 @@ public class FourModuleKeyScreensTest {
             final PermissionAttachment attachment = plain.addAttachment(this.ess);
             attachment.setPermission("essence.essence", true);
             attachment.setPermission("essence.gui.use", true);
-            this.menus.open(plain, MenuHolder.Type.MAIN, 0);
-            this.clickEntry(plain, "modules");
+            this.menus.open(plain, MenuHolder.Type.MODULES, 0);
             this.rightClickEntry(plain, moduleId);
 
             final MenuHolder page = this.holder(plain);
