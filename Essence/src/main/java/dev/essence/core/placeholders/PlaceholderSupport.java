@@ -276,7 +276,6 @@ public final class PlaceholderSupport {
         return String.valueOf(ess.getTickets().openCount());
     }
 
-
     /**
      * The report placeholders: how many reports are still waiting for a staff member, how many this player filed and
      * how long until the player may file another.
