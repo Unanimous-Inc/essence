@@ -146,7 +146,8 @@ control — under an independent identity and adds features of its own.
   voting plugin calls to credit one vote and pay `rewards.vote.money`. Records
   live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
   feature sits behind the `rewards` module toggle and
-  `essence.daily`/`essence.votes`/`essence.votes.give`. `/votes top [limit]`
+  `essence.daily`/`essence.votes`/`essence.votes.give`/`essence.votes.others`.
+  `/votes top [limit]`
   lists the top voters; a player holding `essence.rewards.multiplier.<name>`
   is paid the matching `rewards.multipliers.<name>` on both payouts; `/essence
   menu` has a **Rewards** screen that edits the daily and vote settings through
