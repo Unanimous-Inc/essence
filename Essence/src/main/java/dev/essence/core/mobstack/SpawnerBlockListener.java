@@ -32,6 +32,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
@@ -72,8 +73,8 @@ public final class SpawnerBlockListener implements Listener {
         final ItemMeta meta = item == null ? null : item.getItemMeta();
         EntityType type = EntityType.PIG;
         String owner = "";
-        if (meta instanceof CreatureSpawner) {
-            final CreatureSpawner spawner = (CreatureSpawner) meta;
+        if (meta instanceof BlockStateMeta && ((BlockStateMeta) meta).getBlockState() instanceof CreatureSpawner) {
+            final CreatureSpawner spawner = (CreatureSpawner) ((BlockStateMeta) meta).getBlockState();
             final EntityType stored = spawner.getSpawnedType();
             if (stored != null) {
                 type = stored;
@@ -140,12 +141,14 @@ public final class SpawnerBlockListener implements Listener {
     public static ItemStack itemOf(final SpawnerEntry entry) {
         final ItemStack item = new ItemStack(SPAWNER_BLOCK);
         final ItemMeta raw = item.getItemMeta();
-        if (raw instanceof CreatureSpawner) {
-            final CreatureSpawner spawner = (CreatureSpawner) raw;
+        if (raw instanceof BlockStateMeta && ((BlockStateMeta) raw).getBlockState() instanceof CreatureSpawner) {
+            final BlockStateMeta meta = (BlockStateMeta) raw;
+            final CreatureSpawner spawner = (CreatureSpawner) meta.getBlockState();
             spawner.setSpawnedType(entry.getType());
             if (!entry.getOwner().isEmpty()) {
                 spawner.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, entry.getOwner());
             }
+            meta.setBlockState(spawner);
         }
         item.setItemMeta(raw);
         return item;
