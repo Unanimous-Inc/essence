@@ -125,7 +125,11 @@ final class ModulePlaceholders {
         if (bountiesValue != null) {
             return bountiesValue;
         }
-        return kits(plugin, player, identifier);
+        final String kitsValue = kits(plugin, player, identifier);
+        if (kitsValue != null) {
+            return kitsValue;
+        }
+        return channels(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -500,5 +504,15 @@ final class ModulePlaceholders {
         } catch (final Exception refused) {
             return null;
         }
+    }
+
+    private static String channels(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!"channel".equals(identifier)) {
+            return null;
+        }
+        if (!plugin.getModules().isEnabled(CoreModule.CHANNELS) || plugin.getChannels() == null) {
+            return null;
+        }
+        return plugin.getChannels().getSelected(player.getUniqueId());
     }
 }
