@@ -62,6 +62,9 @@ final class ModuleSettings {
         files.put("events", "events.yml");
         files.put("perworld", "perworld.yml");
         files.put("pvp", "pvp.yml");
+        files.put("auction-house", "config.yml");
+        files.put("chest-shops", "config.yml");
+        files.put("market", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -150,6 +153,9 @@ final class ModuleSettings {
         }
         if ("pvp".equals(moduleId)) {
             return "default".equals(key) || key.startsWith("worlds.");
+        }
+        if ("auction-house".equals(moduleId) || "chest-shops".equals(moduleId) || "market".equals(moduleId)) {
+            return key.startsWith(moduleId + ".");
         }
         return false;
     }

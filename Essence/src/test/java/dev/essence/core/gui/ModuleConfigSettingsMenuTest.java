@@ -97,15 +97,15 @@ public class ModuleConfigSettingsMenuTest {
     @Test
     public void theMarketScreenOpensOnARightClickAndAChangeReachesTheRunningStore() {
         final PlayerMock player = this.editor("MarketSettings");
-        this.openModuleScreen(player, "market", "tax-percent");
+        this.openModuleScreen(player, "market", "market.tax-percent");
 
-        this.clickEntry(player, "tax-percent");
+        this.clickEntry(player, "market.tax-percent");
         this.answer(player, "7.5");
 
         assertEquals(7.5D, this.ess.getMarket().taxPercent(), 0.0001D,
                 "a change typed into the market screen did not reach the running market: " + this.messages(player));
-        this.openModuleScreen(player, "market", "buy-cooldown-seconds");
-        this.clickEntry(player, "buy-cooldown-seconds");
+        this.openModuleScreen(player, "market", "market.buy-cooldown-seconds");
+        this.clickEntry(player, "market.buy-cooldown-seconds");
         this.answer(player, "12");
         assertEquals(12, this.ess.getMarket().buyCooldownSeconds(),
                 "the cooldown setting was not written from the screen: " + this.messages(player));
@@ -114,14 +114,14 @@ public class ModuleConfigSettingsMenuTest {
     @Test
     public void theAuctionHouseAndChestShopScreensEditTheirOwnKeys() {
         final PlayerMock player = this.editor("AuctionSettings");
-        this.openModuleScreen(player, "auction-house", "listing-fee-percent");
-        this.clickEntry(player, "listing-fee-percent");
+        this.openModuleScreen(player, "auction-house", "auction-house.listing-fee-percent");
+        this.clickEntry(player, "auction-house.listing-fee-percent");
         this.answer(player, "1.5");
         assertEquals(1.5D, this.ess.getAuctionHouse().listingFeePercent(), 0.0001D,
                 "the auction-house fee was not written from its screen: " + this.messages(player));
 
-        this.openModuleScreen(player, "chest-shops", "tax-percent");
-        this.clickEntry(player, "tax-percent");
+        this.openModuleScreen(player, "chest-shops", "chest-shops.tax-percent");
+        this.clickEntry(player, "chest-shops.tax-percent");
         this.answer(player, "2.5");
         assertEquals(2.5D, this.ess.getChestShops().taxPercent(), 0.0001D,
                 "the chest-shop tax was not written from its screen: " + this.messages(player));
@@ -130,10 +130,10 @@ public class ModuleConfigSettingsMenuTest {
     @Test
     public void aValueTheStoreRefusesIsNeverWrittenAndTheAdminIsToldWhy() throws Exception {
         final PlayerMock player = this.editor("RefusedSettings");
-        this.openModuleScreen(player, "market", "tax-percent");
+        this.openModuleScreen(player, "market", "market.tax-percent");
         final byte[] original = Files.readAllBytes(configFile().toPath());
 
-        this.clickEntry(player, "tax-percent");
+        this.clickEntry(player, "market.tax-percent");
         this.answer(player, "half");
 
         final String said = this.messages(player);

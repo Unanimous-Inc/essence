@@ -3193,9 +3193,6 @@ public final class MenuManager {
             case WARP_SETTINGS:
             case WARP_SETTINGS_DETAIL:
                 return "essence.setwarp";
-            case MODULE_SETTINGS:
-                // The screen edits config.yml through the config editor, so it needs the node that page needs.
-                return "essence.config.config.yml";
             case QUESTS:
                 return "essence.quests";
             case TICKETS:
