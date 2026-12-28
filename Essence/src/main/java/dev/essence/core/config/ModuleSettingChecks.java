@@ -190,6 +190,20 @@ public final class ModuleSettingChecks {
     }
 
     /**
+     * Whether one full config path is a key this module's screen offers.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @param path the full config path
+     * @return true when the path is one of the module's listed keys
+     */
+    public static boolean lists(final String moduleId, final String path) {
+        if (moduleId == null || path == null || !path.startsWith(moduleId + ".")) {
+            return false;
+        }
+        return keys(moduleId).contains(path.substring(moduleId.length() + 1));
+    }
+
+    /**
      * The full config path of one key on a module's screen.
      *
      * @param moduleId the module id under {@code modules:}
