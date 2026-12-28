@@ -166,6 +166,30 @@ public final class ModuleSettingChecks {
         kinds.put("mobstack.max-stack", Kind.COUNT);
         kinds.put("mobstack.radius", Kind.DISTANCE);
         kinds.put("mobstack.spawner-interval", Kind.TICKS);
+        kinds.put("max-mute-time", Kind.TIMEOUT);
+        kinds.put("max-tempban-time", Kind.TIMEOUT);
+        kinds.put("auto-afk", Kind.TIMEOUT);
+        kinds.put("auto-afk-timeout", Kind.TIMEOUT);
+        kinds.put("chat.radius", Kind.COUNT_FROM_ZERO);
+        kinds.put("last-message-reply-recipient-timeout", Kind.SECONDS);
+        kinds.put("warnings.notify-staff", Kind.FLAG);
+        kinds.put("socialspy-listen-muted-players", Kind.FLAG);
+        kinds.put("socialspy-messages", Kind.FLAG);
+        kinds.put("socialspy-uses-displaynames", Kind.FLAG);
+        kinds.put("chat.shout-default", Kind.FLAG);
+        kinds.put("chat.persist-shout", Kind.FLAG);
+        kinds.put("chat.question-enabled", Kind.FLAG);
+        kinds.put("chat.paper-chat-events", Kind.FLAG);
+        kinds.put("last-message-reply-recipient", Kind.FLAG);
+        kinds.put("last-message-reply-vanished", Kind.FLAG);
+        kinds.put("freeze-afk-players", Kind.FLAG);
+        kinds.put("disable-item-pickup-while-afk", Kind.FLAG);
+        kinds.put("cancel-afk-on-interact", Kind.FLAG);
+        kinds.put("cancel-afk-on-move", Kind.FLAG);
+        kinds.put("cancel-afk-on-chat", Kind.FLAG);
+        kinds.put("cancel-afk-on-fish", Kind.FLAG);
+        kinds.put("sleep-ignores-afk-players", Kind.FLAG);
+        kinds.put("broadcast-afk-message", Kind.FLAG);
         return Collections.unmodifiableMap(kinds);
     }
 
