@@ -199,6 +199,24 @@ public class EconomySettingsMenuTest {
                 "the baltop size refusal does not say nothing changed");
     }
 
+    @Test
+    public void aRefusedEconomyWriteLeavesTheSettingAloneAndSaysSo() throws Exception {
+        final PlayerMock player = this.editor("EconomyRefused");
+        final File file = this.configFile();
+        assertTrue(file.setWritable(false), "could not make config.yml read-only for the refusal case");
+        try {
+            this.openModuleSettings(player, "economy");
+            this.clickEntry(player, "currency-symbol");
+            this.answer(player, "£");
+            final String said = String.join("\n", this.drain(player));
+            assertTrue(said.contains("Not saved"), "a refused write has to tell the admin nothing was saved: " + said);
+            assertEquals("$", this.ess.getSettings().getCurrencySymbol(),
+                    "a refused write still changed the live currency symbol");
+        } finally {
+            file.setWritable(true);
+        }
+    }
+
     /** A TESTING load skips the metrics wrapper, and every menu open counts through it. */
     private void stubMetrics() {
         final MetricsWrapper metrics = Mockito.mock(MetricsWrapper.class);
