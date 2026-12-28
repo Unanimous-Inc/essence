@@ -76,7 +76,7 @@ public final class AnticheatStaffMenu implements InventoryHolder {
      *
      * @param ess the plugin
      * @param viewer the staff member opening the screen
-     * @param page the zero-based page asked for
+     * @param requestedPage the zero-based page asked for
      * @return the built screen, already filled
      */
     public static AnticheatStaffMenu list(final Essence ess, final Player viewer, final int requestedPage) {
