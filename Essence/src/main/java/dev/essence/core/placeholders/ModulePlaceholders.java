@@ -21,6 +21,8 @@ import dev.essence.core.Essence;
 import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
 import dev.essence.core.modules.CoreModule;
+import dev.essence.core.shops.ChestShops;
+import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
 import dev.essence.core.timedranks.TimedRanks;
 import org.bukkit.OfflinePlayer;
@@ -50,7 +52,11 @@ final class ModulePlaceholders {
         if (statsValue != null) {
             return statsValue;
         }
-        return auction(plugin, player, identifier);
+        final String auctionValue = auction(plugin, player, identifier);
+        if (auctionValue != null) {
+            return auctionValue;
+        }
+        return chestShops(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -112,5 +118,30 @@ final class ModulePlaceholders {
             }
         }
         return soonest;
+    }
+
+    private static String chestShops(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.CHEST_SHOPS) || plugin.getChestShops() == null) {
+            return null;
+        }
+        final ChestShops store = plugin.getChestShops();
+        switch (identifier) {
+            case "chestshop_count":
+                return String.valueOf(ownedShops(store, player.getUniqueId()));
+            case "chestshop_total":
+                return String.valueOf(store.all().size());
+            default:
+                return null;
+        }
+    }
+
+    private static int ownedShops(final ChestShops store, final UUID owner) {
+        int count = 0;
+        for (final ShopRecord shop : store.all().values()) {
+            if (shop.getOwner().equals(owner)) {
+                count++;
+            }
+        }
+        return count;
     }
 }
