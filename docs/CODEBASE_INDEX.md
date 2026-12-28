@@ -104,6 +104,19 @@ Two API generations coexist:
 `dev.essence.legacy.provider.*`, `dev.essence.legacy.nms.*` and `dev.essence.providers.*`
 do **not** live here — they are in `providers/*`.
 
+### The module switch — `core/modules/`
+
+`CoreModule` is the enum of every feature module the core plugin bakes in: the config id it is
+toggled by and the commands it owns. `ModuleRegistry` reads `modules.<id>.enabled` from
+`config.yml` on every load and is the single place a disabled module is recognised: its commands
+stop answering and the listeners and scheduled tasks gated on the same id stay quiet, and
+`/essence reload` applies the new state. A module with no entry in the file is enabled, so an
+older config that predates a module keeps the behaviour it had; a value that is not `true` or
+`false` is reported on the console and the module stays enabled. Plumbing (`/essence`, permissions,
+user storage) and the top-level switches (the update check, metrics, crash reporting) are not
+modules and cannot be turned off this way. The shipped `modules:` block in `config.yml` documents
+each id, and the README lists them.
+
 ### Bootstrap sequence
 
 Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
