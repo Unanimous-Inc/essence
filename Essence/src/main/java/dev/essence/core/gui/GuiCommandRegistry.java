@@ -135,6 +135,8 @@ public final class GuiCommandRegistry {
         "togglejail|<player>",
         "jailedplayers",
         "vanish|[player] [state]",
+        "freeze|[player]",
+        "anticheat|status",
         "god|[player]",
         "fly|[player]",
         "gamemode|<mode> [player]",
