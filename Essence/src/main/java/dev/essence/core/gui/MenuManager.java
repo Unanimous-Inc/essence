@@ -113,6 +113,8 @@ public final class MenuManager {
     private static final int MAIL_BODY_CHARS = 40;
     /** The row that asks for a new id on a module's list screen; no valid module id starts with a dot. */
     private static final String MODULE_CREATE_ENTRY = ".create";
+    /** The row that opens the config.yml key screen of a module that keeps a list screen of its own. */
+    private static final String MODULE_SETTINGS_ENTRY = ".settings";
     /** One line row on a hologram's page, followed by its zero-based index. */
     private static final String HOLOGRAM_LINE_PREFIX = "line:";
     /** The actions a hologram's page offers, in display order. */
@@ -1508,6 +1510,10 @@ public final class MenuManager {
 
     /** One click on the kit list: the create row asks for an id and an item, an id opens its page. */
     private void kitSettingsClick(final Player player, final String entry) {
+        if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+            this.openModuleSettingKeys(player, "kits");
+            return;
+        }
         if (MODULE_CREATE_ENTRY.equals(entry)) {
             this.promptModule(player, "kit-create-prompt", Arrays.asList("<id>", "<item>"),
                     (creator, answers) -> createKit(creator, answers.get(0), answers.get(1)));
@@ -1635,6 +1641,10 @@ public final class MenuManager {
 
     /** One click on the warp list: the create row asks for a name, a name opens its page. */
     private void warpSettingsClick(final Player player, final String entry) {
+        if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+            this.openModuleSettingKeys(player, "warps");
+            return;
+        }
         if (MODULE_CREATE_ENTRY.equals(entry)) {
             this.promptModule(player, "warp-create-prompt", Collections.singletonList("<name>"),
                     (creator, answers) -> createWarp(creator, answers.get(0)));
@@ -3674,6 +3684,7 @@ public final class MenuManager {
             case KIT_SETTINGS: {
                 final List<String> entries = new ArrayList<>();
                 entries.add(MODULE_CREATE_ENTRY);
+                entries.add(MODULE_SETTINGS_ENTRY);
                 final List<String> kits = new ArrayList<>(ess.getKits().getKitKeys());
                 Collections.sort(kits, String.CASE_INSENSITIVE_ORDER);
                 entries.addAll(kits);
@@ -3692,6 +3703,7 @@ public final class MenuManager {
             case WARP_SETTINGS: {
                 final List<String> entries = new ArrayList<>();
                 entries.add(MODULE_CREATE_ENTRY);
+                entries.add(MODULE_SETTINGS_ENTRY);
                 entries.addAll(ess.getWarps().getList());
                 return entries;
             }
@@ -4323,7 +4335,11 @@ public final class MenuManager {
                 break;
             }
             case KIT_SETTINGS: {
-                if (MODULE_CREATE_ENTRY.equals(entry)) {
+                if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+                    display = colorize(colorizeFor(player, message(player, "module-settings-row")));
+                    lore = colorizeFor(player, message(player, "module-settings-row-hint"));
+                    itemKey = "module-setting";
+                } else if (MODULE_CREATE_ENTRY.equals(entry)) {
                     display = colorize("&a&l" + colorizeFor(player, message(player, "kit-create-title")));
                     lore = colorizeFor(player, message(player, "kit-create-hint"));
                     itemKey = "kit-create";
@@ -4354,7 +4370,11 @@ public final class MenuManager {
                 break;
             }
             case WARP_SETTINGS: {
-                if (MODULE_CREATE_ENTRY.equals(entry)) {
+                if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+                    display = colorize(colorizeFor(player, message(player, "module-settings-row")));
+                    lore = colorizeFor(player, message(player, "module-settings-row-hint"));
+                    itemKey = "module-setting";
+                } else if (MODULE_CREATE_ENTRY.equals(entry)) {
                     display = colorize("&a&l" + colorizeFor(player, message(player, "warp-create-title")));
                     lore = colorizeFor(player, message(player, "warp-create-hint"));
                     itemKey = "warp-create";
