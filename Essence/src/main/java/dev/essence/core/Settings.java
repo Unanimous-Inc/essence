@@ -966,7 +966,7 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             problems.add(ConfigProblem.of(this.config.getFile(), "minimum-pay-amount", "a number",
                     ConfigNodes.describe(minimumPay)));
         }
-        problems.addAll(ModuleSettings.problemsIn(candidate, this.config.getFile()));
+        problems.addAll(dev.essence.core.config.ModuleSettings.problemsIn(candidate, this.config.getFile()));
         return problems;
     }
 
