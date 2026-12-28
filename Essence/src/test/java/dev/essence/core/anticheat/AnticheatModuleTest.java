@@ -165,7 +165,7 @@ public class AnticheatModuleTest {
         this.ess.getUser(staff);
         this.ess.getUser(target);
         grant(staff, "essence.gui.use", "essence.anticheat.staff", "essence.freeze.others",
-                "essence.vanish.others", "essence.tp.others");
+                "essence.vanish.others", "essence.vanish.see", "essence.tp.others");
         final Location staffHome = staff.getLocation().clone();
         target.teleport(staffHome.clone().add(4.0D, 0.0D, 0.0D));
 
