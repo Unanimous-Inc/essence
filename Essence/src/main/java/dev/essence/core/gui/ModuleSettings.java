@@ -61,6 +61,11 @@ final class ModuleSettings {
             "random-spawn-location", "random-respawn-location", "respawn-listener-priority",
             "spawn-join-listener-priority")));
 
+    /** The kits module's keys. */
+    private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
+            "use-nbt-serialization-in-createkit")));
+
     private ModuleSettings() {
     }
 
@@ -86,6 +91,7 @@ final class ModuleSettings {
         files.put("homes", "config.yml");
         files.put("warps", "config.yml");
         files.put("spawn", "config.yml");
+        files.put("kits", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -295,6 +301,9 @@ final class ModuleSettings {
         }
         if ("spawn".equals(moduleId)) {
             return SPAWN_KEYS.contains(key);
+        }
+        if ("kits".equals(moduleId)) {
+            return KITS_KEYS.contains(key);
         }
         return false;
     }
