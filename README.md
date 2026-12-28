@@ -180,8 +180,11 @@ control — under an independent identity and adds features of its own.
   `%essence_daily_ready%` expose the streak, vote count and readiness to
   PlaceholderAPI.
 - **Voting** — the built-in vote listener runs on the JDK's own HTTP server
-  whenever the `voting` module is on and `voting.listener.enabled` is true, so
-  no voting plugin is needed. A site calls
+  when the `voting` module is on and `voting.listener.enabled` is true, so no
+  voting plugin is needed. Both ship off: the module, the listener, a loopback
+  `127.0.0.1` host and an empty token. Binding a non-loopback host with an
+  empty or placeholder token (`change-me`, `token`, `secret`, `changeme`,
+  `password`) is refused with a logged reason instead of starting. A site calls
   `GET /essence/vote?player=<name>&site=<site>&token=<token>` on
   `voting.listener.host`:`voting.listener.port`; a wrong or missing token is
   answered 403 and grants nothing, an unknown `site` is answered 404, and a
@@ -201,13 +204,13 @@ control — under an independent identity and adds features of its own.
   ```yaml
   modules:
     voting:
-      enabled: true
+      enabled: true # ships false
   voting:
     listener:
-      enabled: true
-      host: 0.0.0.0
+      enabled: true # ships false
+      host: 0.0.0.0 # ships 127.0.0.1; needs a real token below to open up
       port: 8123
-      token: change-me
+      token: '' # ships empty; a placeholder token is refused on a public host
     reward-lines:
       - '&7Every vote counts once per site per day.'
     sites:
