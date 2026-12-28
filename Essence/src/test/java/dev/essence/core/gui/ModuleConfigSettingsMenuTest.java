@@ -104,6 +104,7 @@ public class ModuleConfigSettingsMenuTest {
 
         assertEquals(7.5D, this.ess.getMarket().taxPercent(), 0.0001D,
                 "a change typed into the market screen did not reach the running market: " + this.messages(player));
+        this.openModuleScreen(player, "market", "buy-cooldown-seconds");
         this.clickEntry(player, "buy-cooldown-seconds");
         this.answer(player, "12");
         assertEquals(12, this.ess.getMarket().buyCooldownSeconds(),
@@ -154,11 +155,11 @@ public class ModuleConfigSettingsMenuTest {
         this.clickEntry(plain, "modules");
         this.rightClickEntry(plain, "market");
         final MenuHolder page = this.holder(plain);
-        assertTrue(page.getEntries().contains("market"),
-                "a player without the config node left the modules screen through the market entry: "
-                        + page.getEntries());
+        assertTrue(page.getType() == MenuHolder.Type.MAIN,
+                "the modules screen opened without the config node: " + page.getType());
         final String said = this.messages(plain);
-        assertTrue(said.contains("permission"), "the refusal should name the permission: " + said);
+        assertTrue(said.contains("essence.config.config.yml"),
+                "the refusal should name the config node: " + said);
     }
 
     /** A TESTING load skips the metrics wrapper, and every menu open counts through it. */
