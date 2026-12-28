@@ -56,6 +56,11 @@ final class ModuleSettings {
 
     private static Map<String, String> files() {
         final Map<String, String> files = new LinkedHashMap<>();
+        files.put("crates", "config.yml");
+        files.put("enchants", "config.yml");
+        files.put("items", "config.yml");
+        files.put("death", "config.yml");
+        files.put("cmdstats", "config.yml");
         files.put("channels", "config.yml");
         files.put("economy", "config.yml");
         files.put("timedranks", "config.yml");
@@ -216,6 +221,21 @@ final class ModuleSettings {
     }
 
     private static boolean belongs(final String moduleId, final String key) {
+        if ("crates".equals(moduleId)) {
+            return key.startsWith("crates.");
+        }
+        if ("enchants".equals(moduleId)) {
+            return key.startsWith("enchants.");
+        }
+        if ("items".equals(moduleId)) {
+            return key.startsWith("item-factory.");
+        }
+        if ("death".equals(moduleId)) {
+            return key.startsWith("death.");
+        }
+        if ("cmdstats".equals(moduleId)) {
+            return key.startsWith("cmdstats.");
+        }
         if ("channels".equals(moduleId)) {
             return key.startsWith(CHANNEL_PREFIX);
         }

@@ -469,9 +469,12 @@ its category, permission node, position and deletion edited there. A warp's
 own permission node, when set, is the node `/warp` checks instead of
 `essence.warps.<name>`.
 
-Right-clicking **channels**, **timedranks**, **events**, **perworld**, **pvp**
-or **economy** opens that module's key screen: `chat.channels.<name>.<field>`
-and `timedranks.default-duration-hours` from `config.yml`, `events.yml`'s
+Right-clicking **channels**, **timedranks**, **events**, **perworld**, **pvp**,
+**economy**, **crates**, **enchants**, **items**, **death** or **cmdstats**
+opens that module's key screen: `chat.channels.<name>.<field>`,
+`timedranks.default-duration-hours`, `crates.*`, `enchants.*`, `item-factory.*`,
+every `death.*` key including the `death.worlds.<world>.*` overrides and
+`cmdstats.*` from `config.yml`, `events.yml`'s
 `settings.*` and per-event `radius`/`fall-seconds`/`despawn-seconds`/`weight`/
 `permission`/`enabled`, `perworld.yml`'s `spawn-on-join` and `spawn-on-respawn`,
 `pvp.yml`'s `default` plus any `worlds.<world>` override, and `config.yml`'s
@@ -482,7 +485,8 @@ a value the file refuses leaves it untouched and shows the reason; the screen is
 gated on the file's own `essence.config.<file>` node. Economy answers are
 checked before the file is touched: a currency symbol must be one non-digit
 character, a starting balance a number of zero or more, and a baltop size a
-positive count or `-1` for no limit.
+positive count or `-1` for no limit. A list row such as `cmdstats.excluded` is
+shown read-only and says it is edited in `config.yml`.
 
 The same key screen opens **auction-house**, **chest-shops** and **market**
 from `config.yml`: auction house lists `max-lots-per-player`,

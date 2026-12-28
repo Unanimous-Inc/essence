@@ -1057,6 +1057,11 @@ public final class MenuManager {
         if (file == null || !this.mayEdit(player, file)) {
             return;
         }
+        final String type = this.configBrowser.type(file, key);
+        if ("LIST".equals(type) || "SECTION".equals(type)) {
+            this.sayGui(player, "module-setting-read-only-click", "path", key);
+            return;
+        }
         this.promptModule(player, "module-setting-prompt", Collections.singletonList("<value>"),
                 (editor, answers) -> this.writeModuleSetting(editor, moduleId, file, key, answers.get(0)));
     }
