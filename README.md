@@ -283,7 +283,9 @@ control — under an independent identity and adds features of its own.
   whitelisted boolean game rule in that world and refuses an unknown world,
   an unknown rule or a value other than true/false. The whole feature sits
   behind the `perworld` module toggle and
-  `essence.worldspawn`/`essence.gamerule`.
+  `essence.worldspawn`/`essence.gamerule`. `spawn-on-join` and
+  `spawn-on-respawn` in `perworld.yml` (both true by default) switch off the
+  join and respawn redirects separately.
 
 - **Quests and achievements** — `/quests` opens a progress screen of
   every quest and achievement, `/quests <player>` lists another player's
@@ -354,6 +356,16 @@ added, removed and deleted, and a warp can be created at your position with
 its category, permission node, position and deletion edited there. A warp's
 own permission node, when set, is the node `/warp` checks instead of
 `essence.warps.<name>`.
+
+Right-clicking **channels**, **timedranks**, **events**, **perworld** or
+**pvp** opens that module's key screen: `chat.channels.<name>.<field>` and
+`timedranks.default-duration-hours` from `config.yml`, `events.yml`'s
+`settings.*` and per-event `radius`/`fall-seconds`/`despawn-seconds`/`weight`/
+`permission`/`enabled`, `perworld.yml`'s `spawn-on-join` and `spawn-on-respawn`,
+and `pvp.yml`'s `default` plus any `worlds.<world>` override. Each row shows the
+live value the plugin is serving and a click writes the new one through the
+config editor, so a value the file refuses leaves it untouched and shows the
+reason; the screen is gated on the file's own `essence.config.<file>` node.
 
 ```yaml
 modules:
