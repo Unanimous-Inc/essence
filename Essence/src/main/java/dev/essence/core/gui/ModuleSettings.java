@@ -66,6 +66,17 @@ final class ModuleSettings {
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
             "use-nbt-serialization-in-createkit")));
 
+    /** Every switch this screen offers, which takes true or false and nothing else. */
+    private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
+            "per-warp-permission", "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
+            "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
+            "use-nbt-serialization-in-createkit")));
+
+    /** The values the server reads for the two listener priorities. */
+    private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "none", "lowest", "low", "normal", "high", "highest")));
+
     private ModuleSettings() {
     }
 
@@ -236,6 +247,22 @@ final class ModuleSettings {
         }
         if ("scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "hud-bad-toggle";
+        }
+        if (TOGGLE_KEYS.contains(key)) {
+            return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
+        }
+        if (key.startsWith("sethome-multiple.")) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "home-bad-limit";
+            } catch (final NumberFormatException notANumber) {
+                return "home-bad-limit";
+            }
+        }
+        if ("respawn-listener-priority".equals(key) || "spawn-join-listener-priority".equals(key)) {
+            return PRIORITIES.contains(value.toLowerCase(Locale.ENGLISH)) ? null : "spawn-bad-priority";
+        }
+        if ("random-spawn-location".equals(key) || "random-respawn-location".equals(key)) {
+            return value.isEmpty() ? "spawn-bad-location" : null;
         }
         return null;
     }
