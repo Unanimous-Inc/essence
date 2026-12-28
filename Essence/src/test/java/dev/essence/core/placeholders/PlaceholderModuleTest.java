@@ -19,6 +19,7 @@ package dev.essence.core.placeholders;
 
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.User;
 import dev.essence.core.blocklog.BlockEntry;
 import dev.essence.core.punishments.PunishmentType;
 import org.bukkit.Location;
@@ -27,6 +28,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
@@ -286,6 +288,143 @@ public class PlaceholderModuleTest {
             this.ess.reload();
             assertNull(this.placeholder(subject, "stats_kills"),
                     "a disabled stats module should not answer its placeholders");
+        } finally {
+            Files.write(file.toPath(), shipped);
+            this.ess.reload();
+        }
+    }
+
+    @Test
+    public void theWorthPlaceholdersReportTheHeldPriceAndSellMultiplier() {
+        final PlayerMock subject = this.player("ph_worth");
+        this.ess.getWorth().setPrice(this.ess, new ItemStack(Material.DIAMOND), 12.5D);
+        subject.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND));
+
+        assertEquals("12.5", this.placeholder(subject, "worth_hand"),
+                "the worth placeholder did not report the 12.5 price of the diamond in the player's hand");
+        assertEquals(0, new BigDecimal(this.placeholder(subject, "worth_multiplier")).compareTo(BigDecimal.ONE),
+                "the worth multiplier placeholder did not report the shipped default of 1.0");
+    }
+
+    @Test
+    public void theTradePlaceholdersReportPendingRequestsAndSessions() throws Exception {
+        final PlayerMock asker = this.player("ph_trader_a");
+        final PlayerMock target = this.player("ph_trader_b");
+        this.ess.getTrades().request(asker, target);
+
+        assertEquals("true", this.placeholder(asker, "trade_outgoing"),
+                "the trade placeholders did not report the outgoing request the player sent");
+        assertEquals("true", this.placeholder(target, "trade_pending"),
+                "the trade placeholders did not report the incoming request the target received");
+        assertEquals("false", this.placeholder(asker, "trade_pending"),
+                "the asker should have no incoming trade request");
+        assertEquals("false", this.placeholder(asker, "trade_trading"),
+                "a pending request is not yet a trade session");
+    }
+
+    @Test
+    public void theJailPlaceholdersReportTheJailAndTheRemainingSentence() {
+        final PlayerMock prisoner = this.player("ph_jail");
+        final User user = this.ess.getUser(prisoner);
+        user.setJailed(true);
+        user.setJail("ph_jail_cell");
+        user.setJailTimeout(System.currentTimeMillis() + 180000L);
+
+        assertEquals("ph_jail_cell", this.placeholder(prisoner, "jail_name"),
+                "the jail placeholder did not name the jail the player is held in");
+        final String remaining = this.placeholder(prisoner, "jail_remaining");
+        assertTrue(remaining != null && Long.parseLong(remaining) > 0L,
+                "a prisoner serving three minutes had no positive sentence left: " + remaining);
+
+        final PlayerMock free = this.player("ph_free");
+        assertEquals("", this.placeholder(free, "jail_name"),
+                "a player who is not jailed should have no jail name");
+        assertEquals("0", this.placeholder(free, "jail_remaining"),
+                "a player who is not jailed should have no sentence left");
+    }
+
+    @Test
+    public void theWarningPlaceholdersReportTheLatestWarning() throws Exception {
+        final PlayerMock subject = this.player("ph_warn");
+        this.ess.getWarnings().add(subject.getName(), "steward", "spam");
+
+        assertEquals("spam", this.placeholder(subject, "warn_last_reason"),
+                "the warning placeholders did not report the recorded warning's reason");
+        assertEquals("steward", this.placeholder(subject, "warn_last_issuer"),
+                "the warning placeholders did not report the recorded warning's issuer");
+    }
+
+    @Test
+    public void theBountyPlaceholdersReportTheRichestPool() throws Exception {
+        final PlayerMock subject = this.player("ph_bounty");
+        this.ess.getBounties().add("ph_bounty_one", BigDecimal.valueOf(50));
+        this.ess.getBounties().add("ph_bounty_two", BigDecimal.valueOf(100));
+
+        assertTrue(Integer.parseInt(this.placeholder(subject, "bounty_count")) >= 2,
+                "the bounty count did not count both recorded pools");
+        assertEquals("ph_bounty_two", this.placeholder(subject, "bounty_top"),
+                "the bounty leaderboard did not name the richest pool's holder");
+        assertEquals(0, new BigDecimal(this.placeholder(subject, "bounty_top_amount")).compareTo(BigDecimal.valueOf(100)),
+                "the bounty leaderboard did not report the richest pool's 100");
+    }
+
+    @Test
+    public void theKitCooldownPlaceholderReportsTheTimeLeft() {
+        final PlayerMock subject = this.player("ph_kit");
+        this.ess.getUser(subject).setKitTimestamp("tools", System.currentTimeMillis());
+
+        final String cooldown = this.placeholder(subject, "kit_cooldown_tools");
+        assertTrue(cooldown != null && Long.parseLong(cooldown) > 0L && Long.parseLong(cooldown) <= 10L,
+                "a tools kit with a ten second delay just used should report a positive cooldown up to ten: " + cooldown);
+        assertNull(this.placeholder(subject, "kit_cooldown_no_such_kit"),
+                "an unknown kit should leave the kit cooldown placeholder unanswered");
+    }
+
+    @Test
+    public void theChannelPlaceholderReportsTheSelectedChannel() {
+        final PlayerMock subject = this.player("ph_channel");
+        assertEquals("global", this.placeholder(subject, "channel"),
+                "a player who selected no channel should report the shipped global channel");
+        this.ess.getChannels().select(subject.getUniqueId(), "trade");
+        assertEquals("trade", this.placeholder(subject, "channel"),
+                "the channel placeholder did not report the channel the player switched to");
+    }
+
+    @Test
+    public void theSpawnerPlaceholdersCountConfiguredSpawners() throws Exception {
+        final PlayerMock subject = this.player("ph_spawner");
+        this.ess.getSpawners().set(this.world.getBlockAt(4, 64, 4).getLocation(), EntityType.ZOMBIE, 200);
+
+        assertTrue(Integer.parseInt(this.placeholder(subject, "spawners_count")) >= 1,
+                "the spawner count did not count the configured spawner");
+        assertTrue(Integer.parseInt(this.placeholder(subject, "spawners_world")) >= 1,
+                "the spawner world count did not count the spawner in the player's world");
+    }
+
+    @Test
+    public void aSwitchedOffModuleOfTheSecondGroupAnswersNoPlaceholders() throws IOException {
+        final PlayerMock subject = this.player("ph_second_off");
+        final String[][] cases = {
+            {"worth", "worth_multiplier"},
+            {"trade", "trade_trading"},
+            {"jails", "jail_name"},
+            {"warnings", "warn_last_reason"},
+            {"bounties", "bounty_count"},
+            {"kits", "kit_cooldown_tools"},
+            {"channels", "channel"},
+            {"mobstack", "spawners_count"},
+        };
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final byte[] shipped = Files.readAllBytes(file.toPath());
+        try {
+            for (final String[] entry : cases) {
+                this.writeModuleEnabled(file, entry[0], false);
+            }
+            this.ess.reload();
+            for (final String[] entry : cases) {
+                assertNull(this.placeholder(subject, entry[1]),
+                        "module " + entry[0] + " is off but " + entry[1] + " still answered");
+            }
         } finally {
             Files.write(file.toPath(), shipped);
             this.ess.reload();
