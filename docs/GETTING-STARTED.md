@@ -99,6 +99,11 @@ them is read again at startup.
 | `userdata/` | One file per player, created when that player first joins. Holds homes, balances, mail and the rest of their per-player state. |
 | `messages/` | Empty. Drop `messages_<locale>.properties` in here to override any line the jar ships; the defaults live inside the jar. |
 
+Other modules create their file the first time one of their commands stores something:
+`holograms.yml`, `npcs.yml`, `claims.yml`, `market.yml`, `auction-house.yml`,
+`chest-shops.yml`, `reports.yml`, `rewards.yml`, `stats.yml`, `blocklog.yml` and
+`punishments.yml`.
+
 You do not have to edit any of these files to finish the walkthrough; the commands below
 write them for you.
 
