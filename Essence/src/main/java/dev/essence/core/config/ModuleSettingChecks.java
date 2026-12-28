@@ -50,7 +50,11 @@ public final class ModuleSettingChecks {
         COUNT("a whole number from 1", 1, Integer.MAX_VALUE, false),
         REFRESH("a number of seconds from 0 to 3600", 0, 3600, false),
         MILLIS("a number of milliseconds from 0", 0, Integer.MAX_VALUE, false),
-        ENTITY("a spawnable entity type", 0, 0, false);
+        ENTITY("a spawnable entity type", 0, 0, false),
+        WHOLE_HOURS("a whole number of hours from 1", 1, Integer.MAX_VALUE, false),
+        PAGE("a whole number from 1 to 100", 1, 100, false),
+        SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false),
+        TOGGLE("true or false", 0, 0, false);
 
         private final String description;
         private final double min;
@@ -76,6 +80,10 @@ public final class ModuleSettingChecks {
          * @return true when the value reads as this kind
          */
         public boolean accepts(final Object raw) {
+            if (this == TOGGLE) {
+                final String value = String.valueOf(raw).trim();
+                return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value);
+            }
             if (this == ENTITY) {
                 return Npcs.isValidType(String.valueOf(raw));
             }
@@ -111,6 +119,9 @@ public final class ModuleSettingChecks {
         keys.put("holograms", Collections.unmodifiableList(Arrays.asList(
                 "line-spacing", "max-lines", "refresh-seconds")));
         keys.put("npcs", Collections.unmodifiableList(Arrays.asList("default-type", "click-cooldown-ms")));
+        keys.put("quests", Collections.unmodifiableList(Arrays.asList("announce-achievements")));
+        keys.put("blocklog", Collections.unmodifiableList(Arrays.asList(
+                "max-entries", "retention-hours", "lookup-limit", "confirm-seconds")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -133,6 +144,18 @@ public final class ModuleSettingChecks {
         }
         if ("npcs".equals(moduleId)) {
             return "default-type".equals(key) ? Kind.ENTITY : Kind.MILLIS;
+        }
+        if ("quests".equals(moduleId)) {
+            return Kind.TOGGLE;
+        }
+        if ("blocklog".equals(moduleId)) {
+            if ("max-entries".equals(key)) {
+                return Kind.COUNT;
+            }
+            if ("retention-hours".equals(key)) {
+                return Kind.WHOLE_HOURS;
+            }
+            return "lookup-limit".equals(key) ? Kind.PAGE : Kind.SECONDS_FROM_ONE;
         }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
