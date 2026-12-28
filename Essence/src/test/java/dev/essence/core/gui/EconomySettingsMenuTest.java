@@ -217,6 +217,21 @@ public class EconomySettingsMenuTest {
         }
     }
 
+    @Test
+    public void theEconomyScreenIsGatedOnTheConfigNode() {
+        final PlayerMock plain = this.server.addPlayer("Plain" + ++this.serial);
+        final PermissionAttachment attachment = plain.addAttachment(this.ess);
+        attachment.setPermission("essence.essence", true);
+        attachment.setPermission("essence.gui.use", true);
+        this.menus.open(plain, MenuHolder.Type.MAIN, 0);
+        this.clickEntry(plain, "modules");
+        final MenuHolder page = this.holder(plain);
+        assertFalse(page.getEntries().contains("economy"),
+                "a player without essence.config.config.yml reached the modules list: " + page.getEntries());
+        final String said = this.messages(plain);
+        assertTrue(said.contains("permission"), "the refusal should name the permission: " + said);
+    }
+
     /** A TESTING load skips the metrics wrapper, and every menu open counts through it. */
     private void stubMetrics() {
         final MetricsWrapper metrics = Mockito.mock(MetricsWrapper.class);
