@@ -137,6 +137,14 @@ final class ModuleSettings {
             "cancel-afk-on-interact", "cancel-afk-on-move", "cancel-afk-on-chat", "cancel-afk-on-fish",
             "sleep-ignores-afk-players", "afk-list-name", "broadcast-afk-message", "afk-timeout-commands")));
 
+    /** The settings whose answer has to read as true or false. */
+    private static final Set<String> BOOLEAN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "warnings.notify-staff", "socialspy-listen-muted-players", "socialspy-messages",
+            "socialspy-uses-displaynames", "chat.shout-default", "chat.persist-shout", "chat.question-enabled",
+            "chat.paper-chat-events", "last-message-reply-recipient", "last-message-reply-vanished",
+            "freeze-afk-players", "disable-item-pickup-while-afk", "cancel-afk-on-interact", "cancel-afk-on-move",
+            "cancel-afk-on-chat", "cancel-afk-on-fish", "sleep-ignores-afk-players", "broadcast-afk-message")));
+
     private ModuleSettings() {
     }
 
@@ -275,7 +283,8 @@ final class ModuleSettings {
         if ("refresh-seconds".equals(key)) {
             return String.valueOf(Integer.parseInt(value) * 20);
         }
-        if ("scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key)) {
+        if (BOOLEAN_KEYS.contains(key) || "scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key)
+                || "tablist.enabled".equals(key)) {
             return value.toLowerCase(Locale.ENGLISH);
         }
         return text;
@@ -443,6 +452,26 @@ final class ModuleSettings {
         }
         if (isToggle(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
+        }
+        if (BOOLEAN_KEYS.contains(key)) {
+            return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)
+                    ? null : "module-setting-boolean";
+        }
+        if ("max-mute-time".equals(key) || "max-tempban-time".equals(key) || "auto-afk".equals(key)
+                || "auto-afk-timeout".equals(key)) {
+            try {
+                final long seconds = Long.parseLong(value);
+                return seconds == -1L || seconds >= 1L ? null : "module-setting-seconds";
+            } catch (final NumberFormatException notANumber) {
+                return "module-setting-seconds";
+            }
+        }
+        if ("chat.radius".equals(key) || "last-message-reply-recipient-timeout".equals(key)) {
+            try {
+                return Long.parseLong(value) >= 0L ? null : "module-setting-count";
+            } catch (final NumberFormatException notANumber) {
+                return "module-setting-count";
+            }
         }
         return null;
     }
