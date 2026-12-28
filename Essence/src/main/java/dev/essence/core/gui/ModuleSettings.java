@@ -78,6 +78,7 @@ final class ModuleSettings {
         files.put("hud", "hud.yml");
         files.put("taxing", "config.yml");
         files.put("homes", "config.yml");
+        files.put("warps", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -281,6 +282,9 @@ final class ModuleSettings {
         }
         if ("homes".equals(moduleId)) {
             return HOMES_KEYS.contains(key) || key.startsWith("sethome-multiple.");
+        }
+        if ("warps".equals(moduleId)) {
+            return "per-warp-permission".equals(key) || key.startsWith("warps.categories.");
         }
         return false;
     }
