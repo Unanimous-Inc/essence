@@ -72,6 +72,10 @@ final class ModuleSettings {
         files.put("market", "config.yml");
         files.put("claims", "config.yml");
         files.put("hud", "hud.yml");
+        files.put("worth", "worth.yml");
+        files.put("bounties", "bounties.yml");
+        files.put("trade", "config.yml");
+        files.put("mobstack", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -217,7 +221,48 @@ final class ModuleSettings {
         if ("scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "hud-bad-toggle";
         }
+        if (key.startsWith("worth.")) {
+            return numberAtLeast(value, -1.0D) ? null : "worth-bad-price";
+        }
+        if (key.startsWith("bounties.")) {
+            return numberAtLeast(value, 0.0D) ? null : "bounty-bad-amount";
+        }
+        if ("trade.request-timeout-seconds".equals(key)) {
+            return wholeBetween(value, 1, 3600) ? null : "trade-bad-timeout";
+        }
+        if ("mobstack.max-stack".equals(key)) {
+            return wholeBetween(value, 1, Integer.MAX_VALUE) ? null : "mobstack-bad-max-stack";
+        }
+        if ("mobstack.radius".equals(key)) {
+            return numberAtLeast(value, 0.0D) ? null : "mobstack-bad-radius";
+        }
+        if ("mobstack.spawner-interval".equals(key)) {
+            return wholeBetween(value, 1, 72000) ? null : "mobstack-bad-interval";
+        }
         return null;
+    }
+
+    private static boolean numberAtLeast(final String value, final double min) {
+        try {
+            return new BigDecimal(value).compareTo(BigDecimal.valueOf(min)) >= 0;
+        } catch (final NumberFormatException notANumber) {
+            return false;
+        }
+    }
+
+    private static boolean wholeBetween(final String value, final int min, final int max) {
+        try {
+            final BigDecimal number = new BigDecimal(value);
+            if (number.stripTrailingZeros().scale() > 0) {
+                return false;
+            }
+            final int whole = number.intValueExact();
+            return whole >= min && whole <= max;
+        } catch (final NumberFormatException notANumber) {
+            return false;
+        } catch (final ArithmeticException notWhole) {
+            return false;
+        }
     }
 
     private static boolean belongs(final String moduleId, final String key) {
@@ -269,6 +314,18 @@ final class ModuleSettings {
         if ("hud".equals(moduleId)) {
             return "update-ticks".equals(key) || "scoreboard-enabled".equals(key)
                     || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key);
+        }
+        if ("worth".equals(moduleId)) {
+            return key.startsWith("worth.");
+        }
+        if ("bounties".equals(moduleId)) {
+            return key.startsWith("bounties.");
+        }
+        if ("trade".equals(moduleId)) {
+            return key.startsWith("trade.");
+        }
+        if ("mobstack".equals(moduleId)) {
+            return key.startsWith("mobstack.");
         }
         return false;
     }
