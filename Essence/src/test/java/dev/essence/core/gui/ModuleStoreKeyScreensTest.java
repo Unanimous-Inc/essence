@@ -151,6 +151,9 @@ public class ModuleStoreKeyScreensTest {
 
         assertEquals(45, this.configInt("trade.request-timeout-seconds"),
                 "the timeout typed into the trade screen did not reach the live config: " + this.messages(player));
+        assertEquals(45, this.ess.getTrades().requestTimeoutSeconds(),
+                "the timeout typed into the trade screen did not reach the trade manager: "
+                        + this.messages(player));
     }
 
     @Test
