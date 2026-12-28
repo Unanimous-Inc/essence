@@ -29,7 +29,6 @@ import dev.essence.core.modules.CoreModule;
 import dev.essence.core.npcs.Npc;
 import dev.essence.core.npcs.Npcs;
 import dev.essence.core.punishments.PunishmentEntry;
-import dev.essence.core.punishments.Punishments;
 import dev.essence.core.shops.ChestShops;
 import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
