@@ -45,6 +45,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -152,14 +153,9 @@ public class ModuleConfigSettingsMenuTest {
         attachment.setPermission("essence.essence", true);
         attachment.setPermission("essence.gui.use", true);
         this.menus.open(plain, MenuHolder.Type.MAIN, 0);
-        this.clickEntry(plain, "modules");
-        this.rightClickEntry(plain, "market");
         final MenuHolder page = this.holder(plain);
-        assertTrue(page.getType() == MenuHolder.Type.MAIN,
-                "the modules screen opened without the config node: " + page.getType());
-        final String said = this.messages(plain);
-        assertTrue(said.contains("essence.config.config.yml"),
-                "the refusal should name the config node: " + said);
+        assertFalse(page.getEntries().contains("modules"),
+                "the modules entry is offered without the config node: " + page.getEntries());
     }
 
     /** A TESTING load skips the metrics wrapper, and every menu open counts through it. */
