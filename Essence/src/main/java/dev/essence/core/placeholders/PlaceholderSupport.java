@@ -256,6 +256,7 @@ public final class PlaceholderSupport {
         return String.valueOf(ess.getCmdStats().playerUses(player.getUniqueId(), name));
     }
 
+
     /**
      * The ticket placeholders: how many tickets are still waiting for a staff member, zero while the module is off.
      *
@@ -274,11 +275,13 @@ public final class PlaceholderSupport {
         return String.valueOf(ess.getTickets().openCount());
     }
 
+
     /**
-     * The report placeholders: how many reports are still waiting for a staff member.
+     * The report placeholders: how many reports are still waiting for a staff member, how many this player filed and
+     * how long until the player may file another.
      *
      * @param ess the plugin
-     * @param player the player the placeholder is about, unused by the queue count but part of the seam
+     * @param player the player the placeholder is about
      * @param identifier the placeholder name without the {@code essence_} prefix
      * @return the value, or null when the identifier names no report placeholder
      */
@@ -290,6 +293,10 @@ public final class PlaceholderSupport {
         switch (identifier.toLowerCase(java.util.Locale.ENGLISH)) {
             case "reports_open":
                 return String.valueOf(reports.openCount());
+            case "reports_mine":
+                return String.valueOf(reportsMine(reports, player));
+            case "reports_cooldown":
+                return String.valueOf(reports.cooldownRemaining(player.getUniqueId()) / 1000L);
             default:
                 return null;
         }
@@ -313,6 +320,16 @@ public final class PlaceholderSupport {
             return null;
         }
         return banks.balance(player.getUniqueId(), currency).toPlainString();
+    }
+
+    private static int reportsMine(final dev.essence.core.reports.Reports reports, final OfflinePlayer player) {
+        int count = 0;
+        for (final dev.essence.core.reports.Reports.Report report : reports.all()) {
+            if (report.getReporter().equals(player.getUniqueId())) {
+                count++;
+            }
+        }
+        return count;
     }
 
     public static boolean isAvailable() {
