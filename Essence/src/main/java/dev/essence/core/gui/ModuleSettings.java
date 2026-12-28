@@ -89,7 +89,8 @@ final class ModuleSettings {
     private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
             "use-nbt-serialization-in-createkit", "allow-old-id-signs", "remove-effects-on-heal",
-            "send-fly-enable-on-join", "world-time-permissions")));
+            "send-fly-enable-on-join", "world-time-permissions", "warn-on-smite",
+            "milk-bucket-easter-egg")));
 
     /** The signs module's keys; the two sign lists are listed but stay read-only on the screen. */
     private static final Set<String> SIGNS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -349,6 +350,20 @@ final class ModuleSettings {
         }
         if ("mobstack.spawner-interval".equals(key)) {
             return wholeBetween(value, 1, 72000) ? null : "mobstack-bad-interval";
+        }
+        if ("max-projectile-speed".equals(key)) {
+            try {
+                return new BigDecimal(value).compareTo(new BigDecimal("0.1")) >= 0 ? null : "fun-bad-projectile";
+            } catch (final NumberFormatException notANumber) {
+                return "fun-bad-projectile";
+            }
+        }
+        if ("tree-command-range-limit".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "fun-bad-tree-range";
+            } catch (final NumberFormatException notANumber) {
+                return "fun-bad-tree-range";
+            }
         }
         if (TOGGLE_KEYS.contains(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
