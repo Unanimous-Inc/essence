@@ -253,6 +253,7 @@ messages:
   economy-bad-symbol: '&cNothing was changed, a currency symbol is one character and not a digit.'
   economy-bad-balance: '&cNothing was changed, the starting balance has to be a number of zero or more.'
   economy-bad-baltop-limit: '&cNothing was changed, the baltop size has to be 1 or more, or -1 for no limit.'
+  module-setting-read-only-click: '&c{path} is read only here, edit it in config.yml.'
   module-value-empty: '&cNothing was changed, the {value} cannot be empty.'
   module-delete-prompt: '&cType the id to confirm the delete'
   module-delete-mismatch: '&cNothing was deleted, the id typed did not match {id}.'
