@@ -668,6 +668,18 @@ the two random locations a name or `none`; anything else is refused before
 `config.yml` is touched. A `spawn-on-join` written as a group list is shown
 read-only, and the screen still edits while its module is switched off.
 
+Right-clicking **warnings**, **moderation**, **chat** or **afk** opens its key
+screen from `config.yml`: warnings lists `warnings.notify-staff`; moderation
+lists `max-mute-time`, `max-tempban-time`, `mute-commands`, `socialspy-commands`
+and the socialspy switches; chat lists `chat.radius`, the shout and question
+switches, `chat.paper-chat-events` and the last-message-reply settings; and afk
+lists `auto-afk`, `auto-afk-timeout`, its cancel, freeze and sleep switches,
+`afk-list-name`, `broadcast-afk-message` and `afk-timeout-commands`. Durations
+accept a whole number of seconds from 1 or `-1` for no limit, the chat radius
+and reply timeout accept zero or more whole seconds, and switches accept `true`
+or `false`. List settings such as `mute-commands` and `afk-timeout-commands`
+are shown read-only and say they are edited in `config.yml`.
+
 The same key screen opens **auction-house**, **chest-shops** and **market**
 from `config.yml`: auction house lists `max-lots-per-player`,
 `listing-fee-percent`, `sale-tax-percent`, `default-duration-hours` and
