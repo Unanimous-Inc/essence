@@ -103,10 +103,6 @@ final class ModulePlaceholders {
         if (blockLogValue != null) {
             return blockLogValue;
         }
-        final String WORTHValue = WORTH(plugin, player, identifier);
-        if (WORTHValue != null) {
-            return WORTHValue;
-        }
         final String worthValue = worth(plugin, player, identifier);
         if (worthValue != null) {
             return worthValue;
