@@ -198,7 +198,7 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             case "reports_open":
                 return PlaceholderSupport.reports(plugin, player, identifier);
             case "tickets_open":
-                return String.valueOf(tickets() == null ? 0 : tickets().openCount());
+                return PlaceholderSupport.tickets(plugin, player, identifier);
             default:
                 final String quest = questPlaceholder(player, identifier);
                 return quest != null ? quest : PlaceholderSupport.bank(plugin, player, identifier);
@@ -217,13 +217,6 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
             return "0";
         }
         return String.valueOf(EnchantItem.levelOf(plugin, online.getInventory().getItemInMainHand(), enchantId));
-    }
-
-    private dev.essence.core.tickets.Tickets tickets() {
-        if (!plugin.getModules().isEnabled(CoreModule.TICKETS)) {
-            return null;
-        }
-        return plugin.getTickets();
     }
 
     private dev.essence.core.market.Market market() {
