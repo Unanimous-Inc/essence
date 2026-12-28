@@ -187,6 +187,9 @@ public final class PlaceholderSupport {
             case "vote_count":
             case "daily_ready":
                 return reward(plugin, player, identifier);
+            case "votes_total":
+            case "votes_streak":
+                return voting(plugin, player, identifier);
             case "market_listings":
                 return marketListings(plugin, player);
             case "market_lots":
@@ -231,6 +234,29 @@ public final class PlaceholderSupport {
             default:
                 return null;
         }
+    }
+
+    /**
+     * The voting placeholders: a player's total votes and their current vote streak, zero while the module is off.
+     *
+     * @param ess the plugin
+     * @param player the player the placeholder is about
+     * @param identifier the placeholder name without the {@code essence_} prefix
+     * @return the value, or null when the identifier names no voting placeholder
+     */
+    public static String voting(final Essence ess, final OfflinePlayer player, final String identifier) {
+        if (identifier == null || player == null) {
+            return null;
+        }
+        final String key = identifier.toLowerCase(java.util.Locale.ENGLISH);
+        if (!"votes_total".equals(key) && !"votes_streak".equals(key)) {
+            return null;
+        }
+        if (!ess.getModules().isEnabled(dev.essence.core.modules.CoreModule.VOTING) || ess.getVoting() == null) {
+            return "0";
+        }
+        final dev.essence.core.voting.Voting.Record record = ess.getVoting().get(player.getUniqueId());
+        return "votes_streak".equals(key) ? String.valueOf(record.getStreak()) : String.valueOf(record.getTotal());
     }
 
     /**
