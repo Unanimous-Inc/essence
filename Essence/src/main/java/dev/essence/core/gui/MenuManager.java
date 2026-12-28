@@ -1850,7 +1850,7 @@ public final class MenuManager {
     /** One click on a ticket page: claim or close the ticket, then draw the page as it now stands. */
     private void ticketDetailClick(final Player player, final MenuHolder holder, final String entry) {
         final User user = ess.getUser(player);
-        if (user == null || !user.isAuthorized("essence.tickets.view")) {
+        if (user == null || ticketStatuses(user).isEmpty()) {
             this.refuseLikeCommand(player, user, "essence.tickets.view", "ticket");
             return;
         }
@@ -3163,6 +3163,10 @@ public final class MenuManager {
         if (user != null && user.isAuthorized(node)) {
             return true;
         }
+        if ((type == MenuHolder.Type.TICKETS || type == MenuHolder.Type.TICKET_DETAIL)
+                && !ticketStatuses(user).isEmpty()) {
+            return true;
+        }
         if (user != null) {
             user.sendTl("noPerm", node);
         }
@@ -3362,6 +3366,12 @@ public final class MenuManager {
             case MAIN: {
                 final List<String> entries = new ArrayList<>();
                 for (final String entry : MAIN_ENTRIES) {
+                    if ("tickets".equals(entry)) {
+                        if (!ticketStatuses(user).isEmpty()) {
+                            entries.add(entry);
+                        }
+                        continue;
+                    }
                     final String node = mainEntryNode(entry);
                     if (node == null || (user != null && user.isAuthorized(node))) {
                         entries.add(entry);
