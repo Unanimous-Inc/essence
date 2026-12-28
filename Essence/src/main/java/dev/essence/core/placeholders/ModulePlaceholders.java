@@ -19,6 +19,7 @@ package dev.essence.core.placeholders;
 
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.Warnings;
 import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
 import dev.essence.core.blocklog.BlockEntry;
@@ -110,7 +111,11 @@ final class ModulePlaceholders {
         if (tradeValue != null) {
             return tradeValue;
         }
-        return jails(plugin, player, identifier);
+        final String jailsValue = jails(plugin, player, identifier);
+        if (jailsValue != null) {
+            return jailsValue;
+        }
+        return warnings(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -415,6 +420,30 @@ final class ModulePlaceholders {
                 }
                 return String.valueOf(Math.max(0L, user.getJailTimeout() - System.currentTimeMillis()) / 1000L);
             }
+            default:
+                return null;
+        }
+    }
+
+    private static String warnings(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.WARNINGS) || plugin.getWarnings() == null) {
+            return null;
+        }
+        final String name = player.getName();
+        if (name == null) {
+            return "";
+        }
+        Warnings.Warning newest = null;
+        for (final Warnings.Warning warning : plugin.getWarnings().get(name)) {
+            if (newest == null || warning.getTime() >= newest.getTime()) {
+                newest = warning;
+            }
+        }
+        switch (identifier) {
+            case "warn_last_reason":
+                return newest == null ? "" : newest.getReason();
+            case "warn_last_issuer":
+                return newest == null ? "" : newest.getIssuer();
             default:
                 return null;
         }
