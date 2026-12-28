@@ -147,6 +147,9 @@ final class ModuleSettings {
         if ("death".equals(moduleId)) {
             return key.startsWith("death.");
         }
+        if ("cmdstats".equals(moduleId)) {
+            return key.startsWith("cmdstats.");
+        }
         if ("channels".equals(moduleId)) {
             return key.startsWith(CHANNEL_PREFIX);
         }
