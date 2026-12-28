@@ -189,7 +189,7 @@ public final class Taxing implements IConf {
                         collected = collected.add(amount);
                     }
                 }
-                if (payout.signum() > 0 && (!onlineOnly || user.isOnline())) {
+                if (payout.signum() > 0 && (!onlineOnly || this.ess.getServer().getPlayer(uuid) != null)) {
                     recipients.add(uuid);
                 }
             }
