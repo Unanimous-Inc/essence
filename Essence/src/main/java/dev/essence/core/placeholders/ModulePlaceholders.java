@@ -22,7 +22,11 @@ import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
 import dev.essence.core.death.Deaths;
 import dev.essence.core.events.Events;
+import dev.essence.core.holograms.Hologram;
+import dev.essence.core.holograms.Holograms;
 import dev.essence.core.modules.CoreModule;
+import dev.essence.core.npcs.Npc;
+import dev.essence.core.npcs.Npcs;
 import dev.essence.core.punishments.PunishmentEntry;
 import dev.essence.core.punishments.Punishments;
 import dev.essence.core.shops.ChestShops;
@@ -30,6 +34,7 @@ import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
 import dev.essence.core.timedranks.TimedRanks;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -73,7 +78,11 @@ final class ModulePlaceholders {
         if (eventsValue != null) {
             return eventsValue;
         }
-        return death(plugin, player, identifier);
+        final String deathValue = death(plugin, player, identifier);
+        if (deathValue != null) {
+            return deathValue;
+        }
+        return visibility(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -246,5 +255,42 @@ final class ModulePlaceholders {
             default:
                 return null;
         }
+    }
+
+    private static String visibility(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        final Player online = player.isOnline() ? player.getPlayer() : null;
+        if ("holograms_visible".equals(identifier) || "holograms_count".equals(identifier)) {
+            if (!plugin.getModules().isEnabled(CoreModule.HOLOGRAMS) || plugin.getHolograms() == null) {
+                return null;
+            }
+            final Holograms store = plugin.getHolograms();
+            if ("holograms_count".equals(identifier)) {
+                return String.valueOf(store.all().size());
+            }
+            int visible = 0;
+            for (final Hologram hologram : store.all().values()) {
+                if (online == null ? hologram.getPermission().isEmpty() : hologram.isVisibleTo(online)) {
+                    visible++;
+                }
+            }
+            return String.valueOf(visible);
+        }
+        if ("npcs_visible".equals(identifier) || "npcs_count".equals(identifier)) {
+            if (!plugin.getModules().isEnabled(CoreModule.NPCS) || plugin.getNpcs() == null) {
+                return null;
+            }
+            final Npcs store = plugin.getNpcs();
+            if ("npcs_count".equals(identifier)) {
+                return String.valueOf(store.all().size());
+            }
+            int visible = 0;
+            for (final Npc npc : store.all().values()) {
+                if (online == null ? npc.getPermission().isEmpty() : npc.isVisibleTo(online)) {
+                    visible++;
+                }
+            }
+            return String.valueOf(visible);
+        }
+        return null;
     }
 }
