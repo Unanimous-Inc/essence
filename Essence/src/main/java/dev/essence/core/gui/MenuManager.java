@@ -87,7 +87,7 @@ public final class MenuManager {
     private static final List<String> MAIN_ENTRIES = Arrays.asList(
             "homes", "warps", "kits", "teleport", "economy", "moderation", "worlds",
             "info", "exp", "commands", "warnings", "mail", "settings", "quests", "modules", "rewards", "reports",
-            "tickets");
+            "tickets", "staff");
     /** The reward payouts the rewards screen edits, each a config path under {@code rewards:}. */
     private static final List<String> REWARD_SETTINGS = Collections.unmodifiableList(Arrays.asList(
             "rewards.daily.money-per-day", "rewards.daily.max-streak-days", "rewards.daily.cooldown-hours",
@@ -2242,6 +2242,10 @@ public final class MenuManager {
             open(player, MenuHolder.Type.QUESTS, 0, null, null, MenuHolder.Type.MAIN);
             return;
         }
+        if ("staff".equalsIgnoreCase(entry)) {
+            ((Essence) ess).getAnticheat().openStaff(player, 0);
+            return;
+        }
         if ("modules".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.MODULES, 0, null, null, MenuHolder.Type.MAIN);
             return;
@@ -3268,6 +3272,9 @@ public final class MenuManager {
         if ("tickets".equals(entry)) {
             return "essence.tickets.view";
         }
+        if ("staff".equals(entry)) {
+            return "essence.anticheat.staff";
+        }
         if ("modules".equals(entry)) {
             return "essence.config.config.yml";
         }
@@ -3370,6 +3377,10 @@ public final class MenuManager {
                         if (!ticketStatuses(user).isEmpty()) {
                             entries.add(entry);
                         }
+                        continue;
+                    }
+                    if ("staff".equals(entry) && !((Essence) ess).getModules()
+                            .isEnabled(dev.essence.core.modules.CoreModule.ANTICHEAT)) {
                         continue;
                     }
                     final String node = mainEntryNode(entry);
