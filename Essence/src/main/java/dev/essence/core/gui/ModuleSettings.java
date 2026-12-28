@@ -88,9 +88,7 @@ final class ModuleSettings {
     /** The kits module's keys. */
     private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit", "allow-old-id-signs", "remove-effects-on-heal",
-            "send-fly-enable-on-join", "world-time-permissions", "warn-on-smite",
-            "milk-bucket-easter-egg")));
+            "use-nbt-serialization-in-createkit")));
 
     /** The signs module's keys; the two sign lists are listed but stay read-only on the screen. */
     private static final Set<String> SIGNS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -114,7 +112,9 @@ final class ModuleSettings {
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
             "per-warp-permission", "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit")));
+            "use-nbt-serialization-in-createkit", "allow-old-id-signs", "remove-effects-on-heal",
+            "send-fly-enable-on-join", "world-time-permissions", "warn-on-smite",
+            "milk-bucket-easter-egg")));
 
     /** The values the server reads for the two listener priorities. */
     private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
