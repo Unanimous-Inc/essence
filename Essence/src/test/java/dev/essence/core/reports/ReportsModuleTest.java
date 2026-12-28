@@ -227,6 +227,37 @@ public class ReportsModuleTest {
     }
 
     @Test
+    public void aClaimedReportStillBlocksAnotherAboutTheSamePlayer() {
+        final PlayerMock reporter = this.server.addPlayer("report_claimed");
+        final PlayerMock target = this.server.addPlayer("report_claimed_target");
+        final PlayerMock staff = this.server.addPlayer("report_claimed_staff");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        this.ess.getUser(staff);
+        grant(reporter, "essence.report");
+        grant(staff, "essence.reports", "essence.reports.list", "essence.reports.view", "essence.reports.manage");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            drain(reporter);
+            send(staff, "reports claim 1");
+            final String claimed = plain(drain(staff));
+            assertTrue(claimed.contains("now yours"), "claiming the report was not confirmed: [" + claimed + "]");
+
+            send(reporter, "report " + target.getName() + " second offence");
+            final String said = plain(drain(reporter));
+            assertTrue(said.contains("already") && said.contains(target.getName()),
+                    "a report about a player whose report is claimed was not refused naming them: [" + said + "]");
+            assertFalse(readReportsFile().contains("second offence"),
+                    "the claimed-report refusal still wrote the second report: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aRefusedWriteReportsThatNothingWasSent() throws Exception {
         final PlayerMock reporter = this.server.addPlayer("report_refused");
         final PlayerMock target = this.server.addPlayer("report_refused_target");
