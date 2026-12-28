@@ -402,6 +402,10 @@ commands:
     description: Teleport to a player's last known logout location
     usage: /<command> <player>
     aliases: [otp, offlinetp, tpoff, etpoffline]
+  pvp:
+    description: Turns PvP on or off for one world.
+    usage: /<command> <world> <on|off>
+
   pay:
     description: Pays another player from your balance.
     usage: /<command> <player> <amount>
@@ -755,6 +759,15 @@ commands:
     aliases: [eprice,price,eworth]
 
 permissions:
+  essence.pvp:
+    description: Allows access to the /pvp command.
+    default: op
+  essence.pvp.admin:
+    description: Allows turning PvP on or off for a world.
+    default: op
+  essence.pvp.bypass:
+    description: Allows hitting players even where PvP is off.
+    default: op
   essence.worldspawn:
     description: Allows setting, clearing and reporting a world's spawn point.
     default: op

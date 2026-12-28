@@ -1,0 +1,5 @@
+# PvP control: 'default' is the state for every world without its own entry, and each world listed under 'worlds'
+# overrides it. '/pvp <world> <on|off>' writes a world entry here, and a claim's own pvp flag decides inside that
+# claim when the claims module is on.
+default: true
+worlds: {}

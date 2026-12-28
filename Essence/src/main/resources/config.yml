@@ -165,6 +165,9 @@ modules:
   # Per-world spawns: /worldspawn, /gamerule and the per-world spawn points in perworld.yml.
   perworld:
     enabled: true
+  # PvP: /pvp and the per-world PvP toggles in pvp.yml.
+  pvp:
+    enabled: true
   # Quests: /quests, /achievements and the definitions in quests.yml.
   quests:
     enabled: true

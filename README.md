@@ -314,6 +314,14 @@ control — under an independent identity and adds features of its own.
   `essence.hud.scoreboard`/`essence.hud.bossbar`/`essence.hud.tablist`/
   `essence.hud.staff`.
 
+- **PvP control** — `pvp.yml` holds a `default` state and per-world overrides;
+  `/pvp <world> <on|off>` (gated on `essence.pvp`, changes need
+  `essence.pvp.admin`) writes a world's entry before it is served. A damage
+  listener cancels player-versus-player hits where the world's PvP is off, a
+  claim's own `pvp` flag decides inside a claim when the claims module is on,
+  and a holder of `essence.pvp.bypass` still hits. `%essence_pvp_<world>%`
+  exposes a world's state through PlaceholderAPI. The feature sits behind the
+  `pvp` module toggle.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -360,7 +368,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`, `mobstack`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `hud`, `gui`,
+`events`, `blocklog`, `perworld`, `hud`, `pvp`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
