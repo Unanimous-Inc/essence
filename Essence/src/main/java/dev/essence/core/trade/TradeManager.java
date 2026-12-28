@@ -18,6 +18,7 @@
 package dev.essence.core.trade;
 
 import dev.essence.core.Essence;
+import dev.essence.core.Settings;
 import dev.essence.core.User;
 import dev.essence.core.metrics.MetricsAccess;
 import dev.essence.core.metrics.MetricsCatalog;
@@ -37,7 +38,7 @@ import java.util.UUID;
 /** Owns the trade requests and the open trade windows. */
 public final class TradeManager {
 
-    private static final long REQUEST_TIMEOUT_MS = 30000L;
+    private static final int DEFAULT_REQUEST_TIMEOUT_SECONDS = 30;
 
     private final Essence ess;
     private final Map<UUID, TradeSession> sessions = new HashMap<>();
@@ -54,6 +55,12 @@ public final class TradeManager {
 
     public boolean isTrading(final UUID id) {
         return sessions.containsKey(id);
+    }
+
+    /** The seconds a trade request stays pending before the target can no longer answer it. */
+    public int requestTimeoutSeconds() {
+        return Math.max(1, ((Settings) this.ess.getSettings())
+                .getConfig().getInt("trade.request-timeout-seconds", DEFAULT_REQUEST_TIMEOUT_SECONDS));
     }
 
     public boolean hasOutgoingRequest(final UUID id) {
@@ -113,7 +120,7 @@ public final class TradeManager {
         }
 
         incoming.put(to.getUniqueId(), new Request(from.getUniqueId(), from.getName(), to.getUniqueId(),
-                System.currentTimeMillis() + REQUEST_TIMEOUT_MS));
+                System.currentTimeMillis() + this.requestTimeoutSeconds() * 1000L));
         outgoing.put(from.getUniqueId(), to.getUniqueId());
 
         fromUser.sendTl("tradeRequestSent", toUser.getDisplayName());
