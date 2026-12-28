@@ -278,7 +278,10 @@ public class TicketsModuleTest {
             final String refusal = plain(drain(creator));
             assertTrue(refusal.contains("disabled"),
                     "with the tickets module off /ticket was not refused as disabled: [" + refusal + "]");
-            assertFalse(ticketsFile().exists(), "with the tickets module off /ticket still wrote tickets.yml");
+            assertEquals(0, this.ess.getTickets().all().size(),
+                    "with the tickets module off /ticket still filed a ticket");
+            assertFalse(readTicketsFile().contains("off case"),
+                    "with the tickets module off /ticket still wrote the ticket into tickets.yml");
         } finally {
             Essence.TESTING = true;
         }
