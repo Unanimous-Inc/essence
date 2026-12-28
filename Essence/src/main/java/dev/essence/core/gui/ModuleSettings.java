@@ -141,6 +141,9 @@ final class ModuleSettings {
         if ("enchants".equals(moduleId)) {
             return key.startsWith("enchants.");
         }
+        if ("items".equals(moduleId)) {
+            return key.startsWith("item-factory.");
+        }
         if ("channels".equals(moduleId)) {
             return key.startsWith(CHANNEL_PREFIX);
         }
