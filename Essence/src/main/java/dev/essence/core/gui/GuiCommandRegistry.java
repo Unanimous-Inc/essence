@@ -261,6 +261,8 @@ public final class GuiCommandRegistry {
         "gamerule|<world> <rule> <value>",
         "daily",
         "votes|[player]",
+        "vote|top|vote",
+        "vote reset|reset <player>|vote.admin",
         "claim list|list|claim",
         "claim wand|wand|claim",
         "report|<player> <reason>",
