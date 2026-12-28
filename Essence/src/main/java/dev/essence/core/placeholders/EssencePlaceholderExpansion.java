@@ -197,6 +197,8 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
                 return market() == null ? "0" : String.valueOf(market().cooldownRemaining(player.getUniqueId()));
             case "reports_open":
                 return PlaceholderSupport.reports(plugin, player, identifier);
+            case "tickets_open":
+                return PlaceholderSupport.tickets(plugin, player, identifier);
             default:
                 final String quest = questPlaceholder(player, identifier);
                 return quest != null ? quest : PlaceholderSupport.bank(plugin, player, identifier);

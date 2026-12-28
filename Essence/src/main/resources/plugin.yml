@@ -623,6 +623,10 @@ commands:
   reports:
     description: Reviews the player report queue.
     usage: /<command> list [open|claimed|closed|dismissed] | info <id> | claim <id> | close <id> | dismiss <id>
+  ticket:
+    description: Opens a help ticket or works the staff queue.
+    usage: /<command> create <message> | list | info <id> | claim <id> | reply <id> <message> | close <id>
+    aliases: [tickets]
     aliases: [ereports]
   quests:
     description: Opens your quest progress, or lists another player's quests.
@@ -1787,6 +1791,33 @@ permissions:
     default: op
   essence.reports.manage:
     description: Allows claiming, closing and dismissing reports
+    default: op
+  essence.ticket:
+    description: Allows access to the /ticket command
+    default: true
+  essence.tickets.create:
+    description: Allows opening a ticket with /ticket create
+    default: true
+  essence.tickets.view:
+    description: Allows seeing every ticket in the queue, whatever its status
+    default: op
+  essence.tickets.view.open:
+    description: Allows seeing tickets still waiting for staff
+    default: op
+  essence.tickets.view.claimed:
+    description: Allows seeing tickets a staff member claimed
+    default: op
+  essence.tickets.view.closed:
+    description: Allows seeing tickets staff closed
+    default: op
+  essence.tickets.claim:
+    description: Allows claiming a ticket with /ticket claim
+    default: op
+  essence.tickets.reply:
+    description: Allows replying to a ticket with /ticket reply
+    default: op
+  essence.tickets.close:
+    description: Allows closing a ticket with /ticket close
     default: op
   essence.votes:
     description: Allows access to the /votes command

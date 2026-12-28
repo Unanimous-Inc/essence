@@ -240,6 +240,19 @@ control — under an independent identity and adds features of its own.
   sent. The whole feature sits behind the `reports` module toggle, `/essence
   menu` has a **Reports** screen listing the queue, and `%essence_reports_open%`
   exposes how many reports still wait for a staff member.
+- **Tickets** — `/ticket create <message>` opens a staff help ticket, refusing
+  with the time left while the creator is on cooldown
+  (`tickets.cooldown-seconds`) and capping the message at
+  `tickets.max-message-length` characters. `/ticket list`, `/ticket info <id>`,
+  `/ticket claim <id>`, `/ticket reply <id> <message>` and `/ticket close <id>`
+  work the queue: `essence.tickets.view` (or the per-status
+  `essence.tickets.view.<status>`) decides which tickets are visible, and
+  `essence.tickets.claim`, `essence.tickets.reply` and `essence.tickets.close`
+  move one along. Each ticket is written to `tickets.yml` before staff are shown
+  it, and a refused write puts the queue back and tells the player it was not
+  saved. The whole feature sits behind the `tickets` module toggle, `/essence
+  menu` has a **Tickets** screen listing the queue with claim and close buttons,
+  and `%essence_tickets_open%` exposes how many tickets still wait for staff.
 - **Timed ranks** — each rank in `timedranks.yml` is a permission node
   granted to a player for a limited time (`permission`, `duration-hours` and
   an optional `price`). Grants live in the same file with their expiry,
@@ -399,7 +412,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`, `mobstack`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `hud`, `pvp`, `gui`, `banks`,
+`events`, `blocklog`, `perworld`, `hud`, `pvp`, `tickets`, `gui`, `banks`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
