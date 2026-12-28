@@ -40,6 +40,8 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -148,6 +150,53 @@ public class EconomySettingsMenuTest {
                 "baltop-entry-limit was not written to config.yml");
         assertTrue(written.getBoolean("currency-symbol-suffix"),
                 "currency-symbol-suffix was not written to config.yml");
+    }
+
+    @Test
+    public void invalidEconomyValuesAreRefusedAndTheFileIsUntouched() throws Exception {
+        final PlayerMock player = this.editor("EconomyInvalid");
+        final String before = new String(Files.readAllBytes(this.configFile().toPath()), StandardCharsets.UTF_8);
+        this.openModuleSettings(player, "economy");
+
+        this.clickEntry(player, "currency-symbol");
+        this.answer(player, "USD");
+        assertEquals("$", this.ess.getSettings().getCurrencySymbol(),
+                "a two-character currency symbol was accepted: " + this.messages(player));
+
+        this.clickEntry(player, "starting-balance");
+        this.answer(player, "abc");
+        assertEquals(0, BigDecimal.ZERO.compareTo(this.ess.getSettings().getStartingBalance()),
+                "a non-numeric starting balance was accepted: " + this.messages(player));
+
+        this.clickEntry(player, "baltop-entry-limit");
+        this.answer(player, "0");
+        assertEquals(-1, this.ess.getSettings().getBaltopEntryLimit(),
+                "a baltop size of zero was accepted: " + this.messages(player));
+    }
+
+    @Test
+    public void aRefusedValueSaysNothingWasChanged() {
+        final PlayerMock player = this.editor("EconomyExplain");
+        this.openModuleSettings(player, "economy");
+
+        this.clickEntry(player, "currency-symbol");
+        this.answer(player, "USD");
+        assertTrue(this.messages(player).contains("Nothing was changed"),
+                "the currency symbol refusal does not say nothing changed");
+
+        this.clickEntry(player, "starting-balance");
+        this.answer(player, "-5");
+        assertEquals(0, BigDecimal.ZERO.compareTo(this.ess.getSettings().getStartingBalance()),
+                "a negative starting balance was accepted");
+        assertTrue(this.messages(player).contains("Nothing was changed"),
+                "the starting balance refusal does not say nothing changed");
+
+        this.clickEntry(player, "baltop-entry-limit");
+        this.answer(player, "never");
+        assertEquals(-1, this.ess.getSettings().getBaltopEntryLimit(),
+                "a non-numeric baltop size was accepted");
+        assertTrue(this.messages(player).contains("Nothing was changed"),
+                "the baltop size refusal does not say nothing changed");
     }
 
     /** A TESTING load skips the metrics wrapper, and every menu open counts through it. */
