@@ -3654,6 +3654,7 @@ public final class MenuManager {
             case HOLOGRAMS: {
                 final List<String> entries = new ArrayList<>();
                 entries.add(MODULE_CREATE_ENTRY);
+                entries.add(MODULE_SETTINGS_ENTRY);
                 entries.addAll(ess.getHolograms().all().keySet());
                 return entries;
             }
@@ -3671,6 +3672,7 @@ public final class MenuManager {
             case NPCS: {
                 final List<String> entries = new ArrayList<>();
                 entries.add(MODULE_CREATE_ENTRY);
+                entries.add(MODULE_SETTINGS_ENTRY);
                 entries.addAll(ess.getNpcs().all().keySet());
                 return entries;
             }
@@ -4276,6 +4278,10 @@ public final class MenuManager {
                     display = colorize("&a&l" + colorizeFor(player, message(player, "hologram-create-title")));
                     lore = colorizeFor(player, message(player, "hologram-create-hint"));
                     itemKey = "hologram-create";
+                } else if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+                    display = colorize("&6&l" + colorizeFor(player, message(player, "module-settings-row")));
+                    lore = colorizeFor(player, message(player, "module-settings-row-hint"));
+                    itemKey = "module-setting";
                 } else {
                     final Hologram hologram = ess.getHolograms().get(entry);
                     display = colorize("&e&l" + entry);
@@ -4312,6 +4318,10 @@ public final class MenuManager {
                     display = colorize("&a&l" + colorizeFor(player, message(player, "npc-create-title")));
                     lore = colorizeFor(player, message(player, "npc-create-hint"));
                     itemKey = "npc-create";
+                } else if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+                    display = colorize("&6&l" + colorizeFor(player, message(player, "module-settings-row")));
+                    lore = colorizeFor(player, message(player, "module-settings-row-hint"));
+                    itemKey = "module-setting";
                 } else {
                     final Npc npc = ess.getNpcs().get(entry);
                     display = colorize("&e&l" + entry);
