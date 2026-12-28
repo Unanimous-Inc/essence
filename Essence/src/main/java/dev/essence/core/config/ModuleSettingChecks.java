@@ -111,6 +111,8 @@ public final class ModuleSettingChecks {
         keys.put("rewards", Collections.unmodifiableList(Arrays.asList(
                 "daily.money-per-day", "daily.max-streak-days", "daily.cooldown-hours", "daily.grace-hours",
                 "vote.money", "vote.leaderboard-size")));
+        keys.put("reports", Collections.unmodifiableList(Arrays.asList(
+                "cooldown-seconds", "max-reason-length")));
         return Collections.unmodifiableMap(keys);
     }
 
