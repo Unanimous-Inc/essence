@@ -273,6 +273,18 @@ control — under an independent identity and adds features of its own.
   saved. The whole feature sits behind the `tickets` module toggle, `/essence
   menu` has a **Tickets** screen listing the queue with claim and close buttons,
   and `%essence_tickets_open%` exposes how many tickets still wait for staff.
+- **Taxing** — a scheduled run on `taxing.interval-seconds` taxes every stored
+  balance above `taxing.tax.exempt-below` by `taxing.tax.percent` plus
+  `taxing.tax.flat`, capped at `taxing.tax.cap`, and pays `taxing.payout.amount`
+  to every stored player, or only the online ones with
+  `taxing.payout.online-only: true`. The plan is computed off the balances on
+  the main thread and the run is recorded in `taxing.yml` before any coin moves,
+  so a refused write leaves every balance untouched; one snapshot pass means a
+  player, online or offline, is taxed exactly once per run. `/tax` lists the
+  last run's counts and totals and when the next is due, and `/tax run` runs one
+  on demand (`essence.tax.admin`). The whole feature sits behind the `taxing`
+  module toggle, and right-clicking **taxing** on the Modules screen edits its
+  `taxing.*` keys through the config editor.
 - **Timed ranks** — each rank in `timedranks.yml` is a permission node
   granted to a player for a limited time (`permission`, `duration-hours` and
   an optional `price`). Grants live in the same file with their expiry,
@@ -539,7 +551,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`, `mobstack`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `hud`, `pvp`, `tickets`, `statusapi`, `gui`, `banks`,
+`events`, `blocklog`, `perworld`, `hud`, `pvp`, `tickets`, `taxing`, `statusapi`, `gui`, `banks`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

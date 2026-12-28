@@ -69,7 +69,9 @@ public final class GuiCommandRegistry {
         // /chestshop list reads the chest-shop use node; essence.chestshop is not declared in plugin.yml.
         "chestshop list|essence.chestshops.use",
         // /pvp refuses anyone without the admin toggle node.
-        "pvp|essence.pvp.admin"
+        "pvp|essence.pvp.admin",
+        // /tax is an admin view, so it refuses anyone without the admin node.
+        "tax|essence.tax.admin"
     };
 
     /**
@@ -266,6 +268,7 @@ public final class GuiCommandRegistry {
         "report|<player> <reason>",
         "reports|list|reports",
         "ticket|create <message>",
+        "tax",
         "blocklog lookup|lookup [player]|blocklog",
         "blocklog rollback|rollback <player> <minutes>|blocklog||true",
         "crates|preview <crate>",

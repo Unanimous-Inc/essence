@@ -177,6 +177,9 @@ modules:
   # Tickets: /ticket and the staff help queue in tickets.yml.
   tickets:
     enabled: true
+  # Taxing: the scheduled tax on balances and the scheduled payout, set in the taxing section below.
+  taxing:
+    enabled: true
   # Banks: /bank, the secondary currencies and wallets in banks.yml and the interest schedule.
   banks:
     enabled: true
@@ -2050,6 +2053,26 @@ tickets:
   cooldown-seconds: 60
   # The longest message a ticket accepts, in characters.
   max-message-length: 200
+
+# Scheduled tax on every stored balance and a scheduled payout. 'modules.taxing.enabled' switches the whole feature;
+# each run takes at most 'cap' from a player above 'exempt-below', records the run in taxing.yml, then moves the money.
+taxing:
+  # Seconds between two runs.
+  interval-seconds: 3600
+  tax:
+    # Percent of the balance taxed each run.
+    percent: 0.0
+    # Flat amount added to the percent tax.
+    flat: 0.0
+    # The most any one player pays per run.
+    cap: 1000.0
+    # Balances at or below this amount are not taxed.
+    exempt-below: 0.0
+  payout:
+    # Amount each player is paid per run; 0 turns payouts off.
+    amount: 0.0
+    # True pays only players who are online, false pays every stored player.
+    online-only: false
 
 ############################################################
 # +------------------------------------------------------+ #

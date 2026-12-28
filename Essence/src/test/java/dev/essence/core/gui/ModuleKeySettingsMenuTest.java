@@ -208,6 +208,18 @@ public class ModuleKeySettingsMenuTest {
     }
 
     @Test
+    public void theTaxingScreenEditsTheInterval() {
+        final PlayerMock player = this.editor("TaxSettings");
+        this.openModuleScreen(player, "taxing", "taxing.interval-seconds");
+
+        this.clickEntry(player, "taxing.interval-seconds");
+        this.answer(player, "600");
+
+        assertEquals(600L, this.ess.getTaxing().intervalSeconds(),
+                "the interval typed into the taxing screen did not reach the store: " + this.messages(player));
+    }
+
+    @Test
     public void aRefusedWriteLeavesTheFileAndTheStoreAloneAndSaysSo() throws Exception {
         final PlayerMock player = this.editor("RefusedKeySettings");
         this.openModuleScreen(player, "pvp", "default");
