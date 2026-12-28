@@ -88,7 +88,8 @@ final class ModuleSettings {
     /** The kits module's keys. */
     private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit", "allow-old-id-signs")));
+            "use-nbt-serialization-in-createkit", "allow-old-id-signs", "remove-effects-on-heal",
+            "send-fly-enable-on-join", "world-time-permissions")));
 
     /** The signs module's keys; the two sign lists are listed but stay read-only on the screen. */
     private static final Set<String> SIGNS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -357,6 +358,29 @@ final class ModuleSettings {
                 return Integer.parseInt(value) >= 1 ? null : "home-bad-limit";
             } catch (final NumberFormatException notANumber) {
                 return "home-bad-limit";
+            }
+        }
+        if ("heal-cooldown".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 0 ? null : "utilities-bad-cooldown";
+            } catch (final NumberFormatException notANumber) {
+                return "utilities-bad-cooldown";
+            }
+        }
+        if ("near-radius".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "utilities-bad-radius";
+            } catch (final NumberFormatException notANumber) {
+                return "utilities-bad-radius";
+            }
+        }
+        if ("max-walk-speed".equals(key) || "max-fly-speed".equals(key)) {
+            try {
+                final BigDecimal speed = new BigDecimal(value);
+                return speed.compareTo(new BigDecimal("0.1")) >= 0 && speed.compareTo(BigDecimal.ONE) <= 0
+                        ? null : "utilities-bad-speed";
+            } catch (final NumberFormatException notANumber) {
+                return "utilities-bad-speed";
             }
         }
         if ("respawn-listener-priority".equals(key) || "spawn-join-listener-priority".equals(key)) {
