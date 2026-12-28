@@ -181,6 +181,29 @@ public class BanksModuleTest {
     }
 
     @Test
+    public void aPlayerNameWhereTheCurrencyWouldBeShowsTheirWallets() throws Exception {
+        writeBanksFile(GEMS);
+        this.ess.reload();
+        final PlayerMock owner = this.server.addPlayer("bank_named");
+        final PlayerMock viewer = this.server.addPlayer("bank_asker");
+        this.ess.getUser(owner);
+        this.ess.getUser(viewer);
+        grant(viewer, "essence.bank", "essence.banks.others");
+
+        Essence.TESTING = false;
+        try {
+            send(viewer, "bank balance bank_named");
+            final String said = plain(drain(viewer));
+            assertTrue(said.contains("Wallets of bank_named"),
+                    "a player named in the currency slot did not get their wallets: [" + said + "]");
+            assertTrue(said.contains("gems"),
+                    "the answer named no currency: [" + said + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aRefusedWriteMovesNothing() throws Exception {
         writeBanksFile(GEMS);
         this.ess.reload();
