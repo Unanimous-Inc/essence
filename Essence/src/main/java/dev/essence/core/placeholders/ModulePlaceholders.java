@@ -20,6 +20,7 @@ package dev.essence.core.placeholders;
 import dev.essence.core.Essence;
 import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
+import dev.essence.core.events.Events;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.punishments.PunishmentEntry;
 import dev.essence.core.punishments.Punishments;
@@ -63,7 +64,11 @@ final class ModulePlaceholders {
         if (chestShopsValue != null) {
             return chestShopsValue;
         }
-        return punishments(plugin, player, identifier);
+        final String punishmentsValue = punishments(plugin, player, identifier);
+        if (punishmentsValue != null) {
+            return punishmentsValue;
+        }
+        return events(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -191,5 +196,24 @@ final class ModulePlaceholders {
             }
         }
         return newest;
+    }
+
+    private static String events(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.EVENTS) || plugin.getEvents() == null) {
+            return null;
+        }
+        final Events store = plugin.getEvents();
+        switch (identifier) {
+            case "events_count":
+                return String.valueOf(store.events().size());
+            case "events_list":
+                return String.join(", ", store.events().keySet());
+            case "events_interval":
+                return String.valueOf(store.getIntervalSeconds());
+            case "events_chance":
+                return String.valueOf(store.getChancePercent());
+            default:
+                return null;
+        }
     }
 }
