@@ -287,6 +287,40 @@ public class ReportsModuleTest {
     }
 
     @Test
+    public void theDuplicateRefusalLeavesTheWaitingReportAsItWas() {
+        final PlayerMock reporter = this.server.addPlayer("report_intact");
+        final PlayerMock target = this.server.addPlayer("report_intact_target");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        grant(reporter, "essence.report");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            drain(reporter);
+            final dev.essence.core.reports.Reports reports = this.ess.getReports();
+            final dev.essence.core.reports.Reports.Report waiting =
+                    reports.waitingReportBy(reporter.getUniqueId(), target.getUniqueId());
+            assertTrue(waiting != null, "the filed report was not waiting for staff");
+            final int waitingId = waiting.getId();
+
+            send(reporter, "report " + target.getName() + " second offence");
+            drain(reporter);
+
+            final dev.essence.core.reports.Reports.Report after =
+                    reports.waitingReportBy(reporter.getUniqueId(), target.getUniqueId());
+            assertTrue(after != null, "the waiting report disappeared after the duplicate refusal");
+            assertEquals(waitingId, after.getId(), "the duplicate refusal replaced the waiting report");
+            assertEquals(1, reports.openCount(), "the duplicate refusal left more than one open report");
+            assertTrue(readReportsFile().contains("first offence"),
+                    "the waiting report's reason was lost: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aRefusedWriteReportsThatNothingWasSent() throws Exception {
         final PlayerMock reporter = this.server.addPlayer("report_refused");
         final PlayerMock target = this.server.addPlayer("report_refused_target");
