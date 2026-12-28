@@ -18,10 +18,30 @@
 package dev.essence.core.placeholders;
 
 import dev.essence.core.Essence;
+import dev.essence.core.User;
+import dev.essence.core.claims.Claim;
+import dev.essence.core.crates.CrateKey;
+import dev.essence.core.crates.Crates;
+import dev.essence.core.enchants.EnchantItem;
+import dev.essence.core.enchants.Enchants;
+import dev.essence.core.market.Market;
+import dev.essence.core.market.MarketEntry;
+import dev.essence.core.modules.CoreModule;
+import dev.essence.core.timedranks.TimedRanks;
+import dev.essence.core.utils.DateUtil;
+import dev.essence.core.warps.WarpCategories;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.Method;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Optional PlaceholderAPI bridge. All PAPI classes are reached reflectively so
@@ -34,6 +54,153 @@ public final class PlaceholderSupport {
     private static Boolean available;
 
     private PlaceholderSupport() {
+    }
+
+    /**
+     * Resolves one {@code %essence_<identifier>%} placeholder for a player, without touching PlaceholderAPI.
+     *
+     * <p>This is the whole expansion's answer table kept free of PAPI types so it can be driven from a unit test
+     * on a server that has PlaceholderAPI only at compile time; {@code EssencePlaceholderExpansion} delegates
+     * every request here.</p>
+     *
+     * @param plugin the plugin
+     * @param player the player the placeholder is about
+     * @param identifier the identifier after {@code %essence_}
+     * @return the value, or null when the identifier names no Essence placeholder
+     */
+    public static String resolve(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (player == null) {
+            return "";
+        }
+        if (identifier == null) {
+            return null;
+        }
+        final User user = plugin.getUser(player.getUniqueId());
+        final String requested = identifier.toLowerCase(Locale.ENGLISH);
+        if (requested.startsWith("crate_keys_")) {
+            return crateKeyCount(plugin, player.getPlayer(), requested.substring("crate_keys_".length()));
+        }
+        if (requested.startsWith("pvp_")) {
+            return bool(plugin.getPvp().isAllowed(requested.substring("pvp_".length())));
+        }
+        if (requested.startsWith("enchant_level_")) {
+            return enchantLevel(plugin, player.getPlayer(), requested.substring("enchant_level_".length()));
+        }
+        if (requested.startsWith("command_uses_")) {
+            return commandUses(plugin, player, requested.substring("command_uses_".length()));
+        }
+        switch (requested) {
+            case "name":
+                return player.getName() == null ? "" : player.getName();
+            case "balance":
+            case "money":
+                return user == null ? "0" : user.getMoney().toPlainString();
+            case "balance_formatted":
+                return plugin.getSettings().getCurrencySymbol() + (user == null ? "0" : user.getMoney().toPlainString());
+            case "home_count":
+                return user == null ? "0" : String.valueOf(user.getHomes().size());
+            case "home_list":
+                return user == null ? "" : String.join(", ", user.getHomes());
+            case "warp_count":
+                return String.valueOf(plugin.getWarps().getCount());
+            case "warps":
+                return visibleWarps(plugin, user, null);
+            case "warp_categories":
+                return visibleWarps(plugin, user, Boolean.TRUE);
+            case "warp_list":
+                return String.join(", ", plugin.getWarps().getList());
+            case "kit_count":
+                return String.valueOf(plugin.getKits().getKitKeys().size());
+            case "kit_list":
+                return String.join(", ", plugin.getKits().getKitKeys());
+            case "afk":
+                return bool(user != null && user.isAfk());
+            case "vanished":
+                return bool(user != null && user.isVanished());
+            case "jailed":
+                return bool(user != null && user.isJailed());
+            case "muted":
+                return bool(user != null && user.isMuted());
+            case "nickname":
+            case "display_name":
+                return user == null ? "" : ChatColor.stripColor(user.getDisplayName());
+            case "warn_count":
+                return String.valueOf(plugin.getWarnings().get(player.getName()).size());
+            case "rank_expiry":
+                return TimedRanks.formatDuration(
+                        plugin.getTimedRanks().remainingMillis(player.getUniqueId(), System.currentTimeMillis()));
+            case "world_spawn":
+                if (player.isOnline() && player.getPlayer() != null) {
+                    final Location spawn = plugin.getWorldSpawns()
+                            .spawn(player.getPlayer().getWorld().getName());
+                    if (spawn != null) {
+                        return spawn.getBlockX() + ", " + spawn.getBlockY() + ", " + spawn.getBlockZ();
+                    }
+                }
+                return "";
+            case "last_seen":
+                if (player.isOnline()) {
+                    return "online";
+                }
+                return user == null ? "" : DateUtil.formatDateDiff(user.getLastOnlineActivity());
+            case "god":
+                return bool(user != null && user.isGodModeEnabled());
+            case "fly":
+                return bool(user != null && user.isFlyModeEnabled());
+            case "mail_count":
+                return user == null ? "0" : String.valueOf(user.getMails().size());
+            case "bounty":
+                return plugin.getBounties().get(player.getName()).toPlainString();
+            case "claim_count":
+                return String.valueOf(plugin.getClaims() == null ? 0 : plugin.getClaims().ownedBy(player.getUniqueId()).size());
+            case "claim_blocks": {
+                long blocks = 0L;
+                if (plugin.getClaims() != null) {
+                    for (final Claim claim : plugin.getClaims().ownedBy(player.getUniqueId())) {
+                        blocks += claim.blocks();
+                    }
+                }
+                return String.valueOf(blocks);
+            }
+            case "claim_at":
+                if (plugin.getClaims() == null || !player.isOnline() || player.getPlayer() == null) {
+                    return "";
+                }
+                final Claim atClaim = plugin.getClaims().at(player.getPlayer().getLocation());
+                return atClaim == null ? "" : atClaim.getName();
+            case "crate_count":
+                return crates(plugin) == null ? "0" : String.valueOf(crates(plugin).all().size());
+            case "crate_list":
+                return crates(plugin) == null ? "" : String.join(", ", crates(plugin).all().keySet());
+            case "enchant_count":
+                return enchants(plugin) == null ? "0" : String.valueOf(enchants(plugin).all().size());
+            case "enchant_list":
+                return enchants(plugin) == null ? "" : String.join(", ", enchants(plugin).all().keySet());
+            case "blocklog_count":
+                return String.valueOf(plugin.getBlockLog() == null ? 0 : plugin.getBlockLog().entries().size());
+            case "hud_visible":
+            case "hud_enabled":
+                return bool(plugin.getHud() != null && player.isOnline() && player.getPlayer() != null
+                        && plugin.getHud().anyVisible(player.getPlayer()));
+            case "daily_streak":
+            case "votes":
+            case "vote_count":
+            case "daily_ready":
+                return reward(plugin, player, identifier);
+            case "market_listings":
+                return marketListings(plugin, player);
+            case "market_lots":
+                return market(plugin) == null ? "0" : String.valueOf(market(plugin).lotsOf(player.getUniqueId()));
+            case "market_cooldown":
+                return market(plugin) == null ? "0" : String.valueOf(market(plugin).cooldownRemaining(player.getUniqueId()));
+            case "reports_open":
+                return reports(plugin, player, identifier);
+            case "tickets_open":
+                return tickets(plugin, player, identifier);
+            default:
+                final String quest = questPlaceholder(plugin, player, identifier);
+                return quest != null ? quest : bank(plugin, player, identifier);
+        }
     }
 
     /**
@@ -185,5 +352,80 @@ public final class PlaceholderSupport {
         } catch (final Throwable e) {
             ess.getLogger().warning("Unable to register Essence PlaceholderAPI expansion: " + e.getMessage());
         }
+    }
+
+    private static Enchants enchants(final Essence plugin) {
+        if (!plugin.getModules().isEnabled(CoreModule.ENCHANTS)) {
+            return null;
+        }
+        return plugin.getEnchants();
+    }
+
+    private static String enchantLevel(final Essence plugin, final Player online, final String enchantId) {
+        if (online == null || enchants(plugin) == null || enchants(plugin).get(enchantId) == null) {
+            return "0";
+        }
+        return String.valueOf(EnchantItem.levelOf(plugin, online.getInventory().getItemInMainHand(), enchantId));
+    }
+
+    private static Market market(final Essence plugin) {
+        if (!plugin.getModules().isEnabled(CoreModule.MARKET)) {
+            return null;
+        }
+        return plugin.getMarket();
+    }
+
+    private static String marketListings(final Essence plugin, final OfflinePlayer player) {
+        final Market store = market(plugin);
+        if (store == null) {
+            return "0";
+        }
+        final Player online = player.isOnline() ? player.getPlayer() : null;
+        int count = 0;
+        for (final MarketEntry entry : store.all().values()) {
+            if (online == null ? entry.getPermission().isEmpty() : entry.isVisibleTo(online)) {
+                count++;
+            }
+        }
+        return String.valueOf(count);
+    }
+
+    private static String visibleWarps(final Essence plugin, final User user, final Boolean categoriesOnly) {
+        if (!plugin.getModules().isEnabled(CoreModule.WARPS)) {
+            return "";
+        }
+        final Map<String, List<String>> visible = new WarpCategories(plugin).visible(user);
+        return String.join(", ", Boolean.TRUE.equals(categoriesOnly)
+                ? visible.keySet() : visible.values().stream()
+                        .flatMap(List::stream).collect(Collectors.toList()));
+    }
+
+    private static Crates crates(final Essence plugin) {
+        if (!plugin.getModules().isEnabled(CoreModule.CRATES)) {
+            return null;
+        }
+        return plugin.getCrates();
+    }
+
+    private static String crateKeyCount(final Essence plugin, final Player online, final String crateId) {
+        if (online == null || crates(plugin) == null || crates(plugin).get(crateId) == null) {
+            return "0";
+        }
+        int count = 0;
+        for (final ItemStack item : online.getInventory().getContents()) {
+            if (crateId.equals(CrateKey.crateIdOf(plugin, item))) {
+                count += item.getAmount();
+            }
+        }
+        return String.valueOf(count);
+    }
+
+    private static String questPlaceholder(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        final dev.essence.core.quests.Quests quests = plugin.getQuests();
+        return quests == null ? null : quests.placeholder(player.getUniqueId(), identifier);
+    }
+
+    private static String bool(final boolean value) {
+        return value ? "true" : "false";
     }
 }
