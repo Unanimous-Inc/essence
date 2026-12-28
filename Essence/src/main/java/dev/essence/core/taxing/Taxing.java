@@ -118,7 +118,7 @@ public final class Taxing implements IConf {
 
     private static Run readLastRun(final CommentedConfigurationNode root) {
         final CommentedConfigurationNode section = root.node("last-run");
-        if (section.empty()) {
+        if (section.empty() || section.node("at").getLong(0L) <= 0L) {
             return null;
         }
         return new Run(section.node("at").getLong(0L), Math.max(0, section.node("taxed-players").getInt(0)),
