@@ -32,12 +32,15 @@ import java.io.File;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 
@@ -56,6 +59,10 @@ public final class Voting implements IConf {
     public static final int HTTP_FORBIDDEN = 403;
     public static final int HTTP_NOT_FOUND = 404;
     public static final int HTTP_ERROR = 500;
+
+    /** Tokens that are published in examples or docs and must never guard a network-facing listener. */
+    private static final Set<String> PLACEHOLDER_TOKENS = Collections.unmodifiableSet(new HashSet<>(
+            Arrays.asList("change-me", "changeme", "token", "secret", "password")));
 
     private final Essence ess;
     private final EssenceConfiguration data;
@@ -476,11 +483,32 @@ public final class Voting implements IConf {
      * @param moduleOn whether the voting module is enabled
      */
     public void setListenerActive(final boolean moduleOn) {
-        if (moduleOn && this.isListenerEnabled()) {
-            this.listener.start();
-        } else {
+        if (!moduleOn || !this.isListenerEnabled()) {
             this.listener.stop();
+            return;
         }
+        final String host = this.listenerHost();
+        final String token = this.listenerToken();
+        if (!isLoopback(host) && !isUsableToken(token)) {
+            Essence.getWrappedLogger().info("the vote listener stays down: host " + host
+                    + " is not loopback and voting.listener.token is "
+                    + (token == null || token.trim().isEmpty() ? "empty" : "a placeholder")
+                    + "; set a real token or bind 127.0.0.1");
+            this.listener.stop();
+            return;
+        }
+        this.listener.start();
+    }
+
+    private static boolean isLoopback(final String host) {
+        final String value = host == null ? "" : host.trim().toLowerCase(Locale.ENGLISH);
+        return "127.0.0.1".equals(value) || "localhost".equals(value) || "::1".equals(value)
+                || "[::1]".equals(value) || value.startsWith("127.");
+    }
+
+    private static boolean isUsableToken(final String token) {
+        final String value = token == null ? "" : token.trim().toLowerCase(Locale.ENGLISH);
+        return !value.isEmpty() && !PLACEHOLDER_TOKENS.contains(value);
     }
 
     /** Whether the HTTP listener is bound right now. */
