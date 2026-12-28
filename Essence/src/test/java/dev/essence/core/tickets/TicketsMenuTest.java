@@ -180,6 +180,37 @@ public class TicketsMenuTest {
     }
 
     @Test
+    public void aHolderOfOneStatusNodeOpensTheQueue() {
+        final PlayerMock creator = this.server.addPlayer("ticket_status_creator");
+        final PlayerMock staff = this.server.addPlayer("ticket_status_staff");
+        this.ess.getUser(creator);
+        this.ess.getUser(staff);
+        grant(creator, "essence.ticket", "essence.tickets.create");
+        grant(staff, "essence.gui.use", "essence.ticket", "essence.tickets.view.open");
+
+        Essence.TESTING = false;
+        try {
+            this.server.dispatchCommand(creator, "ticket create an open ticket for the per-status holder");
+            drain(creator);
+
+            this.ess.getMenus().open(staff, MenuHolder.Type.MAIN, 0);
+            final MenuHolder main = this.holder(staff);
+            assertTrue(main.getEntries().contains("tickets"),
+                    "the main menu did not offer tickets to a holder of essence.tickets.view.open: "
+                            + main.getEntries());
+
+            this.clickEntry(staff, "tickets");
+            final MenuHolder queue = this.holder(staff);
+            assertEquals(MenuHolder.Type.TICKETS, queue.getType(),
+                    "a holder of essence.tickets.view.open did not open the tickets screen");
+            assertTrue(queue.getEntries().contains("1"),
+                    "the tickets screen did not list the open ticket: " + queue.getEntries());
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aPlayerWithoutTheViewNodeCannotOpenTheTicketsScreen() {
         final PlayerMock plain = this.server.addPlayer("ticket_screen_plain");
         this.ess.getUser(plain);
