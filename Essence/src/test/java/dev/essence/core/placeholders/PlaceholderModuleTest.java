@@ -1,0 +1,310 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.placeholders;
+
+import dev.essence.core.Essence;
+import dev.essence.core.TestTeardown;
+import dev.essence.core.blocklog.BlockEntry;
+import dev.essence.core.punishments.PunishmentType;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.World;
+import org.bukkit.block.Block;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.permissions.PermissionAttachment;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.io.File;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Pins the {@code %essence_*%} placeholders every module exposes: the stats counters, auction lots and claims, chest
+ * shop counts, punishment history, random event definitions, death corpses and bans, per-permission hologram and NPC
+ * visibility counts, timed rank counts, the per-player block log count and the report count and cooldown. Each case
+ * reads through the PAPI-free {@link PlaceholderSupport#resolve} seam the expansion delegates to, so the suite runs
+ * without PlaceholderAPI installed.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+public class PlaceholderModuleTest {
+
+    private ServerMock server;
+    private Essence ess;
+    private World world;
+    private final List<PermissionAttachment> attachments = new ArrayList<>();
+
+    @BeforeAll
+    public void loadServerAndPlugin() {
+        this.server = MockBukkit.mock();
+        Essence.TESTING = true;
+        this.ess = MockBukkit.load(Essence.class);
+        this.world = this.server.addSimpleWorld("placeholderworld");
+    }
+
+    @AfterAll
+    public void unloadServerAndPlugin() {
+        TestTeardown.settleAsyncWork(this.server);
+        MockBukkit.unmock();
+        Essence.TESTING = false;
+    }
+
+    @AfterEach
+    public void resetState() {
+        Essence.TESTING = true;
+        for (final PermissionAttachment attachment : this.attachments) {
+            attachment.remove();
+        }
+        this.attachments.clear();
+        for (final PlayerMock player : new ArrayList<>(this.server.getOnlinePlayers())) {
+            player.disconnect();
+        }
+    }
+
+    @Test
+    public void theStatsPlaceholdersReportTheStoredCounters() {
+        final PlayerMock subject = this.player("ph_stats");
+        this.ess.getStats().recordKill(subject.getUniqueId(), subject.getName());
+        this.ess.getStats().recordKill(subject.getUniqueId(), subject.getName());
+        this.ess.getStats().recordKill(subject.getUniqueId(), subject.getName());
+        this.ess.getStats().recordDeath(subject.getUniqueId(), subject.getName());
+        this.ess.getStats().recordBlockMined(subject.getUniqueId(), subject.getName());
+        this.ess.getStats().recordPlaytime(subject.getUniqueId(), subject.getName(), 90L);
+
+        assertEquals("3", this.placeholder(subject, "stats_kills"),
+                "the stats placeholders did not report the three recorded kills");
+        assertEquals("1", this.placeholder(subject, "stats_deaths"),
+                "the stats placeholders did not report the recorded death");
+        assertEquals("3.00", this.placeholder(subject, "stats_kd_ratio"),
+                "the kill/death ratio did not divide three kills by one death");
+        assertEquals("1m 30s", this.placeholder(subject, "stats_playtime"),
+                "the formatted playtime did not render ninety seconds as 1m 30s");
+        assertEquals("90", this.placeholder(subject, "stats_playtime_seconds"),
+                "the playtime seconds placeholder did not report the stored ninety seconds");
+        assertEquals("1", this.placeholder(subject, "stats_blocks_mined"),
+                "the stats placeholders did not report the recorded block break");
+    }
+
+    @Test
+    public void theAuctionPlaceholdersReportLotsClaimsAndExpiry() {
+        final PlayerMock seller = this.player("ph_auction");
+        final long now = System.currentTimeMillis();
+        this.ess.getAuctionHouse().create(seller.getUniqueId(), seller.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.TEN, now);
+
+        assertEquals("1", this.placeholder(seller, "auction_lots"),
+                "the auction placeholders did not count the seller's own listing");
+        assertEquals("0", this.placeholder(seller, "auction_claims"),
+                "an unexpired listing should leave the claim box empty");
+        assertEquals(String.valueOf(this.ess.getAuctionHouse().maxLotsPerPlayer()),
+                this.placeholder(seller, "auction_max_lots"),
+                "the auction max-lots placeholder did not name the configured maximum");
+        final long expiring = Long.parseLong(this.placeholder(seller, "auction_expiring"));
+        assertTrue(expiring > 0L && expiring <= 48L * 3600L,
+                "a listing created just now should expire within its configured 48 hours, saw " + expiring);
+        assertTrue(Integer.parseInt(this.placeholder(seller, "auction_total")) >= 1,
+                "the auction total did not include the new listing");
+
+        this.ess.getAuctionHouse().expireDue(now + 49L * 3600L * 1000L);
+
+        assertEquals("0", this.placeholder(seller, "auction_lots"),
+                "an expired listing should no longer count as one of the seller's lots");
+        assertEquals("1", this.placeholder(seller, "auction_claims"),
+                "an expired listing should move its item into the seller's claim box");
+        assertEquals("0", this.placeholder(seller, "auction_expiring"),
+                "a seller with no listing left should have no expiry to wait for");
+    }
+
+    @Test
+    public void theChestShopPlaceholdersCountOwnedAndTotalShops() {
+        final PlayerMock owner = this.player("ph_shop");
+        final Block chest = this.world.getBlockAt(10, 64, 10);
+        chest.setType(Material.CHEST);
+        this.ess.getChestShops().create(owner.getUniqueId(), owner.getName(), chest,
+                new ItemStack(Material.STONE), BigDecimal.valueOf(5));
+
+        assertEquals("1", this.placeholder(owner, "chestshop_count"),
+                "the chest shop placeholders did not count the shop the player owns");
+        assertTrue(Integer.parseInt(this.placeholder(owner, "chestshop_total")) >= 1,
+                "the chest shop total did not include the new shop");
+    }
+
+    @Test
+    public void thePunishmentPlaceholdersReportHistoryAndActiveEntries() {
+        final PlayerMock target = this.player("ph_punish");
+        this.ess.getPunishments().record(PunishmentType.MUTE, null, "steward", target.getUniqueId(),
+                target.getName(), "caps", System.currentTimeMillis() + 600000L);
+        this.ess.getPunishments().record(PunishmentType.WARN, null, "steward", target.getUniqueId(),
+                target.getName(), "spam", System.currentTimeMillis() - 1000L);
+
+        assertEquals("2", this.placeholder(target, "punishments_total"),
+                "the punishment placeholders did not count both history entries");
+        assertEquals("1", this.placeholder(target, "punishments_active"),
+                "only the running mute should count as an active punishment");
+        assertEquals("warn", this.placeholder(target, "punishments_last"),
+                "the last-punishment placeholder did not name the newest entry's type");
+        assertEquals("spam", this.placeholder(target, "punishments_last_reason"),
+                "the last-punishment-reason placeholder did not carry the newest entry's reason");
+    }
+
+    @Test
+    public void theEventPlaceholdersReportTheDefinedRandomEvents() {
+        final PlayerMock player = this.player("ph_events");
+
+        assertEquals("2", this.placeholder(player, "events_count"),
+                "the events count did not match the two shipped random event definitions");
+        assertEquals("airdrop, meteor", this.placeholder(player, "events_list"),
+                "the events list did not name the shipped events in file order");
+        assertEquals("300", this.placeholder(player, "events_interval"),
+                "the events interval did not report the shipped 300 second roll interval");
+        assertEquals("25", this.placeholder(player, "events_chance"),
+                "the events chance did not report the shipped 25 percent chance");
+    }
+
+    @Test
+    public void theDeathPlaceholdersReportCorpseAndBan() {
+        final PlayerMock victim = this.player("ph_death");
+        this.ess.getDeaths().storeCorpse(victim.getUniqueId(), this.world.getSpawnLocation(),
+                Arrays.asList(new ItemStack(Material.APPLE), new ItemStack(Material.BREAD)));
+        this.ess.getDeaths().ban(victim.getUniqueId(), System.currentTimeMillis() + 180000L);
+
+        assertEquals("true", this.placeholder(victim, "death_corpse"),
+                "the death placeholders did not report the stored corpse");
+        assertEquals("2", this.placeholder(victim, "death_corpse_items"),
+                "the corpse item count did not count both stored items");
+        assertEquals("true", this.placeholder(victim, "death_ban"),
+                "the death placeholders did not report the active death ban");
+        final String remaining = this.placeholder(victim, "death_ban_remaining");
+        assertTrue(remaining != null && !"0s".equals(remaining),
+                "the death ban remaining time was empty for a three minute ban: " + remaining);
+    }
+
+    @Test
+    public void theHologramAndNpcPlaceholdersOnlyCountWhatThePlayerMaySee() {
+        final PlayerMock viewer = this.player("ph_viewer");
+        final PlayerMock outsider = this.player("ph_outsider");
+        this.ess.getHolograms().create("ph_holo_open", this.world.getSpawnLocation(), "open", "");
+        this.ess.getHolograms().create("ph_holo_vip", this.world.getSpawnLocation(), "vip", "essence.ph.holo");
+        this.ess.getNpcs().create("ph_npc_open", this.world.getSpawnLocation(), "Open");
+        this.ess.getNpcs().create("ph_npc_vip", this.world.getSpawnLocation(), "Vip");
+        this.ess.getNpcs().setPermission("ph_npc_vip", "essence.ph.npc");
+        this.attachments.add(viewer.addAttachment(this.ess, "essence.ph.holo", true));
+        this.attachments.add(viewer.addAttachment(this.ess, "essence.ph.npc", true));
+
+        assertEquals("2", this.placeholder(viewer, "holograms_visible"),
+                "a viewer holding the hologram node should see both holograms");
+        assertEquals("1", this.placeholder(outsider, "holograms_visible"),
+                "an outsider should only count the hologram without a permission");
+        assertEquals("2", this.placeholder(viewer, "npcs_visible"),
+                "a viewer holding the NPC node should see both NPCs");
+        assertEquals("1", this.placeholder(outsider, "npcs_visible"),
+                "an outsider should only count the NPC without a permission");
+        assertEquals("2", this.placeholder(outsider, "holograms_count"),
+                "the hologram total should count every definition regardless of visibility");
+        assertEquals("2", this.placeholder(outsider, "npcs_count"),
+                "the NPC total should count every definition regardless of visibility");
+    }
+
+    @Test
+    public void theTimedRankPlaceholdersListTheHeldRanks() {
+        final PlayerMock holder = this.player("ph_rank");
+        this.ess.getTimedRanks().grant(holder.getUniqueId(), "vip", 3600000L, System.currentTimeMillis());
+
+        assertEquals("1", this.placeholder(holder, "rank_count"),
+                "the timed rank count did not count the held vip grant");
+        assertEquals("vip", this.placeholder(holder, "rank_list"),
+                "the timed rank list did not name the held vip grant");
+    }
+
+    @Test
+    public void theBlockLogPlaceholderCountsThisPlayersEntries() {
+        final PlayerMock miner = this.player("ph_blocklog");
+        final Location at = this.world.getBlockAt(3, 64, 3).getLocation();
+        this.ess.getBlockLog().log(miner.getUniqueId(), miner.getName(), BlockEntry.Action.BREAK, "STONE", at);
+        this.ess.getBlockLog().log(miner.getUniqueId(), miner.getName(), BlockEntry.Action.PLACE, "DIRT", at);
+
+        assertEquals("2", this.placeholder(miner, "blocklog_player"),
+                "the per-player block log placeholder did not count both entries");
+    }
+
+    @Test
+    public void theReportPlaceholdersReportFiledCountAndCooldown() {
+        final PlayerMock reporter = this.player("ph_reporter");
+        final PlayerMock target = this.player("ph_target");
+        this.ess.getReports().submit(reporter.getUniqueId(), reporter.getName(), target.getUniqueId(),
+                target.getName(), "griefing");
+
+        assertEquals("1", this.placeholder(reporter, "reports_mine"),
+                "the report count did not count the report the player filed");
+        final String cooldown = this.placeholder(reporter, "reports_cooldown");
+        assertTrue(cooldown != null && Long.parseLong(cooldown) > 0L,
+                "a reporter on cooldown should see a positive number of seconds, saw " + cooldown);
+    }
+
+    @Test
+    public void aDisabledModuleAnswersNoPlaceholders() throws IOException {
+        final PlayerMock subject = this.player("ph_disabled");
+        this.ess.getStats().recordKill(subject.getUniqueId(), subject.getName());
+        assertEquals("1", this.placeholder(subject, "stats_kills"),
+                "the stats placeholder should answer while the module is on");
+
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final byte[] shipped = Files.readAllBytes(file.toPath());
+        try {
+            this.writeModuleEnabled(file, "stats", false);
+            this.ess.reload();
+            assertNull(this.placeholder(subject, "stats_kills"),
+                    "a disabled stats module should not answer its placeholders");
+        } finally {
+            Files.write(file.toPath(), shipped);
+            this.ess.reload();
+        }
+    }
+
+    private String placeholder(final OfflinePlayer player, final String identifier) {
+        return PlaceholderSupport.resolve(this.ess, player, identifier);
+    }
+
+    private PlayerMock player(final String name) {
+        final PlayerMock player = this.server.addPlayer(name);
+        player.teleport(this.world.getSpawnLocation());
+        return player;
+    }
+
+    private void writeModuleEnabled(final File file, final String id, final boolean enabled) throws IOException {
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set("modules." + id + ".enabled", Boolean.valueOf(enabled));
+        config.save(file);
+    }
+}

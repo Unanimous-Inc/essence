@@ -55,6 +55,8 @@ control — under an independent identity and adds features of its own.
   survive restarts and are re-read by `/essence reload holograms.yml`; a player
   without a hologram's permission does not see it. The whole feature sits behind
   the `holograms` module toggle and `essence.hologram`/`essence.hologram.admin`.
+  `%essence_holograms_visible%` counts the holograms the player may see and
+  `%essence_holograms_count%` all of them.
 - **NPCs** — `/npc create <id> <name...>` places a right-clickable NPC where
   you stand; `rename`, `move`, `command`, `permission`, `delete`, `list`, `info`
   and `reload` manage it in game. An NPC runs its `command` as the player who
@@ -63,7 +65,8 @@ control — under an independent identity and adds features of its own.
   Definitions live in `npcs.yml` (world, x/y/z, name, `type`, optional
   `command` and `permission`), survive restarts and are re-read by
   `/essence reload npcs.yml`. The whole feature sits behind the `npcs` module
-  toggle and `essence.npc`/`essence.npc.admin`.
+  toggle and `essence.npc`/`essence.npc.admin`. `%essence_npcs_visible%` counts
+  the NPCs the player may see and `%essence_npcs_count%` all of them.
 - **Auction house** — `/ah sell <price>` lists the item in your hand; `/ah
   browse`, `buy <id>`, `cancel <id>`, `claim`, `info <id>` and `reload` work the
   listings in game. A sale pays the seller through the user economy and hands
@@ -71,7 +74,10 @@ control — under an independent identity and adds features of its own.
   claim box. Listings live in `auction-house.yml` through `auction-house:`
   config keys (`max-lots-per-player`, `listing-fee-percent`, `sale-tax-percent`,
   `default-duration-hours`, `expire-check-seconds`), re-read by
-  `/essence reload auction-house.yml`. The whole feature sits behind the
+  `/essence reload auction-house.yml`. PlaceholderAPI exposes
+  `%essence_auction_lots%`, `%essence_auction_claims%`,
+  `%essence_auction_total%`, `%essence_auction_max_lots%` and
+  `%essence_auction_expiring%`. The whole feature sits behind the
   `auction-house` module toggle and `essence.auctionhouse.use`/
   `essence.auctionhouse.sell`/`essence.auctionhouse.admin`.
 - **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
@@ -81,8 +87,9 @@ control — under an independent identity and adds features of its own.
   the chest loses one matching item; a buyer who cannot afford it is refused and
   the chest keeps its stock. Shops live in `chest-shops.yml` through
   `chest-shops:` config keys (`tax-percent`, `min-price`, `max-price`), re-read
-  by `/essence reload chest-shops.yml`. The whole feature sits behind the
-  `chest-shops` module toggle and `essence.chestshops.use`/
+  by `/essence reload chest-shops.yml`. PlaceholderAPI exposes
+  `%essence_chestshop_count%` and `%essence_chestshop_total%`. The whole
+  feature sits behind the `chest-shops` module toggle and `essence.chestshops.use`/
   `essence.chestshops.create`/`essence.chestshops.admin`.
 - **Player market** — `/market` opens a browse screen of every listing you may
   see; clicking one opens a confirmation screen that shows the item, its price
@@ -131,8 +138,10 @@ control — under an independent identity and adds features of its own.
   `punishments.confirm-apply` is on. Nodes: `essence.punishments`,
   `essence.punishments.view` (the command checks it for your own history),
   `essence.punishments.view.others`, `essence.punishments.view.all`,
-  `essence.punishments.admin`; the whole feature sits behind the `punishments`
-  module toggle and `/essence reload punishments.yml` re-reads the file.
+  `essence.punishments.admin`; PlaceholderAPI exposes
+  `%essence_punishments_total%`, `%essence_punishments_active%`,
+  `%essence_punishments_last%` and `%essence_punishments_last_reason%`; the
+  whole feature sits behind the `punishments` module toggle and `/essence reload punishments.yml` re-reads the file.
 - **Mob stacking and custom spawners** — a mob that spawns within
   `mobstack.radius` blocks of a stack of its own type joins it until the stack
   holds `mobstack.max-stack` mobs, and the stack shows its count on the mob's
@@ -150,6 +159,10 @@ control — under an independent identity and adds features of its own.
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
   Counters are kept in `stats.yml`, served only after they are written, flushed
   for playtime on leave and shutdown, and re-read by `/essence reload stats.yml`.
+  PlaceholderAPI exposes
+  `%essence_stats_kills%`, `%essence_stats_deaths%`,
+  `%essence_stats_kd_ratio%`, `%essence_stats_playtime%`,
+  `%essence_stats_playtime_seconds%` and `%essence_stats_blocks_mined%`.
   The whole feature sits behind the `stats` module toggle, and `stats.track.*` in
   `config.yml` picks which counters are recorded.
 - **Rewards** — `/daily` pays a login reward once per cooldown, growing with
@@ -239,7 +252,9 @@ control — under an independent identity and adds features of its own.
   it, and a refused write puts the queue back and tells the reporter it was not
   sent. The whole feature sits behind the `reports` module toggle, `/essence
   menu` has a **Reports** screen listing the queue, and `%essence_reports_open%`
-  exposes how many reports still wait for a staff member.
+  exposes how many reports still wait for a staff member, `%essence_reports_mine%`
+  how many the player filed and `%essence_reports_cooldown%` the seconds until
+  they may report again.
 - **Tickets** — `/ticket create <message>` opens a staff help ticket, refusing
   with the time left while the creator is on cooldown
   (`tickets.cooldown-seconds`) and capping the message at
@@ -262,8 +277,9 @@ control — under an independent identity and adds features of its own.
   ranks on sale, `/ranks buy <rank>` charges the rank's price through the
   economy first and refuses when you cannot afford it, and
   `/ranks give <player> <rank> [duration]` hands one out
-  (`essence.ranks.give`). `%essence_rank_expiry%` exposes the remaining time
-  through PlaceholderAPI. The whole feature sits behind the `timedranks`
+  (`essence.ranks.give`). `%essence_rank_expiry%`, `%essence_rank_count%` and
+  `%essence_rank_list%` expose the remaining time and the held ranks through
+  PlaceholderAPI. The whole feature sits behind the `timedranks`
   module toggle and `essence.ranks`/`essence.ranks.others`/`essence.ranks.give`.
 
 - **Random events** — `events.yml` defines random events, each an `airdrop`
@@ -275,8 +291,11 @@ control — under an independent identity and adds features of its own.
   `settings.chance-percent` drive the automatic roll, which only runs while
   the `events` module is on. The flare is announced to players holding the
   event's permission, the chest lands after the fall time with loot drawn
-  from the table and is removed after the despawn time. The whole feature sits
-  behind the `events` module toggle and `essence.events`/`essence.events.start`;
+  from the table and is removed after the despawn time. PlaceholderAPI exposes
+  `%essence_events_count%`, `%essence_events_list%`,
+  `%essence_events_interval%` and `%essence_events_chance%`. The whole feature
+  sits behind the `events` module toggle and
+  `essence.events`/`essence.events.start`;
   the shipped meteor event asks for `essence.events.meteor` to see its flare.
 
 - **Block log** — every completed block placement and break is recorded with
@@ -286,8 +305,9 @@ control — under an independent identity and adds features of its own.
   `/blocklog rollback <player> <minutes>` previews restoring broken blocks and
   clearing placed ones, applying only after `/blocklog confirm` (or
   `/blocklog cancel`). Entries survive restart and are re-read by
-  `/essence reload blocklog.yml`. The whole feature sits behind the `blocklog`
-  module toggle and `essence.blocklog`/`essence.blocklog.lookup`/
+  `/essence reload blocklog.yml`. PlaceholderAPI exposes
+  `%essence_blocklog_count%` and `%essence_blocklog_player%`. The whole feature
+  sits behind the `blocklog` module toggle and `essence.blocklog`/`essence.blocklog.lookup`/
   `essence.blocklog.rollback`.
 - **Per-world spawns** — `/worldspawn set [world]` stores the spawn point of a
   world (your current position for the world you stand in, the world's own
@@ -369,6 +389,44 @@ control — under an independent identity and adds features of its own.
   `/bank interest [currency]` shows the schedule and cap. The whole feature
   sits behind the `banks` module toggle and `essence.bank`, and
   `%essence_bank_<currency>%` exposes a player's balance to PlaceholderAPI.
+
+## Placeholders
+
+Essence registers a PlaceholderAPI expansion with the identifier `essence`, so
+every `%essence_*%` placeholder below resolves in scoreboards, holograms, tab
+lists, chat and any other PlaceholderAPI-compatible plugin once
+[PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) is installed. A
+placeholder belongs to a module and is left unanswered while that module is
+switched off under `modules:` in `config.yml`.
+
+| Module | Placeholders |
+| --- | --- |
+| player and economy | `%essence_name%`, `%essence_balance%` (alias `%essence_money%`), `%essence_balance_formatted%`, `%essence_home_count%`, `%essence_home_list%`, `%essence_last_seen%`, `%essence_god%`, `%essence_fly%`, `%essence_afk%`, `%essence_vanished%`, `%essence_jailed%`, `%essence_muted%`, `%essence_nickname%` (alias `%essence_display_name%`), `%essence_mail_count%`, `%essence_bounty%`, `%essence_warn_count%` |
+| warps | `%essence_warp_count%`, `%essence_warp_list%`, `%essence_warps%` (warps the player may use), `%essence_warp_categories%` |
+| kits | `%essence_kit_count%`, `%essence_kit_list%` |
+| claims | `%essence_claim_count%`, `%essence_claim_blocks%`, `%essence_claim_at%` |
+| crates | `%essence_crate_count%`, `%essence_crate_list%`, `%essence_crate_keys_<crate>%` (keys held in the inventory) |
+| enchants | `%essence_enchant_count%`, `%essence_enchant_list%`, `%essence_enchant_level_<enchant>%` (level on the held item) |
+| market | `%essence_market_listings%` (listings the player may see), `%essence_market_lots%` (own listings), `%essence_market_cooldown%` (seconds until the player may buy again) |
+| stats | `%essence_stats_kills%`, `%essence_stats_deaths%`, `%essence_stats_kd_ratio%` (two decimals), `%essence_stats_playtime%` (such as `1m 30s`), `%essence_stats_playtime_seconds%`, `%essence_stats_blocks_mined%` |
+| auction house | `%essence_auction_lots%` (own listings), `%essence_auction_claims%` (items waiting to claim), `%essence_auction_total%` (all listings), `%essence_auction_max_lots%`, `%essence_auction_expiring%` (seconds until the player's soonest listing expires) |
+| chest shops | `%essence_chestshop_count%` (shops the player owns), `%essence_chestshop_total%` |
+| punishments | `%essence_punishments_total%`, `%essence_punishments_active%`, `%essence_punishments_last%` (type of the newest entry, or `none`), `%essence_punishments_last_reason%` |
+| reports | `%essence_reports_open%` (queue size), `%essence_reports_mine%` (filed by the player), `%essence_reports_cooldown%` (seconds until the player may report again) |
+| tickets | `%essence_tickets_open%` (the staff queue size) |
+| timed ranks | `%essence_rank_expiry%` (time left on the longest-running rank), `%essence_rank_count%`, `%essence_rank_list%` |
+| rewards | `%essence_daily_streak%`, `%essence_votes%` (alias `%essence_vote_count%`), `%essence_daily_ready%` |
+| random events | `%essence_events_count%`, `%essence_events_list%`, `%essence_events_interval%` (seconds), `%essence_events_chance%` (percent) |
+| death | `%essence_death_corpse%` (true/false), `%essence_death_corpse_items%`, `%essence_death_ban%`, `%essence_death_ban_remaining%` |
+| holograms | `%essence_holograms_visible%` (holograms this player may see), `%essence_holograms_count%` |
+| npcs | `%essence_npcs_visible%` (NPCs this player may see), `%essence_npcs_count%` |
+| block log | `%essence_blocklog_count%` (all entries), `%essence_blocklog_player%` (entries recorded for the player) |
+| per-world spawns | `%essence_world_spawn%` (the player's world spawn coordinates) |
+| quests and achievements | `%essence_quests_completed%`, `%essence_quests_total%`, `%essence_quests_progress_<id>%`, `%essence_achievements_completed%`, `%essence_achievements_total%`, `%essence_achievements_<id>%` |
+| HUD | `%essence_hud_visible%` (alias `%essence_hud_enabled%`: whether the player sees any HUD section) |
+| PvP | `%essence_pvp_<world>%` (whether PvP is allowed in that world) |
+| command statistics | `%essence_command_uses_<command>%` (the player's own run count) |
+| banks | `%essence_bank_<currency>%` (the player's balance in that currency) |
 
 ## Modules
 
@@ -471,7 +529,9 @@ whether they can rejoin:
 - **Death ban**: `death.ban.seconds` bars a player from joining for that many
   seconds after dying; the refused join names the time left. `/death unban
   <player>` (`essence.death.admin`) lifts the ban, and `/death status`
-  (`essence.death`) shows the caller whether they are banned.
+  (`essence.death`) shows the caller whether they are banned. PlaceholderAPI
+  exposes `%essence_death_corpse%`, `%essence_death_corpse_items%`,
+  `%essence_death_ban%` and `%essence_death_ban_remaining%`.
 
 Every key applies to all worlds. `death.worlds.<world>.keep-xp`,
 `.keep-inventory`, `.corpse.enabled` and `.ban-seconds` override it for one

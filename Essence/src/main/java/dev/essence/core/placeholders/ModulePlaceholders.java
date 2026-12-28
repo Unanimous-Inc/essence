@@ -1,0 +1,336 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.placeholders;
+
+import dev.essence.core.Essence;
+import dev.essence.core.auction.AuctionEntry;
+import dev.essence.core.auction.AuctionHouse;
+import dev.essence.core.blocklog.BlockEntry;
+import dev.essence.core.death.Deaths;
+import dev.essence.core.events.Events;
+import dev.essence.core.holograms.Hologram;
+import dev.essence.core.holograms.Holograms;
+import dev.essence.core.modules.CoreModule;
+import dev.essence.core.npcs.Npc;
+import dev.essence.core.npcs.Npcs;
+import dev.essence.core.punishments.PunishmentEntry;
+import dev.essence.core.shops.ChestShops;
+import dev.essence.core.shops.ShopRecord;
+import dev.essence.core.stats.Stats;
+import dev.essence.core.timedranks.TimedRanks;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+/**
+ * The {@code %essence_*%} placeholders owned by the individual feature modules, answered on behalf of
+ * {@link PlaceholderSupport#resolve}. An identifier that belongs to a module which is switched off is left
+ * unanswered so a server that disabled the feature does not print stale zeroes for it.
+ */
+final class ModulePlaceholders {
+
+    private ModulePlaceholders() {
+    }
+
+    /**
+     * Resolves a module placeholder.
+     *
+     * @param plugin the plugin
+     * @param player the player the placeholder is about
+     * @param identifier the lower-cased identifier after {@code %essence_}
+     * @return the value, or null when the identifier names no module placeholder
+     */
+    static String resolve(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        final String statsValue = stats(plugin, player, identifier);
+        if (statsValue != null) {
+            return statsValue;
+        }
+        final String auctionValue = auction(plugin, player, identifier);
+        if (auctionValue != null) {
+            return auctionValue;
+        }
+        final String chestShopsValue = chestShops(plugin, player, identifier);
+        if (chestShopsValue != null) {
+            return chestShopsValue;
+        }
+        final String punishmentsValue = punishments(plugin, player, identifier);
+        if (punishmentsValue != null) {
+            return punishmentsValue;
+        }
+        final String eventsValue = events(plugin, player, identifier);
+        if (eventsValue != null) {
+            return eventsValue;
+        }
+        final String deathValue = death(plugin, player, identifier);
+        if (deathValue != null) {
+            return deathValue;
+        }
+        final String visibilityValue = visibility(plugin, player, identifier);
+        if (visibilityValue != null) {
+            return visibilityValue;
+        }
+        final String timedRanksValue = timedRanks(plugin, player, identifier);
+        if (timedRanksValue != null) {
+            return timedRanksValue;
+        }
+        return blockLog(plugin, player, identifier);
+    }
+
+    private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.STATS) || plugin.getStats() == null) {
+            return null;
+        }
+        final Stats.Entry entry = plugin.getStats().get(player.getUniqueId());
+        switch (identifier) {
+            case "stats_kills":
+                return String.valueOf(entry.getKills());
+            case "stats_deaths":
+                return String.valueOf(entry.getDeaths());
+            case "stats_kd_ratio":
+                return entry.getDeaths() == 0L
+                        ? String.format(Locale.ROOT, "%.2f", (double) entry.getKills())
+                        : String.format(Locale.ROOT, "%.2f", (double) entry.getKills() / (double) entry.getDeaths());
+            case "stats_playtime":
+                return TimedRanks.formatDuration(entry.getPlaytimeSeconds() * 1000L);
+            case "stats_playtime_seconds":
+                return String.valueOf(entry.getPlaytimeSeconds());
+            case "stats_blocks_mined":
+                return String.valueOf(entry.getBlocksMined());
+            default:
+                return null;
+        }
+    }
+
+    private static String auction(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.AUCTION_HOUSE) || plugin.getAuctionHouse() == null) {
+            return null;
+        }
+        final AuctionHouse store = plugin.getAuctionHouse();
+        switch (identifier) {
+            case "auction_lots":
+                return String.valueOf(store.lotsOf(player.getUniqueId()));
+            case "auction_claims":
+                return String.valueOf(store.claims(player.getUniqueId()).size());
+            case "auction_total":
+                return String.valueOf(store.all().size());
+            case "auction_max_lots":
+                return String.valueOf(store.maxLotsPerPlayer());
+            case "auction_expiring":
+                return String.valueOf(soonestExpiry(store, player.getUniqueId()) / 1000L);
+            default:
+                return null;
+        }
+    }
+
+    private static long soonestExpiry(final AuctionHouse store, final UUID seller) {
+        final long now = System.currentTimeMillis();
+        long soonest = 0L;
+        for (final AuctionEntry entry : store.all().values()) {
+            if (!entry.getSeller().equals(seller)) {
+                continue;
+            }
+            final long left = Math.max(0L, entry.getExpiresAt() - now);
+            if (soonest == 0L || left < soonest) {
+                soonest = left;
+            }
+        }
+        return soonest;
+    }
+
+    private static String chestShops(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.CHEST_SHOPS) || plugin.getChestShops() == null) {
+            return null;
+        }
+        final ChestShops store = plugin.getChestShops();
+        switch (identifier) {
+            case "chestshop_count":
+                return String.valueOf(ownedShops(store, player.getUniqueId()));
+            case "chestshop_total":
+                return String.valueOf(store.all().size());
+            default:
+                return null;
+        }
+    }
+
+    private static int ownedShops(final ChestShops store, final UUID owner) {
+        int count = 0;
+        for (final ShopRecord shop : store.all().values()) {
+            if (shop.getOwner().equals(owner)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static String punishments(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.PUNISHMENTS) || plugin.getPunishments() == null) {
+            return null;
+        }
+        final List<PunishmentEntry> history = plugin.getPunishments().history(player.getUniqueId());
+        switch (identifier) {
+            case "punishments_total":
+                return String.valueOf(history.size());
+            case "punishments_active": {
+                int active = 0;
+                final long now = System.currentTimeMillis();
+                for (final PunishmentEntry entry : history) {
+                    if (entry.isActive(now)) {
+                        active++;
+                    }
+                }
+                return String.valueOf(active);
+            }
+            case "punishments_last": {
+                final PunishmentEntry last = latest(history);
+                return last == null ? "none" : last.getType().name().toLowerCase(Locale.ENGLISH);
+            }
+            case "punishments_last_reason": {
+                final PunishmentEntry last = latest(history);
+                return last == null ? "" : last.getReason();
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static PunishmentEntry latest(final List<PunishmentEntry> history) {
+        PunishmentEntry newest = null;
+        for (final PunishmentEntry entry : history) {
+            if (newest == null || entry.getAt() >= newest.getAt()) {
+                newest = entry;
+            }
+        }
+        return newest;
+    }
+
+    private static String events(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.EVENTS) || plugin.getEvents() == null) {
+            return null;
+        }
+        final Events store = plugin.getEvents();
+        switch (identifier) {
+            case "events_count":
+                return String.valueOf(store.events().size());
+            case "events_list":
+                return String.join(", ", store.events().keySet());
+            case "events_interval":
+                return String.valueOf(store.getIntervalSeconds());
+            case "events_chance":
+                return String.valueOf(store.getChancePercent());
+            default:
+                return null;
+        }
+    }
+
+    private static String death(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.DEATH) || plugin.getDeaths() == null) {
+            return null;
+        }
+        final Deaths store = plugin.getDeaths();
+        switch (identifier) {
+            case "death_corpse":
+                return store.hasCorpse(player.getUniqueId()) ? "true" : "false";
+            case "death_corpse_items": {
+                final Deaths.Corpse corpse = store.corpse(player.getUniqueId());
+                return String.valueOf(corpse == null ? 0 : corpse.items().size());
+            }
+            case "death_ban": {
+                final Long expiry = store.banExpiry(player.getUniqueId());
+                return expiry != null && expiry > System.currentTimeMillis() ? "true" : "false";
+            }
+            case "death_ban_remaining": {
+                final Long expiry = store.banExpiry(player.getUniqueId());
+                final long left = expiry == null ? 0L : expiry - System.currentTimeMillis();
+                return TimedRanks.formatDuration(Math.max(0L, left));
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static String visibility(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        final Player online = player.isOnline() ? player.getPlayer() : null;
+        if ("holograms_visible".equals(identifier) || "holograms_count".equals(identifier)) {
+            if (!plugin.getModules().isEnabled(CoreModule.HOLOGRAMS) || plugin.getHolograms() == null) {
+                return null;
+            }
+            final Holograms store = plugin.getHolograms();
+            if ("holograms_count".equals(identifier)) {
+                return String.valueOf(store.all().size());
+            }
+            int visible = 0;
+            for (final Hologram hologram : store.all().values()) {
+                if (online == null ? hologram.getPermission().isEmpty() : hologram.isVisibleTo(online)) {
+                    visible++;
+                }
+            }
+            return String.valueOf(visible);
+        }
+        if ("npcs_visible".equals(identifier) || "npcs_count".equals(identifier)) {
+            if (!plugin.getModules().isEnabled(CoreModule.NPCS) || plugin.getNpcs() == null) {
+                return null;
+            }
+            final Npcs store = plugin.getNpcs();
+            if ("npcs_count".equals(identifier)) {
+                return String.valueOf(store.all().size());
+            }
+            int visible = 0;
+            for (final Npc npc : store.all().values()) {
+                if (online == null ? npc.getPermission().isEmpty() : npc.isVisibleTo(online)) {
+                    visible++;
+                }
+            }
+            return String.valueOf(visible);
+        }
+        return null;
+    }
+
+    private static String timedRanks(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.TIMEDRANKS) || plugin.getTimedRanks() == null) {
+            return null;
+        }
+        switch (identifier) {
+            case "rank_count":
+                return String.valueOf(plugin.getTimedRanks()
+                        .active(player.getUniqueId(), System.currentTimeMillis()).size());
+            case "rank_list":
+                return String.join(", ", plugin.getTimedRanks()
+                        .active(player.getUniqueId(), System.currentTimeMillis()).keySet());
+            default:
+                return null;
+        }
+    }
+
+    private static String blockLog(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!"blocklog_player".equals(identifier)) {
+            return null;
+        }
+        if (!plugin.getModules().isEnabled(CoreModule.BLOCKLOG) || plugin.getBlockLog() == null) {
+            return null;
+        }
+        int count = 0;
+        for (final BlockEntry entry : plugin.getBlockLog().entries()) {
+            if (entry.getPlayer().equals(player.getUniqueId())) {
+                count++;
+            }
+        }
+        return String.valueOf(count);
+    }
+}
