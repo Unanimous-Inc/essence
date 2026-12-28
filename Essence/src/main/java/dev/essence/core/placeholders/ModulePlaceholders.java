@@ -17,6 +17,7 @@
  */
 package dev.essence.core.placeholders;
 
+import dev.essence.core.Bounties;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.Warnings;
@@ -115,7 +116,11 @@ final class ModulePlaceholders {
         if (jailsValue != null) {
             return jailsValue;
         }
-        return warnings(plugin, player, identifier);
+        final String warningsValue = warnings(plugin, player, identifier);
+        if (warningsValue != null) {
+            return warningsValue;
+        }
+        return bounties(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -444,6 +449,23 @@ final class ModulePlaceholders {
                 return newest == null ? "" : newest.getReason();
             case "warn_last_issuer":
                 return newest == null ? "" : newest.getIssuer();
+            default:
+                return null;
+        }
+    }
+
+    private static String bounties(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.BOUNTIES) || plugin.getBounties() == null) {
+            return null;
+        }
+        final List<Bounties.Entry> pools = plugin.getBounties().top();
+        switch (identifier) {
+            case "bounty_count":
+                return String.valueOf(pools.size());
+            case "bounty_top":
+                return pools.isEmpty() ? "" : pools.get(0).getTarget();
+            case "bounty_top_amount":
+                return pools.isEmpty() ? "0" : pools.get(0).getTotal().toPlainString();
             default:
                 return null;
         }
