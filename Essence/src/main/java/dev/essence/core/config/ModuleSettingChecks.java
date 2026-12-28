@@ -44,7 +44,12 @@ public final class ModuleSettingChecks {
         LOTS("a whole number of lots from 1", 1, Integer.MAX_VALUE, false),
         PRICE("a price from 0", 0, Double.MAX_VALUE, true),
         HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
-        SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false);
+        SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false),
+        COUNT("a whole number from 1", 1, Integer.MAX_VALUE, false),
+        AMOUNT("a whole amount from 0", 0, Double.MAX_VALUE, false),
+        HOURS_FROM_ZERO("a number of hours from 0", 0, Integer.MAX_VALUE, true),
+        MINUTES("a number of minutes from 0", 0, Integer.MAX_VALUE, false),
+        FLAG("true or false", 0, 0, false);
 
         private final String description;
         private final double min;
@@ -70,6 +75,10 @@ public final class ModuleSettingChecks {
          * @return true when the value reads as this kind
          */
         public boolean accepts(final Object raw) {
+            if (this == FLAG) {
+                final String text = String.valueOf(raw).trim();
+                return "true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text);
+            }
             final BigDecimal number;
             try {
                 number = new BigDecimal(String.valueOf(raw).trim());
