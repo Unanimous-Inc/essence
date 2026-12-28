@@ -573,6 +573,38 @@ Samples below are the actual documents the routes answer, abbreviated where note
 `statusapi.sparkline-capacity`. The array is empty until the first `sample-seconds` interval has
 passed.
 
+### Refusals
+
+A refused request answers the same one-line JSON shape with an `error` field and the status code:
+
+| Status | Body | When |
+| --- | --- | --- |
+| `401` | `{"error":"unauthorized"}` | `statusapi.token` is set and the request does not carry `Authorization: Bearer <token>` with that exact value |
+| `405` | `{"error":"method not allowed"}` | the request is not `GET` |
+| `404` | `{"error":"not found"}` | the path is none of the three routes above |
+
+The method is checked first, then the token, so an unauthenticated `POST` gets `405` and an
+unauthenticated `GET` to an unknown path gets `401` rather than `404` — a monitor without the token
+learns nothing about which routes exist.
+
+### Calling it
+
+```sh
+curl http://127.0.0.1:8099/status
+curl http://127.0.0.1:8099/players
+curl http://127.0.0.1:8099/status/sparkline
+```
+
+With `statusapi.token` set, add the header:
+
+```sh
+curl -H 'Authorization: Bearer <token>' http://127.0.0.1:8099/status
+```
+
+The loopback default is reachable only from the server itself; a monitor on another machine needs
+`statusapi.host: 0.0.0.0`, a reverse proxy in front of `127.0.0.1:8099`, or the queries run from the
+server's own shell.
+
 ## The compatibility contract
 
 Essence publishes a pin of its API surface and a test that enforces it, so a change that would break
