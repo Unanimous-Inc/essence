@@ -122,7 +122,7 @@ public class Commandticket extends EssenceCommand {
         final boolean creator = sender.isPlayer()
                 && sender.getPlayer().getUniqueId().equals(ticket.getCreator());
         if (!creator && !visibleStatuses(sender).contains(ticket.getStatus())) {
-            throw new TranslatableException("noPerm", VIEW_ALL);
+            throw new TranslatableException("ticketsUnknown", args[1]);
         }
         sender.sendTl("ticketsInfoHeader", String.valueOf(ticket.getId()), ticket.getCreatorName(),
                 ticket.getStatus().id());
@@ -139,7 +139,7 @@ public class Commandticket extends EssenceCommand {
         if (!sender.isAuthorized("essence.tickets.claim")) {
             throw new TranslatableException("noPerm", "essence.tickets.claim");
         }
-        final Tickets.Ticket ticket = ticket(tickets, args);
+        final Tickets.Ticket ticket = visibleTicket(tickets, sender, args);
         if (ticket.getStatus() == Tickets.Status.CLOSED) {
             throw new TranslatableException("ticketsAlreadyClosed", String.valueOf(ticket.getId()));
         }
@@ -165,7 +165,7 @@ public class Commandticket extends EssenceCommand {
         if (args.length < 3) {
             throw new NotEnoughArgumentsException();
         }
-        final Tickets.Ticket ticket = ticket(tickets, args);
+        final Tickets.Ticket ticket = visibleTicket(tickets, sender, args);
         if (ticket.getStatus() == Tickets.Status.CLOSED) {
             throw new TranslatableException("ticketsAlreadyClosed", String.valueOf(ticket.getId()));
         }
@@ -189,7 +189,7 @@ public class Commandticket extends EssenceCommand {
         if (!sender.isAuthorized("essence.tickets.close")) {
             throw new TranslatableException("noPerm", "essence.tickets.close");
         }
-        final Tickets.Ticket ticket = ticket(tickets, args);
+        final Tickets.Ticket ticket = visibleTicket(tickets, sender, args);
         if (ticket.getStatus() == Tickets.Status.CLOSED) {
             throw new TranslatableException("ticketsAlreadyClosed", String.valueOf(ticket.getId()));
         }
@@ -217,6 +217,19 @@ public class Commandticket extends EssenceCommand {
         }
         final Tickets.Ticket ticket = tickets.get(id);
         if (ticket == null) {
+            throw new TranslatableException("ticketsUnknown", args[1]);
+        }
+        return ticket;
+    }
+
+    /**
+     * The ticket an id argument names when it stands in a status the sender may see; a ticket outside that set is
+     * refused exactly like an id that matched nothing, so the queue never confirms one it will not show.
+     */
+    private static Tickets.Ticket visibleTicket(final Tickets tickets, final CommandSource sender, final String[] args)
+            throws Exception {
+        final Tickets.Ticket ticket = ticket(tickets, args);
+        if (!visibleStatuses(sender).contains(ticket.getStatus())) {
             throw new TranslatableException("ticketsUnknown", args[1]);
         }
         return ticket;
