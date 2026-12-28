@@ -210,6 +210,16 @@ final class ModuleSettings {
      * @return the gui.yml message key of the refusal, or null when the answer is acceptable
      */
     static String refusal(final String key, final String text) {
+        final int dot = key == null ? -1 : key.indexOf('.');
+        if (dot > 0) {
+            final String moduleId = key.substring(0, dot);
+            if (ModuleSettingChecks.has(moduleId)) {
+                final String refused = ModuleSettingChecks.refusalKey(moduleId, key.substring(dot + 1), text);
+                if (refused != null) {
+                    return refused;
+                }
+            }
+        }
         final String value = text == null ? "" : text.trim();
         if ("currency-symbol".equals(key)) {
             return value.length() == 1 && !Character.isDigit(value.charAt(0)) ? null : "economy-bad-symbol";
