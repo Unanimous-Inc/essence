@@ -108,6 +108,9 @@ public final class ModuleSettingChecks {
         keys.put("market", Collections.unmodifiableList(Arrays.asList(
                 "max-lots-per-player", "listing-fee-percent", "tax-percent",
                 "default-duration-hours", "expire-check-seconds", "buy-cooldown-seconds")));
+        keys.put("rewards", Collections.unmodifiableList(Arrays.asList(
+                "daily.money-per-day", "daily.max-streak-days", "daily.cooldown-hours", "daily.grace-hours",
+                "vote.money", "vote.leaderboard-size")));
         return Collections.unmodifiableMap(keys);
     }
 
