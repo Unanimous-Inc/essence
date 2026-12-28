@@ -19,6 +19,7 @@ package dev.essence.core.placeholders;
 
 import dev.essence.core.Bounties;
 import dev.essence.core.Essence;
+import dev.essence.core.Kit;
 import dev.essence.core.User;
 import dev.essence.core.Warnings;
 import dev.essence.core.auction.AuctionEntry;
@@ -120,7 +121,11 @@ final class ModulePlaceholders {
         if (warningsValue != null) {
             return warningsValue;
         }
-        return bounties(plugin, player, identifier);
+        final String bountiesValue = bounties(plugin, player, identifier);
+        if (bountiesValue != null) {
+            return bountiesValue;
+        }
+        return kits(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -468,6 +473,32 @@ final class ModulePlaceholders {
                 return pools.isEmpty() ? "0" : pools.get(0).getTotal().toPlainString();
             default:
                 return null;
+        }
+    }
+
+    private static String kits(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!identifier.startsWith("kit_cooldown_")) {
+            return null;
+        }
+        if (!plugin.getModules().isEnabled(CoreModule.KITS) || plugin.getKits() == null) {
+            return null;
+        }
+        final String kitName = identifier.substring("kit_cooldown_".length());
+        if (plugin.getKits().getKit(kitName) == null) {
+            return null;
+        }
+        final User user = plugin.getUser(player.getUniqueId());
+        if (user == null) {
+            return "0";
+        }
+        try {
+            final long nextUse = new Kit(kitName, plugin).getNextUse(user);
+            if (nextUse <= 0L) {
+                return String.valueOf(nextUse);
+            }
+            return String.valueOf(Math.max(0L, (nextUse - System.currentTimeMillis()) / 1000L));
+        } catch (final Exception refused) {
+            return null;
         }
     }
 }
