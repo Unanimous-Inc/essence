@@ -235,6 +235,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.cmdstats.CmdStats cmdStats;
     private transient dev.essence.core.rewards.Rewards rewards;
+    private transient dev.essence.core.voting.Voting voting;
     private transient dev.essence.core.claims.Claims claims;
     private transient dev.essence.core.crates.Crates crates;
     private transient dev.essence.core.events.Events events;
@@ -480,6 +481,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             rewards = new dev.essence.core.rewards.Rewards(this);
             confList.add(rewards);
+
+            voting = new dev.essence.core.voting.Voting(this);
+            confList.add(voting);
 
             claims = new dev.essence.core.claims.Claims(this);
             confList.add(claims);
@@ -892,6 +896,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.BLOCKLOG) && this.blockLog != null) {
             pm.registerEvents(new dev.essence.core.blocklog.BlockLogListener(this, this.blockLog), this);
         }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.VOTING) && this.voting != null) {
+            pm.registerEvents(new dev.essence.core.voting.VoteJoinListener(this.voting), this);
+        }
     }
 
     /**
@@ -931,6 +939,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (this.stats != null) {
             this.stats.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATS));
+        }
+        if (this.voting != null) {
+            this.voting.setListenerActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.VOTING));
         }
         if (this.cmdStats != null) {
             this.cmdStats.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.CMDSTATS));
@@ -1056,6 +1067,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (holograms != null) {
             holograms.shutdown();
+        }
+        if (voting != null) {
+            voting.shutdown();
         }
         if (npcs != null) {
             npcs.shutdown();
@@ -1893,6 +1907,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.rewards.Rewards getRewards() {
         return this.rewards;
+    }
+
+    /**
+     * The voting store: the configured sites and every recorded vote in {@code votes.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.voting.Voting getVoting() {
+        return this.voting;
     }
 
     /**
