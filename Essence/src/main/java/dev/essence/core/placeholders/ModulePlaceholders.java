@@ -82,7 +82,11 @@ final class ModulePlaceholders {
         if (deathValue != null) {
             return deathValue;
         }
-        return visibility(plugin, player, identifier);
+        final String visibilityValue = visibility(plugin, player, identifier);
+        if (visibilityValue != null) {
+            return visibilityValue;
+        }
+        return timedRanks(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -292,5 +296,21 @@ final class ModulePlaceholders {
             return String.valueOf(visible);
         }
         return null;
+    }
+
+    private static String timedRanks(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.TIMEDRANKS) || plugin.getTimedRanks() == null) {
+            return null;
+        }
+        switch (identifier) {
+            case "rank_count":
+                return String.valueOf(plugin.getTimedRanks()
+                        .active(player.getUniqueId(), System.currentTimeMillis()).size());
+            case "rank_list":
+                return String.join(", ", plugin.getTimedRanks()
+                        .active(player.getUniqueId(), System.currentTimeMillis()).keySet());
+            default:
+                return null;
+        }
     }
 }
