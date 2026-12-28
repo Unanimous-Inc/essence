@@ -19,7 +19,6 @@ commands:
   freeze:
     description: Freezes a player in place, or unfreezes them.
     usage: /<command> [player]
-    aliases: [efreeze]
   ah:
     description: Sells, buys and cancels auction-house listings.
     usage: /<command> <sell|browse|buy|cancel|claim|info|reload>
