@@ -862,7 +862,7 @@ public final class MenuManager {
                 this.reportsClick(player, holder, entry);
                 break;
             case TICKETS:
-                open(player, MenuHolder.Type.TICKET_DETAIL, holder.getPage(), entry, null, MenuHolder.Type.TICKETS);
+                this.openTicketDetail(player, holder, entry);
                 break;
             case TICKET_DETAIL:
                 this.ticketDetailClick(player, holder, entry);
@@ -1833,6 +1833,20 @@ public final class MenuManager {
         open(player, MenuHolder.Type.REPORTS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
     }
 
+    /**
+     * Opens one ticket's page when it stands in a status this staff member may see; a ticket outside that set is not
+     * opened, and the queue is redrawn as it stands.
+     */
+    private void openTicketDetail(final Player player, final MenuHolder holder, final String entry) {
+        final User user = ess.getUser(player);
+        final Tickets.Ticket ticket = ess.getTickets().get(ticketId(entry));
+        if (user == null || ticket == null || !ticketStatuses(user).contains(ticket.getStatus())) {
+            open(player, MenuHolder.Type.TICKETS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
+            return;
+        }
+        open(player, MenuHolder.Type.TICKET_DETAIL, holder.getPage(), entry, null, MenuHolder.Type.TICKETS);
+    }
+
     /** One click on a ticket page: claim or close the ticket, then draw the page as it now stands. */
     private void ticketDetailClick(final Player player, final MenuHolder holder, final String entry) {
         final User user = ess.getUser(player);
@@ -1842,7 +1856,7 @@ public final class MenuManager {
         }
         final Tickets.Ticket ticket = holder.getTarget() == null ? null
                 : ess.getTickets().get(ticketId(holder.getTarget()));
-        if (ticket == null) {
+        if (ticket == null || !ticketStatuses(user).contains(ticket.getStatus())) {
             open(player, MenuHolder.Type.TICKETS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
             return;
         }
