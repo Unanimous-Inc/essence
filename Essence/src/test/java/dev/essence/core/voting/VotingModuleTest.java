@@ -19,7 +19,9 @@ package dev.essence.core.voting;
 
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.placeholders.PlaceholderSupport;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -32,21 +34,34 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.ServerSocket;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Pins the built-in voting module: {@code /vote} lists the configured sites and reward lines, the vote listener
- * checks the token and site, each site counts once per player per day, an offline vote is queued and granted on join,
- * the placeholders read the record, and the module toggle switches all of it off.
+ * Pins the built-in vote listener: the token and site checks, the day limit per site, the offline queue and its
+ * grant on join, a refused write leaving the record and queue alone, the HTTP listener bound while the module is on,
+ * the /vote command and the voting placeholders, and the module toggle switching all of it off.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class VotingModuleTest {
 
+    private static final int FREE_PORT = freePort();
+
     private ServerMock server;
     private Essence ess;
+    private Voting voting;
+    private final List<String> commands = new ArrayList<>();
+    private final List<PermissionAttachment> attachments = new ArrayList<>();
     private byte[] shippedConfig;
 
     @BeforeAll
@@ -56,27 +71,186 @@ public class VotingModuleTest {
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
         Essence.TESTING = false;
-        this.shippedConfig = readFile(this.configFile());
+        this.voting = this.ess.getVoting();
+        this.shippedConfig = readFile(configFile());
+        this.voting.setCommandRunner(this.commands::add);
     }
 
     @AfterAll
     public void unloadServerAndPlugin() {
+        Essence.TESTING = true;
         TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
         Essence.TESTING = false;
     }
 
     @BeforeEach
-    public void writeVotingConfig() {
+    public void resetVotingState() throws Exception {
+        this.commands.clear();
+        this.attachments.clear();
+        for (final PlayerMock player : new ArrayList<>(this.server.getOnlinePlayers())) {
+            player.disconnect();
+        }
+        final File votes = new File(this.ess.getDataFolder(), "votes.yml");
+        votes.delete();
+        this.voting.reloadConfig();
+        this.writeConfig(true, FREE_PORT, "secret");
+        this.server.getScheduler().performTicks(3L);
+    }
+
+    @Test
+    public void aWrongTokenOrUnknownSiteGrantsNothing() {
+        final PlayerMock steve = this.server.addPlayer("VoteSteve");
+
+        final Voting.Outcome forbidden = this.voting.handleVote("VoteSteve", "example", "wrong");
+        assertEquals(403, forbidden.getStatus(), "a wrong token was not refused with 403");
+        assertFalse(forbidden.isGranted(), "a wrong token still granted the vote");
+
+        final Voting.Outcome unknown = this.voting.handleVote("VoteSteve", "nowhere", "secret");
+        assertEquals(404, unknown.getStatus(), "an unknown site was not answered 404");
+        assertFalse(unknown.isGranted(), "an unknown site still granted the vote");
+
+        assertTrue(this.commands.isEmpty(), "a refused callback still ran a reward command: " + this.commands);
+        assertEquals(0, this.voting.get(steve.getUniqueId()).getTotal(), "a refused callback still counted a vote");
+    }
+
+    @Test
+    public void aVoteGrantsOncePerSitePerDayAndTheNextSiteAgain() {
+        final PlayerMock steve = this.server.addPlayer("VoteDaily");
+
+        final Voting.Outcome first = this.voting.handleVote("VoteDaily", "example", "secret");
+        assertEquals(200, first.getStatus(), "a valid vote was not answered 200");
+        assertTrue(first.isGranted(), "a valid vote did not grant its reward");
+        assertEquals(Arrays.asList("give VoteDaily diamond 1", "broadcast VoteDaily voted on example!"),
+                this.commands, "the vote did not run the site's reward commands in order");
+        assertEquals(1, this.voting.get(steve.getUniqueId()).getTotal(), "the vote was not counted");
+        assertEquals(1, this.voting.get(steve.getUniqueId()).getStreak(), "the first vote did not start a streak");
+
+        final Voting.Outcome second = this.voting.handleVote("VoteDaily", "example", "secret");
+        assertFalse(second.isGranted(), "a second vote on the same site the same day was granted again");
+        assertEquals(2, this.commands.size(), "the second vote the same day ran the reward again");
+        assertEquals(1, this.voting.get(steve.getUniqueId()).getTotal(), "the second vote the same day was counted");
+    }
+
+    @Test
+    public void anOfflineVoteIsQueuedAndGrantedOnJoin() {
+        final PlayerMock alice = this.server.addPlayer("VoteAlice");
+        final java.util.UUID id = alice.getUniqueId();
+        alice.disconnect();
+
+        final Voting.Outcome queued = this.voting.handleVote("VoteAlice", "example", "secret");
+        assertTrue(queued.isGranted(), "an offline vote was not recorded as a vote");
+        assertEquals(1, this.voting.get(id).getTotal(), "the offline vote was not counted");
+        assertEquals(Arrays.asList("example"), this.voting.pendingFor(id), "the offline reward was not queued");
+        assertTrue(this.commands.isEmpty(), "an offline vote ran the reward before the player joined");
+
+        this.server.getPluginManager().callEvent(new PlayerJoinEvent(alice, "joined"));
+        assertEquals(Arrays.asList("give VoteAlice diamond 1", "broadcast VoteAlice voted on example!"),
+                this.commands, "the queued vote did not run its reward when the player joined");
+        assertTrue(this.voting.pendingFor(id).isEmpty(), "the queued reward was not cleared after it ran");
+    }
+
+    @Test
+    public void aRefusedVotesWriteLeavesTheRecordAndQueueAlone() throws Exception {
+        final PlayerMock bob = this.server.addPlayer("VoteBob");
+        final File votes = new File(this.ess.getDataFolder(), "votes.yml");
+        if (!votes.exists()) {
+            Files.write(votes.toPath(), "players: {}\n".getBytes(StandardCharsets.UTF_8));
+        }
+        assertTrue(votes.setWritable(false), "could not make votes.yml read-only for the refusal case");
         try {
-            final File file = this.configFile();
+            final Voting.Outcome refused = this.voting.handleVote("VoteBob", "example", "secret");
+            assertEquals(500, refused.getStatus(), "a refused write was not answered 500");
+            assertFalse(refused.isGranted(), "a refused write still granted the vote");
+            assertEquals(0, this.voting.get(bob.getUniqueId()).getTotal(),
+                    "a refused write still counted the vote");
+            assertTrue(this.voting.pendingFor(bob.getUniqueId()).isEmpty(),
+                    "a refused write still queued the reward");
+            assertTrue(this.commands.isEmpty(), "a refused write still ran a reward command");
+        } finally {
+            votes.setWritable(true);
+        }
+    }
+
+    @Test
+    public void theHttpListenerAnswersTheStatusesAndCountsTheVote() throws Exception {
+        assertTrue(this.voting.isListenerRunning(), "the listener did not bind while the voting module is on");
+        assertEquals(403, get("/essence/vote?player=HttpVoter&site=example&token=wrong"));
+        assertEquals(404, get("/essence/vote?player=HttpVoter&site=missing&token=secret"));
+        assertEquals(200, get("/essence/vote?player=HttpVoter&site=example&token=secret"));
+        assertEquals(200, get("/essence/vote?player=HttpVoter&site=example&token=secret"));
+        this.server.getScheduler().performTicks(2L);
+        assertEquals(1, this.commands.size(), "the HTTP vote did not run the reward exactly once");
+    }
+
+    @Test
+    public void theVoteCommandListsSitesAndTopAndResetsAPlayer() {
+        final PlayerMock steve = this.server.addPlayer("VoteCommand");
+        final PermissionAttachment attachment = steve.addAttachment(this.ess);
+        attachment.setPermission("essence.essence", true);
+        attachment.setPermission("essence.vote", true);
+        attachment.setPermission("essence.vote.admin", true);
+        this.attachments.add(attachment);
+        Essence.TESTING = false;
+        try {
+            this.voting.handleVote("VoteCommand", "example", "secret");
+            assertTrue(this.server.dispatchCommand(steve, "vote"));
+            final String listed = this.messages(steve);
+            assertTrue(listed.contains("https://example.com/vote"),
+                    "the /vote reply does not list the configured site link: " + listed);
+            assertTrue(listed.contains("Every vote counts once per site per day."),
+                    "the /vote reply does not list the reward line: " + listed);
+
+            assertTrue(this.server.dispatchCommand(steve, "vote top"));
+            assertTrue(this.messages(steve).contains("VoteCommand"), "the /vote top reply does not list the voter");
+
+            assertTrue(this.server.dispatchCommand(steve, "vote reset VoteCommand"));
+            assertEquals(0, this.voting.get(steve.getUniqueId()).getTotal(), "/vote reset did not clear the record");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void theVotingPlaceholdersReportTheTotalAndStreak() {
+        final PlayerMock steve = this.server.addPlayer("VotePlaceholder");
+        this.voting.handleVote("VotePlaceholder", "example", "secret");
+        assertEquals("1", PlaceholderSupport.voting(this.ess, steve, "votes_total"));
+        assertEquals("1", PlaceholderSupport.voting(this.ess, steve, "votes_streak"));
+    }
+
+    @Test
+    public void theModuleToggleStopsTheListenerAndTheCommand() {
+        this.writeConfig(false, FREE_PORT, "secret");
+        assertFalse(this.voting.isListenerRunning(), "the listener stayed bound with the voting module off");
+        final PlayerMock steve = this.server.addPlayer("VoteOff");
+        final PermissionAttachment attachment = steve.addAttachment(this.ess);
+        attachment.setPermission("essence.essence", true);
+        attachment.setPermission("essence.vote", true);
+        this.attachments.add(attachment);
+        Essence.TESTING = false;
+        try {
+            this.server.dispatchCommand(steve, "vote");
+            final String said = this.messages(steve);
+            assertTrue(said.toLowerCase(java.util.Locale.ENGLISH).contains("disabled"),
+                    "a disabled voting module still answered /vote: " + said);
+            assertEquals("0", PlaceholderSupport.voting(this.ess, steve, "votes_total"),
+                    "the voting placeholder did not read zero while the module is off");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    private void writeConfig(final boolean moduleOn, final int port, final String token) {
+        try {
+            final File file = configFile();
             Files.write(file.toPath(), this.shippedConfig);
             final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
-            config.set("modules.voting.enabled", true);
+            config.set("modules.voting.enabled", moduleOn);
             config.set("voting.listener.enabled", true);
             config.set("voting.listener.host", "127.0.0.1");
-            config.set("voting.listener.port", 8123);
-            config.set("voting.listener.token", "secret");
+            config.set("voting.listener.port", port);
+            config.set("voting.listener.token", token);
             config.set("voting.reward-lines", Arrays.asList("&7Every vote counts once per site per day."));
             config.set("voting.sites.example.url", "https://example.com/vote");
             config.set("voting.sites.example.commands",
@@ -88,22 +262,24 @@ public class VotingModuleTest {
         }
     }
 
-    @Test
-    public void theVoteCommandListsTheConfiguredSitesAndRewardLines() {
-        final PlayerMock player = this.server.addPlayer("VoteReader");
-        final PermissionAttachment attachment = player.addAttachment(this.ess);
-        attachment.setPermission("essence.essence", true);
-        attachment.setPermission("essence.vote", true);
-        Essence.TESTING = false;
+    private static int get(final String path) throws IOException {
+        final URL url = new URL("http://127.0.0.1:" + FREE_PORT + path);
+        final HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(5000);
         try {
-            assertTrue(this.server.dispatchCommand(player, "vote"), "/vote is not registered");
-            final String said = this.messages(player);
-            assertTrue(said.contains("https://example.com/vote"),
-                    "the /vote reply does not list the configured site link: " + said);
-            assertTrue(said.contains("Every vote counts once per site per day."),
-                    "the /vote reply does not list the reward line: " + said);
+            return connection.getResponseCode();
         } finally {
-            Essence.TESTING = true;
+            connection.disconnect();
+        }
+    }
+
+    private static int freePort() {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        } catch (final IOException ex) {
+            throw new AssertionError("could not find a free port for the vote listener case", ex);
         }
     }
 
