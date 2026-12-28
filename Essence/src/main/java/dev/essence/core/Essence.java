@@ -245,6 +245,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.death.Deaths deaths;
     private transient dev.essence.core.reports.Reports reports;
     private transient dev.essence.core.tickets.Tickets tickets;
+    private transient dev.essence.core.taxing.Taxing taxing;
     private transient dev.essence.core.timedranks.TimedRanks timedRanks;
     private transient dev.essence.core.blocklog.BlockLog blockLog;
     private transient dev.essence.core.quests.Quests quests;
@@ -510,6 +511,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             tickets = new dev.essence.core.tickets.Tickets(this);
             confList.add(tickets);
+
+            taxing = new dev.essence.core.taxing.Taxing(this);
+            confList.add(taxing);
             timedRanks = new dev.essence.core.timedranks.TimedRanks(this);
             confList.add(timedRanks);
 
@@ -947,6 +951,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.statusApi != null) {
             this.statusApi.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATUSAPI));
         }
+        if (this.taxing != null) {
+            this.taxing.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.TAXING));
+        }
     }
 
     /**
@@ -1317,6 +1324,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("deaths.yml", deaths::readCandidate, deaths::applyCandidate);
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
         configReload.register("tickets.yml", tickets::readCandidate, tickets::applyCandidate);
+        configReload.register("taxing.yml", taxing::readCandidate, taxing::applyCandidate);
         configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
         configReload.register("blocklog.yml", blockLog::readCandidate, blockLog::applyCandidate);
         configReload.register("cmdstats.yml", cmdStats::readCandidate, cmdStats::applyCandidate);
@@ -1920,6 +1928,16 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.tickets.Tickets getTickets() {
         return this.tickets;
+    }
+
+    /**
+     * The scheduled tax and payout run: the last run recorded in {@code taxing.yml} and the amounts from
+     * {@code config.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.taxing.Taxing getTaxing() {
+        return this.taxing;
     }
 
     /**
