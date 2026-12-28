@@ -72,14 +72,28 @@ public class Commandbank extends EssenceCommand {
 
     private void balance(final Server server, final CommandSource sender, final Banks banks, final String[] args)
             throws Exception {
-        final Banks.Currency only = args.length >= 2 ? currencyArg(banks, args[1]) : null;
+        final Banks.Currency only;
         final User target;
         if (args.length >= 3) {
+            only = currencyArg(banks, args[1]);
             if (!sender.isAuthorized("essence.banks.others")) {
                 throw new TranslatableException("noPerm", "essence.banks.others");
             }
             target = getPlayer(server, sender, args, 2, true);
+        } else if (args.length == 2 && banks.currency(args[1]) == null) {
+            only = null;
+            if (!sender.isAuthorized("essence.banks.others")) {
+                throw new TranslatableException("noPerm", "essence.banks.others");
+            }
+            target = getPlayer(server, sender, args, 1, true);
+        } else if (args.length == 2) {
+            only = banks.currency(args[1]);
+            if (!sender.isPlayer()) {
+                throw new TranslatableException("consoleCannotUseCommand");
+            }
+            target = this.ess.getUser(sender.getPlayer());
         } else {
+            only = null;
             if (!sender.isPlayer()) {
                 throw new TranslatableException("consoleCannotUseCommand");
             }
