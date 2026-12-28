@@ -402,6 +402,10 @@ commands:
     description: Teleport to a player's last known logout location
     usage: /<command> <player>
     aliases: [otp, offlinetp, tpoff, etpoffline]
+  pvp:
+    description: Turns PvP on or off for one world.
+    usage: /<command> <world> <on|off>
+
   pay:
     description: Pays another player from your balance.
     usage: /<command> <player> <amount>
@@ -543,8 +547,8 @@ commands:
     usage: /<command> [player]
     aliases: [espawn]
   spawner:
-    description: Change the mob type of a spawner.
-    usage: /<command> <mob> [delay]
+    description: Change the mob type of a spawner, or register, remove and read a custom spawner.
+    usage: /<command> <mob> [delay]|set <mob> [ticks]|remove|info
     aliases: [changems,echangems,espawner,mobspawner,emobspawner]
   spawnmob:
     description: Spawns a mob.
@@ -759,6 +763,15 @@ commands:
     aliases: [eprice,price,eworth]
 
 permissions:
+  essence.pvp:
+    description: Allows access to the /pvp command.
+    default: op
+  essence.pvp.admin:
+    description: Allows turning PvP on or off for a world.
+    default: op
+  essence.pvp.bypass:
+    description: Allows hitting players even where PvP is off.
+    default: op
   essence.worldspawn:
     description: Allows setting, clearing and reporting a world's spawn point.
     default: op
@@ -2056,6 +2069,9 @@ permissions:
     default: op
   essence.punishments.admin:
     description: Allows adding, removing and applying punishment templates
+    default: op
+  essence.spawner.admin:
+    description: Allows registering, removing and reading custom spawners with /spawner set|remove|info
     default: op
   essence.grindstone:
     description: Allows access to the /grindstone command

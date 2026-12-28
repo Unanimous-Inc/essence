@@ -132,6 +132,18 @@ control — under an independent identity and adds features of its own.
   `essence.punishments.view.others`, `essence.punishments.view.all`,
   `essence.punishments.admin`; the whole feature sits behind the `punishments`
   module toggle and `/essence reload punishments.yml` re-reads the file.
+- **Mob stacking and custom spawners** — a mob that spawns within
+  `mobstack.radius` blocks of a stack of its own type joins it until the stack
+  holds `mobstack.max-stack` mobs, and the stack shows its count on the mob's
+  name in `mobstack.name-format` (`{type}`, `{count}`). A mob with a name of its
+  own is left alone, and killing one mob of a stack leaves the rest standing.
+  Custom spawners are spawner blocks registered with `/spawner set <mob>
+  [ticks]`, removed with `/spawner remove` and read with `/spawner info` on the
+  block you look at, behind `essence.spawner.admin`; they are kept in
+  `spawners.yml`, written before the store serves them, and a repeating task
+  spawns each one on its interval (the `mobstack.spawner-interval` default when
+  none was given) while the `mobstack` module is on. `/essence reload
+  spawners.yml` re-reads the file.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -302,6 +314,14 @@ control — under an independent identity and adds features of its own.
   `essence.hud.scoreboard`/`essence.hud.bossbar`/`essence.hud.tablist`/
   `essence.hud.staff`.
 
+- **PvP control** — `pvp.yml` holds a `default` state and per-world overrides;
+  `/pvp <world> <on|off>` (gated on `essence.pvp`, changes need
+  `essence.pvp.admin`) writes a world's entry before it is served. A damage
+  listener cancels player-versus-player hits where the world's PvP is off, a
+  claim's own `pvp` flag decides inside a claim when the claims module is on,
+  and a holder of `essence.pvp.bypass` still hits. `%essence_pvp_<world>%`
+  exposes a world's state through PlaceholderAPI. The feature sits behind the
+  `pvp` module toggle.
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -345,10 +365,10 @@ modules:
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
-`punishments`,
+`punishments`, `mobstack`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `hud`, `gui`,
+`events`, `blocklog`, `perworld`, `hud`, `pvp`, `gui`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

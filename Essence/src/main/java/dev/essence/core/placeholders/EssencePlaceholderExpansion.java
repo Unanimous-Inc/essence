@@ -82,6 +82,9 @@ public final class EssencePlaceholderExpansion extends PlaceholderExpansion {
         if (requested.startsWith("crate_keys_")) {
             return crateKeyCount(player.getPlayer(), requested.substring("crate_keys_".length()));
         }
+        if (requested.startsWith("pvp_")) {
+            return bool(plugin.getPvp().isAllowed(identifier.substring("pvp_".length())));
+        }
         if (requested.startsWith("enchant_level_")) {
             return enchantLevel(player.getPlayer(), requested.substring("enchant_level_".length()));
         }

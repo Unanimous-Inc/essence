@@ -67,7 +67,9 @@ public final class GuiCommandRegistry {
         // /ah browse reads the auction-house use node, so the row must not fall back to the undeclared essence.ah.
         "ah browse|essence.auctionhouse.use",
         // /chestshop list reads the chest-shop use node; essence.chestshop is not declared in plugin.yml.
-        "chestshop list|essence.chestshops.use"
+        "chestshop list|essence.chestshops.use",
+        // /pvp refuses anyone without the admin toggle node.
+        "pvp|essence.pvp.admin"
     };
 
     /**
@@ -254,6 +256,7 @@ public final class GuiCommandRegistry {
         "ranks|[player]",
         "events|list|events",
         "worldspawn|info",
+        "pvp|<world> <state>",
         "gamerule|<world> <rule> <value>",
         "daily",
         "votes|[player]",

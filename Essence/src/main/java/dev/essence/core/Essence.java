@@ -225,6 +225,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.auction.AuctionHouse auctionHouse;
     private transient dev.essence.core.market.Market market;
     private transient dev.essence.core.punishments.Punishments punishments;
+    private transient dev.essence.core.mobstack.MobStacker mobStacker;
+    private transient dev.essence.core.mobstack.Spawners spawners;
+    private transient dev.essence.core.mobstack.SpawnerRunner spawnerRunner;
     private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
     private transient dev.essence.core.cmdstats.CmdStats cmdStats;
@@ -233,6 +236,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.crates.Crates crates;
     private transient dev.essence.core.events.Events events;
     private transient dev.essence.core.perworld.WorldSpawns worldSpawns;
+    private transient dev.essence.core.pvp.Pvp pvp;
     private transient dev.essence.core.enchants.Enchants enchants;
     private transient dev.essence.core.itemfactory.ItemFactory itemFactory;
     private transient dev.essence.core.death.Deaths deaths;
@@ -452,6 +456,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             punishments = new dev.essence.core.punishments.Punishments(this);
             confList.add(punishments);
 
+            spawners = new dev.essence.core.mobstack.Spawners(this);
+            confList.add(spawners);
+            mobStacker = new dev.essence.core.mobstack.MobStacker(this);
+            spawnerRunner = new dev.essence.core.mobstack.SpawnerRunner(this, spawners);
+
             stats = new dev.essence.core.stats.Stats(this);
             confList.add(stats);
 
@@ -475,6 +484,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             worldSpawns = new dev.essence.core.perworld.WorldSpawns(this);
             confList.add(worldSpawns);
+
+            pvp = new dev.essence.core.pvp.Pvp(this);
+            confList.add(pvp);
 
             enchants = new dev.essence.core.enchants.Enchants(this);
             confList.add(enchants);
@@ -746,6 +758,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.punishments.PunishmentMenuListener(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.MOBSTACK) && this.mobStacker != null) {
+            pm.registerEvents(new dev.essence.core.mobstack.MobStackListener(this.mobStacker), this);
+        }
+
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.WARPS)) {
             pm.registerEvents(new dev.essence.core.warps.WarpMenuListener(this), this);
         }
@@ -760,6 +776,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.PERWORLD)) {
             pm.registerEvents(new dev.essence.core.perworld.PerWorldListener(this), this);
+        }
+
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.PVP)) {
+            pm.registerEvents(new dev.essence.core.pvp.PvpListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.ENCHANTS)) {
@@ -903,6 +923,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (this.events != null) {
             this.events.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.EVENTS));
+        }
+        if (this.spawnerRunner != null) {
+            this.spawnerRunner.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.MOBSTACK));
         }
     }
 
@@ -1252,6 +1275,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
         configReload.register("market.yml", market::readCandidate, market::applyCandidate);
         configReload.register("punishments.yml", punishments::readCandidate, punishments::applyCandidate);
+        configReload.register("spawners.yml", spawners::readCandidate, spawners::applyCandidate);
         configReload.register("stats.yml", stats::readCandidate, stats::applyCandidate);
         configReload.register("chest-shops.yml", chestShops::readCandidate, chestShops::applyCandidate);
         configReload.register("rewards.yml", rewards::readCandidate, rewards::applyCandidate);
@@ -1259,6 +1283,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("crates.yml", crates::readCandidate, crates::applyCandidate);
         configReload.register("events.yml", events::readCandidate, events::applyCandidate);
         configReload.register("perworld.yml", worldSpawns::readCandidate, worldSpawns::applyCandidate);
+        configReload.register("pvp.yml", pvp::readCandidate, pvp::applyCandidate);
         configReload.register("enchants.yml", enchants::readCandidate, enchants::applyCandidate);
         configReload.register("items.yml", itemFactory::readCandidate, itemFactory::applyCandidate);
         configReload.register("deaths.yml", deaths::readCandidate, deaths::applyCandidate);
@@ -1758,6 +1783,42 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.perworld.WorldSpawns getWorldSpawns() {
         return this.worldSpawns;
+    }
+
+    /**
+     * The custom spawner store: the spawners in {@code spawners.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.mobstack.Spawners getSpawners() {
+        return this.spawners;
+    }
+
+    /**
+     * The stacker that merges same-type mobs under one counted name.
+     *
+     * @return the stacker
+     */
+    public dev.essence.core.mobstack.MobStacker getMobStacker() {
+        return this.mobStacker;
+    }
+
+    /**
+     * The task that spawns from the custom spawners.
+     *
+     * @return the runner
+     */
+    public dev.essence.core.mobstack.SpawnerRunner getSpawnerRunner() {
+        return this.spawnerRunner;
+    }
+
+    /**
+     * The PvP store: the default state and the per-world toggles in {@code pvp.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.pvp.Pvp getPvp() {
+        return this.pvp;
     }
 
     /**
