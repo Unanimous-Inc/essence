@@ -280,7 +280,8 @@ control — under an independent identity and adds features of its own.
 - **Quests and achievements** — `/quests` opens a progress screen of
   every quest and achievement, `/quests <player>` lists another player's
   (`essence.quests.others`) and `/quests reset <player>` clears one
-  (`essence.quests.reset`); `/achievements [player]` shows what is unlocked.
+  (`essence.quests.reset`); `/achievements [player]` shows what is unlocked
+  (`essence.achievements.others` names another player).
   Definitions live in `quests.yml` (break-block, kill-mob and reach-place
   objectives with amount, reward money and completion) and progress in
   `quest-data.yml`, re-read by `/essence reload quests.yml`. An unlocked
