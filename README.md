@@ -634,6 +634,20 @@ number of ticks from 1 to 72000. A value outside them is refused before the file
 is drafted; a list row is shown read-only and says so. All four screens stay
 available while their module is switched off, and are gated on their file's own
 `essence.config.<file>` node.
+Right-clicking **signs**, **mobs**, **utilities** or **fun** opens that
+module's key screen on `config.yml`: signs lists `sign-use-per-second`,
+`allow-old-id-signs` and the `enabledSigns` and `unprotected-sign-names` lists,
+which are shown read-only and edited in `config.yml`; mobs lists
+`spawnmob-limit`; utilities lists `heal-cooldown`, `remove-effects-on-heal`,
+`near-radius`, `send-fly-enable-on-join`, `world-time-permissions`,
+`max-walk-speed` and `max-fly-speed`; fun lists `warn-on-smite`,
+`max-projectile-speed`, `tree-command-range-limit` and
+`milk-bucket-easter-egg`. The sign rate takes a whole number from 1 to 20, the
+spawn limit a whole number of 1 or more, the heal cooldown a whole number of
+seconds of zero or more, the near radius a whole number of 1 or more, the two
+speeds a number from 0.1 to 1.0, the projectile speed a number of 0.1 or more
+and the tree range a whole number of 1 or more; anything else is refused before
+`config.yml` is touched.
 
 ```yaml
 modules:
