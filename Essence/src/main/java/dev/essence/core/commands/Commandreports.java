@@ -217,7 +217,7 @@ public class Commandreports extends EssenceCommand {
         }
         if (args.length == 2 && "list".equalsIgnoreCase(args[0])) {
             final List<String> statuses = new ArrayList<>();
-            for (final Reports.Status status : allowedStatuses(sender)) {
+            for (final Reports.Status status : Reports.Status.values()) {
                 statuses.add(status.id());
             }
             return statuses;

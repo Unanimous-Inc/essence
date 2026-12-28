@@ -862,7 +862,7 @@ public final class MenuManager {
                 this.reportsClick(player, holder, entry);
                 break;
             case TICKETS:
-                this.openTicketDetail(player, holder, entry);
+                open(player, MenuHolder.Type.TICKET_DETAIL, holder.getPage(), entry, null, MenuHolder.Type.TICKETS);
                 break;
             case TICKET_DETAIL:
                 this.ticketDetailClick(player, holder, entry);
@@ -1833,30 +1833,16 @@ public final class MenuManager {
         open(player, MenuHolder.Type.REPORTS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
     }
 
-    /**
-     * Opens one ticket's page when it stands in a status this staff member may see; a ticket outside that set is not
-     * opened, and the queue is redrawn as it stands.
-     */
-    private void openTicketDetail(final Player player, final MenuHolder holder, final String entry) {
-        final User user = ess.getUser(player);
-        final Tickets.Ticket ticket = ess.getTickets().get(ticketId(entry));
-        if (user == null || ticket == null || !ticketStatuses(user).contains(ticket.getStatus())) {
-            open(player, MenuHolder.Type.TICKETS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
-            return;
-        }
-        open(player, MenuHolder.Type.TICKET_DETAIL, holder.getPage(), entry, null, MenuHolder.Type.TICKETS);
-    }
-
     /** One click on a ticket page: claim or close the ticket, then draw the page as it now stands. */
     private void ticketDetailClick(final Player player, final MenuHolder holder, final String entry) {
         final User user = ess.getUser(player);
-        if (user == null || ticketStatuses(user).isEmpty()) {
+        if (user == null || !user.isAuthorized("essence.tickets.view")) {
             this.refuseLikeCommand(player, user, "essence.tickets.view", "ticket");
             return;
         }
         final Tickets.Ticket ticket = holder.getTarget() == null ? null
                 : ess.getTickets().get(ticketId(holder.getTarget()));
-        if (ticket == null || !ticketStatuses(user).contains(ticket.getStatus())) {
+        if (ticket == null) {
             open(player, MenuHolder.Type.TICKETS, holder.getPage(), null, null, MenuHolder.Type.MAIN);
             return;
         }
@@ -3163,10 +3149,6 @@ public final class MenuManager {
         if (user != null && user.isAuthorized(node)) {
             return true;
         }
-        if ((type == MenuHolder.Type.TICKETS || type == MenuHolder.Type.TICKET_DETAIL)
-                && !ticketStatuses(user).isEmpty()) {
-            return true;
-        }
         if (user != null) {
             user.sendTl("noPerm", node);
         }
@@ -3366,12 +3348,6 @@ public final class MenuManager {
             case MAIN: {
                 final List<String> entries = new ArrayList<>();
                 for (final String entry : MAIN_ENTRIES) {
-                    if ("tickets".equals(entry)) {
-                        if (!ticketStatuses(user).isEmpty()) {
-                            entries.add(entry);
-                        }
-                        continue;
-                    }
                     final String node = mainEntryNode(entry);
                     if (node == null || (user != null && user.isAuthorized(node))) {
                         entries.add(entry);
@@ -3669,8 +3645,7 @@ public final class MenuManager {
             case TICKET_DETAIL: {
                 final List<String> entries = new ArrayList<>();
                 final Tickets.Ticket ticket = target == null ? null : ess.getTickets().get(ticketId(target));
-                if (ticket != null && ticket.getStatus().isWaiting()
-                        && ticketStatuses(user).contains(ticket.getStatus())) {
+                if (ticket != null && ticket.getStatus().isWaiting()) {
                     entries.add("claim");
                     entries.add("close");
                 }
