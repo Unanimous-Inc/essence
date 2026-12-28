@@ -153,7 +153,8 @@ control — under an independent identity and adds features of its own.
   `spawners.yml`, written before the store serves them, and a repeating task
   spawns each one on its interval (the `mobstack.spawner-interval` default when
   none was given) while the `mobstack` module is on. `/essence reload
-  spawners.yml` re-reads the file.
+  spawners.yml` re-reads the file. `%essence_spawners_count%` counts the
+  configured spawners and `%essence_spawners_world%` those in the player's world.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -238,7 +239,8 @@ control — under an independent identity and adds features of its own.
   cooldown in seconds or the repeated line. `/channel` lists the channels and
   the one you are in, `/channel <name>` switches you, and tab completion lists
   the names. The whole feature sits behind the `channels` module toggle and
-  `essence.channel`/`essence.channel.local`/`essence.channel.trade`.
+  `essence.channel`/`essence.channel.local`/`essence.channel.trade`. `%essence_channel%`
+  names the channel the player currently speaks in.
 
 - **Reports** — `/report <player> <reason>` files a player report for staff
   (`essence.report`), refusing with the time left while the reporter is still on
@@ -414,7 +416,14 @@ store directly and keep answering while their module is switched off.
 | --- | --- |
 | player and economy | `%essence_name%`, `%essence_balance%` (alias `%essence_money%`), `%essence_balance_formatted%`, `%essence_home_count%`, `%essence_home_list%`, `%essence_last_seen%`, `%essence_god%`, `%essence_fly%`, `%essence_afk%`, `%essence_vanished%`, `%essence_jailed%`, `%essence_muted%`, `%essence_nickname%` (alias `%essence_display_name%`), `%essence_mail_count%`, `%essence_bounty%`, `%essence_warn_count%` |
 | warps | `%essence_warp_count%`, `%essence_warp_list%`, `%essence_warps%` (warps the player may use), `%essence_warp_categories%` |
-| kits | `%essence_kit_count%`, `%essence_kit_list%` |
+| kits | `%essence_kit_count%`, `%essence_kit_list%`, `%essence_kit_cooldown_<kit>%` (seconds until the player can use that kit again: `0` ready, `-1` a one-time kit already used) |
+| worth | `%essence_worth_multiplier%` (the player's sell multiplier), `%essence_worth_hand%` (the worth of the item in the player's hand) |
+| trade | `%essence_trade_pending%` (an incoming request), `%essence_trade_outgoing%`, `%essence_trade_trading%` (in a trade session) |
+| jails | `%essence_jail_name%`, `%essence_jail_remaining%` (seconds left of the sentence) |
+| warnings | `%essence_warn_last_reason%`, `%essence_warn_last_issuer%` |
+| bounties | `%essence_bounty_count%`, `%essence_bounty_top%` (richest pool's holder), `%essence_bounty_top_amount%` |
+| channels | `%essence_channel%` (the player's selected channel) |
+| mobstack | `%essence_spawners_count%`, `%essence_spawners_world%` (spawners in the player's world) |
 | claims | `%essence_claim_count%`, `%essence_claim_blocks%`, `%essence_claim_at%` |
 | crates | `%essence_crate_count%`, `%essence_crate_list%`, `%essence_crate_keys_<crate>%` (keys held in the inventory) |
 | enchants | `%essence_enchant_count%`, `%essence_enchant_list%`, `%essence_enchant_level_<enchant>%` (level on the held item) |

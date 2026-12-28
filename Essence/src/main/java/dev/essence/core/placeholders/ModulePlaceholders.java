@@ -17,7 +17,11 @@
  */
 package dev.essence.core.placeholders;
 
+import dev.essence.core.Bounties;
 import dev.essence.core.Essence;
+import dev.essence.core.Kit;
+import dev.essence.core.User;
+import dev.essence.core.Warnings;
 import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
 import dev.essence.core.blocklog.BlockEntry;
@@ -25,6 +29,7 @@ import dev.essence.core.death.Deaths;
 import dev.essence.core.events.Events;
 import dev.essence.core.holograms.Hologram;
 import dev.essence.core.holograms.Holograms;
+import dev.essence.core.mobstack.SpawnerEntry;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.npcs.Npc;
 import dev.essence.core.npcs.Npcs;
@@ -33,8 +38,12 @@ import dev.essence.core.shops.ChestShops;
 import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
 import dev.essence.core.timedranks.TimedRanks;
+import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -90,7 +99,39 @@ final class ModulePlaceholders {
         if (timedRanksValue != null) {
             return timedRanksValue;
         }
-        return blockLog(plugin, player, identifier);
+        final String blockLogValue = blockLog(plugin, player, identifier);
+        if (blockLogValue != null) {
+            return blockLogValue;
+        }
+        final String worthValue = worth(plugin, player, identifier);
+        if (worthValue != null) {
+            return worthValue;
+        }
+        final String tradeValue = trade(plugin, player, identifier);
+        if (tradeValue != null) {
+            return tradeValue;
+        }
+        final String jailsValue = jails(plugin, player, identifier);
+        if (jailsValue != null) {
+            return jailsValue;
+        }
+        final String warningsValue = warnings(plugin, player, identifier);
+        if (warningsValue != null) {
+            return warningsValue;
+        }
+        final String bountiesValue = bounties(plugin, player, identifier);
+        if (bountiesValue != null) {
+            return bountiesValue;
+        }
+        final String kitsValue = kits(plugin, player, identifier);
+        if (kitsValue != null) {
+            return kitsValue;
+        }
+        final String channelsValue = channels(plugin, player, identifier);
+        if (channelsValue != null) {
+            return channelsValue;
+        }
+        return mobstack(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -332,5 +373,174 @@ final class ModulePlaceholders {
             }
         }
         return String.valueOf(count);
+    }
+
+    private static String worth(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.WORTH) || plugin.getWorth() == null) {
+            return null;
+        }
+        switch (identifier) {
+            case "worth_multiplier": {
+                final User user = plugin.getUser(player.getUniqueId());
+                return user == null ? "1" : plugin.getSettings().getMultiplier(user).toPlainString();
+            }
+            case "worth_hand": {
+                final Player online = player.isOnline() ? player.getPlayer() : null;
+                if (online == null) {
+                    return "0";
+                }
+                final ItemStack item = online.getInventory().getItemInMainHand();
+                if (item == null || item.getType() == Material.AIR) {
+                    return "0";
+                }
+                final BigDecimal price = plugin.getWorth().getPrice(plugin, item);
+                return price == null ? "0" : price.toPlainString();
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static String trade(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.TRADE) || plugin.getTrades() == null) {
+            return null;
+        }
+        switch (identifier) {
+            case "trade_pending":
+                return bool(plugin.getTrades().hasIncomingRequest(player.getUniqueId()));
+            case "trade_outgoing":
+                return bool(plugin.getTrades().hasOutgoingRequest(player.getUniqueId()));
+            case "trade_trading":
+                return bool(plugin.getTrades().isTrading(player.getUniqueId()));
+            default:
+                return null;
+        }
+    }
+
+    private static String bool(final boolean value) {
+        return value ? "true" : "false";
+    }
+
+    private static String jails(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.JAILS) || plugin.getJails() == null) {
+            return null;
+        }
+        final User user = plugin.getUser(player.getUniqueId());
+        switch (identifier) {
+            case "jail_name":
+                return user == null || !user.isJailed() || user.getJail() == null ? "" : user.getJail();
+            case "jail_remaining": {
+                if (user == null || !user.isJailed() || user.getJailTimeout() <= 0L) {
+                    return "0";
+                }
+                return String.valueOf(Math.max(0L, user.getJailTimeout() - System.currentTimeMillis()) / 1000L);
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static String warnings(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.WARNINGS) || plugin.getWarnings() == null) {
+            return null;
+        }
+        final String name = player.getName();
+        if (name == null) {
+            return "";
+        }
+        Warnings.Warning newest = null;
+        for (final Warnings.Warning warning : plugin.getWarnings().get(name)) {
+            if (newest == null || warning.getTime() >= newest.getTime()) {
+                newest = warning;
+            }
+        }
+        switch (identifier) {
+            case "warn_last_reason":
+                return newest == null ? "" : newest.getReason();
+            case "warn_last_issuer":
+                return newest == null ? "" : newest.getIssuer();
+            default:
+                return null;
+        }
+    }
+
+    private static String bounties(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.BOUNTIES) || plugin.getBounties() == null) {
+            return null;
+        }
+        final List<Bounties.Entry> pools = plugin.getBounties().top();
+        switch (identifier) {
+            case "bounty_count":
+                return String.valueOf(pools.size());
+            case "bounty_top":
+                return pools.isEmpty() ? "" : pools.get(0).getTarget();
+            case "bounty_top_amount":
+                return pools.isEmpty() ? "0" : pools.get(0).getTotal().toPlainString();
+            default:
+                return null;
+        }
+    }
+
+    private static String kits(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!identifier.startsWith("kit_cooldown_")) {
+            return null;
+        }
+        if (!plugin.getModules().isEnabled(CoreModule.KITS) || plugin.getKits() == null) {
+            return null;
+        }
+        final String kitName = identifier.substring("kit_cooldown_".length());
+        if (plugin.getKits().getKit(kitName) == null) {
+            return null;
+        }
+        final User user = plugin.getUser(player.getUniqueId());
+        if (user == null) {
+            return "0";
+        }
+        try {
+            final long nextUse = new Kit(kitName, plugin).getNextUse(user);
+            if (nextUse <= 0L) {
+                return String.valueOf(nextUse);
+            }
+            return String.valueOf(Math.max(0L, (nextUse - System.currentTimeMillis()) / 1000L));
+        } catch (final Exception refused) {
+            return null;
+        }
+    }
+
+    private static String channels(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!"channel".equals(identifier)) {
+            return null;
+        }
+        if (!plugin.getModules().isEnabled(CoreModule.CHANNELS) || plugin.getChannels() == null) {
+            return null;
+        }
+        return plugin.getChannels().getSelected(player.getUniqueId());
+    }
+
+    private static String mobstack(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.MOBSTACK) || plugin.getSpawners() == null) {
+            return null;
+        }
+        final Collection<SpawnerEntry> spawners = plugin.getSpawners().all();
+        switch (identifier) {
+            case "spawners_count":
+                return String.valueOf(spawners.size());
+            case "spawners_world": {
+                final Player online = player.isOnline() ? player.getPlayer() : null;
+                if (online == null) {
+                    return "0";
+                }
+                final String world = online.getWorld().getName();
+                int count = 0;
+                for (final SpawnerEntry entry : spawners) {
+                    if (world.equals(entry.getWorld())) {
+                        count++;
+                    }
+                }
+                return String.valueOf(count);
+            }
+            default:
+                return null;
+        }
     }
 }
