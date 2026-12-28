@@ -49,6 +49,9 @@ public class Commandreport extends EssenceCommand {
         if (reporter.getBase().getUniqueId().equals(target.getBase().getUniqueId())) {
             throw new TranslatableException("reportsSelf");
         }
+        if (reports.waitingReportBy(reporter.getBase().getUniqueId(), target.getBase().getUniqueId()) != null) {
+            throw new TranslatableException("reportsAlreadyOpen", target.getName());
+        }
         final long remaining = reports.cooldownRemaining(reporter.getBase().getUniqueId());
         if (remaining > 0L) {
             throw new TranslatableException("reportsCooldown",
