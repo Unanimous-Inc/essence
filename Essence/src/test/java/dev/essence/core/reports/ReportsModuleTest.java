@@ -169,6 +169,189 @@ public class ReportsModuleTest {
     }
 
     @Test
+    public void aSecondOpenReportAboutTheSamePlayerIsRefused() {
+        final PlayerMock reporter = this.server.addPlayer("report_dup");
+        final PlayerMock target = this.server.addPlayer("report_dup_target");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        grant(reporter, "essence.report");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            final String first = plain(drain(reporter));
+            assertTrue(first.contains("was sent to staff"),
+                    "the first report was not filed: [" + first + "]");
+            send(reporter, "report " + target.getName() + " second offence");
+            final String second = plain(drain(reporter));
+            assertTrue(second.contains("already") && second.contains(target.getName()),
+                    "a second report about the same player while one is open was not refused naming the target: ["
+                            + second + "]");
+            assertFalse(readReportsFile().contains("second offence"),
+                    "the duplicate refusal still wrote the second report: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aClosedReportLetsTheSamePairFileAgain() {
+        final PlayerMock reporter = this.server.addPlayer("report_reopen");
+        final PlayerMock target = this.server.addPlayer("report_reopen_target");
+        final PlayerMock staff = this.server.addPlayer("report_reopen_staff");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        this.ess.getUser(staff);
+        grant(reporter, "essence.report");
+        grant(staff, "essence.reports", "essence.reports.list", "essence.reports.view", "essence.reports.manage");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            drain(reporter);
+            send(staff, "reports close 1");
+            final String closed = plain(drain(staff));
+            assertTrue(closed.contains("closed"), "closing the waiting report was not confirmed: [" + closed + "]");
+
+            send(reporter, "report " + target.getName() + " second offence");
+            final String said = plain(drain(reporter));
+            assertTrue(said.contains("was sent to staff"),
+                    "a new report about the same player after the first was closed was refused: [" + said + "]");
+            assertTrue(readReportsFile().contains("second offence"),
+                    "the new report after the close was not written to reports.yml: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aClaimedReportStillBlocksAnotherAboutTheSamePlayer() {
+        final PlayerMock reporter = this.server.addPlayer("report_claimed");
+        final PlayerMock target = this.server.addPlayer("report_claimed_target");
+        final PlayerMock staff = this.server.addPlayer("report_claimed_staff");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        this.ess.getUser(staff);
+        grant(reporter, "essence.report");
+        grant(staff, "essence.reports", "essence.reports.list", "essence.reports.view", "essence.reports.manage");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            drain(reporter);
+            send(staff, "reports claim 1");
+            final String claimed = plain(drain(staff));
+            assertTrue(claimed.contains("now yours"), "claiming the report was not confirmed: [" + claimed + "]");
+
+            send(reporter, "report " + target.getName() + " second offence");
+            final String said = plain(drain(reporter));
+            assertTrue(said.contains("already") && said.contains(target.getName()),
+                    "a report about a player whose report is claimed was not refused naming them: [" + said + "]");
+            assertFalse(readReportsFile().contains("second offence"),
+                    "the claimed-report refusal still wrote the second report: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aDifferentReportedPlayerIsStillAcceptedWhileOneWaits() {
+        final PlayerMock reporter = this.server.addPlayer("report_other");
+        final PlayerMock firstTarget = this.server.addPlayer("report_other_first");
+        final PlayerMock secondTarget = this.server.addPlayer("report_other_second");
+        this.ess.getUser(reporter);
+        this.ess.getUser(firstTarget);
+        this.ess.getUser(secondTarget);
+        grant(reporter, "essence.report");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + firstTarget.getName() + " first offence");
+            drain(reporter);
+            send(reporter, "report " + secondTarget.getName() + " second offence");
+            final String said = plain(drain(reporter));
+            assertTrue(said.contains("was sent to staff"),
+                    "a report about a different player was refused while another waited: [" + said + "]");
+            final String file = readReportsFile();
+            assertTrue(file.contains(secondTarget.getName()),
+                    "the report about the other player was not written to reports.yml: [" + file + "]");
+            assertTrue(file.contains("second offence"),
+                    "the reason of the second report was not written to reports.yml: [" + file + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void theDuplicateRefusalLeavesTheWaitingReportAsItWas() {
+        final PlayerMock reporter = this.server.addPlayer("report_intact");
+        final PlayerMock target = this.server.addPlayer("report_intact_target");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        grant(reporter, "essence.report");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            drain(reporter);
+            final dev.essence.core.reports.Reports reports = this.ess.getReports();
+            final dev.essence.core.reports.Reports.Report waiting =
+                    reports.waitingReportBy(reporter.getUniqueId(), target.getUniqueId());
+            assertTrue(waiting != null, "the filed report was not waiting for staff");
+            final int waitingId = waiting.getId();
+
+            send(reporter, "report " + target.getName() + " second offence");
+            drain(reporter);
+
+            final dev.essence.core.reports.Reports.Report after =
+                    reports.waitingReportBy(reporter.getUniqueId(), target.getUniqueId());
+            assertTrue(after != null, "the waiting report disappeared after the duplicate refusal");
+            assertEquals(waitingId, after.getId(), "the duplicate refusal replaced the waiting report");
+            assertEquals(1, reports.openCount(), "the duplicate refusal left more than one open report");
+            assertTrue(readReportsFile().contains("first offence"),
+                    "the waiting report's reason was lost: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aDismissedReportLetsTheSamePairFileAgain() {
+        final PlayerMock reporter = this.server.addPlayer("report_dismissed");
+        final PlayerMock target = this.server.addPlayer("report_dismissed_target");
+        final PlayerMock staff = this.server.addPlayer("report_dismissed_staff");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        this.ess.getUser(staff);
+        grant(reporter, "essence.report");
+        grant(staff, "essence.reports", "essence.reports.list", "essence.reports.view", "essence.reports.manage");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            drain(reporter);
+            send(staff, "reports dismiss 1");
+            final String dismissed = plain(drain(staff));
+            assertTrue(dismissed.contains("dismissed"), "dismissing the report was not confirmed: [" + dismissed + "]");
+
+            send(reporter, "report " + target.getName() + " second offence");
+            final String said = plain(drain(reporter));
+            assertTrue(said.contains("was sent to staff"),
+                    "a new report about the same player after a dismissal was refused: [" + said + "]");
+            assertTrue(readReportsFile().contains("second offence"),
+                    "the new report after the dismissal was not written to reports.yml: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aRefusedWriteReportsThatNothingWasSent() throws Exception {
         final PlayerMock reporter = this.server.addPlayer("report_refused");
         final PlayerMock target = this.server.addPlayer("report_refused_target");
@@ -431,6 +614,18 @@ public class ReportsModuleTest {
         } catch (final IOException ex) {
             throw new AssertionError("could not restore config.yml", ex);
         }
+    }
+
+    private void writeCooldown(final int seconds) {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set("reports.cooldown-seconds", seconds);
+        try {
+            config.save(file);
+        } catch (final IOException ex) {
+            throw new AssertionError("could not write " + file + " for the case", ex);
+        }
+        this.ess.reload();
     }
 
     private void writeModuleEnabled(final String id, final boolean enabled) {

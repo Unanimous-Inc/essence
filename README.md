@@ -243,7 +243,10 @@ control — under an independent identity and adds features of its own.
 - **Reports** — `/report <player> <reason>` files a player report for staff
   (`essence.report`), refusing with the time left while the reporter is still on
   cooldown (`reports.cooldown-seconds`) and capping the reason at
-  `reports.max-reason-length` characters. `/reports list [open|claimed|closed|dismissed]`,
+  `reports.max-reason-length` characters. A reporter may have only one report
+  waiting for staff per reported player: a second report about the same player
+  is refused, naming them, until the first is closed or dismissed.
+  `/reports list [open|claimed|closed|dismissed]`,
   `/reports info <id>`, `/reports claim <id>`, `/reports close <id>` and
   `/reports dismiss <id>` are the staff queue: `essence.reports.list` lists,
   `essence.reports.view` (or the per-status `essence.reports.view.<status>`)

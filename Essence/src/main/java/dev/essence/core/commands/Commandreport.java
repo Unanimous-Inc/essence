@@ -54,6 +54,9 @@ public class Commandreport extends EssenceCommand {
             throw new TranslatableException("reportsCooldown",
                     DateUtil.formatDateDiff(System.currentTimeMillis() + remaining));
         }
+        if (reports.waitingReportBy(reporter.getBase().getUniqueId(), target.getBase().getUniqueId()) != null) {
+            throw new TranslatableException("reportsAlreadyOpen", target.getName());
+        }
         final String reason = getFinalArg(args, 1).trim();
         final int maxLength = reports.maxReasonLength();
         if (reason.length() > maxLength) {
