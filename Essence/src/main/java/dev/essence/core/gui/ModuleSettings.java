@@ -72,6 +72,10 @@ final class ModuleSettings {
         files.put("market", "config.yml");
         files.put("claims", "config.yml");
         files.put("hud", "hud.yml");
+        files.put("holograms", "config.yml");
+        files.put("npcs", "config.yml");
+        files.put("quests", "config.yml");
+        files.put("blocklog", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -269,6 +273,18 @@ final class ModuleSettings {
         if ("hud".equals(moduleId)) {
             return "update-ticks".equals(key) || "scoreboard-enabled".equals(key)
                     || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key);
+        }
+        if ("holograms".equals(moduleId)) {
+            return key.startsWith("holograms.");
+        }
+        if ("npcs".equals(moduleId)) {
+            return key.startsWith("npcs.");
+        }
+        if ("quests".equals(moduleId)) {
+            return key.startsWith("quests.");
+        }
+        if ("blocklog".equals(moduleId)) {
+            return key.startsWith("blocklog.");
         }
         return false;
     }
