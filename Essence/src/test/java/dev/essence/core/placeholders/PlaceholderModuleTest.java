@@ -406,7 +406,7 @@ public class PlaceholderModuleTest {
         final PlayerMock subject = this.player("ph_second_off");
         final String[] modules = {"worth", "trade", "jails", "warnings", "bounties", "kits", "channels", "mobstack"};
         final String[] ids = {"worth_multiplier", "trade_trading", "jail_name", "warn_last_reason",
-                "bounty_count", "kit_cooldown_tools", "channel", "spawners_count"};
+            "bounty_count", "kit_cooldown_tools", "channel", "spawners_count"};
         final File file = new File(this.ess.getDataFolder(), "config.yml");
         final byte[] shipped = Files.readAllBytes(file.toPath());
         try {
