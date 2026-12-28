@@ -613,6 +613,15 @@ public final class Hud implements IConf {
     }
 
     /**
+     * The live HUD configuration the plugin is serving, so the config screens read current values.
+     *
+     * @return the loaded HUD configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
+    /**
      * The ticks between two HUD refreshes, from {@code update-ticks}.
      *
      * @return the update interval in ticks

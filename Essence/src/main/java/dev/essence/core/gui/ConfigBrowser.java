@@ -182,6 +182,9 @@ final class ConfigBrowser {
         if ("pvp.yml".equals(id)) {
             return this.ess.getPvp().getConfig();
         }
+        if ("hud.yml".equals(id)) {
+            return this.ess.getHud().getConfig();
+        }
         return null;
     }
 
