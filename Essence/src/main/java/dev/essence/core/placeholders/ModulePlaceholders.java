@@ -18,6 +18,7 @@
 package dev.essence.core.placeholders;
 
 import dev.essence.core.Essence;
+import dev.essence.core.User;
 import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
 import dev.essence.core.blocklog.BlockEntry;
@@ -33,8 +34,11 @@ import dev.essence.core.shops.ChestShops;
 import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
 import dev.essence.core.timedranks.TimedRanks;
+import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -90,7 +94,11 @@ final class ModulePlaceholders {
         if (timedRanksValue != null) {
             return timedRanksValue;
         }
-        return blockLog(plugin, player, identifier);
+        final String blockLogValue = blockLog(plugin, player, identifier);
+        if (blockLogValue != null) {
+            return blockLogValue;
+        }
+        return worth(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -332,5 +340,31 @@ final class ModulePlaceholders {
             }
         }
         return String.valueOf(count);
+    }
+
+    private static String worth(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.WORTH) || plugin.getWorth() == null) {
+            return null;
+        }
+        switch (identifier) {
+            case "worth_multiplier": {
+                final User user = plugin.getUser(player.getUniqueId());
+                return user == null ? "1" : plugin.getSettings().getMultiplier(user).toPlainString();
+            }
+            case "worth_hand": {
+                final Player online = player.isOnline() ? player.getPlayer() : null;
+                if (online == null) {
+                    return "0";
+                }
+                final ItemStack item = online.getInventory().getItemInMainHand();
+                if (item == null || item.getType() == Material.AIR) {
+                    return "0";
+                }
+                final BigDecimal price = plugin.getWorth().getPrice(plugin, item);
+                return price == null ? "0" : price.toPlainString();
+            }
+            default:
+                return null;
+        }
     }
 }
