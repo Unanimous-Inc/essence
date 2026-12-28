@@ -56,6 +56,11 @@ final class ModuleSettings {
 
     private static Map<String, String> files() {
         final Map<String, String> files = new LinkedHashMap<>();
+        files.put("crates", "config.yml");
+        files.put("enchants", "config.yml");
+        files.put("items", "config.yml");
+        files.put("death", "config.yml");
+        files.put("cmdstats", "config.yml");
         files.put("channels", "config.yml");
         files.put("economy", "config.yml");
         files.put("timedranks", "config.yml");
