@@ -17,6 +17,7 @@
  */
 package dev.essence.core.config;
 
+import dev.essence.core.npcs.Npcs;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.File;
@@ -44,7 +45,12 @@ public final class ModuleSettingChecks {
         LOTS("a whole number of lots from 1", 1, Integer.MAX_VALUE, false),
         PRICE("a price from 0", 0, Double.MAX_VALUE, true),
         HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
-        SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false);
+        SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false),
+        SPACING("a line spacing from 0.05 to 10", 0.05, 10, true),
+        COUNT("a whole number from 1", 1, Integer.MAX_VALUE, false),
+        REFRESH("a number of seconds from 0 to 3600", 0, 3600, false),
+        MILLIS("a number of milliseconds from 0", 0, Integer.MAX_VALUE, false),
+        ENTITY("a spawnable entity type", 0, 0, false);
 
         private final String description;
         private final double min;
@@ -70,6 +76,9 @@ public final class ModuleSettingChecks {
          * @return true when the value reads as this kind
          */
         public boolean accepts(final Object raw) {
+            if (this == ENTITY) {
+                return Npcs.isValidType(String.valueOf(raw));
+            }
             final BigDecimal number;
             try {
                 number = new BigDecimal(String.valueOf(raw).trim());
@@ -99,6 +108,9 @@ public final class ModuleSettingChecks {
         keys.put("market", Collections.unmodifiableList(Arrays.asList(
                 "max-lots-per-player", "listing-fee-percent", "tax-percent",
                 "default-duration-hours", "expire-check-seconds", "buy-cooldown-seconds")));
+        keys.put("holograms", Collections.unmodifiableList(Arrays.asList(
+                "line-spacing", "max-lines", "refresh-seconds")));
+        keys.put("npcs", Collections.unmodifiableList(Arrays.asList("default-type", "click-cooldown-ms")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -106,13 +118,22 @@ public final class ModuleSettingChecks {
         final Map<String, Kind> kinds = new LinkedHashMap<>();
         for (final Map.Entry<String, List<String>> module : KEYS.entrySet()) {
             for (final String key : module.getValue()) {
-                kinds.put(module.getKey() + "." + key, kindOf(key));
+                kinds.put(module.getKey() + "." + key, kindOf(module.getKey(), key));
             }
         }
         return Collections.unmodifiableMap(kinds);
     }
 
-    private static Kind kindOf(final String key) {
+    private static Kind kindOf(final String moduleId, final String key) {
+        if ("holograms".equals(moduleId)) {
+            if ("line-spacing".equals(key)) {
+                return Kind.SPACING;
+            }
+            return "max-lines".equals(key) ? Kind.COUNT : Kind.REFRESH;
+        }
+        if ("npcs".equals(moduleId)) {
+            return "default-type".equals(key) ? Kind.ENTITY : Kind.MILLIS;
+        }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
         }
@@ -158,6 +179,18 @@ public final class ModuleSettingChecks {
      */
     public static String path(final String moduleId, final String key) {
         return moduleId + "." + key;
+    }
+
+    /**
+     * Whether a value is one the module setting at this path accepts.
+     *
+     * @param path the full config path, {@code <module>.<key>}
+     * @param value the value being written
+     * @return true when the path is one this class checks and takes the value
+     */
+    public static boolean accepts(final String path, final Object value) {
+        final Kind kind = KINDS.get(path);
+        return kind != null && kind.accepts(value);
     }
 
     /**
