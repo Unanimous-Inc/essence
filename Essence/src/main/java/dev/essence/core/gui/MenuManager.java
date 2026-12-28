@@ -113,6 +113,8 @@ public final class MenuManager {
     private static final int MAIL_BODY_CHARS = 40;
     /** The row that asks for a new id on a module's list screen; no valid module id starts with a dot. */
     private static final String MODULE_CREATE_ENTRY = ".create";
+    /** The row that opens a module's config key screen from its own list screen. */
+    private static final String MODULE_SETTINGS_ENTRY = ".settings";
     /** One line row on a hologram's page, followed by its zero-based index. */
     private static final String HOLOGRAM_LINE_PREFIX = "line:";
     /** The actions a hologram's page offers, in display order. */
@@ -1118,6 +1120,10 @@ public final class MenuManager {
                     (creator, answers) -> createHologram(creator, answers.get(0), answers.get(1)));
             return;
         }
+        if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+            this.openModuleSettingKeys(player, "holograms");
+            return;
+        }
         this.open(player, MenuHolder.Type.HOLOGRAM_DETAIL, 0, entry, null, MenuHolder.Type.HOLOGRAMS);
     }
 
@@ -1271,6 +1277,10 @@ public final class MenuManager {
         if (MODULE_CREATE_ENTRY.equals(entry)) {
             this.promptModule(player, "npc-create-prompt", Arrays.asList("<id>", "<name>"),
                     (creator, answers) -> createNpc(creator, answers.get(0), answers.get(1)));
+            return;
+        }
+        if (MODULE_SETTINGS_ENTRY.equals(entry)) {
+            this.openModuleSettingKeys(player, "npcs");
             return;
         }
         this.open(player, MenuHolder.Type.NPC_DETAIL, 0, entry, null, MenuHolder.Type.NPCS);
