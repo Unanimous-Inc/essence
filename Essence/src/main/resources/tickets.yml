@@ -1,0 +1,5 @@
+# Staff help queue: '/ticket create <message>' files a ticket here and '/ticket list', 'info', 'claim', 'reply'
+# and 'close' work the queue. Each entry holds the creator, the message, where the ticket stands and any replies;
+# staff and players only ever see a ticket this file has written.
+tickets: {}
+next-id: 1

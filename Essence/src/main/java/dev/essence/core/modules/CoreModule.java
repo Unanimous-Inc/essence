@@ -80,6 +80,7 @@ public enum CoreModule implements FeatureModule {
     BANKS("banks", "bank"),
     CLAIMS("claims", "claim"),
     REPORTS("reports", "report", "reports"),
+    TICKETS("tickets", "ticket"),
     CRATES("crates", "crates"),
     EVENTS("events", "events"),
     PERWORLD("perworld", "worldspawn", "gamerule"),

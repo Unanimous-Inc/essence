@@ -174,6 +174,9 @@ modules:
   # Quests: /quests, /achievements and the definitions in quests.yml.
   quests:
     enabled: true
+  # Tickets: /ticket and the staff help queue in tickets.yml.
+  tickets:
+    enabled: true
   # Banks: /bank, the secondary currencies and wallets in banks.yml and the interest schedule.
   banks:
     enabled: true
@@ -2028,6 +2031,13 @@ reports:
   cooldown-seconds: 300
   # The longest reason a report accepts, in characters.
   max-reason-length: 160
+
+# Staff help queue. 'modules.tickets.enabled' switches the whole feature; these keys shape what /ticket accepts.
+tickets:
+  # Seconds a player must wait between two tickets; 0 turns the cooldown off.
+  cooldown-seconds: 60
+  # The longest message a ticket accepts, in characters.
+  max-message-length: 200
 
 ############################################################
 # +------------------------------------------------------+ #
