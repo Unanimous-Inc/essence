@@ -115,7 +115,6 @@ final class ModuleSettings {
     /** The values the server reads for the two listener priorities. */
     private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "none", "lowest", "low", "normal", "high", "highest")));
-
     /** The warnings module's settings in config.yml. */
     private static final Set<String> WARNINGS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "warnings.notify-staff")));
