@@ -94,6 +94,10 @@ final class ModuleSettings {
     private static final Set<String> SIGNS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "sign-use-per-second", "allow-old-id-signs", "enabledSigns", "unprotected-sign-names")));
 
+    /** The mobs module's keys. */
+    private static final Set<String> MOBS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "spawnmob-limit")));
+
     /** Every switch this screen offers, which takes true or false and nothing else. */
     private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
@@ -145,6 +149,7 @@ final class ModuleSettings {
         files.put("quests", "config.yml");
         files.put("blocklog", "config.yml");
         files.put("signs", "config.yml");
+        files.put("mobs", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -461,6 +466,9 @@ final class ModuleSettings {
         }
         if ("signs".equals(moduleId)) {
             return SIGNS_KEYS.contains(key);
+        }
+        if ("mobs".equals(moduleId)) {
+            return MOBS_KEYS.contains(key);
         }
         return false;
     }
