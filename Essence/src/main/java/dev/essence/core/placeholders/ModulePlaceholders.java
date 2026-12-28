@@ -417,7 +417,6 @@ final class ModulePlaceholders {
         }
     }
 
-
     private static String bool(final boolean value) {
         return value ? "true" : "false";
     }
