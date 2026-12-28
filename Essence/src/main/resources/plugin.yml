@@ -610,6 +610,10 @@ commands:
     description: Shows your statistics or the leaderboard for one of them.
     usage: /<command> [player] | /<command> top <kills|deaths|playtime|blocks-mined>
     aliases: [estats, statistics]
+  cmdstats:
+    description: Shows how often each Essence command has been run.
+    usage: /<command> | /<command> top [limit] | /<command> <command>
+    aliases: [commandstats]
   report:
     description: Reports a player to staff.
     usage: /<command> <player> <reason>
@@ -1821,6 +1825,9 @@ permissions:
     description: Allows access to the /stats command
   essence.stats.others:
     description: Allows access to the /stats command for other players
+  essence.cmdstats:
+    description: Allows access to the /cmdstats command
+    default: op
   essence.quests:
     description: Allows access to the /quests command
   essence.quests.others:

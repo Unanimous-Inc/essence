@@ -138,6 +138,9 @@ modules:
   # Stats: /stats and /stats top for kills, deaths, playtime and blocks mined.
   stats:
     enabled: true
+  # Command stats: /cmdstats, the per-command and per-player counts in cmdstats.yml and the usage placeholder.
+  cmdstats:
+    enabled: true
   # Rewards: /daily and /votes, with their payouts in rewards.yml.
   rewards:
     enabled: true
@@ -2043,6 +2046,25 @@ blocklog:
   lookup-limit: 20
   # Seconds a rollback preview waits for '/blocklog confirm' before it expires.
   confirm-seconds: 60
+
+############################################################
+# +------------------------------------------------------+ #
+# |                    Command stats                     | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Command usage counts. Every Essence command a player or the console runs is counted per command and per player,
+# coalesced in memory and written to cmdstats.yml on the flush below. '/cmdstats' prints the total,
+# '/cmdstats top [limit]' the most used commands and '/cmdstats <command>' one command's count, each viewer seeing
+# only the commands their own permissions allow. PlaceholderAPI exposes the caller's own count as
+# '%essence_command_uses_<command>%'. The whole feature is switched by 'modules.cmdstats.enabled' above.
+
+cmdstats:
+  # Seconds between flushes of the coalesced counts to cmdstats.yml; 0 writes only on shutdown.
+  flush-seconds: 300
+  # Commands whose runs are never counted, by name, compared without case.
+  excluded:
+    - cmdstats
 
 ############################################################
 # +------------------------------------------------------+ #

@@ -1,0 +1,4 @@
+# Command usage counts: coalesced in memory and written here on the configured flush.
+# commands: total runs per command; players: runs per player UUID and command.
+commands: {}
+players: {}

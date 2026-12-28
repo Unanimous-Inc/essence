@@ -230,6 +230,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.mobstack.SpawnerRunner spawnerRunner;
     private transient dev.essence.core.shops.ChestShops chestShops;
     private transient dev.essence.core.stats.Stats stats;
+    private transient dev.essence.core.cmdstats.CmdStats cmdStats;
     private transient dev.essence.core.rewards.Rewards rewards;
     private transient dev.essence.core.claims.Claims claims;
     private transient dev.essence.core.crates.Crates crates;
@@ -462,6 +463,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             stats = new dev.essence.core.stats.Stats(this);
             confList.add(stats);
+
+            cmdStats = new dev.essence.core.cmdstats.CmdStats(this);
+            confList.add(cmdStats);
 
             chestShops = new dev.essence.core.shops.ChestShops(this);
             confList.add(chestShops);
@@ -911,6 +915,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.stats != null) {
             this.stats.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.STATS));
         }
+        if (this.cmdStats != null) {
+            this.cmdStats.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.CMDSTATS));
+        }
         if (this.crates != null) {
             this.crates.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.CRATES));
         }
@@ -1041,6 +1048,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (stats != null) {
             stats.shutdown();
+        }
+        if (cmdStats != null) {
+            cmdStats.shutdown();
         }
         if (hud != null) {
             hud.setTaskActive(false);
@@ -1280,6 +1290,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
         configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
         configReload.register("blocklog.yml", blockLog::readCandidate, blockLog::applyCandidate);
+        configReload.register("cmdstats.yml", cmdStats::readCandidate, cmdStats::applyCandidate);
         configReload.register("quests.yml", quests::readCandidate, quests::applyCandidate);
         configReload.register("jail.yml", jails::readCandidate, jails::applyCandidate);
         configReload.register("tpr.yml", randomTeleport::readCandidate, randomTeleport::applyCandidate);
@@ -1518,6 +1529,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
                     user.sendTl("jailMessage");
                 }
                 return true;
+            }
+
+            if (this.cmdStats != null) {
+                this.cmdStats.record(command.getName(), user == null ? null : user.getUUID());
             }
 
             // Run the command
@@ -1813,6 +1828,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.stats.Stats getStats() {
         return this.stats;
+    }
+
+    /**
+     * The command-usage store: the per-command and per-player counts in {@code cmdstats.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.cmdstats.CmdStats getCmdStats() {
+        return this.cmdStats;
     }
 
     /**

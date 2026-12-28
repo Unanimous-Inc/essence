@@ -64,6 +64,31 @@ public final class PlaceholderSupport {
     }
 
     /**
+     * The command-usage placeholder: how many times the player has run a command, or 0 when the cmdstats module is
+     * off, the command has not been run, or the player's permissions do not include that command.
+     *
+     * @param ess the plugin
+     * @param player the player the placeholder is about
+     * @param command the command name
+     * @return the player's run count
+     */
+    public static String commandUses(final Essence ess, final OfflinePlayer player, final String command) {
+        if (ess == null || player == null || command == null) {
+            return "0";
+        }
+        if (!ess.getModules().isEnabled(dev.essence.core.modules.CoreModule.CMDSTATS) || ess.getCmdStats() == null) {
+            return "0";
+        }
+        final String name = command.toLowerCase(java.util.Locale.ENGLISH);
+        final String node = "essence." + ("r".equals(name) ? "msg" : name);
+        final org.bukkit.entity.Player online = player.isOnline() ? player.getPlayer() : null;
+        if (online != null && !online.hasPermission(node)) {
+            return "0";
+        }
+        return String.valueOf(ess.getCmdStats().playerUses(player.getUniqueId(), name));
+    }
+
+    /**
      * The report placeholders: how many reports are still waiting for a staff member.
      *
      * @param ess the plugin
