@@ -77,6 +77,7 @@ public enum CoreModule implements FeatureModule {
     STATS("stats", "stats"),
     CMDSTATS("cmdstats", "cmdstats"),
     REWARDS("rewards", "daily", "votes"),
+    VOTING("voting", "vote"),
     BANKS("banks", "bank"),
     CLAIMS("claims", "claim"),
     REPORTS("reports", "report", "reports"),
