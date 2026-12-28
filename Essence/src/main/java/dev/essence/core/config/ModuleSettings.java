@@ -17,6 +17,11 @@
  */
 package dev.essence.core.config;
 
+import org.spongepowered.configurate.CommentedConfigurationNode;
+
+import java.io.File;
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -24,14 +29,62 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The {@code config.yml} keys each module's settings screen offers, keyed by the module id.
+ * The {@code config.yml} keys each module's settings screen offers, keyed by the module id, and the values each one
+ * accepts.
  *
  * <p>The screen edits one key at a time through the config editor, so a row's id is the key under the module's own
- * section and {@link #path(String, String)} turns it into the path the editor writes.</p>
+ * section and {@link #path(String, String)} turns it into the path the editor writes. A value that is not what the
+ * key's {@link Kind} accepts is refused by {@link #problemsIn} before the draft reaches the disk.</p>
  */
 public final class ModuleSettings {
 
+    /** What a setting accepts, and the words a refusal names it with. */
+    public enum Kind {
+        PERCENT("a percent from 0 to 100", 0, 100, true),
+        LOTS("a whole number of lots from 1", 1, Integer.MAX_VALUE, false),
+        PRICE("a price from 0", 0, Double.MAX_VALUE, true),
+        HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
+        SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false);
+
+        private final String description;
+        private final double min;
+        private final double max;
+        private final boolean fraction;
+
+        Kind(final String description, final double min, final double max, final boolean fraction) {
+            this.description = description;
+            this.min = min;
+            this.max = max;
+            this.fraction = fraction;
+        }
+
+        /** How a refusal names the value this kind accepts. */
+        public String description() {
+            return this.description;
+        }
+
+        /**
+         * Whether a value is one this kind accepts.
+         *
+         * @param raw the value written
+         * @return true when the value reads as this kind
+         */
+        public boolean accepts(final Object raw) {
+            final BigDecimal number;
+            try {
+                number = new BigDecimal(String.valueOf(raw).trim());
+            } catch (final NumberFormatException notANumber) {
+                return false;
+            }
+            if (!this.fraction && number.stripTrailingZeros().scale() > 0) {
+                return false;
+            }
+            return number.doubleValue() >= this.min && number.doubleValue() <= this.max;
+        }
+    }
+
     private static final Map<String, List<String>> KEYS = buildKeys();
+    private static final Map<String, Kind> KINDS = buildKinds();
 
     private ModuleSettings() {
     }
@@ -47,6 +100,32 @@ public final class ModuleSettings {
                 "max-lots-per-player", "listing-fee-percent", "tax-percent",
                 "default-duration-hours", "expire-check-seconds", "buy-cooldown-seconds")));
         return Collections.unmodifiableMap(keys);
+    }
+
+    private static Map<String, Kind> buildKinds() {
+        final Map<String, Kind> kinds = new LinkedHashMap<>();
+        for (final Map.Entry<String, List<String>> module : KEYS.entrySet()) {
+            for (final String key : module.getValue()) {
+                kinds.put(module.getKey() + "." + key, kindOf(key));
+            }
+        }
+        return Collections.unmodifiableMap(kinds);
+    }
+
+    private static Kind kindOf(final String key) {
+        if (key.endsWith("-percent")) {
+            return Kind.PERCENT;
+        }
+        if (key.startsWith("max-lots")) {
+            return Kind.LOTS;
+        }
+        if (key.endsWith("-hours")) {
+            return Kind.HOURS;
+        }
+        if (key.endsWith("-price")) {
+            return Kind.PRICE;
+        }
+        return Kind.SECONDS;
     }
 
     /**
@@ -79,5 +158,27 @@ public final class ModuleSettings {
      */
     public static String path(final String moduleId, final String key) {
         return moduleId + "." + key;
+    }
+
+    /**
+     * The values a candidate config holds that a module settings key cannot take.
+     *
+     * @param candidate the config read from the draft
+     * @param file the file the draft will be written to
+     * @return one problem per key whose value is not what the key accepts
+     */
+    public static List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate, final File file) {
+        final List<ConfigProblem> problems = new ArrayList<>();
+        for (final Map.Entry<String, Kind> entry : KINDS.entrySet()) {
+            final CommentedConfigurationNode node = candidate.node(entry.getKey().split("\\."));
+            if (node.virtual() || node.raw() == null) {
+                continue;
+            }
+            if (!entry.getValue().accepts(node.raw())) {
+                problems.add(ConfigProblem.of(file, entry.getKey(), entry.getValue().description(),
+                        ConfigNodes.describe(node)));
+            }
+        }
+        return problems;
     }
 }
