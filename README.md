@@ -147,8 +147,8 @@ control — under an independent identity and adds features of its own.
   live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
   feature sits behind the `rewards` module toggle and
   `essence.daily`/`essence.votes`/`essence.votes.give`/`essence.votes.others`.
-  `/votes top [limit]`
-  lists the top voters; a player holding `essence.rewards.multiplier.<name>`
+  `/votes top [limit]` lists the top voters; a player holding
+  `essence.rewards.multiplier.<name>`
   is paid the matching `rewards.multipliers.<name>` on both payouts; `/essence
   menu` has a **Rewards** screen that edits the daily and vote settings through
   the config editor; `%essence_daily_streak%`, `%essence_votes%` and
@@ -216,9 +216,8 @@ control — under an independent identity and adds features of its own.
   `essence.channel`/`essence.channel.local`/`essence.channel.trade`.
 
 - **Reports** — `/report <player> <reason>` files a player report for staff
-  (`essence.report`), refusing with the time left while the reporter is still
-  on cooldown
-  (`reports.cooldown-seconds`) and capping the reason at
+  (`essence.report`), refusing with the time left while the reporter is still on
+  cooldown (`reports.cooldown-seconds`) and capping the reason at
   `reports.max-reason-length` characters. `/reports list [open|claimed|closed|dismissed]`,
   `/reports info <id>`, `/reports claim <id>`, `/reports close <id>` and
   `/reports dismiss <id>` are the staff queue: `essence.reports.list` lists,
