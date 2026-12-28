@@ -138,6 +138,9 @@ final class ModuleSettings {
         if ("crates".equals(moduleId)) {
             return key.startsWith("crates.");
         }
+        if ("enchants".equals(moduleId)) {
+            return key.startsWith("enchants.");
+        }
         if ("channels".equals(moduleId)) {
             return key.startsWith(CHANNEL_PREFIX);
         }
