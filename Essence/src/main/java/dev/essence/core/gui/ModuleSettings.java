@@ -55,6 +55,12 @@ final class ModuleSettings {
     private static final Set<String> HOMES_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite")));
 
+    /** The spawn module's join and respawn keys. */
+    private static final Set<String> SPAWN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
+            "random-spawn-location", "random-respawn-location", "respawn-listener-priority",
+            "spawn-join-listener-priority")));
+
     private ModuleSettings() {
     }
 
@@ -79,6 +85,7 @@ final class ModuleSettings {
         files.put("taxing", "config.yml");
         files.put("homes", "config.yml");
         files.put("warps", "config.yml");
+        files.put("spawn", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -285,6 +292,9 @@ final class ModuleSettings {
         }
         if ("warps".equals(moduleId)) {
             return "per-warp-permission".equals(key) || key.startsWith("warps.categories.");
+        }
+        if ("spawn".equals(moduleId)) {
+            return SPAWN_KEYS.contains(key);
         }
         return false;
     }
