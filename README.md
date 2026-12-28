@@ -716,6 +716,24 @@ section switches. Both use the same validated config editor as every module
 settings screen, so an invalid value or a refused write leaves the file
 untouched and reports the refusal.
 
+Right-clicking **teleport** opens the safety and timing keys of `config.yml`:
+`teleport-safety`, `force-disable-teleport-safety`, `force-safe-teleport-location`,
+`consider-world-height-for-teleport-safety`, `is-water-safe`,
+`teleport-passenger-dismount`, `force-passenger-teleportation`,
+`teleport-cooldown`, `teleport-delay`, `teleport-invulnerability` and
+`teleport-to-center`. The three times take a whole number of seconds from 0 to
+3600 and the switches take `true` or `false`, both checked before the draft.
+**backup** offers `backup.interval` (whole minutes from 1 to 10080),
+`backup.always-run` and `backup.command` when the file holds it.
+**random-teleport** reads `tpr.yml`: `default-location` cannot be empty, and the
+`excluded-biomes` list is shown read-only. **worlds** reads `worlds.yml` and
+lists `default-world` plus every `worlds.<world>.*` key the file holds; the
+view distance accepts 2 to 32, difficulty one of `PEACEFUL`, `EASY`, `NORMAL`
+or `HARD`, gamemode one of `SURVIVAL`, `CREATIVE`, `ADVENTURE` or `SPECTATOR`,
+and the `pvp`, `keep-spawn-loaded` and `enforce-gamemode` switches `true` or
+`false`. All four screens still open while their module is switched off, so a
+server can be configured before it is enabled.
+
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
