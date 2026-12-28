@@ -34,6 +34,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.StringReader;
 import java.net.HttpURLConnection;
 import java.net.ServerSocket;
 import java.net.URL;
@@ -42,6 +43,10 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,6 +67,9 @@ public class VotingModuleTest {
     private Voting voting;
     private final List<String> commands = new ArrayList<>();
     private final List<PermissionAttachment> attachments = new ArrayList<>();
+    private static final List<LogRecord> LOGS = new ArrayList<>();
+    private Logger logger;
+    private Handler handler;
     private byte[] shippedConfig;
 
     @BeforeAll
@@ -74,10 +82,30 @@ public class VotingModuleTest {
         this.voting = this.ess.getVoting();
         this.shippedConfig = readFile(configFile());
         this.voting.setCommandRunner(this.commands::add);
+        this.logger = Logger.getLogger("Essence");
+        this.handler = new Handler() {
+            @Override
+            public void publish(final LogRecord record) {
+                LOGS.add(record);
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        };
+        this.handler.setLevel(Level.ALL);
+        this.logger.addHandler(this.handler);
     }
 
     @AfterAll
     public void unloadServerAndPlugin() {
+        if (this.logger != null && this.handler != null) {
+            this.logger.removeHandler(this.handler);
+        }
         Essence.TESTING = true;
         TestTeardown.settleAsyncWork(this.server);
         MockBukkit.unmock();
@@ -243,14 +271,44 @@ public class VotingModuleTest {
         }
     }
 
-    private void writeConfig(final boolean moduleOn, final int port, final String token) {
+    @Test
+    public void theShippedConfigShipsTheListenerClosed() {
+        final YamlConfiguration shipped = YamlConfiguration.loadConfiguration(
+                new StringReader(new String(this.shippedConfig, StandardCharsets.UTF_8)));
+        assertFalse(shipped.getBoolean("modules.voting.enabled"), "modules.voting.enabled ships off");
+        assertFalse(shipped.getBoolean("voting.listener.enabled"), "voting.listener.enabled ships off");
+        assertEquals("127.0.0.1", shipped.getString("voting.listener.host"),
+                "the shipped listener host is not loopback");
+        assertEquals("", shipped.getString("voting.listener.token"), "the shipped listener token is not empty");
+    }
+
+    @Test
+    public void aPublicHostWithAPlaceholderTokenBindsNothingAndSaysWhy() {
+        LOGS.clear();
+        this.writeConfig(true, FREE_PORT, "0.0.0.0", "change-me");
+        assertFalse(this.voting.isListenerRunning(),
+                "the listener bound to a public host with a placeholder token");
+        final StringBuilder logged = new StringBuilder();
+        for (final LogRecord record : LOGS) {
+            logged.append(record.getMessage()).append('\n');
+        }
+        assertTrue(logged.toString().contains("stays down"),
+                "the refusal to bind did not log a reason: " + logged);
+
+        this.writeConfig(true, FREE_PORT, "0.0.0.0", "a-real-secret-token");
+        assertTrue(this.voting.isListenerRunning(), "a public host with a real token did not bind");
+        this.writeConfig(false, FREE_PORT, "0.0.0.0", "a-real-secret-token");
+        assertFalse(this.voting.isListenerRunning(), "the listener stayed bound after the module was switched off");
+    }
+
+    private void writeConfig(final boolean moduleOn, final int port, final String host, final String token) {
         try {
             final File file = configFile();
             Files.write(file.toPath(), this.shippedConfig);
             final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
             config.set("modules.voting.enabled", moduleOn);
             config.set("voting.listener.enabled", true);
-            config.set("voting.listener.host", "127.0.0.1");
+            config.set("voting.listener.host", host);
             config.set("voting.listener.port", port);
             config.set("voting.listener.token", token);
             config.set("voting.reward-lines", Arrays.asList("&7Every vote counts once per site per day."));
@@ -262,6 +320,10 @@ public class VotingModuleTest {
         } catch (final IOException ex) {
             throw new AssertionError("could not write the voting config for the case", ex);
         }
+    }
+
+    private void writeConfig(final boolean moduleOn, final int port, final String token) {
+        this.writeConfig(moduleOn, port, "127.0.0.1", token);
     }
 
     private static int get(final String path) throws IOException {
