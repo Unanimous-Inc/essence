@@ -3684,6 +3684,7 @@ public final class MenuManager {
             case KIT_SETTINGS: {
                 final List<String> entries = new ArrayList<>();
                 entries.add(MODULE_CREATE_ENTRY);
+                entries.add(MODULE_SETTINGS_ENTRY);
                 final List<String> kits = new ArrayList<>(ess.getKits().getKitKeys());
                 Collections.sort(kits, String.CASE_INSENSITIVE_ORDER);
                 entries.addAll(kits);
@@ -3702,6 +3703,7 @@ public final class MenuManager {
             case WARP_SETTINGS: {
                 final List<String> entries = new ArrayList<>();
                 entries.add(MODULE_CREATE_ENTRY);
+                entries.add(MODULE_SETTINGS_ENTRY);
                 entries.addAll(ess.getWarps().getList());
                 return entries;
             }
