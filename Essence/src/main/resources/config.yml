@@ -1315,6 +1315,34 @@ mobstack:
   name-format: '{type} x{count}'
   # The ticks between spawns for a custom spawner registered without an interval of its own.
   spawner-interval: 200
+  # The spawner block: a placed spawner spawns its mob on a timer, and these keys shape each cycle. A spawner never
+  # spawns while its chunk is unloaded or its block is broken, and the item it drops when mined carries its mob type
+  # and the player who placed it.
+  spawner:
+    # Ticks between two spawn cycles for a spawner registered without an interval of its own.
+    delay: 200
+    # Mobs each cycle spawns.
+    spawn-count: 1
+    # Blocks from the block a spawned mob may land; 0 puts it on the block itself.
+    radius: 0.0
+    # Most mobs of the spawner's type allowed alive around the block before it pauses; 0 for no limit.
+    max-mobs: 16
+    # When true, a spawned mob is put back inside 'radius' whenever it strays further.
+    contained: false
+    # Per-world switch: true lets spawners run in that world, false refuses them. An unlisted world is allowed.
+    worlds: {}
+    # Named boxes that allow or refuse spawners inside them; the first box holding the block decides. Uncomment and
+    # change the coordinates to use one; a box needs its world, its two corners and 'allow'.
+    # regions:
+    #   lobby:
+    #     world: world
+    #     min-x: -50
+    #     min-y: 0
+    #     min-z: -50
+    #     max-x: 50
+    #     max-y: 255
+    #     max-z: 50
+    #     allow: false
 
 ############################################################
 # +------------------------------------------------------+ #
