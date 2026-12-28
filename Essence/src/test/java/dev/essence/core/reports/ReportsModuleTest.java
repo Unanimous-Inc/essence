@@ -463,15 +463,20 @@ public class ReportsModuleTest {
         this.ess.getUser(openOnly);
         grant(openOnly, "essence.reports", "essence.reports.list", "essence.reports.view.open");
 
-        final PluginCommand command = this.server.getPluginCommand("reports");
-        assertNotNull(command, "plugin.yml no longer declares /reports, so this case cannot complete it");
-        final List<String> offered = this.ess.onTabComplete(openOnly, command, "reports",
-                new String[] {"list", ""});
-        assertNotNull(offered, "/reports list returned null completions instead of a list");
-        assertTrue(offered.contains("open"),
-                "the completion did not offer the status the sender may view: " + offered);
-        assertFalse(offered.contains("closed"),
-                "the completion offered a report status the sender holds no node for: " + offered);
+        Essence.TESTING = false;
+        try {
+            final PluginCommand command = this.server.getPluginCommand("reports");
+            assertNotNull(command, "plugin.yml no longer declares /reports, so this case cannot complete it");
+            final List<String> offered = this.ess.onTabComplete(openOnly, command, "reports",
+                    new String[] {"list", ""});
+            assertNotNull(offered, "/reports list returned null completions instead of a list");
+            assertTrue(offered.contains("open"),
+                    "the completion did not offer the status the sender may view: " + offered);
+            assertFalse(offered.contains("closed"),
+                    "the completion offered a report status the sender holds no node for: " + offered);
+        } finally {
+            Essence.TESTING = true;
+        }
     }
 
     @Test
