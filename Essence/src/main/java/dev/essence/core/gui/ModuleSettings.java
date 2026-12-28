@@ -45,12 +45,18 @@ final class ModuleSettings {
     /** The channels module reads its channels from {@code config.yml}. */
     private static final String CHANNEL_PREFIX = "chat.channels.";
 
+    /** The economy module's keys: the money format, the starting balance and what baltop shows. */
+    private static final Set<String> ECONOMY_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "currency-symbol", "currency-symbol-suffix", "starting-balance", "show-zero-baltop",
+            "baltop-entry-limit")));
+
     private ModuleSettings() {
     }
 
     private static Map<String, String> files() {
         final Map<String, String> files = new LinkedHashMap<>();
         files.put("channels", "config.yml");
+        files.put("economy", "config.yml");
         files.put("timedranks", "config.yml");
         files.put("events", "events.yml");
         files.put("perworld", "perworld.yml");
@@ -95,6 +101,9 @@ final class ModuleSettings {
         }
         if ("timedranks".equals(moduleId)) {
             return key.startsWith("timedranks.");
+        }
+        if ("economy".equals(moduleId)) {
+            return ECONOMY_KEYS.contains(key);
         }
         if ("events".equals(moduleId)) {
             if (key.startsWith("settings.")) {
