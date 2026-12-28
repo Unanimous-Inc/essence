@@ -3659,7 +3659,8 @@ public final class MenuManager {
             case TICKET_DETAIL: {
                 final List<String> entries = new ArrayList<>();
                 final Tickets.Ticket ticket = target == null ? null : ess.getTickets().get(ticketId(target));
-                if (ticket != null && ticket.getStatus().isWaiting()) {
+                if (ticket != null && ticket.getStatus().isWaiting()
+                        && ticketStatuses(user).contains(ticket.getStatus())) {
                     entries.add("claim");
                     entries.add("close");
                 }
