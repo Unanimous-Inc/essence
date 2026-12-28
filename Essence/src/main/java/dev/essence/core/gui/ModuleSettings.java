@@ -17,6 +17,7 @@
  */
 package dev.essence.core.gui;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,12 +46,18 @@ final class ModuleSettings {
     /** The channels module reads its channels from {@code config.yml}. */
     private static final String CHANNEL_PREFIX = "chat.channels.";
 
+    /** The economy module's keys: the money format, the starting balance and what baltop shows. */
+    private static final Set<String> ECONOMY_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "currency-symbol", "currency-symbol-suffix", "starting-balance", "show-zero-baltop",
+            "baltop-entry-limit")));
+
     private ModuleSettings() {
     }
 
     private static Map<String, String> files() {
         final Map<String, String> files = new LinkedHashMap<>();
         files.put("channels", "config.yml");
+        files.put("economy", "config.yml");
         files.put("timedranks", "config.yml");
         files.put("events", "events.yml");
         files.put("perworld", "perworld.yml");
@@ -89,12 +96,45 @@ final class ModuleSettings {
         return keys;
     }
 
+    /**
+     * Why one answer cannot be written to a module's key, or null when the key accepts it.
+     *
+     * @param key the key path under the module's file
+     * @param text the answer as typed
+     * @return the gui.yml message key of the refusal, or null when the answer is acceptable
+     */
+    static String refusal(final String key, final String text) {
+        final String value = text == null ? "" : text.trim();
+        if ("currency-symbol".equals(key)) {
+            return value.length() == 1 && !Character.isDigit(value.charAt(0)) ? null : "economy-bad-symbol";
+        }
+        if ("starting-balance".equals(key)) {
+            try {
+                return new BigDecimal(value).compareTo(BigDecimal.ZERO) < 0 ? "economy-bad-balance" : null;
+            } catch (final NumberFormatException notANumber) {
+                return "economy-bad-balance";
+            }
+        }
+        if ("baltop-entry-limit".equals(key)) {
+            try {
+                final int limit = Integer.parseInt(value);
+                return limit == -1 || limit >= 1 ? null : "economy-bad-baltop-limit";
+            } catch (final NumberFormatException notANumber) {
+                return "economy-bad-baltop-limit";
+            }
+        }
+        return null;
+    }
+
     private static boolean belongs(final String moduleId, final String key) {
         if ("channels".equals(moduleId)) {
             return key.startsWith(CHANNEL_PREFIX);
         }
         if ("timedranks".equals(moduleId)) {
             return key.startsWith("timedranks.");
+        }
+        if ("economy".equals(moduleId)) {
+            return ECONOMY_KEYS.contains(key);
         }
         if ("events".equals(moduleId)) {
             if (key.startsWith("settings.")) {

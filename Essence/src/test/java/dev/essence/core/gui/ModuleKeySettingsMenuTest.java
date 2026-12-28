@@ -301,9 +301,15 @@ public class ModuleKeySettingsMenuTest {
     }
 
     private void clickOn(final PlayerMock player, final String entry, final ClickType click) {
-        final MenuHolder holder = this.holder(player);
+        MenuHolder holder = this.holder(player);
         final int index = holder.getEntries().indexOf(entry);
         assertTrue(index >= 0, "the page does not offer " + entry + ": " + holder.getEntries());
+        final int page = index / MenuHolder.PAGE_SIZE;
+        if (holder.getPage() != page) {
+            this.menus.open(player, holder.getType(), page, holder.getTarget(), holder.getCategory(),
+                    holder.getParent());
+            holder = this.holder(player);
+        }
         this.menus.handleClick(player, holder, index % MenuHolder.PAGE_SIZE, click);
     }
 
