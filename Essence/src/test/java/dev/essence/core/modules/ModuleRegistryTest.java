@@ -30,6 +30,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -50,6 +51,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * without a red build.</p>
  */
 public class ModuleRegistryTest {
+
+    /**
+     * The modules whose shipped {@code modules.<id>.enabled} is false, each with the reason it ships closed: a
+     * listener that binds a port stays off until the owner configures it and turns it on.
+     */
+    private static final Map<String, String> SHIPS_OFF = Collections.singletonMap(
+            "voting", "the vote listener binds a port, so it ships closed until the owner sets a token");
 
     private static YamlConfiguration resource(final String name) {
         final InputStream stream = ModuleRegistryTest.class.getResourceAsStream(name);
@@ -98,12 +106,24 @@ public class ModuleRegistryTest {
         final ConfigurationSection modules = resource("/config.yml").getConfigurationSection("modules");
         assertNotNull(modules, "the shipped config.yml has no modules section");
 
+        final Set<String> offInConfig = new HashSet<>();
         for (final FeatureModule module : registry.modules()) {
             final ConfigurationSection entry = modules.getConfigurationSection(module.id());
             assertNotNull(entry, "the shipped config.yml does not document modules." + module.id());
             assertTrue(entry.contains("enabled"), "modules." + module.id() + " has no enabled switch");
-            assertTrue(entry.getBoolean("enabled"), "modules." + module.id() + ".enabled should ship as true");
+            if (entry.getBoolean("enabled")) {
+                assertFalse(SHIPS_OFF.containsKey(module.id()),
+                        "modules." + module.id() + ".enabled ships as true but SHIPS_OFF says it stays closed: "
+                                + SHIPS_OFF.get(module.id()));
+            } else {
+                assertTrue(SHIPS_OFF.containsKey(module.id()),
+                        "modules." + module.id() + ".enabled ships as false without a documented reason: list it "
+                                + "in SHIPS_OFF only when it opens a socket or must stay closed");
+                offInConfig.add(module.id());
+            }
         }
+        assertEquals(SHIPS_OFF.keySet(), offInConfig,
+                "SHIPS_OFF must name exactly the modules whose shipped entry is false");
         for (final String id : modules.getKeys(false)) {
             boolean known = false;
             for (final FeatureModule module : registry.modules()) {
