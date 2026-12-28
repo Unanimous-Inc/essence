@@ -20,6 +20,7 @@ package dev.essence.core.placeholders;
 import dev.essence.core.Essence;
 import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
+import dev.essence.core.death.Deaths;
 import dev.essence.core.events.Events;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.punishments.PunishmentEntry;
@@ -68,7 +69,11 @@ final class ModulePlaceholders {
         if (punishmentsValue != null) {
             return punishmentsValue;
         }
-        return events(plugin, player, identifier);
+        final String eventsValue = events(plugin, player, identifier);
+        if (eventsValue != null) {
+            return eventsValue;
+        }
+        return death(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -212,6 +217,32 @@ final class ModulePlaceholders {
                 return String.valueOf(store.getIntervalSeconds());
             case "events_chance":
                 return String.valueOf(store.getChancePercent());
+            default:
+                return null;
+        }
+    }
+
+    private static String death(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.DEATH) || plugin.getDeaths() == null) {
+            return null;
+        }
+        final Deaths store = plugin.getDeaths();
+        switch (identifier) {
+            case "death_corpse":
+                return store.hasCorpse(player.getUniqueId()) ? "true" : "false";
+            case "death_corpse_items": {
+                final Deaths.Corpse corpse = store.corpse(player.getUniqueId());
+                return String.valueOf(corpse == null ? 0 : corpse.items().size());
+            }
+            case "death_ban": {
+                final Long expiry = store.banExpiry(player.getUniqueId());
+                return expiry != null && expiry > System.currentTimeMillis() ? "true" : "false";
+            }
+            case "death_ban_remaining": {
+                final Long expiry = store.banExpiry(player.getUniqueId());
+                final long left = expiry == null ? 0L : expiry - System.currentTimeMillis();
+                return TimedRanks.formatDuration(Math.max(0L, left));
+            }
             default:
                 return null;
         }
