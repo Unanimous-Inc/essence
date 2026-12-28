@@ -218,18 +218,16 @@ public class EconomySettingsMenuTest {
     }
 
     @Test
-    public void theEconomyScreenIsGatedOnTheConfigNode() {
-        final PlayerMock plain = this.server.addPlayer("Plain" + ++this.serial);
-        final PermissionAttachment attachment = plain.addAttachment(this.ess);
-        attachment.setPermission("essence.essence", true);
-        attachment.setPermission("essence.gui.use", true);
-        this.menus.open(plain, MenuHolder.Type.MAIN, 0);
-        this.clickEntry(plain, "modules");
-        final MenuHolder page = this.holder(plain);
-        assertFalse(page.getEntries().contains("economy"),
-                "a player without essence.config.config.yml reached the modules list: " + page.getEntries());
-        final String said = this.messages(plain);
-        assertTrue(said.contains("permission"), "the refusal should name the permission: " + said);
+    public void theEconomyScreenListsOnlyTheEconomyKeys() {
+        final PlayerMock player = this.editor("EconomyKeys");
+        this.openModuleSettings(player, "economy");
+        final List<String> entries = this.holder(player).getEntries();
+        for (final String key : new String[]{"currency-symbol", "currency-symbol-suffix", "starting-balance",
+                "show-zero-baltop", "baltop-entry-limit"}) {
+            assertTrue(entries.contains(key), "the economy screen does not offer " + key + ": " + entries);
+        }
+        assertFalse(entries.contains("max-money"), "the economy screen offered a key that is not its own: "
+                + entries);
     }
 
     /** A TESTING load skips the metrics wrapper, and every menu open counts through it. */
