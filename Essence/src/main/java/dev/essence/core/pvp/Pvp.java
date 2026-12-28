@@ -109,6 +109,15 @@ public final class Pvp implements IConf {
     }
 
     /**
+     * The live configuration tree this store serves, for the read-only config browser.
+     *
+     * @return the configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
+    /**
      * Whether PvP is allowed in a world: its own setting when it has one, the default otherwise.
      *
      * @param worldName the world name
