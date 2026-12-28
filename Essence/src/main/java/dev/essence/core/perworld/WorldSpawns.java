@@ -49,6 +49,8 @@ public final class WorldSpawns implements IConf {
     private final Essence ess;
     private final EssenceConfiguration config;
     private volatile Map<String, Location> snapshot = Collections.emptyMap();
+    private volatile boolean spawnOnJoin = true;
+    private volatile boolean spawnOnRespawn = true;
     private final Object writeLock = new Object();
 
     public WorldSpawns(final Essence ess) {
@@ -61,6 +63,8 @@ public final class WorldSpawns implements IConf {
     public void reloadConfig() {
         this.config.load();
         this.snapshot = build(this.config.getRootNode());
+        this.spawnOnJoin = this.config.getRootNode().node("spawn-on-join").getBoolean(true);
+        this.spawnOnRespawn = this.config.getRootNode().node("spawn-on-respawn").getBoolean(true);
     }
 
     /**
@@ -71,7 +75,8 @@ public final class WorldSpawns implements IConf {
      */
     public Candidate readCandidate() throws ConfigCandidateException {
         final CommentedConfigurationNode root = this.config.readCandidateOrEmpty();
-        return new Candidate(root, build(root));
+        return new Candidate(root, build(root), root.node("spawn-on-join").getBoolean(true),
+                root.node("spawn-on-respawn").getBoolean(true));
     }
 
     /**
@@ -84,6 +89,8 @@ public final class WorldSpawns implements IConf {
         final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
         this.config.swap(candidate.root);
         this.snapshot = candidate.spawns;
+        this.spawnOnJoin = candidate.spawnOnJoin;
+        this.spawnOnRespawn = candidate.spawnOnRespawn;
         return counts;
     }
 
@@ -104,6 +111,33 @@ public final class WorldSpawns implements IConf {
                     (float) node.node("yaw").getDouble(0D), (float) node.node("pitch").getDouble(0D)));
         }
         return Collections.unmodifiableMap(parsed);
+    }
+
+    /**
+     * The live configuration tree this store serves, for the read-only config browser.
+     *
+     * @return the configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
+    /**
+     * Whether a joining player is sent to their world's stored spawn.
+     *
+     * @return true when the join is redirected
+     */
+    public boolean isSpawnOnJoin() {
+        return this.spawnOnJoin;
+    }
+
+    /**
+     * Whether a respawning player lands on their world's stored spawn.
+     *
+     * @return true when the respawn is redirected
+     */
+    public boolean isSpawnOnRespawn() {
+        return this.spawnOnRespawn;
     }
 
     /** Every stored spawn, keyed by world name. */
@@ -203,10 +237,15 @@ public final class WorldSpawns implements IConf {
 
         private final transient CommentedConfigurationNode root;
         private final transient Map<String, Location> spawns;
+        private final transient boolean spawnOnJoin;
+        private final transient boolean spawnOnRespawn;
 
-        Candidate(final CommentedConfigurationNode root, final Map<String, Location> spawns) {
+        Candidate(final CommentedConfigurationNode root, final Map<String, Location> spawns,
+                  final boolean spawnOnJoin, final boolean spawnOnRespawn) {
             this.root = root;
             this.spawns = spawns;
+            this.spawnOnJoin = spawnOnJoin;
+            this.spawnOnRespawn = spawnOnRespawn;
         }
     }
 }

@@ -848,6 +848,9 @@ public final class MenuManager {
                     this.toggleModule(player, entry);
                 }
                 break;
+            case MODULE_SETTINGS:
+                this.editModuleSetting(player, holder.getTarget(), entry);
+                break;
             case REWARDS:
                 this.editRewardSetting(player, entry);
                 break;
@@ -1026,7 +1029,67 @@ public final class MenuManager {
             this.open(player, MenuHolder.Type.KIT_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
         } else if ("warps".equals(moduleId)) {
             this.open(player, MenuHolder.Type.WARP_SETTINGS, 0, null, null, MenuHolder.Type.MODULES);
+        } else if (ModuleSettings.file(moduleId) != null) {
+            this.openModuleSettingKeys(player, moduleId);
         }
+    }
+
+    /** Opens the config-key screen of one module, refusing a viewer who cannot edit that key's file. */
+    private void openModuleSettingKeys(final Player player, final String moduleId) {
+        final String file = ModuleSettings.file(moduleId);
+        if (file == null || !this.mayEdit(player, file)) {
+            return;
+        }
+        this.open(player, MenuHolder.Type.MODULE_SETTINGS, 0, moduleId, null, MenuHolder.Type.MODULES);
+    }
+
+    /** One click on a module setting: asks for the new value and writes it through the config editor. */
+    private void editModuleSetting(final Player player, final String moduleId, final String key) {
+        final String file = ModuleSettings.file(moduleId);
+        if (file == null || !this.mayEdit(player, file)) {
+            return;
+        }
+        this.promptModule(player, "module-setting-prompt", Collections.singletonList("<value>"),
+                (editor, answers) -> this.writeModuleSetting(editor, moduleId, file, key, answers.get(0)));
+    }
+
+    /**
+     * Writes one answered setting through the config editor, so a refused value leaves the file as it was and the
+     * store's reason reaches the admin; the screen is drawn again once the reload has swapped.
+     */
+    private void writeModuleSetting(final Player player, final String moduleId, final String file,
+                                    final String key, final String text) {
+        final ConfigDocument document;
+        try {
+            document = ess.getConfigEditor().open(file);
+        } catch (final ConfigCandidateException refused) {
+            final CommandSource source = new CommandSource(ess, player);
+            for (final ConfigProblem problem : refused.problems()) {
+                source.sendTl("reloadFileRefused", file, problem.describe());
+            }
+            return;
+        }
+        document.setValue(key, text);
+        final ConfigReloadService reload = ess.getConfigReload();
+        final List<ConfigProblem> refused = document.save(reload, new CommandSource(ess, player), reload.ids());
+        if (!refused.isEmpty()) {
+            for (final ConfigProblem problem : refused) {
+                this.refuse(player, this.message(player, "config-refused").replace("{reason}", problem.describe()));
+            }
+            return;
+        }
+        final User user = ess.getUser(player);
+        if (user != null) {
+            user.sendTl("configEditWritten", file);
+        }
+        Bukkit.getScheduler().runTaskLater(ess, new Runnable() {
+            @Override
+            public void run() {
+                if (player.isOnline()) {
+                    openModuleSettingKeys(player, moduleId);
+                }
+            }
+        }, 3L);
     }
 
     /** One click on the hologram list: the create row asks for an id and a line, an id opens its page. */
@@ -3447,6 +3510,8 @@ public final class MenuManager {
                 }
                 return ids;
             }
+            case MODULE_SETTINGS:
+                return ModuleSettings.keys(this.configBrowser, target);
             case REWARDS:
                 return REWARD_SETTINGS;
             case REPORTS: {
@@ -4024,9 +4089,17 @@ public final class MenuManager {
                         message(player, enabled ? "module-enabled-hint" : "module-disabled-hint"));
                 display = colorize((enabled ? "&a&l" : "&c&l") + entry);
                 final boolean settings = "holograms".equals(entry) || "npcs".equals(entry)
-                        || "kits".equals(entry) || "warps".equals(entry);
+                        || "kits".equals(entry) || "warps".equals(entry) || ModuleSettings.file(entry) != null;
                 lore = settings ? base + "\n" + colorizeFor(player, message(player, "module-settings-hint")) : base;
                 itemKey = enabled ? "module-on" : "module-off";
+                break;
+            }
+            case MODULE_SETTINGS: {
+                final String file = ModuleSettings.file(holder.getTarget());
+                display = colorize("&e" + entry);
+                lore = colorizeFor(player, message(player, "module-setting-hint")
+                        .replace("{value}", this.condensed(this.configBrowser.value(file, entry))));
+                itemKey = "module-setting";
                 break;
             }
             case REWARDS: {

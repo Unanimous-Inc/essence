@@ -40,6 +40,7 @@ titles:
   permissions: '&6&lEssence &8- &7Permissions of {target} {page}'
   config-live: '&6&lEssence &8- &7{file} {page}'
   modules: '&6&lEssence &8- &7Modules {page}'
+  module-settings: '&6&lEssence &8- &7{target} settings {page}'
   rewards: '&6&lEssence &8- &7Rewards {page}'
   reports: '&6&lEssence &8- &7Reports {page}'
   holograms: '&6&lEssence &8- &7Holograms {page}'
@@ -67,6 +68,7 @@ items:
   main-quests: BOOK
   module-on: LIME_DYE
   module-off: GRAY_DYE
+  module-setting: GOLD_NUGGET
   main-rewards: SUNFLOWER
   reward-setting: GOLD_INGOT
   main-reports: WRITABLE_BOOK
@@ -238,6 +240,8 @@ messages:
   module-enabled-hint: '&aEnabled  &8|  &7Left-click to turn it off'
   module-disabled-hint: '&cDisabled  &8|  &7Left-click to turn it on'
   module-settings-hint: '&eRight-click &7for settings'
+  module-setting-hint: '&7Now: &e{value}  &8|  &aLeft-click &7to change it'
+  module-setting-prompt: '&eType the new value, or cancel to change nothing'
   module-value-empty: '&cNothing was changed, the {value} cannot be empty.'
   module-delete-prompt: '&cType the id to confirm the delete'
   module-delete-mismatch: '&cNothing was deleted, the id typed did not match {id}.'

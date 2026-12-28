@@ -173,6 +173,15 @@ final class ConfigBrowser {
         if ("tpr.yml".equals(id)) {
             return this.ess.getRandomTeleport().getConfig();
         }
+        if ("events.yml".equals(id)) {
+            return this.ess.getEvents().getConfig();
+        }
+        if ("perworld.yml".equals(id)) {
+            return this.ess.getWorldSpawns().getConfig();
+        }
+        if ("pvp.yml".equals(id)) {
+            return this.ess.getPvp().getConfig();
+        }
         return null;
     }
 

@@ -171,6 +171,15 @@ public final class Events implements IConf {
         }
     }
 
+    /**
+     * The live configuration tree this store serves, for the read-only config browser.
+     *
+     * @return the configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
     /** Every event definition, keyed by id, in file order. */
     public Map<String, EssenceEvent> events() {
         return this.snapshot;

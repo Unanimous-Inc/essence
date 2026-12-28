@@ -1,0 +1,116 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.gui;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The settings the Modules screen edits per module: which file each module's keys live in and which of that file's
+ * keys belong to the module.
+ *
+ * <p>The keys are read from the live tree the plugin is serving, so the screen lists the running values rather than
+ * a second copy of the file, and a key the operator has not written yet is simply absent.</p>
+ */
+final class ModuleSettings {
+
+    private static final Map<String, String> FILES = files();
+
+    /** The leaf names of an event definition the screen offers, so the reward tables stay out of it. */
+    private static final Set<String> EVENT_FIELDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "radius", "fall-seconds", "despawn-seconds", "weight", "permission", "enabled")));
+
+    /** The channels module reads its channels from {@code config.yml}. */
+    private static final String CHANNEL_PREFIX = "chat.channels.";
+
+    private ModuleSettings() {
+    }
+
+    private static Map<String, String> files() {
+        final Map<String, String> files = new LinkedHashMap<>();
+        files.put("channels", "config.yml");
+        files.put("timedranks", "config.yml");
+        files.put("events", "events.yml");
+        files.put("perworld", "perworld.yml");
+        files.put("pvp", "pvp.yml");
+        return Collections.unmodifiableMap(files);
+    }
+
+    /**
+     * The file one module's settings live in.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @return the reload file id, or null when the module has no settings screen
+     */
+    static String file(final String moduleId) {
+        return moduleId == null ? null : FILES.get(moduleId);
+    }
+
+    /**
+     * The keys one module's settings screen lists, in the browser's own order.
+     *
+     * @param browser the live config view
+     * @param moduleId the module id under {@code modules:}
+     * @return the key paths to the module's settings
+     */
+    static List<String> keys(final ConfigBrowser browser, final String moduleId) {
+        final String file = file(moduleId);
+        if (file == null) {
+            return Collections.emptyList();
+        }
+        final List<String> keys = new ArrayList<>();
+        for (final String key : browser.keys(file)) {
+            if (belongs(moduleId, key)) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    private static boolean belongs(final String moduleId, final String key) {
+        if ("channels".equals(moduleId)) {
+            return key.startsWith(CHANNEL_PREFIX);
+        }
+        if ("timedranks".equals(moduleId)) {
+            return key.startsWith("timedranks.");
+        }
+        if ("events".equals(moduleId)) {
+            if (key.startsWith("settings.")) {
+                return true;
+            }
+            if (!key.startsWith("events.")) {
+                return false;
+            }
+            return EVENT_FIELDS.contains(key.substring(key.lastIndexOf('.') + 1).toLowerCase(Locale.ENGLISH));
+        }
+        if ("perworld".equals(moduleId)) {
+            return "spawn-on-join".equals(key) || "spawn-on-respawn".equals(key);
+        }
+        if ("pvp".equals(moduleId)) {
+            return "default".equals(key) || key.startsWith("worlds.");
+        }
+        return false;
+    }
+}

@@ -117,6 +117,15 @@ public final class TimedRanks implements IConf {
         return Collections.unmodifiableMap(parsed);
     }
 
+    /**
+     * How long a grant lasts when no duration is given, from {@code timedranks.default-duration-hours}.
+     *
+     * @return the default duration in hours
+     */
+    public long defaultDurationHours() {
+        return this.configuredDefaultHours();
+    }
+
     private long configuredDefaultHours() {
         final CommentedConfigurationNode section =
                 ((Settings) this.ess.getSettings()).getConfig().getSection("timedranks");
