@@ -286,6 +286,48 @@ public class ModuleTransportSettingsMenuTest {
     }
 
     @Test
+    public void aSwitchThatIsNotTrueOrFalseIsRefusedOnTheTeleportAndBackupScreens() {
+        final PlayerMock player = this.editor("SwitchRefusal");
+        this.openModuleScreen(player, "teleport", "teleport-safety");
+
+        this.clickEntry(player, "teleport-safety");
+        this.answer(player, "maybe");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"),
+                "a non-boolean teleport switch has to tell the admin nothing was changed: " + said);
+
+        this.openModuleScreen(player, "backup", "backup.always-run");
+        this.clickEntry(player, "backup.always-run");
+        this.answer(player, "maybe");
+        final String backupSaid = this.messages(player);
+        assertTrue(backupSaid.contains("Nothing was changed"),
+                "a non-boolean backup switch has to tell the admin nothing was changed: " + backupSaid);
+        assertFalse(this.ess.getSettings().isAlwaysRunBackup(),
+                "a non-boolean answer still switched always-run on");
+    }
+
+    @Test
+    public void aRefusedWorldsWriteLeavesTheStoreAloneAndSaysNothingWasSaved() throws Exception {
+        final PlayerMock player = this.editor("WorldsRefused");
+        this.openModuleScreen(player, "worlds", "worlds.settingsWorld.settings.view-distance");
+        final File worlds = new File(this.ess.getDataFolder(), "worlds.yml");
+        assertTrue(worlds.setWritable(false), "could not make worlds.yml read-only for the refusal case");
+        try {
+            this.clickEntry(player, "worlds.settingsWorld.settings.view-distance");
+            this.answer(player, "14");
+            this.server.getScheduler().performTicks(2L);
+
+            final String said = this.messages(player);
+            assertTrue(said.contains("Not saved"),
+                    "a refused worlds write has to tell the admin nothing was saved: " + said);
+            assertEquals(10, this.ess.getWorlds().getEntry("settingsWorld").settings().viewDistance(),
+                    "a refused worlds write still changed the running store");
+        } finally {
+            worlds.setWritable(true);
+        }
+    }
+
+    @Test
     public void aModuleSwitchedOffStillOffersItsKeyScreenAndEdit() {
         this.ess.getSettings().getConfig().set("modules.teleport.enabled", Boolean.FALSE);
         this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
