@@ -167,7 +167,7 @@ public class AnticheatModuleTest {
         final PlayerMock target = this.server.addPlayer("ac_screen_target");
         this.ess.getUser(staff);
         this.ess.getUser(target);
-        grant(staff, "essence.gui.use", "essence.anticheat.staff", "essence.freeze.others",
+        grant(staff, "essence.essence", "essence.gui.use", "essence.anticheat.staff", "essence.freeze.others",
                 "essence.vanish.others", "essence.vanish.see", "essence.tp.others");
         final Location staffHome = staff.getLocation().clone();
         target.teleport(staffHome.clone().add(4.0D, 0.0D, 0.0D));
@@ -227,7 +227,7 @@ public class AnticheatModuleTest {
         final PlayerMock target = this.server.addPlayer("ac_limited_target");
         this.ess.getUser(limited);
         this.ess.getUser(target);
-        grant(limited, "essence.gui.use", "essence.anticheat.staff");
+        grant(limited, "essence.essence", "essence.gui.use", "essence.anticheat.staff");
 
         Essence.TESTING = false;
         try {
@@ -258,8 +258,8 @@ public class AnticheatModuleTest {
         this.ess.getUser(lowerRank);
         this.ess.getUser(higherRank);
         this.ess.getUser(vanished).setVanished(true);
-        grant(lowerRank, "essence.gui.use", "essence.anticheat.staff");
-        grant(higherRank, "essence.gui.use", "essence.anticheat.staff", "essence.vanish.see");
+        grant(lowerRank, "essence.essence", "essence.gui.use", "essence.anticheat.staff");
+        grant(higherRank, "essence.essence", "essence.gui.use", "essence.anticheat.staff", "essence.vanish.see");
 
         Essence.TESTING = false;
         try {
@@ -285,7 +285,7 @@ public class AnticheatModuleTest {
         if (!this.server.getPluginManager().isPluginEnabled(nochat)) {
             this.server.getPluginManager().enablePlugin(nochat);
         }
-        this.ess.reload();
+        this.ess.getAnticheat().getHooks().refresh();
         Essence.TESTING = false;
         try {
             this.server.dispatchCommand(admin, "anticheat status");
@@ -305,7 +305,7 @@ public class AnticheatModuleTest {
         final PlayerMock target = this.server.addPlayer("ac_off_target");
         this.ess.getUser(staff);
         this.ess.getUser(target);
-        grant(staff, "essence.gui.use", "essence.anticheat.staff", "essence.freeze", "essence.freeze.others");
+        grant(staff, "essence.essence", "essence.gui.use", "essence.anticheat.staff", "essence.freeze", "essence.freeze.others");
         writeModuleEnabled("anticheat", false);
         this.ess.reload();
 
