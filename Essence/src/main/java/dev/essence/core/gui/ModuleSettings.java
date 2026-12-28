@@ -400,6 +400,22 @@ final class ModuleSettings {
                     || "ADVENTURE".equalsIgnoreCase(value) || "SPECTATOR".equalsIgnoreCase(value)
                     ? null : "world-bad-gamemode";
         }
+        if (key.endsWith(".seed")) {
+            try {
+                Long.parseLong(value);
+                return null;
+            } catch (final NumberFormatException notANumber) {
+                return "world-bad-number";
+            }
+        }
+        if (key.contains(".settings.spawn.")) {
+            try {
+                Double.parseDouble(value);
+                return null;
+            } catch (final NumberFormatException notANumber) {
+                return "world-bad-number";
+            }
+        }
         if (isToggle(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
         }

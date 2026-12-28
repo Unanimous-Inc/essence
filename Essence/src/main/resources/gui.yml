@@ -297,6 +297,7 @@ messages:
   world-bad-view-distance: '&cNothing was changed, the view distance must be a whole number from 2 to 32.'
   world-bad-difficulty: '&cNothing was changed, the difficulty must be PEACEFUL, EASY, NORMAL or HARD.'
   world-bad-gamemode: '&cNothing was changed, the gamemode must be SURVIVAL, CREATIVE, ADVENTURE or SPECTATOR.'
+  world-bad-number: '&cNothing was changed, type a number.'
   module-value-empty: '&cNothing was changed, the {value} cannot be empty.'
   module-delete-prompt: '&cType the id to confirm the delete'
   module-delete-mismatch: '&cNothing was deleted, the id typed did not match {id}.'
