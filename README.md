@@ -129,6 +129,7 @@ control — under an independent identity and adds features of its own.
   templates in the same file and `/punishments template apply <name> <player>
   confirm` applies one, refusing without the confirming word while
   `punishments.confirm-apply` is on. Nodes: `essence.punishments`,
+  `essence.punishments.view` (the command checks it for your own history),
   `essence.punishments.view.others`, `essence.punishments.view.all`,
   `essence.punishments.admin`; the whole feature sits behind the `punishments`
   module toggle and `/essence reload punishments.yml` re-reads the file.
@@ -157,8 +158,9 @@ control — under an independent identity and adds features of its own.
   voting plugin calls to credit one vote and pay `rewards.vote.money`. Records
   live in `rewards.yml`, re-read by `/essence reload rewards.yml`. The whole
   feature sits behind the `rewards` module toggle and
-  `essence.daily`/`essence.votes`/`essence.votes.give`. `/votes top [limit]`
-  lists the top voters; a player holding `essence.rewards.multiplier.<name>`
+  `essence.daily`/`essence.votes`/`essence.votes.give`/`essence.votes.others`.
+  `/votes top [limit]` lists the top voters; a player holding
+  `essence.rewards.multiplier.<name>`
   is paid the matching `rewards.multipliers.<name>` on both payouts; `/essence
   menu` has a **Rewards** screen that edits the daily and vote settings through
   the config editor; `%essence_daily_streak%`, `%essence_votes%` and
@@ -225,9 +227,9 @@ control — under an independent identity and adds features of its own.
   the names. The whole feature sits behind the `channels` module toggle and
   `essence.channel`/`essence.channel.local`/`essence.channel.trade`.
 
-- **Reports** — `/report <player> <reason>` files a player report for staff,
-  refusing with the time left while the reporter is still on cooldown
-  (`reports.cooldown-seconds`) and capping the reason at
+- **Reports** — `/report <player> <reason>` files a player report for staff
+  (`essence.report`), refusing with the time left while the reporter is still on
+  cooldown (`reports.cooldown-seconds`) and capping the reason at
   `reports.max-reason-length` characters. `/reports list [open|claimed|closed|dismissed]`,
   `/reports info <id>`, `/reports claim <id>`, `/reports close <id>` and
   `/reports dismiss <id>` are the staff queue: `essence.reports.list` lists,
@@ -261,7 +263,8 @@ control — under an independent identity and adds features of its own.
   the `events` module is on. The flare is announced to players holding the
   event's permission, the chest lands after the fall time with loot drawn
   from the table and is removed after the despawn time. The whole feature sits
-  behind the `events` module toggle and `essence.events`/`essence.events.start`.
+  behind the `events` module toggle and `essence.events`/`essence.events.start`;
+  the shipped meteor event asks for `essence.events.meteor` to see its flare.
 
 - **Block log** — every completed block placement and break is recorded with
   the player, block type, coordinates and time in `blocklog.yml`, written before
@@ -290,7 +293,8 @@ control — under an independent identity and adds features of its own.
 - **Quests and achievements** — `/quests` opens a progress screen of
   every quest and achievement, `/quests <player>` lists another player's
   (`essence.quests.others`) and `/quests reset <player>` clears one
-  (`essence.quests.reset`); `/achievements [player]` shows what is unlocked.
+  (`essence.quests.reset`); `/achievements [player]` shows what is unlocked
+  (`essence.achievements.others` names another player).
   Definitions live in `quests.yml` (break-block, kill-mob and reach-place
   objectives with amount, reward money and completion) and progress in
   `quest-data.yml`, re-read by `/essence reload quests.yml`. An unlocked

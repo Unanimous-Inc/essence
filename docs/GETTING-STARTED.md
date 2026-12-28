@@ -86,9 +86,23 @@ them is read again at startup.
 | `bossbars.yml` | Boss bar definitions managed with `/bossbar`. |
 | `custom_items.yml` | Extra item aliases for custom or plugin-provided items. |
 | `geoip.yml` | GeoIP settings. Filling in a MaxMind licence key lets Essence download the database that backs the location lines on login and in `/whois`; with no key, no database is fetched. |
+| `hud.yml` | HUD layouts for the scoreboard sidebar, boss bar and tab list header/footer, plus each player's `/hud` toggle. |
+| `quests.yml` | Quest and achievement definitions for `/quests`; per-player progress is kept in `quest-data.yml`. |
+| `crates.yml` | Crate definitions and loot tables for `/crates`. |
+| `enchants.yml` | Custom enchantment definitions for `/customenchants`. |
+| `events.yml` | Random event definitions and the auto-roll settings for `/events`. |
+| `items.yml` | Named item templates written by `/itemfactory`. |
+| `perworld.yml` | Per-world spawn points written by `/worldspawn`. |
+| `timedranks.yml` | Timed rank definitions and the grants with their expiry. |
+| `deaths.yml` | Stored death corpses claimed with `/death claim`. |
 | `warps/` | One file per warp. Empty until you create the first one. |
 | `userdata/` | One file per player, created when that player first joins. Holds homes, balances, mail and the rest of their per-player state. |
 | `messages/` | Empty. Drop `messages_<locale>.properties` in here to override any line the jar ships; the defaults live inside the jar. |
+
+Other modules create their file the first time one of their commands stores something:
+`holograms.yml`, `npcs.yml`, `claims.yml`, `market.yml`, `auction-house.yml`,
+`chest-shops.yml`, `reports.yml`, `rewards.yml`, `stats.yml`, `blocklog.yml` and
+`punishments.yml`.
 
 You do not have to edit any of these files to finish the walkthrough; the commands below
 write them for you.
@@ -228,6 +242,10 @@ It is not a plugin restart, and it will not apply:
   — those are separate plugins;
 - player data that is already loaded: editing a file in `userdata/` under a player who is
   online does not change what that player sees until they rejoin or the server restarts.
+
+`/essence reload <file>` re-reads one file by name, for example `/essence reload hud.yml`
+or `/essence reload quests.yml`; adding the name to `watched-config-files` in `config.yml`
+makes `/essence reload` pick up an edit to that file once it stops changing.
 
 There is no separate permission node for the reload: it is covered by `essence.essence`,
 the node for `/essence` itself, which defaults to op.
