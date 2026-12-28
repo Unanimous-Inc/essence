@@ -95,14 +95,17 @@ them is read again at startup.
 | `perworld.yml` | Per-world spawn points written by `/worldspawn`. |
 | `timedranks.yml` | Timed rank definitions and the grants with their expiry. |
 | `deaths.yml` | Stored death corpses claimed with `/death claim`. |
+| `worlds.yml` | The default world and the per-world settings Essence applies (see [UPGRADING.md](UPGRADING.md)). |
 | `warps/` | One file per warp. Empty until you create the first one. |
 | `userdata/` | One file per player, created when that player first joins. Holds homes, balances, mail and the rest of their per-player state. |
 | `messages/` | Empty. Drop `messages_<locale>.properties` in here to override any line the jar ships; the defaults live inside the jar. |
 
 Other modules create their file the first time one of their commands stores something:
 `holograms.yml`, `npcs.yml`, `claims.yml`, `market.yml`, `auction-house.yml`,
-`chest-shops.yml`, `reports.yml`, `rewards.yml`, `stats.yml`, `blocklog.yml` and
-`punishments.yml`.
+`chest-shops.yml`, `reports.yml`, `rewards.yml`, `stats.yml`, `blocklog.yml`,
+`punishments.yml`, `tickets.yml`, `banks.yml`, `pvp.yml`, `spawners.yml` and
+`cmdstats.yml`. The status API has no file of its own: it reads the `statusapi` section of
+`config.yml`.
 
 You do not have to edit any of these files to finish the walkthrough; the commands below
 write them for you.
