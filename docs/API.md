@@ -486,6 +486,60 @@ public final class JoinListener implements Listener {
 This event fires **off the main thread**. Reading the user is fine; touching the world, an inventory
 or an entity is not — hop back with `runTask` as above.
 
+## The status API
+
+Essence can answer a small read-only HTTP surface for uptime monitors, status pages and anything
+else that wants TPS without a Minecraft client. It is not part of the plugin API: it publishes no
+Java types, and a monitor reads three JSON documents. It is the network view of the numbers
+`/essence debug` prints, and it is off unless the `statusapi` module is on.
+
+### Settings
+
+The module switch and the listener settings live in `config.yml`:
+
+```yaml
+modules:
+  statusapi:
+    enabled: true
+statusapi:
+  # Bind address; 127.0.0.1 serves only this machine.
+  host: 127.0.0.1
+  # TCP port the status server listens on.
+  port: 8099
+  # Seconds between the TPS samples kept for '/status/sparkline'.
+  sample-seconds: 5
+  # How many recent TPS samples '/status/sparkline' returns.
+  sparkline-capacity: 60
+  # Bearer token every request must send as 'Authorization: Bearer <token>'; empty allows unauthenticated reads.
+  token: ''
+```
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `modules.statusapi.enabled` | `true` | The module toggle; off closes the listener |
+| `statusapi.host` | `127.0.0.1` | The address the listener binds. The default serves only the machine the server runs on; `0.0.0.0` opens it to the network |
+| `statusapi.port` | `8099` | The TCP port. `0` asks the operating system for a free port, which the console line names; a value outside 0–65535 falls back to 8099 |
+| `statusapi.sample-seconds` | `5` | How often a TPS sample is taken for `/status/sparkline`; a value below 1 is read as 1 |
+| `statusapi.sparkline-capacity` | `60` | How many samples the ring buffer keeps; a value below 1 is read as 1 |
+| `statusapi.token` | empty | When set, every request must send `Authorization: Bearer <token>` |
+
+The listener opens with the plugin when the module is on, follows the toggle on
+`/essence reload`, and closes on shutdown. A reload that changes `host` or `port` rebinds on the new
+address; a change to `token` applies to the next request without a restart. A bind failure is
+reported as `statusapi could not open the listener: <reason>` and the plugin keeps running without
+the API.
+
+### Routes
+
+Every route takes `GET`. The response is one line of JSON with
+`Content-Type: application/json; charset=utf-8` and `Connection: close`.
+
+| Route | Answers |
+| --- | --- |
+| `/status` | TPS, the online count, the player cap and how long the listener has been up |
+| `/players` | The online player names and their count |
+| `/status/sparkline` | The TPS samples kept in the ring buffer, oldest first |
+
 ## The compatibility contract
 
 Essence publishes a pin of its API surface and a test that enforces it, so a change that would break
