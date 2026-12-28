@@ -20,6 +20,7 @@ package dev.essence.core.tickets;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
@@ -40,6 +41,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -284,6 +286,42 @@ public class TicketsModuleTest {
                     "a staff member without the claimed node moved the ticket");
             assertFalse(readTicketsFile().contains("a reply the holder of the open node may not add"),
                     "the refused reply still reached tickets.yml: [" + readTicketsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void theCompletionOffersOnlyTheTicketsTheSenderMaySee() {
+        final PlayerMock first = this.server.addPlayer("ticket_tab_first");
+        final PlayerMock second = this.server.addPlayer("ticket_tab_second");
+        final PlayerMock openOnly = this.server.addPlayer("ticket_tab_open");
+        this.ess.getUser(first);
+        this.ess.getUser(second);
+        this.ess.getUser(openOnly);
+        grant(first, "essence.ticket", "essence.tickets.create");
+        grant(second, "essence.ticket", "essence.tickets.create");
+        grant(openOnly, "essence.ticket", "essence.tickets.view.open");
+
+        Essence.TESTING = false;
+        try {
+            send(first, "ticket create the open ticket");
+            drain(first);
+            send(second, "ticket create the closed ticket");
+            drain(second);
+            Essence.TESTING = true;
+            this.ess.getTickets().close(2, "console");
+            Essence.TESTING = false;
+
+            final PluginCommand command = this.server.getPluginCommand("ticket");
+            assertNotNull(command, "plugin.yml no longer declares /ticket, so these cases cannot complete it");
+            final List<String> offered = this.ess.onTabComplete(openOnly, command, "ticket",
+                    new String[] {"info", ""});
+            assertNotNull(offered, "/ticket info returned null completions instead of a list");
+            assertTrue(offered.contains("1"),
+                    "the completion did not offer the open ticket: " + offered);
+            assertFalse(offered.contains("2"),
+                    "the completion offered the id of a closed ticket to a holder of the open node only: " + offered);
         } finally {
             Essence.TESTING = true;
         }
