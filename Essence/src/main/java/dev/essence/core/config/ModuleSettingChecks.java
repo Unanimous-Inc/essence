@@ -115,6 +115,9 @@ public final class ModuleSettingChecks {
                 "cooldown-seconds", "max-reason-length")));
         keys.put("banks", Collections.unmodifiableList(Arrays.asList(
                 "interest-enabled", "interest-interval-minutes")));
+        keys.put("stats", Collections.unmodifiableList(Arrays.asList(
+                "track.kills", "track.deaths", "track.playtime", "track.blocks-mined",
+                "leaderboard-size", "playtime-flush-seconds")));
         return Collections.unmodifiableMap(keys);
     }
 
