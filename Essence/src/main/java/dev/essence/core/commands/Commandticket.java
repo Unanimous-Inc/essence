@@ -259,8 +259,9 @@ public class Commandticket extends EssenceCommand {
             return Arrays.asList("create", "list", "info", "claim", "reply", "close");
         }
         if (args.length == 2 && !"create".equalsIgnoreCase(args[0])) {
+            final Tickets tickets = ((Essence) this.ess).getTickets();
             final List<String> ids = new ArrayList<>();
-            for (final Tickets.Ticket ticket : ((Essence) this.ess).getTickets().all()) {
+            for (final Tickets.Ticket ticket : tickets.visible(visibleStatuses(sender))) {
                 ids.add(String.valueOf(ticket.getId()));
             }
             return ids;
