@@ -20,7 +20,6 @@ package dev.essence.core.gui;
 import dev.essence.api.v2.services.WorldEntry;
 import dev.essence.core.Essence;
 import dev.essence.core.config.ConfigProblem;
-import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.reload.ReloadResult;
 import dev.essence.core.commands.WarpNotFoundException;
 import org.bukkit.Location;
@@ -151,9 +150,9 @@ final class ConfigBrowser {
             return snapshot;
         }
         snapshot = new Snapshot(stamp);
-        final EssenceConfiguration tree = this.treeOf(id);
+        final CommentedConfigurationNode tree = this.treeOf(id);
         if (tree != null) {
-            this.walk("", tree.getRootNode(), snapshot, 0);
+            this.walk("", tree, snapshot, 0);
         } else {
             this.summarize(id, snapshot);
         }
@@ -161,29 +160,32 @@ final class ConfigBrowser {
         return snapshot;
     }
 
-    /** The live configuration a file is served from, or null for a file whose live state is typed records. */
-    private EssenceConfiguration treeOf(final String id) {
+    /** The live configuration node a file is served from, or null for a file whose live state is typed records. */
+    private CommentedConfigurationNode treeOf(final String id) {
         if ("config.yml".equals(id)) {
             return this.ess.getSettings() instanceof dev.essence.core.Settings
-                    ? ((dev.essence.core.Settings) this.ess.getSettings()).getConfig() : null;
+                    ? ((dev.essence.core.Settings) this.ess.getSettings()).getConfig().getRootNode() : null;
         }
         if ("kits.yml".equals(id)) {
-            return this.ess.getKits().getConfig();
+            return this.ess.getKits().getConfig().getRootNode();
         }
         if ("tpr.yml".equals(id)) {
-            return this.ess.getRandomTeleport().getConfig();
+            return this.ess.getRandomTeleport().getConfig().getRootNode();
         }
         if ("events.yml".equals(id)) {
-            return this.ess.getEvents().getConfig();
+            return this.ess.getEvents().getConfig().getRootNode();
         }
         if ("perworld.yml".equals(id)) {
-            return this.ess.getWorldSpawns().getConfig();
+            return this.ess.getWorldSpawns().getConfig().getRootNode();
         }
         if ("pvp.yml".equals(id)) {
-            return this.ess.getPvp().getConfig();
+            return this.ess.getPvp().getConfig().getRootNode();
         }
         if ("hud.yml".equals(id)) {
-            return this.ess.getHud().getConfig();
+            return this.ess.getHud().getConfig().getRootNode();
+        }
+        if ("worlds.yml".equals(id)) {
+            return this.ess.getWorlds().getTree();
         }
         if ("worth.yml".equals(id)) {
             return this.ess.getWorth().getConfig();
