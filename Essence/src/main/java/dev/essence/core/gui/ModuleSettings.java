@@ -115,6 +115,14 @@ final class ModuleSettings {
                 return "economy-bad-balance";
             }
         }
+        if ("baltop-entry-limit".equals(key)) {
+            try {
+                final int limit = Integer.parseInt(value);
+                return limit == -1 || limit >= 1 ? null : "economy-bad-baltop-limit";
+            } catch (final NumberFormatException notANumber) {
+                return "economy-bad-baltop-limit";
+            }
+        }
         return null;
     }
 
