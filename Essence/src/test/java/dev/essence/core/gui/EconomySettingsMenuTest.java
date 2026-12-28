@@ -126,6 +126,30 @@ public class EconomySettingsMenuTest {
         assertTrue(this.ess.getSettings().isCurrencySymbolSuffixed(), "the suffix answer did not switch on");
     }
 
+    @Test
+    public void theValuesEditedInTheScreenAreWrittenToConfigYml() throws Exception {
+        final PlayerMock player = this.editor("EconomyPersist");
+        this.openModuleSettings(player, "economy");
+
+        this.clickEntry(player, "currency-symbol");
+        this.answer(player, "€");
+        this.clickEntry(player, "starting-balance");
+        this.answer(player, "250");
+        this.clickEntry(player, "baltop-entry-limit");
+        this.answer(player, "10");
+        this.clickEntry(player, "currency-symbol-suffix");
+        this.answer(player, "true");
+
+        final org.bukkit.configuration.file.YamlConfiguration written =
+                org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(this.configFile());
+        assertEquals("€", written.getString("currency-symbol"), "currency-symbol was not written to config.yml");
+        assertEquals(250, written.getInt("starting-balance"), "starting-balance was not written to config.yml");
+        assertEquals(10, written.getInt("baltop-entry-limit"),
+                "baltop-entry-limit was not written to config.yml");
+        assertTrue(written.getBoolean("currency-symbol-suffix"),
+                "currency-symbol-suffix was not written to config.yml");
+    }
+
     /** A TESTING load skips the metrics wrapper, and every menu open counts through it. */
     private void stubMetrics() {
         final MetricsWrapper metrics = Mockito.mock(MetricsWrapper.class);
