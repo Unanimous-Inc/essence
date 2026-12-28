@@ -204,6 +204,36 @@ public final class ModuleSettingChecks {
     }
 
     /**
+     * The gui.yml message key for a value one setting key refuses, or null when it accepts the value.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @param key the key under the module's own section
+     * @param text the answer as typed
+     * @return the gui.yml message key of the refusal, or null when the value is accepted
+     */
+    public static String refusalKey(final String moduleId, final String key, final String text) {
+        final Kind kind = KINDS.get(moduleId + "." + key);
+        if (kind == null || kind.accepts(text == null ? "" : text.trim())) {
+            return null;
+        }
+        switch (kind) {
+            case FLAG:
+                return "module-bad-flag";
+            case COUNT:
+            case LOTS:
+                return "module-bad-count";
+            case AMOUNT:
+            case PRICE:
+                return "module-bad-amount";
+            case HOURS:
+            case HOURS_FROM_ZERO:
+                return "module-bad-hours";
+            default:
+                return "module-bad-number";
+        }
+    }
+
+    /**
      * The full config path of one key on a module's screen.
      *
      * @param moduleId the module id under {@code modules:}
