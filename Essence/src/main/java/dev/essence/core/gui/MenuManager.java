@@ -2199,6 +2199,10 @@ public final class MenuManager {
             open(player, MenuHolder.Type.REPORTS, 0, null, null, MenuHolder.Type.MAIN);
             return;
         }
+        if ("tickets".equalsIgnoreCase(entry)) {
+            open(player, MenuHolder.Type.TICKETS, 0, null, null, MenuHolder.Type.MAIN);
+            return;
+        }
         if ("quests".equalsIgnoreCase(entry)) {
             open(player, MenuHolder.Type.QUESTS, 0, null, null, MenuHolder.Type.MAIN);
             return;
