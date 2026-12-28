@@ -21,11 +21,14 @@ import dev.essence.core.Essence;
 import dev.essence.core.auction.AuctionEntry;
 import dev.essence.core.auction.AuctionHouse;
 import dev.essence.core.modules.CoreModule;
+import dev.essence.core.punishments.PunishmentEntry;
+import dev.essence.core.punishments.Punishments;
 import dev.essence.core.shops.ChestShops;
 import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
 import dev.essence.core.timedranks.TimedRanks;
 import org.bukkit.OfflinePlayer;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -56,7 +59,11 @@ final class ModulePlaceholders {
         if (auctionValue != null) {
             return auctionValue;
         }
-        return chestShops(plugin, player, identifier);
+        final String chestShopsValue = chestShops(plugin, player, identifier);
+        if (chestShopsValue != null) {
+            return chestShopsValue;
+        }
+        return punishments(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -143,5 +150,46 @@ final class ModulePlaceholders {
             }
         }
         return count;
+    }
+
+    private static String punishments(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.PUNISHMENTS) || plugin.getPunishments() == null) {
+            return null;
+        }
+        final List<PunishmentEntry> history = plugin.getPunishments().history(player.getUniqueId());
+        switch (identifier) {
+            case "punishments_total":
+                return String.valueOf(history.size());
+            case "punishments_active": {
+                int active = 0;
+                final long now = System.currentTimeMillis();
+                for (final PunishmentEntry entry : history) {
+                    if (entry.isActive(now)) {
+                        active++;
+                    }
+                }
+                return String.valueOf(active);
+            }
+            case "punishments_last": {
+                final PunishmentEntry last = latest(history);
+                return last == null ? "none" : last.getType().name().toLowerCase(Locale.ENGLISH);
+            }
+            case "punishments_last_reason": {
+                final PunishmentEntry last = latest(history);
+                return last == null ? "" : last.getReason();
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static PunishmentEntry latest(final List<PunishmentEntry> history) {
+        PunishmentEntry newest = null;
+        for (final PunishmentEntry entry : history) {
+            if (newest == null || entry.getAt() >= newest.getAt()) {
+                newest = entry;
+            }
+        }
+        return newest;
     }
 }
