@@ -50,6 +50,41 @@ Two API generations coexist:
 | `core.selectors` | **Essence-specific** native `@a/@p/@r/@s` | `NativeSelectors` |
 | `api.v2.services` | Public services registered for plugins | `IWorlds`, `WorldEntry`, `WorldSettings`, `WorldSpawn`, `BalanceTop` |
 | `core.worlds` | **Essence-specific** world lifecycle | `WorldLifecycle` (create, load, unload, move a folder to `worlds-trash`), `WorldReferences` (warps, jail cells, random-teleport groups and homes that still point at a world) |
+| `core.auction` | Auction-house lots and claim boxes | `AuctionHouse`, `AuctionEntry` |
+| `core.banks` | Secondary currencies and wallets | `Banks` |
+| `core.blocklog` | Block place and break log | `BlockLog`, `BlockEntry`, `BlockLogListener` |
+| `core.bossbar` | Persistent boss bars | `BossBars`, `BossBarBridge`, `BossBarListener`, `BossBarText` |
+| `core.channels` | Chat channels and their pacing | `Channels`, `Channel`, `ChannelChatListener` |
+| `core.chat` (+ `processing`) | Chat event faceting (Paper vs Spigot) | `ChatHandler`, `PaperChatHandler`, `SpigotChatEvent`, `AbstractChatHandler`, `ChatProcessingCache` |
+| `core.claims` | Claimed cuboids, trust lists and sale prices | `Claims`, `Claim`, `ClaimListener` |
+| `core.cmdstats` | `cmdstats.yml` command usage counts | `CmdStats` |
+| `core.crates` | Crates, keys and weighted loot tables | `Crates`, `CrateDefinition`, `CrateKey`, `CrateGui`, `CrateOpening`, `CrateListener`, `LootEntry` |
+| `core.death` | Corpses and temporary death bans | `Deaths`, `DeathListener` |
+| `core.enchants` | Custom enchantment definitions | `Enchants`, `CustomEnchantment`, `EnchantEffect`, `EnchantItem`, `EnchantTrigger`, `EnchantListener` |
+| `core.events` | Random events (air drops, meteors) | `Events`, `EssenceEvent`, `RewardEntry` |
+| `core.geoip` | Country lookups on join and `/whois` | `GeoIPListener` |
+| `core.holograms` | Hologram definitions and their lines | `Holograms`, `Hologram`, `HologramListener` |
+| `core.hud` | Per-player sidebar, boss bar and tab list | `Hud`, `HudBars`, `HudTabs`, `HudListener` |
+| `core.itemfactory` | Named item templates | `ItemFactory`, `ItemTemplate` |
+| `core.market` | Player market listings | `Market`, `MarketEntry`, `MarketListener`, `MarketMenu` |
+| `core.migration` | EssentialsX import | `EssentialsMigration` |
+| `core.mobstack` | Mob stacking and custom spawners | `MobStacker`, `MobStackListener`, `Spawners`, `SpawnerEntry`, `SpawnerRunner` |
+| `core.modules` | The module switch behind `modules.<id>.enabled` | `CoreModule`, `ModuleRegistry`, `FeatureModule` |
+| `core.monitoring` | Sentry crash reporting and install identity | `SentryReporter`, `SentryBridge`, `CrashBudget`, `DsnCheck`, `InstallIdentity`, `SentrySdkLog`, `EssenceCrashFilter` |
+| `core.npcs` | NPC definitions and their entities | `Npcs`, `Npc`, `NpcListener` |
+| `core.perworld` | Per-world spawns and game rules | `WorldSpawns`, `GameRules`, `PerWorldListener` |
+| `core.pvp` | Per-world PvP state | `Pvp`, `PvpListener` |
+| `core.quests` | Quests and achievements | `Quests`, `Quest`, `QuestsListener` |
+| `core.reports` | Player report queue | `Reports` |
+| `core.rewards` | Daily-login streaks and vote counts | `Rewards` |
+| `core.shops` | Chest shops | `ChestShops`, `ChestShopsListener`, `ShopRecord` |
+| `core.spawn` | Spawn resolution and the join/respawn listener | `SpawnLocations`, `SpawnListener` |
+| `core.stats` | Kills, deaths, playtime and blocks mined | `Stats`, `StatsListener` |
+| `core.statusapi` | Read-only HTTP status server | `StatusApi`, `MiniHttpServer`, `Sparkline`, `Json` |
+| `core.tickets` | Staff help tickets | `Tickets` |
+| `core.timedranks` | Timed ranks and their grants | `TimedRanks`, `Rank`, `TimedRanksListener` |
+| `core.trade` | Trade requests and sessions | `TradeManager`, `TradeSession`, `TradeListener` |
+| `core.warps` | Warp categories, menu and teleporter | `WarpCategories`, `WarpMenu`, `WarpMenuListener`, `WarpTeleporter` |
 | `core.config` (+ `annotations`, `entities`, `holders`, `processors`, `serializers`) | Configurate YAML config | `EssenceConfiguration`, `EssenceUserConfiguration`, `GuiConfig`, `ConfigurateUtil`, `ConfigurationSaveTask` |
 | `core.userstorage` | User registry + UUID cache | `ModernUserMap`, `ModernUUIDCache`, `IUserMap` |
 | `core.economy` (+ `layers`, `vault`) | Economy abstraction over Vault | `EconomyLayers`, `EconomyLayer`, `VaultLayer`, `VaultEconomyProvider` |
