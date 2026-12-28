@@ -97,16 +97,24 @@ public final class ModuleSettingChecks {
          * @return true when the value reads as this kind
          */
         public boolean accepts(final Object raw) {
+            final String text = String.valueOf(raw).trim();
             if (this == FLAG) {
-                final String text = String.valueOf(raw).trim();
                 return "true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text);
             }
             if (this == ENTITY) {
                 return Npcs.isValidType(String.valueOf(raw));
             }
+            if (this == TIMEOUT) {
+                try {
+                    final long seconds = Long.parseLong(text);
+                    return seconds == -1L || seconds >= 1L;
+                } catch (final NumberFormatException notANumber) {
+                    return false;
+                }
+            }
             final BigDecimal number;
             try {
-                number = new BigDecimal(String.valueOf(raw).trim());
+                number = new BigDecimal(text);
             } catch (final NumberFormatException notANumber) {
                 return false;
             }
