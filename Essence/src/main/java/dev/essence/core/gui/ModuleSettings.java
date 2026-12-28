@@ -65,6 +65,8 @@ final class ModuleSettings {
         files.put("auction-house", "config.yml");
         files.put("chest-shops", "config.yml");
         files.put("market", "config.yml");
+        files.put("claims", "config.yml");
+        files.put("hud", "hud.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -92,11 +94,70 @@ final class ModuleSettings {
         }
         final List<String> keys = new ArrayList<>();
         for (final String key : browser.keys(file)) {
-            if (belongs(moduleId, key)) {
-                keys.add(key);
+            final String entry = entryFor(moduleId, key);
+            if (entry != null) {
+                keys.add(entry);
             }
         }
         return keys;
+    }
+
+    private static String entryFor(final String moduleId, final String key) {
+        if ("hud".equals(moduleId) && "update-ticks".equals(key)) {
+            return "refresh-seconds";
+        }
+        return belongs(moduleId, key) ? key : null;
+    }
+
+    /**
+     * The config path behind one listed setting, so a friendly entry can edit a differently named key.
+     *
+     * @param key the setting entry shown on the screen
+     * @return the config path to write
+     */
+    static String configKey(final String key) {
+        if ("refresh-seconds".equals(key)) {
+            return "update-ticks";
+        }
+        return key;
+    }
+
+    /**
+     * The value one setting shows, converting a stored tick interval into the seconds the HUD screen edits.
+     *
+     * @param browser the live config view
+     * @param moduleId the module id under {@code modules:}
+     * @param key the setting entry shown on the screen
+     * @return the value as the screen shows it
+     */
+    static String displayValue(final ConfigBrowser browser, final String moduleId, final String key) {
+        final String stored = browser.value(file(moduleId), configKey(key));
+        if ("refresh-seconds".equals(key)) {
+            try {
+                return String.valueOf(Math.max(1, Integer.parseInt(stored) / 20));
+            } catch (final NumberFormatException notANumber) {
+                return stored;
+            }
+        }
+        return stored;
+    }
+
+    /**
+     * The value to write for one typed answer after {@link #refusal(String, String)} accepted it.
+     *
+     * @param key the setting entry shown on the screen
+     * @param text the answer as typed
+     * @return the value to write to the config file
+     */
+    static String storedValue(final String key, final String text) {
+        final String value = text == null ? "" : text.trim();
+        if ("refresh-seconds".equals(key)) {
+            return String.valueOf(Integer.parseInt(value) * 20);
+        }
+        if ("scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key)) {
+            return value.toLowerCase(Locale.ENGLISH);
+        }
+        return text;
     }
 
     /**
@@ -125,6 +186,31 @@ final class ModuleSettings {
             } catch (final NumberFormatException notANumber) {
                 return "economy-bad-baltop-limit";
             }
+        }
+        if ("claims.max-area".equals(key)) {
+            try {
+                return Long.parseLong(value) > 0L ? null : "claim-bad-area";
+            } catch (final NumberFormatException notANumber) {
+                return "claim-bad-area";
+            }
+        }
+        if ("claims.price-per-block".equals(key)) {
+            try {
+                return new BigDecimal(value).signum() >= 0 ? null : "claim-bad-price";
+            } catch (final NumberFormatException notANumber) {
+                return "claim-bad-price";
+            }
+        }
+        if ("refresh-seconds".equals(key)) {
+            try {
+                final int seconds = Integer.parseInt(value);
+                return seconds >= 1 && seconds <= 3600 ? null : "hud-bad-refresh";
+            } catch (final NumberFormatException notANumber) {
+                return "hud-bad-refresh";
+            }
+        }
+        if ("scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key)) {
+            return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "hud-bad-toggle";
         }
         return null;
     }
@@ -156,6 +242,13 @@ final class ModuleSettings {
         }
         if ("auction-house".equals(moduleId) || "chest-shops".equals(moduleId) || "market".equals(moduleId)) {
             return key.startsWith(moduleId + ".");
+        }
+        if ("claims".equals(moduleId)) {
+            return "claims.max-area".equals(key) || "claims.price-per-block".equals(key);
+        }
+        if ("hud".equals(moduleId)) {
+            return "update-ticks".equals(key) || "scoreboard-enabled".equals(key)
+                    || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key);
         }
         return false;
     }
