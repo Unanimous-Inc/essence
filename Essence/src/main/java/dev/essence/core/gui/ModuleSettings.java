@@ -90,6 +90,10 @@ final class ModuleSettings {
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
             "use-nbt-serialization-in-createkit")));
 
+    /** The signs module's keys; the two sign lists are listed but stay read-only on the screen. */
+    private static final Set<String> SIGNS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "sign-use-per-second", "allow-old-id-signs", "enabledSigns", "unprotected-sign-names")));
+
     /** Every switch this screen offers, which takes true or false and nothing else. */
     private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
@@ -140,6 +144,7 @@ final class ModuleSettings {
         files.put("npcs", "config.yml");
         files.put("quests", "config.yml");
         files.put("blocklog", "config.yml");
+        files.put("signs", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -453,6 +458,9 @@ final class ModuleSettings {
         }
         if ("blocklog".equals(moduleId)) {
             return key.startsWith("blocklog.");
+        }
+        if ("signs".equals(moduleId)) {
+            return SIGNS_KEYS.contains(key);
         }
         return false;
     }
