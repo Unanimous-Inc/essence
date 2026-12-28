@@ -106,7 +106,7 @@ public final class Spawners implements IConf {
             }
             entries.put(key, new SpawnerEntry(key, node.node("world").getString(""), node.node("x").getInt(0),
                     node.node("y").getInt(0), node.node("z").getInt(0), type,
-                    node.node("interval").getInt(DEFAULT_INTERVAL)));
+                    node.node("interval").getInt(DEFAULT_INTERVAL), node.node("owner").getString("")));
         }
         return Collections.unmodifiableMap(entries);
     }
@@ -147,6 +147,22 @@ public final class Spawners implements IConf {
      * @throws IllegalStateException when the file refused the write, with nothing changed
      */
     public SpawnerEntry set(final Location location, final EntityType type, final int intervalTicks) {
+        return this.set(location, type, intervalTicks, "");
+    }
+
+    /**
+     * Registers or replaces the spawner on a block with the player who placed it, writing it to the file before the
+     * store serves it.
+     *
+     * @param location the block to mark
+     * @param type the mob to spawn
+     * @param intervalTicks the ticks between two spawns, or 0 for the configured default
+     * @param owner the uuid of the player who placed the spawner, or an empty string when unknown
+     * @return the spawner registered
+     * @throws IllegalStateException when the file refused the write, with nothing changed
+     */
+    public SpawnerEntry set(final Location location, final EntityType type, final int intervalTicks,
+                            final String owner) {
         final int interval = intervalTicks > 0 ? intervalTicks : defaultInterval();
         final String key = SpawnerEntry.keyOf(location);
         synchronized (this.writeLock) {
@@ -159,6 +175,7 @@ public final class Spawners implements IConf {
                 node.node("z").set(location.getBlockZ());
                 node.node("type").set(type.name());
                 node.node("interval").set(interval);
+                node.node("owner").set(owner == null ? "" : owner);
             } catch (final SerializationException impossible) {
                 this.config.swap(held);
                 throw new IllegalStateException(FILE_NAME + " could not hold that spawner: " + impossible.getMessage(),
@@ -216,7 +233,10 @@ public final class Spawners implements IConf {
 
     /** The ticks between spawns a spawner registered without one of its own uses. */
     public int defaultInterval() {
-        return Math.max(1, settings().getConfig().getInt("mobstack.spawner-interval", DEFAULT_INTERVAL));
+        final EssenceConfiguration config = settings().getConfig();
+        final int delay = config.getInt("mobstack.spawner.delay",
+                config.getInt("mobstack.spawner-interval", DEFAULT_INTERVAL));
+        return Math.max(1, delay);
     }
 
     /** One parsed candidate set of spawners, waiting to be applied. */
