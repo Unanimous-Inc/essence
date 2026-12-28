@@ -194,6 +194,8 @@ public final class PlaceholderSupport {
             case "market_cooldown":
                 return market(plugin) == null ? "0" : String.valueOf(market(plugin).cooldownRemaining(player.getUniqueId()));
             case "reports_open":
+            case "reports_mine":
+            case "reports_cooldown":
                 return reports(plugin, player, identifier);
             case "tickets_open":
                 return tickets(plugin, player, identifier);
