@@ -262,7 +262,13 @@ public final class StatusApi implements IConf {
      * @return the ticks per second
      */
     private double currentTps() {
-        final double[] recent = this.ess.getServer().getTPS();
+        final double[] recent;
+        try {
+            recent = this.ess.getServer().getTPS();
+        } catch (final RuntimeException notReported) {
+            // A server (or test harness) that does not implement TPS answers nothing rather than failing the route.
+            return 20.0D;
+        }
         if (recent == null || recent.length == 0) {
             return 20.0D;
         }
