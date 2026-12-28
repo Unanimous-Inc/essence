@@ -143,13 +143,13 @@ public class Commandticket extends EssenceCommand {
         if (ticket.getStatus() == Tickets.Status.CLOSED) {
             throw new TranslatableException("ticketsAlreadyClosed", String.valueOf(ticket.getId()));
         }
-        if (ticket.getStatus() == Tickets.Status.CLAIMED && !sender.getName().equalsIgnoreCase(ticket.getHandler())) {
+        if (ticket.getStatus() == Tickets.Status.CLAIMED && !sender.getSender().getName().equalsIgnoreCase(ticket.getHandler())) {
             throw new TranslatableException("ticketsAlreadyClaimed", String.valueOf(ticket.getId()),
                     ticket.getHandler());
         }
         final Tickets.Ticket claimed;
         try {
-            claimed = tickets.claim(ticket.getId(), sender.getName());
+            claimed = tickets.claim(ticket.getId(), sender.getSender().getName());
         } catch (final IllegalStateException refused) {
             Essence.getWrappedLogger().severe("tickets.yml refused the claim of ticket " + ticket.getId() + ": "
                     + refused.getMessage());
@@ -176,7 +176,7 @@ public class Commandticket extends EssenceCommand {
         final Tickets.Ticket replied;
         try {
             replied = tickets.reply(ticket.getId(), sender.getPlayer() == null ? new java.util.UUID(0L, 0L)
-                    : sender.getPlayer().getUniqueId(), sender.getName(), message);
+                    : sender.getPlayer().getUniqueId(), sender.getSender().getName(), message);
         } catch (final IllegalStateException refused) {
             Essence.getWrappedLogger().severe("tickets.yml refused the reply on ticket " + ticket.getId() + ": "
                     + refused.getMessage());
@@ -195,7 +195,7 @@ public class Commandticket extends EssenceCommand {
         }
         final Tickets.Ticket closed;
         try {
-            closed = tickets.close(ticket.getId(), sender.getName());
+            closed = tickets.close(ticket.getId(), sender.getSender().getName());
         } catch (final IllegalStateException refused) {
             Essence.getWrappedLogger().severe("tickets.yml refused the close of ticket " + ticket.getId() + ": "
                     + refused.getMessage());
