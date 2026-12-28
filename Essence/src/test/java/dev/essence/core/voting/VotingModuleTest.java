@@ -175,6 +175,7 @@ public class VotingModuleTest {
     @Test
     public void theHttpListenerAnswersTheStatusesAndCountsTheVote() throws Exception {
         assertTrue(this.voting.isListenerRunning(), "the listener did not bind while the voting module is on");
+        this.server.addPlayer("HttpVoter");
         assertEquals(403, get("/essence/vote?player=HttpVoter&site=example&token=wrong"));
         assertEquals(404, get("/essence/vote?player=HttpVoter&site=missing&token=secret"));
         assertEquals(200, get("/essence/vote?player=HttpVoter&site=example&token=secret"));
