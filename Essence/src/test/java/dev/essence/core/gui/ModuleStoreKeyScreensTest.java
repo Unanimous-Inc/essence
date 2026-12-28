@@ -277,12 +277,9 @@ public class ModuleStoreKeyScreensTest {
 
     @Test
     public void theScreensStayAvailableWhileTheirModuleIsOff() throws Exception {
-        final String[][] modules = {
-            {"mobstack", "mobstack.max-stack"},
-            {"worth", "worth.diamond_pickaxe"},
-            {"trade", "trade.request-timeout-seconds"},
-            {"bounties", "bounties.Steve.total"},
-        };
+        final String[][] modules = { {"mobstack", "mobstack.max-stack"},
+            {"worth", "worth.diamond_pickaxe"}, {"trade", "trade.request-timeout-seconds"},
+            {"bounties", "bounties.Steve.total"} };
         this.writeBounties("bounties:\n  Steve:\n    total: 50\n");
         final PlayerMock player = this.editor("OffModuleSettings");
         for (final String[] pair : modules) {
