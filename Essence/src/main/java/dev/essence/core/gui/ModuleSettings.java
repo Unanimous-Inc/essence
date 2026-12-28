@@ -41,6 +41,10 @@ final class ModuleSettings {
 
     private static final Map<String, String> FILES = files();
 
+    /** The modules whose settings are judged here before the store sees them. */
+    private static final Set<String> WALLET_MODULES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "rewards", "reports", "banks", "stats")));
+
     /** The leaf names of an event definition the screen offers, so the reward tables stay out of it. */
     private static final Set<String> EVENT_FIELDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "radius", "fall-seconds", "despawn-seconds", "weight", "permission", "enabled")));
@@ -213,7 +217,7 @@ final class ModuleSettings {
         final int dot = key == null ? -1 : key.indexOf('.');
         if (dot > 0) {
             final String moduleId = key.substring(0, dot);
-            if (ModuleSettingChecks.has(moduleId)) {
+            if (WALLET_MODULES.contains(moduleId)) {
                 final String refused = ModuleSettingChecks.refusalKey(moduleId, key.substring(dot + 1), text);
                 if (refused != null) {
                     return refused;
