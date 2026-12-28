@@ -29,6 +29,7 @@ import dev.essence.core.death.Deaths;
 import dev.essence.core.events.Events;
 import dev.essence.core.holograms.Hologram;
 import dev.essence.core.holograms.Holograms;
+import dev.essence.core.mobstack.SpawnerEntry;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.npcs.Npc;
 import dev.essence.core.npcs.Npcs;
@@ -42,6 +43,7 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -129,7 +131,11 @@ final class ModulePlaceholders {
         if (kitsValue != null) {
             return kitsValue;
         }
-        return channels(plugin, player, identifier);
+        final String channelsValue = channels(plugin, player, identifier);
+        if (channelsValue != null) {
+            return channelsValue;
+        }
+        return mobstack(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -514,5 +520,32 @@ final class ModulePlaceholders {
             return null;
         }
         return plugin.getChannels().getSelected(player.getUniqueId());
+    }
+
+    private static String mobstack(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.MOBSTACK) || plugin.getSpawners() == null) {
+            return null;
+        }
+        final Collection<SpawnerEntry> spawners = plugin.getSpawners().all();
+        switch (identifier) {
+            case "spawners_count":
+                return String.valueOf(spawners.size());
+            case "spawners_world": {
+                final Player online = player.isOnline() ? player.getPlayer() : null;
+                if (online == null) {
+                    return "0";
+                }
+                final String world = online.getWorld().getName();
+                int count = 0;
+                for (final SpawnerEntry entry : spawners) {
+                    if (world.equals(entry.getWorld())) {
+                        count++;
+                    }
+                }
+                return String.valueOf(count);
+            }
+            default:
+                return null;
+        }
     }
 }
