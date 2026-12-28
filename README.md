@@ -180,6 +180,46 @@ control — under an independent identity and adds features of its own.
   the config editor; `%essence_daily_streak%`, `%essence_votes%` and
   `%essence_daily_ready%` expose the streak, vote count and readiness to
   PlaceholderAPI.
+- **Voting** — the built-in vote listener runs on the JDK's own HTTP server
+  when the `voting` module is on and `voting.listener.enabled` is true, so no
+  voting plugin is needed. Both ship off: the module, the listener, a loopback
+  `127.0.0.1` host and an empty token. Binding a non-loopback host with an
+  empty or placeholder token (`change-me`, `token`, `secret`, `changeme`,
+  `password`) is refused with a logged reason instead of starting. A site calls
+  `GET /essence/vote?player=<name>&site=<site>&token=<token>` on
+  `voting.listener.host`:`voting.listener.port`; a wrong or missing token is
+  answered 403 and grants nothing, an unknown `site` is answered 404, and a
+  valid vote runs the site's `voting.sites.<site>.commands` from the console
+  with `{player}` and `{site}` replaced, counts the vote in `votes.yml` and
+  grows the player's daily streak. Each site counts once per player per day: a
+  second callback that day grants nothing and logs that it was ignored. A vote
+  for a player who is offline is queued in `votes.yml` and its reward runs on
+  their next join; the queue entry is cleared on disk before the reward is
+  paid, and a refused write leaves it queued. `/vote` (`essence.vote`) lists
+  the sites from `voting.sites.<site>.url` and the `voting.reward-lines`,
+  `/vote top` shows the top voters, and `/vote reset <player>`
+  (`essence.vote.admin`) clears one player's record. `%essence_votes_total%`
+  and `%essence_votes_streak%` expose the total and the streak to
+  PlaceholderAPI. The whole feature sits behind the `voting` module toggle.
+
+  ```yaml
+  modules:
+    voting:
+      enabled: true # ships false
+  voting:
+    listener:
+      enabled: true # ships false
+      host: 0.0.0.0 # ships 127.0.0.1; needs a real token below to open up
+      port: 8123
+      token: '' # ships empty; a placeholder token is refused on a public host
+    reward-lines:
+      - '&7Every vote counts once per site per day.'
+    sites:
+      example:
+        url: https://example.com/vote
+        commands:
+          - 'give {player} diamond 1'
+  ```
 - **Claims** — `/claim wand` gives a stick that selects two corners, and
   `/claim create <name>` protects the area between them for
   `claims.price-per-block` times its block count, up to `claims.max-area`.
@@ -508,6 +548,23 @@ checked before the file is touched: a currency symbol must be one non-digit
 character, a starting balance a number of zero or more, and a baltop size a
 positive count or `-1` for no limit. A list row such as `cmdstats.excluded` is
 shown read-only and says it is edited in `config.yml`.
+
+Right-clicking **homes** or **spawn** opens that module's key screen, and the
+**kits** and **warps** list screens each carry a **Module settings** row that
+opens theirs. Homes lists `world-home-permissions`, `compass-towards-home-perm`,
+`spawn-if-no-home`, `confirm-home-overwrite` and every
+`sethome-multiple.<rank>` count; warps lists `per-warp-permission` and each
+`warps.categories.<id>.title` and `.icon`; spawn lists `spawn-on-join`,
+`respawn-at-home`, `respawn-at-home-bed`, `respawn-at-anchor`,
+`random-spawn-location`, `random-respawn-location`,
+`respawn-listener-priority` and `spawn-join-listener-priority`; kits lists
+`kit-auto-equip`, `skip-used-one-time-kits-from-kit-list`,
+`pastebin-createkit` and `use-nbt-serialization-in-createkit`. Switches take
+`true` or `false`, a home limit a whole number of 1 or more, the two listener
+priorities one of `none`, `lowest`, `low`, `normal`, `high` or `highest`, and
+the two random locations a name or `none`; anything else is refused before
+`config.yml` is touched. A `spawn-on-join` written as a group list is shown
+read-only, and the screen still edits while its module is switched off.
 
 The same key screen opens **auction-house**, **chest-shops** and **market**
 from `config.yml`: auction house lists `max-lots-per-player`,

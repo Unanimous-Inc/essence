@@ -601,6 +601,10 @@ commands:
     description: Shows your vote count, and credits a vote reward.
     usage: /<command> [player] | /<command> give <player>
     aliases: [evotes]
+  vote:
+    description: Lists the voting sites and rewards, the top voters, and resets a player's vote record.
+    usage: /<command> [top] | /<command> reset <player>
+    aliases: [evote]
   crates:
     description: Lists crates, previews loot, gives crate keys and binds crate blocks.
     usage: /<command> [preview <crate> | give <player> <crate> [amount] | set <crate> | remove]
@@ -1836,6 +1840,11 @@ permissions:
     description: Allows access to the /votes command for other players
   essence.votes.give:
     description: Allows crediting a vote reward to a player
+  essence.vote:
+    description: Allows using the /vote command
+    default: true
+  essence.vote.admin:
+    description: Allows resetting a player's vote record with /vote reset
     default: op
   essence.crates:
     description: Allows access to the /crates command

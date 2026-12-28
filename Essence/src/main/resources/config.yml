@@ -201,6 +201,10 @@ modules:
   # GeoIP: geoip.yml and the country lookups for player joins.
   geoip:
     enabled: true
+  # Voting: the built-in vote listener, /vote and the vote record in votes.yml. Ships off: enable it once you have
+  # set a real token below, because the listener runs console commands for any caller that knows the token.
+  voting:
+    enabled: false
 
 # Death handling (the 'death' module). Each key below applies to every world. A world overrides any of them under
 # 'death.worlds.<world>' with the same key names, except that the ban timeout there is the flattened 'ban-seconds'.
@@ -2185,5 +2189,41 @@ statusapi:
   sparkline-capacity: 60
   # Bearer token every request must send as 'Authorization: Bearer <token>'; empty allows unauthenticated reads.
   token: ''
+
+# |                       Voting                         | #
+# +------------------------------------------------------+ #
+############################################################
+
+# The built-in vote listener. A voting site calls
+#   GET /essence/vote?player=<name>&site=<site>&token=<token>
+# on the host and port below: a wrong or missing token is answered 403 and grants nothing, a site id that has
+# no entry under 'sites:' is answered 404, and a valid vote runs that site's reward commands for an online
+# player or queues them in votes.yml for the player's next join. A site can be counted once per player per
+# day: a second callback that day grants nothing and says so on the console. The whole feature is switched by
+# 'modules.voting.enabled' above.
+voting:
+  listener:
+    # Whether the HTTP listener binds at all while the voting module is on. Ships off.
+    enabled: false
+    # Address to bind to. 127.0.0.1 serves only this machine; use 0.0.0.0 to accept callbacks from your voting
+    # sites, which needs a real token below: a non-loopback host with an empty or placeholder token is refused.
+    host: 127.0.0.1
+    # TCP port the listener binds. Pick a port and point your voting sites at it.
+    port: 8123
+    # Shared secret every site must send back as the token parameter. Empty ships closed; 'change-me', 'token',
+    # 'secret', 'changeme' and 'password' are refused as placeholders on a non-loopback host.
+    token: ''
+  # Lines shown by /vote under the site list, for example what a vote is worth.
+  reward-lines:
+    - '&7Every vote counts once per site per day.'
+  # One entry per voting site. 'commands' run from the console as the voter, before {player} and {site}
+  # are replaced; 'url' is the link /vote lists for that site.
+  sites:
+    example:
+      url: https://example.com/vote
+      commands:
+        - 'give {player} diamond 1'
+        - 'broadcast &e{player} voted on {site}!'
+
 
 # End of file <-- No seriously, you're done with configuration.
