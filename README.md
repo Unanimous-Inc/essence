@@ -415,6 +415,16 @@ checked before the file is touched: a currency symbol must be one non-digit
 character, a starting balance a number of zero or more, and a baltop size a
 positive count or `-1` for no limit.
 
+The same key screen opens **auction-house**, **chest-shops** and **market**
+from `config.yml`: auction house lists `max-lots-per-player`,
+`listing-fee-percent`, `sale-tax-percent`, `default-duration-hours` and
+`expire-check-seconds`; chest shops lists `tax-percent`, `min-price` and
+`max-price`; market lists `max-lots-per-player`, `listing-fee-percent`,
+`tax-percent`, `default-duration-hours`, `expire-check-seconds` and
+`buy-cooldown-seconds`. Percentages accept 0 to 100, lot counts and hours a
+whole number from 1, prices any number from 0 and the second intervals a whole
+number from 0, so a value outside them is refused before the file is written.
+
 ```yaml
 modules:
   bounties:
