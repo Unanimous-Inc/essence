@@ -337,7 +337,8 @@ public class ModuleTransportSettingsMenuTest {
 
     @Test
     public void aModuleSwitchedOffStillOffersItsKeyScreenAndEdit() {
-        this.ess.getSettings().getConfig().set("modules.teleport.enabled", Boolean.FALSE);
+        ((dev.essence.core.Settings) this.ess.getSettings()).getConfig()
+                .set("modules.teleport.enabled", Boolean.FALSE);
         this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
         this.server.getScheduler().performTicks(3L);
         assertFalse(this.ess.getModules().isEnabled("teleport"), "the teleport module did not switch off");
