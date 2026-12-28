@@ -499,6 +499,13 @@ modules:
   # every other module has the same entry; see config.yml for the full list
 ```
 
+Right-clicking **claims** opens its settings screen for `claims.max-area` and
+`claims.price-per-block`; right-clicking **hud** opens one for the refresh in
+seconds and the `scoreboard-enabled`, `bossbar.enabled` and `tablist.enabled`
+section switches. Both use the same validated config editor as every module
+settings screen, so an invalid value or a refused write leaves the file
+untouched and reports the refusal.
+
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,

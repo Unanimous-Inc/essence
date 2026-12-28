@@ -114,6 +114,10 @@ public final class Hud implements IConf {
         this.snapshot = candidate.snapshot;
         this.prefs = candidate.prefs;
         reapply();
+        if (this.active) {
+            stopTask();
+            startTask();
+        }
         return counts;
     }
 
@@ -147,6 +151,7 @@ public final class Hud implements IConf {
                 stringList(tab.node("header")),
                 stringList(tab.node("footer")));
         return new Snapshot(Math.max(1, root.node("update-ticks").getInt(DEFAULT_UPDATE_TICKS)),
+                root.node("scoreboard-enabled").getBoolean(true),
                 Collections.unmodifiableList(profiles), bossBar, tabList);
     }
 
@@ -332,7 +337,7 @@ public final class Hud implements IConf {
             return false;
         }
         if (section == Section.SCOREBOARD) {
-            return selectedProfile(player) != null;
+            return this.snapshot.scoreboardsEnabled && selectedProfile(player) != null;
         }
         if (section == Section.BOSSBAR) {
             return this.snapshot.bossBar.enabled
@@ -443,7 +448,8 @@ public final class Hud implements IConf {
 
     private void applyScoreboard(final Player player) {
         final Profile profile = selectedProfile(player);
-        if (!this.active || profile == null || !preference(player.getUniqueId(), Section.SCOREBOARD)) {
+        if (!this.active || !this.snapshot.scoreboardsEnabled || profile == null
+                || !preference(player.getUniqueId(), Section.SCOREBOARD)) {
             clearScoreboard(player);
             return;
         }
@@ -606,8 +612,49 @@ public final class Hud implements IConf {
         return HudBars.isShown(player.getUniqueId());
     }
 
-    int updateTicks() {
+    /**
+     * The live HUD configuration the plugin is serving, so the config screens read current values.
+     *
+     * @return the loaded HUD configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
+    /**
+     * The ticks between two HUD refreshes, from {@code update-ticks}.
+     *
+     * @return the update interval in ticks
+     */
+    public int updateTicks() {
         return this.snapshot.updateTicks;
+    }
+
+    /**
+     * Whether the scoreboard sidebar is enabled in {@code hud.yml}.
+     *
+     * @return true when scoreboard layouts are shown
+     */
+    public boolean scoreboardsEnabled() {
+        return this.snapshot.scoreboardsEnabled;
+    }
+
+    /**
+     * Whether the HUD boss bar is enabled in {@code hud.yml}.
+     *
+     * @return true when the boss bar section is enabled
+     */
+    public boolean bossBarEnabled() {
+        return this.snapshot.bossBar.enabled;
+    }
+
+    /**
+     * Whether the HUD tab list is enabled in {@code hud.yml}.
+     *
+     * @return true when the tab list section is enabled
+     */
+    public boolean tabListEnabled() {
+        return this.snapshot.tabList.enabled;
     }
 
     private static final class Board {
@@ -622,20 +669,22 @@ public final class Hud implements IConf {
 
     private static final class Snapshot {
         private final int updateTicks;
+        private final boolean scoreboardsEnabled;
         private final List<Profile> profiles;
         private final BossBarSettings bossBar;
         private final TabListSettings tabList;
 
-        private Snapshot(final int updateTicks, final List<Profile> profiles, final BossBarSettings bossBar,
-                final TabListSettings tabList) {
+        private Snapshot(final int updateTicks, final boolean scoreboardsEnabled, final List<Profile> profiles,
+                final BossBarSettings bossBar, final TabListSettings tabList) {
             this.updateTicks = updateTicks;
+            this.scoreboardsEnabled = scoreboardsEnabled;
             this.profiles = profiles;
             this.bossBar = bossBar;
             this.tabList = tabList;
         }
 
         private static Snapshot empty() {
-            return new Snapshot(DEFAULT_UPDATE_TICKS,
+            return new Snapshot(DEFAULT_UPDATE_TICKS, true,
                     Collections.singletonList(new Profile("default", "", "&6&lEssence",
                             Collections.singletonList("&7Player: &f%player_name%"))),
                     new BossBarSettings(true, "essence.hud.bossbar", "&dWelcome, %player_name%!", 1D, "purple", 0),

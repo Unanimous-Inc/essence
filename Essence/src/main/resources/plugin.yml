@@ -1608,6 +1608,9 @@ permissions:
   essence.config.config.yml:
     description: Allows editing config.yml from the menus
     default: op
+  essence.config.hud.yml:
+    description: Allows editing hud.yml from the menus
+    default: op
   essence.config.kits.yml:
     description: Allows editing kits.yml from the menus
     default: op

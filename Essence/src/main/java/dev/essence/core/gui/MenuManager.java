@@ -1083,7 +1083,7 @@ public final class MenuManager {
             }
             return;
         }
-        document.setValue(key, text);
+        document.setValue(ModuleSettings.configKey(key), ModuleSettings.storedValue(key, text));
         final ConfigReloadService reload = ess.getConfigReload();
         final List<ConfigProblem> refused = document.save(reload, new CommandSource(ess, player), reload.ids());
         if (!refused.isEmpty()) {
@@ -4213,7 +4213,8 @@ public final class MenuManager {
                 final String file = ModuleSettings.file(holder.getTarget());
                 display = colorize("&e" + entry);
                 lore = colorizeFor(player, message(player, "module-setting-hint")
-                        .replace("{value}", this.condensed(this.configBrowser.value(file, entry))));
+                        .replace("{value}", this.condensed(
+                                ModuleSettings.displayValue(this.configBrowser, holder.getTarget(), entry))));
                 itemKey = "module-setting";
                 break;
             }
