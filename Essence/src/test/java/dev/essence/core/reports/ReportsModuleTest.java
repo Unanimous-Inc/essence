@@ -169,6 +169,33 @@ public class ReportsModuleTest {
     }
 
     @Test
+    public void aSecondOpenReportAboutTheSamePlayerIsRefused() {
+        final PlayerMock reporter = this.server.addPlayer("report_dup");
+        final PlayerMock target = this.server.addPlayer("report_dup_target");
+        this.ess.getUser(reporter);
+        this.ess.getUser(target);
+        grant(reporter, "essence.report");
+        writeCooldown(0);
+
+        Essence.TESTING = false;
+        try {
+            send(reporter, "report " + target.getName() + " first offence");
+            final String first = plain(drain(reporter));
+            assertTrue(first.contains("was sent to staff"),
+                    "the first report was not filed: [" + first + "]");
+            send(reporter, "report " + target.getName() + " second offence");
+            final String second = plain(drain(reporter));
+            assertTrue(second.contains("already") && second.contains(target.getName()),
+                    "a second report about the same player while one is open was not refused naming the target: ["
+                            + second + "]");
+            assertFalse(readReportsFile().contains("second offence"),
+                    "the duplicate refusal still wrote the second report: [" + readReportsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aRefusedWriteReportsThatNothingWasSent() throws Exception {
         final PlayerMock reporter = this.server.addPlayer("report_refused");
         final PlayerMock target = this.server.addPlayer("report_refused_target");
@@ -431,6 +458,18 @@ public class ReportsModuleTest {
         } catch (final IOException ex) {
             throw new AssertionError("could not restore config.yml", ex);
         }
+    }
+
+    private void writeCooldown(final int seconds) {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set("reports.cooldown-seconds", seconds);
+        try {
+            config.save(file);
+        } catch (final IOException ex) {
+            throw new AssertionError("could not write " + file + " for the case", ex);
+        }
+        this.ess.reload();
     }
 
     private void writeModuleEnabled(final String id, final boolean enabled) {
