@@ -17,6 +17,8 @@
  */
 package dev.essence.core.gui;
 
+import dev.essence.core.config.ModuleSettingChecks;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -103,6 +105,10 @@ final class ModuleSettings {
         files.put("warps", "config.yml");
         files.put("spawn", "config.yml");
         files.put("kits", "config.yml");
+        files.put("rewards", "config.yml");
+        files.put("reports", "config.yml");
+        files.put("banks", "config.yml");
+        files.put("stats", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -268,6 +274,9 @@ final class ModuleSettings {
     }
 
     private static boolean belongs(final String moduleId, final String key) {
+        if (ModuleSettingChecks.has(moduleId)) {
+            return ModuleSettingChecks.lists(moduleId, key);
+        }
         if ("crates".equals(moduleId)) {
             return key.startsWith("crates.");
         }
