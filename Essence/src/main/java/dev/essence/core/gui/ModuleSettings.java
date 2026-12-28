@@ -95,6 +95,21 @@ final class ModuleSettings {
         return keys;
     }
 
+    /**
+     * Why one answer cannot be written to a module's key, or null when the key accepts it.
+     *
+     * @param key the key path under the module's file
+     * @param text the answer as typed
+     * @return the gui.yml message key of the refusal, or null when the answer is acceptable
+     */
+    static String refusal(final String key, final String text) {
+        final String value = text == null ? "" : text.trim();
+        if ("currency-symbol".equals(key)) {
+            return value.length() == 1 && !Character.isDigit(value.charAt(0)) ? null : "economy-bad-symbol";
+        }
+        return null;
+    }
+
     private static boolean belongs(final String moduleId, final String key) {
         if ("channels".equals(moduleId)) {
             return key.startsWith(CHANNEL_PREFIX);
