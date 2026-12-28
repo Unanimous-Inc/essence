@@ -74,6 +74,7 @@ Two API generations coexist:
 | `core.npcs` | NPC definitions and their entities | `Npcs`, `Npc`, `NpcListener` |
 | `core.perworld` | Per-world spawns and game rules | `WorldSpawns`, `GameRules`, `PerWorldListener` |
 | `core.pvp` | Per-world PvP state | `Pvp`, `PvpListener` |
+| `core.punishments` | Punishment history and templates in `punishments.yml` | `Punishments`, `PunishmentEntry`, `PunishmentMenu`, `PunishmentMenuListener`, `PunishmentRecorder`, `PunishmentTemplate`, `PunishmentType` |
 | `core.quests` | Quests and achievements | `Quests`, `Quest`, `QuestsListener` |
 | `core.reports` | Player report queue | `Reports` |
 | `core.rewards` | Daily-login streaks and vote counts | `Rewards` |
