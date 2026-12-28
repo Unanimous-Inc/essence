@@ -103,6 +103,10 @@ final class ModuleSettings {
             "heal-cooldown", "remove-effects-on-heal", "near-radius", "send-fly-enable-on-join",
             "world-time-permissions", "max-walk-speed", "max-fly-speed")));
 
+    /** The fun module's keys. */
+    private static final Set<String> FUN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "warn-on-smite", "max-projectile-speed", "tree-command-range-limit", "milk-bucket-easter-egg")));
+
     /** Every switch this screen offers, which takes true or false and nothing else. */
     private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
@@ -156,6 +160,7 @@ final class ModuleSettings {
         files.put("signs", "config.yml");
         files.put("mobs", "config.yml");
         files.put("utilities", "config.yml");
+        files.put("fun", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -478,6 +483,9 @@ final class ModuleSettings {
         }
         if ("utilities".equals(moduleId)) {
             return UTILITIES_KEYS.contains(key);
+        }
+        if ("fun".equals(moduleId)) {
+            return FUN_KEYS.contains(key);
         }
         return false;
     }
