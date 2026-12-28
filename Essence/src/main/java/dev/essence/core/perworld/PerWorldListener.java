@@ -39,7 +39,7 @@ public final class PerWorldListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(final PlayerJoinEvent event) {
-        if (!this.ess.getModules().isEnabled(CoreModule.PERWORLD)) {
+        if (!this.ess.getModules().isEnabled(CoreModule.PERWORLD) || !this.ess.getWorldSpawns().isSpawnOnJoin()) {
             return;
         }
         final Player player = event.getPlayer();
@@ -51,7 +51,7 @@ public final class PerWorldListener implements Listener {
 
     @EventHandler
     public void onPlayerRespawn(final PlayerRespawnEvent event) {
-        if (!this.ess.getModules().isEnabled(CoreModule.PERWORLD)) {
+        if (!this.ess.getModules().isEnabled(CoreModule.PERWORLD) || !this.ess.getWorldSpawns().isSpawnOnRespawn()) {
             return;
         }
         final Location spawn = this.ess.getWorldSpawns().spawn(event.getRespawnLocation().getWorld().getName());
