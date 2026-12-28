@@ -627,7 +627,6 @@ commands:
     description: Opens a help ticket or works the staff queue.
     usage: /<command> create <message> | list | info <id> | claim <id> | reply <id> <message> | close <id>
     aliases: [tickets]
-    aliases: [ereports]
   quests:
     description: Opens your quest progress, or lists another player's quests.
     usage: /<command> [player] | /<command> reset <player>
