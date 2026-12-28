@@ -141,6 +141,91 @@ public class ModuleSettingsFourModulesTest {
                 "clicking the read-only mute-commands row still left a prompt open");
     }
 
+    @Test
+    public void chatScreenWritesRadiusAndSwitchAndRefusesNegativeValues() {
+        final PlayerMock player = this.editor("ChatSettings");
+        this.openModuleScreen(player, "chat", "chat.radius");
+
+        this.clickEntry(player, "chat.radius");
+        this.answer(player, "100");
+        assertEquals(100, this.config().getInt("chat.radius", -1),
+                "the chat screen did not write chat.radius: " + this.messages(player));
+
+        this.clickEntry(player, "chat.shout-default");
+        this.answer(player, "true");
+        assertTrue(this.config().getBoolean("chat.shout-default", false),
+                "the chat screen did not write shout-default: " + this.messages(player));
+
+        this.clickEntry(player, "chat.radius");
+        this.answer(player, "-1");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"),
+                "a negative chat radius must say nothing changed: " + said);
+        assertEquals(100, this.config().getInt("chat.radius", -1),
+                "a refused chat radius reached the config");
+    }
+
+    @Test
+    public void afkScreenWritesIntervalsRefusesZeroAndListsCommandsReadOnly() {
+        final PlayerMock player = this.editor("AfkSettings");
+        this.openModuleScreen(player, "afk", "auto-afk");
+
+        this.clickEntry(player, "auto-afk");
+        this.answer(player, "600");
+        assertEquals(600L, this.config().getLong("auto-afk", -1L),
+                "the afk screen did not write auto-afk: " + this.messages(player));
+
+        this.clickEntry(player, "auto-afk-timeout");
+        this.answer(player, "0");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"),
+                "a zero afk timeout must say nothing changed: " + said);
+        assertEquals(-1L, this.config().getLong("auto-afk-timeout", -1L),
+                "a refused afk timeout reached the config");
+
+        this.openModuleScreen(player, "afk", "afk-timeout-commands");
+        this.clickEntry(player, "afk-timeout-commands");
+        final String listSaid = this.messages(player);
+        assertTrue(listSaid.contains("read only"),
+                "the afk-timeout-commands list row must say it is read-only: " + listSaid);
+    }
+
+    @Test
+    public void everyScreenStaysAvailableWhileItsModuleIsDisabled() throws Exception {
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(this.configFile());
+        config.set("modules.warnings.enabled", Boolean.FALSE);
+        config.set("modules.moderation.enabled", Boolean.FALSE);
+        config.set("modules.chat.enabled", Boolean.FALSE);
+        config.set("modules.afk.enabled", Boolean.FALSE);
+        config.save(this.configFile());
+        this.reloadConfig();
+        this.server.getScheduler().performTicks(3L);
+
+        final PlayerMock player = this.editor("DisabledModuleSettings");
+        this.openModuleScreen(player, "warnings", "warnings.notify-staff");
+        this.openModuleScreen(player, "moderation", "max-mute-time");
+        this.openModuleScreen(player, "chat", "chat.radius");
+        this.openModuleScreen(player, "afk", "auto-afk");
+    }
+
+    @Test
+    public void aPlayerWithoutTheConfigNodeCannotOpenTheScreen() {
+        final PlayerMock plain = this.server.addPlayer("Plain" + ++this.serial);
+        final PermissionAttachment attachment = plain.addAttachment(this.ess);
+        attachment.setPermission("essence.essence", true);
+        attachment.setPermission("essence.gui.use", true);
+        this.menus.open(plain, MenuHolder.Type.MODULES, 0);
+        this.rightClickEntry(plain, "afk");
+
+        final MenuHolder page = this.holder(plain);
+        assertTrue(page.getEntries().contains("afk"),
+                "a player without the config node left the modules screen through the afk entry: "
+                        + page.getEntries());
+        final String said = this.messages(plain);
+        assertTrue(said.contains("essence.config.config.yml"),
+                "the refusal should name the file's config node: " + said);
+    }
+
     private EssenceConfiguration config() {
         return ((Settings) this.ess.getSettings()).getConfig();
     }
