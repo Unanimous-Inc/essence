@@ -198,8 +198,9 @@ public final class PlaceholderSupport {
             case "tickets_open":
                 return tickets(plugin, player, identifier);
             default:
-                final String quest = questPlaceholder(plugin, player, identifier);
-                return quest != null ? quest : bank(plugin, player, identifier);
+                final String module = ModulePlaceholders.resolve(plugin, player, requested);
+                final String fallback = module != null ? module : questPlaceholder(plugin, player, identifier);
+                return fallback != null ? fallback : bank(plugin, player, identifier);
         }
     }
 
