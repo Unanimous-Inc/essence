@@ -335,25 +335,6 @@ public final class PlaceholderSupport {
     }
 
     /**
-     * The report placeholders: how many reports are still waiting for a staff member.
->>>>>>> 16ec0261 (feat(anticheat): expose anticheat placeholders)
-     *
-     * @param ess the plugin
-     * @param player the player the placeholder is about, unused by the queue count but part of the seam
-     * @param identifier the placeholder name without the {@code essence_} prefix
-     * @return the value, or null when the identifier names no ticket placeholder
-     */
-    public static String tickets(final Essence ess, final OfflinePlayer player, final String identifier) {
-        if (identifier == null || !"tickets_open".equals(identifier.toLowerCase(java.util.Locale.ENGLISH))) {
-            return null;
-        }
-        if (!ess.getModules().isEnabled(dev.essence.core.modules.CoreModule.TICKETS)) {
-            return "0";
-        }
-        return String.valueOf(ess.getTickets().openCount());
-    }
-
-    /**
      * The report placeholders: how many reports are still waiting for a staff member, how many this player filed and
      * how long until the player may file another.
      *
