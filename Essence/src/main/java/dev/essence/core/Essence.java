@@ -244,6 +244,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.itemfactory.ItemFactory itemFactory;
     private transient dev.essence.core.death.Deaths deaths;
     private transient dev.essence.core.reports.Reports reports;
+    private transient dev.essence.core.tickets.Tickets tickets;
     private transient dev.essence.core.timedranks.TimedRanks timedRanks;
     private transient dev.essence.core.blocklog.BlockLog blockLog;
     private transient dev.essence.core.quests.Quests quests;
@@ -505,6 +506,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             reports = new dev.essence.core.reports.Reports(this);
             confList.add(reports);
+
+            tickets = new dev.essence.core.tickets.Tickets(this);
+            confList.add(tickets);
             timedRanks = new dev.essence.core.timedranks.TimedRanks(this);
             confList.add(timedRanks);
 
@@ -1302,6 +1306,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("items.yml", itemFactory::readCandidate, itemFactory::applyCandidate);
         configReload.register("deaths.yml", deaths::readCandidate, deaths::applyCandidate);
         configReload.register("reports.yml", reports::readCandidate, reports::applyCandidate);
+        configReload.register("tickets.yml", tickets::readCandidate, tickets::applyCandidate);
         configReload.register("timedranks.yml", timedRanks::readCandidate, timedRanks::applyCandidate);
         configReload.register("blocklog.yml", blockLog::readCandidate, blockLog::applyCandidate);
         configReload.register("cmdstats.yml", cmdStats::readCandidate, cmdStats::applyCandidate);
@@ -1896,6 +1901,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.reports.Reports getReports() {
         return this.reports;
+    }
+
+    /**
+     * The staff ticket store: every {@code /ticket} and what staff did with it, in {@code tickets.yml}.
+     *
+     * @return the store
+     */
+    public dev.essence.core.tickets.Tickets getTickets() {
+        return this.tickets;
     }
 
     /**
