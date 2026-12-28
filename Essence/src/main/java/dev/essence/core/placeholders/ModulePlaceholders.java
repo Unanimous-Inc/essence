@@ -18,11 +18,14 @@
 package dev.essence.core.placeholders;
 
 import dev.essence.core.Essence;
+import dev.essence.core.auction.AuctionEntry;
+import dev.essence.core.auction.AuctionHouse;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.stats.Stats;
 import dev.essence.core.timedranks.TimedRanks;
 import org.bukkit.OfflinePlayer;
 import java.util.Locale;
+import java.util.UUID;
 
 /**
  * The {@code %essence_*%} placeholders owned by the individual feature modules, answered on behalf of
@@ -43,7 +46,11 @@ final class ModulePlaceholders {
      * @return the value, or null when the identifier names no module placeholder
      */
     static String resolve(final Essence plugin, final OfflinePlayer player, final String identifier) {
-        return stats(plugin, player, identifier);
+        final String statsValue = stats(plugin, player, identifier);
+        if (statsValue != null) {
+            return statsValue;
+        }
+        return auction(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -69,5 +76,41 @@ final class ModulePlaceholders {
             default:
                 return null;
         }
+    }
+
+    private static String auction(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.AUCTION_HOUSE) || plugin.getAuctionHouse() == null) {
+            return null;
+        }
+        final AuctionHouse store = plugin.getAuctionHouse();
+        switch (identifier) {
+            case "auction_lots":
+                return String.valueOf(store.lotsOf(player.getUniqueId()));
+            case "auction_claims":
+                return String.valueOf(store.claims(player.getUniqueId()).size());
+            case "auction_total":
+                return String.valueOf(store.all().size());
+            case "auction_max_lots":
+                return String.valueOf(store.maxLotsPerPlayer());
+            case "auction_expiring":
+                return String.valueOf(soonestExpiry(store, player.getUniqueId()) / 1000L);
+            default:
+                return null;
+        }
+    }
+
+    private static long soonestExpiry(final AuctionHouse store, final UUID seller) {
+        final long now = System.currentTimeMillis();
+        long soonest = 0L;
+        for (final AuctionEntry entry : store.all().values()) {
+            if (!entry.getSeller().equals(seller)) {
+                continue;
+            }
+            final long left = Math.max(0L, entry.getExpiresAt() - now);
+            if (soonest == 0L || left < soonest) {
+                soonest = left;
+            }
+        }
+        return soonest;
     }
 }
