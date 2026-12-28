@@ -144,6 +144,9 @@ final class ModuleSettings {
         if ("items".equals(moduleId)) {
             return key.startsWith("item-factory.");
         }
+        if ("death".equals(moduleId)) {
+            return key.startsWith("death.");
+        }
         if ("channels".equals(moduleId)) {
             return key.startsWith(CHANNEL_PREFIX);
         }
