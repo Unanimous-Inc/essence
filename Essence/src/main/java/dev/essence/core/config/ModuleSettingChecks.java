@@ -115,13 +115,34 @@ public final class ModuleSettingChecks {
         final Map<String, Kind> kinds = new LinkedHashMap<>();
         for (final Map.Entry<String, List<String>> module : KEYS.entrySet()) {
             for (final String key : module.getValue()) {
-                kinds.put(module.getKey() + "." + key, kindOf(key));
+                kinds.put(module.getKey() + "." + key, kindOf(module.getKey(), key));
             }
         }
         return Collections.unmodifiableMap(kinds);
     }
 
-    private static Kind kindOf(final String key) {
+    private static Kind kindOf(final String moduleId, final String key) {
+        if ("rewards".equals(moduleId)) {
+            if (key.endsWith("-hours")) {
+                return Kind.HOURS_FROM_ZERO;
+            }
+            if (key.endsWith("-days") || key.endsWith("-size")) {
+                return Kind.COUNT;
+            }
+            return Kind.AMOUNT;
+        }
+        if ("reports".equals(moduleId)) {
+            return key.endsWith("-length") ? Kind.COUNT : Kind.SECONDS;
+        }
+        if ("banks".equals(moduleId)) {
+            return "interest-enabled".equals(key) ? Kind.FLAG : Kind.MINUTES;
+        }
+        if ("stats".equals(moduleId)) {
+            if (key.startsWith("track.")) {
+                return Kind.FLAG;
+            }
+            return key.endsWith("-size") ? Kind.COUNT : Kind.SECONDS;
+        }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
         }
