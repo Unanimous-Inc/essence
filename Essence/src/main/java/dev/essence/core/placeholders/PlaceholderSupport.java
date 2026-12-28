@@ -109,6 +109,26 @@ public final class PlaceholderSupport {
         }
     }
 
+    /**
+     * The bank placeholders: a player's balance in one of the bank's currencies, named {@code bank_<currency>}.
+     *
+     * @param ess the plugin
+     * @param player the player the placeholder is about
+     * @param identifier the placeholder name without the {@code essence_} prefix
+     * @return the balance, or null when the identifier names no currency
+     */
+    public static String bank(final Essence ess, final OfflinePlayer player, final String identifier) {
+        final dev.essence.core.banks.Banks banks = ess.getBanks();
+        if (banks == null || identifier == null || !identifier.toLowerCase(java.util.Locale.ENGLISH).startsWith("bank_")) {
+            return null;
+        }
+        final String currency = identifier.substring("bank_".length());
+        if (banks.currency(currency) == null) {
+            return null;
+        }
+        return banks.balance(player.getUniqueId(), currency).toPlainString();
+    }
+
     public static boolean isAvailable() {
         if (available == null) {
             try {

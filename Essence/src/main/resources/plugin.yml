@@ -111,6 +111,9 @@ commands:
     description: Opens the warp category menu, edits warp categories and binds warp signs.
     usage: /<command> <browse|list|categories|info|category|icon|title|sign|reload>
     aliases: [warpmenu]
+  bank:
+    description: Shows wallet balances and moves money in and out of a currency.
+    usage: /<command> [balance [currency] [player] | deposit <currency> <amount> | withdraw <currency> <amount> | interest [currency]]
   market:
     description: Browses the player market, lists items and buys listings.
     usage: /<command> <browse|sell|buy|cancel|claim|mine|permission|reload>
@@ -2054,6 +2057,11 @@ permissions:
     description: Allows buying market listings and claiming expired items
   essence.market.admin:
     description: Allows removing any listing and reloading market.yml
+    default: op
+  essence.bank:
+    description: Allows access to the /bank command
+  essence.banks.others:
+    description: Allows showing another player's bank balances
     default: op
   essence.warps:
     description: Allows opening the /warps category menu and listing the warps you may use
