@@ -46,6 +46,17 @@ public final class ModuleSettingChecks {
         PRICE("a price from 0", 0, Double.MAX_VALUE, true),
         HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
         SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false),
+        TIMEOUT("a whole number of seconds from 1, or -1 for no limit", -1, Integer.MAX_VALUE, false) {
+            @Override
+            public boolean accepts(final Object raw) {
+                try {
+                    final long seconds = Long.parseLong(String.valueOf(raw).trim());
+                    return seconds == -1L || seconds >= 1L;
+                } catch (final NumberFormatException notANumber) {
+                    return false;
+                }
+            }
+        },
         COUNT("a whole number from 1", 1, Integer.MAX_VALUE, false),
         DISTANCE("a number of blocks from 0", 0, Double.MAX_VALUE, true),
         TICKS("a whole number of ticks from 1", 1, 72000, false),
