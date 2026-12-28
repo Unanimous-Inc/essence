@@ -113,6 +113,8 @@ public final class ModuleSettingChecks {
                 "vote.money", "vote.leaderboard-size")));
         keys.put("reports", Collections.unmodifiableList(Arrays.asList(
                 "cooldown-seconds", "max-reason-length")));
+        keys.put("banks", Collections.unmodifiableList(Arrays.asList(
+                "interest-enabled", "interest-interval-minutes")));
         return Collections.unmodifiableMap(keys);
     }
 
