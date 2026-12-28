@@ -251,7 +251,8 @@ control — under an independent identity and adds features of its own.
   the `events` module is on. The flare is announced to players holding the
   event's permission, the chest lands after the fall time with loot drawn
   from the table and is removed after the despawn time. The whole feature sits
-  behind the `events` module toggle and `essence.events`/`essence.events.start`.
+  behind the `events` module toggle and `essence.events`/`essence.events.start`;
+  the shipped meteor event asks for `essence.events.meteor` to see its flare.
 
 - **Block log** — every completed block placement and break is recorded with
   the player, block type, coordinates and time in `blocklog.yml`, written before
