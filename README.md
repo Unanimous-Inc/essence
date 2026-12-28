@@ -214,8 +214,9 @@ control — under an independent identity and adds features of its own.
   the names. The whole feature sits behind the `channels` module toggle and
   `essence.channel`/`essence.channel.local`/`essence.channel.trade`.
 
-- **Reports** — `/report <player> <reason>` files a player report for staff,
-  refusing with the time left while the reporter is still on cooldown
+- **Reports** — `/report <player> <reason>` files a player report for staff
+  (`essence.report`), refusing with the time left while the reporter is still
+  on cooldown
   (`reports.cooldown-seconds`) and capping the reason at
   `reports.max-reason-length` characters. `/reports list [open|claimed|closed|dismissed]`,
   `/reports info <id>`, `/reports claim <id>`, `/reports close <id>` and
