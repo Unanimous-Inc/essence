@@ -181,7 +181,8 @@ public class VotingModuleTest {
         assertEquals(200, get("/essence/vote?player=HttpVoter&site=example&token=secret"));
         assertEquals(200, get("/essence/vote?player=HttpVoter&site=example&token=secret"));
         this.server.getScheduler().performTicks(2L);
-        assertEquals(1, this.commands.size(), "the HTTP vote did not run the reward exactly once");
+        assertEquals(2, this.commands.size(),
+                "the HTTP vote did not run the site's two reward commands exactly once: " + this.commands);
     }
 
     @Test
