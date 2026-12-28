@@ -281,7 +281,8 @@ control — under an independent identity and adds features of its own.
   player, online or offline, is taxed exactly once per run. `/tax` lists the
   last run's counts and totals and when the next is due, and `/tax run` runs one
   on demand (`essence.tax.admin`). The whole feature sits behind the `taxing`
-  module toggle.
+  module toggle, and right-clicking **taxing** on the Modules screen edits its
+  `taxing.*` keys through the config editor.
 - **Timed ranks** — each rank in `timedranks.yml` is a permission node
   granted to a player for a limited time (`permission`, `duration-hours` and
   an optional `price`). Grants live in the same file with their expiry,
