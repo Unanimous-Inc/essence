@@ -71,6 +71,32 @@ final class ModuleSettings {
             "currency-symbol", "currency-symbol-suffix", "starting-balance", "show-zero-baltop",
             "baltop-entry-limit")));
 
+    /** The homes module's switches; its home limits are the {@code sethome-multiple.<rank>} leaves. */
+    private static final Set<String> HOMES_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite")));
+
+    /** The spawn module's join and respawn keys. */
+    private static final Set<String> SPAWN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
+            "random-spawn-location", "random-respawn-location", "respawn-listener-priority",
+            "spawn-join-listener-priority")));
+
+    /** The kits module's keys. */
+    private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
+            "use-nbt-serialization-in-createkit")));
+
+    /** Every switch this screen offers, which takes true or false and nothing else. */
+    private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
+            "per-warp-permission", "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
+            "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
+            "use-nbt-serialization-in-createkit")));
+
+    /** The values the server reads for the two listener priorities. */
+    private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "none", "lowest", "low", "normal", "high", "highest")));
+
     private ModuleSettings() {
     }
 
@@ -93,6 +119,10 @@ final class ModuleSettings {
         files.put("claims", "config.yml");
         files.put("hud", "hud.yml");
         files.put("taxing", "config.yml");
+        files.put("homes", "config.yml");
+        files.put("warps", "config.yml");
+        files.put("spawn", "config.yml");
+        files.put("kits", "config.yml");
         files.put("holograms", "config.yml");
         files.put("npcs", "config.yml");
         files.put("quests", "config.yml");
@@ -242,6 +272,22 @@ final class ModuleSettings {
         if ("scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "hud-bad-toggle";
         }
+        if (TOGGLE_KEYS.contains(key)) {
+            return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
+        }
+        if (key.startsWith("sethome-multiple.")) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "home-bad-limit";
+            } catch (final NumberFormatException notANumber) {
+                return "home-bad-limit";
+            }
+        }
+        if ("respawn-listener-priority".equals(key) || "spawn-join-listener-priority".equals(key)) {
+            return PRIORITIES.contains(value.toLowerCase(Locale.ENGLISH)) ? null : "spawn-bad-priority";
+        }
+        if ("random-spawn-location".equals(key) || "random-respawn-location".equals(key)) {
+            return value.isEmpty() ? "spawn-bad-location" : null;
+        }
         final String refusal = MODULE_REFUSALS.get(key);
         if (refusal != null) {
             return ModuleSettingChecks.accepts(key, value) ? null : refusal;
@@ -301,6 +347,18 @@ final class ModuleSettings {
         }
         if ("taxing".equals(moduleId)) {
             return key.startsWith("taxing.");
+        }
+        if ("homes".equals(moduleId)) {
+            return HOMES_KEYS.contains(key) || key.startsWith("sethome-multiple.");
+        }
+        if ("warps".equals(moduleId)) {
+            return "per-warp-permission".equals(key) || key.startsWith("warps.categories.");
+        }
+        if ("spawn".equals(moduleId)) {
+            return SPAWN_KEYS.contains(key);
+        }
+        if ("kits".equals(moduleId)) {
+            return KITS_KEYS.contains(key);
         }
         if ("holograms".equals(moduleId)) {
             return key.startsWith("holograms.");
