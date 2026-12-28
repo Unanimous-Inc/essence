@@ -405,8 +405,8 @@ public class ModuleTransportSettingsMenuTest {
     private void openModuleScreen(final PlayerMock player, final String moduleId, final String expectedKey) {
         this.menus.open(player, MenuHolder.Type.MAIN, 0);
         this.clickEntry(player, "modules");
-        MenuHolder modules = this.holder(player);
-        int index = modules.getEntries().indexOf(moduleId);
+        final MenuHolder modules = this.holder(player);
+        final int index = modules.getEntries().indexOf(moduleId);
         assertTrue(index >= 0, "the modules screen does not list " + moduleId);
         if (index >= MenuHolder.PAGE_SIZE) {
             this.menus.open(player, MenuHolder.Type.MODULES, index / MenuHolder.PAGE_SIZE, null, null,
