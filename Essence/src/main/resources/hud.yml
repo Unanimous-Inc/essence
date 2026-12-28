@@ -6,6 +6,9 @@
 # Ticks between two HUD refreshes.
 update-ticks: 20
 
+# Whether the scoreboard sidebar is shown at all; set false to keep only the boss bar or tab list.
+scoreboard-enabled: true
+
 # Scoreboard layouts, picked in file order: the first profile whose permission the player holds wins.
 # Leave permission empty to show the layout to every player.
 scoreboards:
