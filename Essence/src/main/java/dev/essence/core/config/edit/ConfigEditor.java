@@ -38,7 +38,8 @@ import java.util.List;
  */
 public final class ConfigEditor {
     private static final List<String> FIXED = Arrays.asList("config.yml", "kits.yml", "tpr.yml", "quests.yml",
-            "events.yml", "perworld.yml", "pvp.yml", "messages", "hud.yml", "worth.yml", "bounties.yml");
+            "events.yml", "perworld.yml", "pvp.yml", "messages", "hud.yml", "worth.yml", "bounties.yml",
+            "worlds.yml");
 
     private final IEssence ess;
     private final ConfigReloadService reload;

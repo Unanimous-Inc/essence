@@ -162,6 +162,7 @@ final class ModuleSettings {
         files.put("teleport", "config.yml");
         files.put("random-teleport", "tpr.yml");
         files.put("backup", "config.yml");
+        files.put("worlds", "worlds.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -564,6 +565,9 @@ final class ModuleSettings {
         }
         if ("backup".equals(moduleId)) {
             return key.startsWith("backup.");
+        }
+        if ("worlds".equals(moduleId)) {
+            return "default-world".equals(key) || key.startsWith("worlds.");
         }
         return false;
     }
