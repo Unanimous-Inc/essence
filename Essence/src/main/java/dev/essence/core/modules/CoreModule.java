@@ -81,6 +81,7 @@ public enum CoreModule implements FeatureModule {
     CLAIMS("claims", "claim"),
     REPORTS("reports", "report", "reports"),
     TICKETS("tickets", "ticket"),
+    TAXING("taxing", "tax"),
     CRATES("crates", "crates"),
     EVENTS("events", "events"),
     PERWORLD("perworld", "worldspawn", "gamerule"),

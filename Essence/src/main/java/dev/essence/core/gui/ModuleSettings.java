@@ -72,6 +72,7 @@ final class ModuleSettings {
         files.put("market", "config.yml");
         files.put("claims", "config.yml");
         files.put("hud", "hud.yml");
+        files.put("taxing", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -269,6 +270,9 @@ final class ModuleSettings {
         if ("hud".equals(moduleId)) {
             return "update-ticks".equals(key) || "scoreboard-enabled".equals(key)
                     || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key);
+        }
+        if ("taxing".equals(moduleId)) {
+            return key.startsWith("taxing.");
         }
         return false;
     }
