@@ -18,6 +18,7 @@
 package dev.essence.core.mobstack;
 
 import dev.essence.core.Essence;
+import dev.essence.core.User;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.EnumUtil;
 import org.bukkit.Material;
@@ -72,6 +73,12 @@ public final class SpawnerBlockListener implements Listener {
     public void onPlace(final BlockPlaceEvent event) {
         final Block block = event.getBlock();
         if (block.getType() != SPAWNER_BLOCK || !this.ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
+            return;
+        }
+        final User user = this.ess.getUser(event.getPlayer());
+        if (!SpawnerAccess.allows(user, SpawnerAccess.PLACE)) {
+            event.setCancelled(true);
+            user.sendTl("spawnerNoPlace");
             return;
         }
         final ItemStack item = event.getItemInHand();
