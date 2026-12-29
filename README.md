@@ -740,6 +740,15 @@ speeds a number from 0.1 to 1.0, the projectile speed a number of 0.1 or more
 and the tree range a whole number of 1 or more; anything else is refused before
 `config.yml` is touched.
 
+The same key screen opens **punishments**, **mail**, **tickets** and **jails**
+from `config.yml`: `punishments.history-limit` (a whole number from 0) and
+`punishments.confirm-apply` (true or false); `mail.attachments.enabled`,
+`item-enabled` and `money-enabled` (true or false) with
+`mail.attachments.max-money` (a number from 0); `tickets.cooldown-seconds` (a
+whole number of seconds from 0) and `tickets.max-message-length` (a whole number
+from 1); and `jail-online-time` (true or false) with `teleport-when-freed` (back,
+off or a policy name).
+
 ```yaml
 modules:
   bounties:

@@ -72,7 +72,8 @@ public final class ModuleSettingChecks {
         ENTITY("a spawnable entity type", 0, 0, false),
         WHOLE_HOURS("a whole number of hours from 1", 1, Integer.MAX_VALUE, false),
         PAGE("a whole number from 1 to 100", 1, 100, false),
-        SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false);
+        SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false),
+        TEXT("a value from the list the config documents", 0, 0, false);
 
         private final String description;
         private final double min;
@@ -112,6 +113,9 @@ public final class ModuleSettingChecks {
                 } catch (final NumberFormatException notANumber) {
                     return false;
                 }
+            }
+            if (this == TEXT) {
+                return raw != null && !String.valueOf(raw).trim().isEmpty();
             }
             final BigDecimal number;
             try {
@@ -161,6 +165,15 @@ public final class ModuleSettingChecks {
         keys.put("quests", Collections.unmodifiableList(Arrays.asList("announce-achievements")));
         keys.put("blocklog", Collections.unmodifiableList(Arrays.asList(
                 "max-entries", "retention-hours", "lookup-limit", "confirm-seconds")));
+        keys.put("punishments", Collections.unmodifiableList(Arrays.asList(
+                "history-limit", "confirm-apply")));
+        keys.put("mail", Collections.unmodifiableList(Arrays.asList(
+                "attachments.enabled", "attachments.item-enabled", "attachments.money-enabled",
+                "attachments.max-money")));
+        keys.put("tickets", Collections.unmodifiableList(Arrays.asList(
+                "cooldown-seconds", "max-message-length")));
+        keys.put("jails", Collections.unmodifiableList(Arrays.asList(
+                "online-time", "teleport-when-freed")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -168,7 +181,7 @@ public final class ModuleSettingChecks {
         final Map<String, Kind> kinds = new LinkedHashMap<>();
         for (final Map.Entry<String, List<String>> module : KEYS.entrySet()) {
             for (final String key : module.getValue()) {
-                kinds.put(module.getKey() + "." + key, kindOf(module.getKey(), key));
+                kinds.put(path(module.getKey(), key), kindOf(module.getKey(), key));
             }
         }
         kinds.put("trade.request-timeout-seconds", Kind.COOLDOWN);
@@ -245,6 +258,18 @@ public final class ModuleSettingChecks {
             }
             return "lookup-limit".equals(key) ? Kind.PAGE : Kind.SECONDS_FROM_ONE;
         }
+        if ("punishments".equals(moduleId)) {
+            return "confirm-apply".equals(key) ? Kind.FLAG : Kind.COUNT_FROM_ZERO;
+        }
+        if ("mail".equals(moduleId)) {
+            return "attachments.max-money".equals(key) ? Kind.PRICE : Kind.FLAG;
+        }
+        if ("tickets".equals(moduleId)) {
+            return "max-message-length".equals(key) ? Kind.COUNT : Kind.SECONDS;
+        }
+        if ("jails".equals(moduleId)) {
+            return "online-time".equals(key) ? Kind.FLAG : Kind.TEXT;
+        }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
         }
@@ -289,10 +314,15 @@ public final class ModuleSettingChecks {
      * @return true when the path is one of the module's listed keys
      */
     public static boolean lists(final String moduleId, final String path) {
-        if (moduleId == null || path == null || !path.startsWith(moduleId + ".")) {
+        if (moduleId == null || path == null) {
             return false;
         }
-        return keys(moduleId).contains(path.substring(moduleId.length() + 1));
+        for (final String key : keys(moduleId)) {
+            if (path(moduleId, key).equals(path)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -304,7 +334,7 @@ public final class ModuleSettingChecks {
      * @return the gui.yml message key of the refusal, or null when the value is accepted
      */
     public static String refusalKey(final String moduleId, final String key, final String text) {
-        final Kind kind = KINDS.get(moduleId + "." + key);
+        final Kind kind = KINDS.get(path(moduleId, key));
         if (kind == null || kind.accepts(text == null ? "" : text.trim())) {
             return null;
         }
@@ -334,6 +364,9 @@ public final class ModuleSettingChecks {
      * @return the path the config editor writes
      */
     public static String path(final String moduleId, final String key) {
+        if ("jails".equals(moduleId)) {
+            return "online-time".equals(key) ? "jail-" + key : key;
+        }
         return moduleId + "." + key;
     }
 
