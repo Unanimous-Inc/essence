@@ -1345,6 +1345,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             this.applySentrySettings();
             this.applyConfigModuleSettings();
             this.applyModuleState();
+            // The listener sweep above drops the adventure audience provider's join tracker, so rebuild the
+            // facet to restore it for players who join after this reload.
+            this.initAdventureFacet();
             return counts;
         }, settingsStore::problemsIn);
         // The stores whose maps are published as one snapshot, in the order the swap slice converts them.
