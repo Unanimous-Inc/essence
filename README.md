@@ -93,7 +93,10 @@ control — under an independent identity and adds features of its own.
   by `/essence reload chest-shops.yml`. PlaceholderAPI exposes
   `%essence_chestshop_count%` and `%essence_chestshop_total%`. The whole
   feature sits behind the `chest-shops` module toggle and `essence.chestshops.use`/
-  `essence.chestshops.create`/`essence.chestshops.admin`.
+  `essence.chestshops.create`/`essence.chestshops.admin`. `/chestshop list`
+  shows every shop to a player holding `essence.chestshops.use`; a player
+  without that node sees only their own shops and is told which node reveals
+  the rest.
 - **Player market** — `/market` opens a browse screen of every listing you may
   see; clicking one opens a confirmation screen that shows the item, its price
   and the seller before the purchase settles. `/market sell <price>` lists the
