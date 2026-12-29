@@ -289,6 +289,8 @@ messages:
   module-bad-count: '&cNothing was changed, this must be a whole number of one or more.'
   module-bad-amount: '&cNothing was changed, this must be a whole amount of zero or more.'
   module-bad-hours: '&cNothing was changed, this must be a number of hours of zero or more.'
+  module-bad-port: '&cNothing was changed, a port is a whole number from 1 to 65535.'
+  module-bad-host: '&cNothing was changed, that is not a host name or address this machine can bind.'
   module-bad-number: '&cNothing was changed, this must be a whole number of zero or more.'
   module-bad-count-zero: '&cNothing was changed, this must be a whole number of zero or more.'
   module-bad-price: '&cNothing was changed, this must be a number of zero or more.'
