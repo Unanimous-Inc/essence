@@ -79,7 +79,10 @@ control — under an independent identity and adds features of its own.
   `%essence_auction_total%`, `%essence_auction_max_lots%` and
   `%essence_auction_expiring%`. The whole feature sits behind the
   `auction-house` module toggle and `essence.auctionhouse.use`/
-  `essence.auctionhouse.sell`/`essence.auctionhouse.admin`.
+  `essence.auctionhouse.sell`/`essence.auctionhouse.admin`. `/ah browse` lists
+  every listing to a player holding `essence.auctionhouse.use`; a player
+  without that node sees only their own listings and is told which node
+  reveals the rest.
 - **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
   while holding the item to sell, registers it as a shop; `remove`, `info`, `list`
   and `reload` manage it. Right-clicking a shop chest buys one item out of the
@@ -90,7 +93,10 @@ control — under an independent identity and adds features of its own.
   by `/essence reload chest-shops.yml`. PlaceholderAPI exposes
   `%essence_chestshop_count%` and `%essence_chestshop_total%`. The whole
   feature sits behind the `chest-shops` module toggle and `essence.chestshops.use`/
-  `essence.chestshops.create`/`essence.chestshops.admin`.
+  `essence.chestshops.create`/`essence.chestshops.admin`. `/chestshop list`
+  shows every shop to a player holding `essence.chestshops.use`; a player
+  without that node sees only their own shops and is told which node reveals
+  the rest.
 - **Player market** — `/market` opens a browse screen of every listing you may
   see; clicking one opens a confirmation screen that shows the item, its price
   and the seller before the purchase settles. `/market sell <price>` lists the
@@ -100,7 +106,10 @@ control — under an independent identity and adds features of its own.
   through the user economy; a refunded write puts the listing, the item and the
   buyer's money back. A buyer is refused for a configured cooldown after each
   purchase (`market.buy-cooldown-seconds`) and told how long is left. A listing
-  with a `permission` is hidden from and unbuyable by players without that node;
+  with a `permission` is hidden from and unbuyable by players without that node,
+  and the browse screen lists every listing a player with `essence.market` may
+  see while a player without it sees only their own rows and is told which node
+  reveals the rest;
   look for one that has expired in `/market claim`. Listings live in
   `market.yml` through `market:` config keys (`max-lots-per-player`,
   `listing-fee-percent`, `tax-percent`, `default-duration-hours`,
