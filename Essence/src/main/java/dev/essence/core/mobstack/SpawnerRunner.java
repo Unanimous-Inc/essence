@@ -142,11 +142,11 @@ public final class SpawnerRunner implements Runnable {
         }
         this.hold(entry, center);
         final Long last = this.lastSpawn.get(entry.getKey());
-        final int interval = this.rules.effectiveInterval(entry.getInterval(), entry.getStack());
+        final int interval = this.rules.effectiveInterval(entry.getInterval(), entry.getStack(), entry.getTier());
         if (last != null && now < last + interval * 50L) {
             return;
         }
-        final int limit = this.rules.maxMobs();
+        final int limit = this.rules.capacity(entry.getTier());
         final int alive = this.aliveAround(entry, center);
         if (limit > 0 && alive >= limit) {
             return;
