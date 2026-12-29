@@ -165,6 +165,8 @@ public final class ModuleSettingChecks {
         keys.put("quests", Collections.unmodifiableList(Arrays.asList("announce-achievements")));
         keys.put("blocklog", Collections.unmodifiableList(Arrays.asList(
                 "max-entries", "retention-hours", "lookup-limit", "confirm-seconds")));
+        keys.put("punishments", Collections.unmodifiableList(Arrays.asList(
+                "history-limit", "confirm-apply")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -172,7 +174,7 @@ public final class ModuleSettingChecks {
         final Map<String, Kind> kinds = new LinkedHashMap<>();
         for (final Map.Entry<String, List<String>> module : KEYS.entrySet()) {
             for (final String key : module.getValue()) {
-                kinds.put(module.getKey() + "." + key, kindOf(module.getKey(), key));
+                kinds.put(path(module.getKey(), key), kindOf(module.getKey(), key));
             }
         }
         kinds.put("trade.request-timeout-seconds", Kind.COOLDOWN);
@@ -248,6 +250,9 @@ public final class ModuleSettingChecks {
                 return Kind.WHOLE_HOURS;
             }
             return "lookup-limit".equals(key) ? Kind.PAGE : Kind.SECONDS_FROM_ONE;
+        }
+        if ("punishments".equals(moduleId)) {
+            return "confirm-apply".equals(key) ? Kind.FLAG : Kind.WHOLE;
         }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
