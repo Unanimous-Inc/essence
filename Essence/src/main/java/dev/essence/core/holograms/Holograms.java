@@ -20,6 +20,7 @@ package dev.essence.core.holograms;
 import dev.essence.core.Essence;
 import dev.essence.core.IConf;
 import dev.essence.core.Settings;
+import dev.essence.core.modules.CoreModule;
 import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
@@ -100,11 +101,20 @@ public final class Holograms implements IConf {
     public void reloadConfig() {
         this.config.load();
         this.snapshot = build(this.config.getRootNode());
-        if (this.active) {
-            respawnAll();
-            stopTask();
-            startTask();
+        this.applySettingsReload();
+    }
+
+    /**
+     * Re-applies the {@code config.yml} settings that shape the holograms, restarting the refresh task if the
+     * configured interval changed. The module toggle decides whether anything is rendered.
+     */
+    public void applySettingsReload() {
+        if (!this.active || !this.ess.getModules().isEnabled(CoreModule.HOLOGRAMS)) {
+            return;
         }
+        respawnAll();
+        stopTask();
+        startTask();
     }
 
     /**
