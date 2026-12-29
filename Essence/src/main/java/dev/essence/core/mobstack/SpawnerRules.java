@@ -42,6 +42,14 @@ public final class SpawnerRules {
     public static final int DEFAULT_SPEED_PERCENT = 10;
     /** The floor the stacked interval never drops below when {@code stack-min-interval} is unset. */
     public static final int DEFAULT_MIN_INTERVAL = 20;
+    /** The stack hologram line when {@code stack-hologram-format} is unset. */
+    public static final String DEFAULT_HOLOGRAM_FORMAT = "&e{type} Spawner &7x{stack}";
+    /** The dropped spawner's display name when {@code stack-name-format} is unset. */
+    public static final String DEFAULT_NAME_FORMAT = "&e{type} Spawner &7x{stack}";
+    /** The dropped spawner's stack lore line when {@code stack-lore-format} is unset. */
+    public static final String DEFAULT_STACK_LORE = "&7Stack: &e{stack}";
+    /** The dropped spawner's owner lore line when {@code owner-lore-format} is unset. */
+    public static final String DEFAULT_OWNER_LORE = "&7Owner: &e{owner}";
 
     private final Essence ess;
 
@@ -108,6 +116,36 @@ public final class SpawnerRules {
         }
         final long cut = (long) base * this.speedPercent() * (stack - 1) / 100L;
         return (int) Math.max(this.minInterval(), base - cut);
+    }
+
+    /** Whether a stack of two or more floats a hologram above the block. */
+    public boolean stackHologram() {
+        return this.config().getBoolean("mobstack.spawner.stack-hologram", true);
+    }
+
+    /** The hologram line for a stack. */
+    public String hologramFormat() {
+        return text("mobstack.spawner.stack-hologram-format", DEFAULT_HOLOGRAM_FORMAT);
+    }
+
+    /** The dropped spawner item's display name. */
+    public String nameFormat() {
+        return text("mobstack.spawner.stack-name-format", DEFAULT_NAME_FORMAT);
+    }
+
+    /** The dropped spawner item's stack lore line. */
+    public String stackLore() {
+        return text("mobstack.spawner.stack-lore-format", DEFAULT_STACK_LORE);
+    }
+
+    /** The dropped spawner item's owner lore line. */
+    public String ownerLore() {
+        return text("mobstack.spawner.owner-lore-format", DEFAULT_OWNER_LORE);
+    }
+
+    private String text(final String path, final String fallback) {
+        final String configured = this.config().getString(path, fallback);
+        return configured == null || configured.isEmpty() ? fallback : configured;
     }
 
     /**
