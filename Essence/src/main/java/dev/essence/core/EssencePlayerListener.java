@@ -11,6 +11,7 @@ import dev.essence.core.textreader.TextPager;
 import dev.essence.core.userstorage.ModernUserMap;
 import dev.essence.core.utils.CommonPlaceholders;
 import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.FormatUtil;
 import dev.essence.core.utils.LocationUtil;
 import dev.essence.core.utils.MaterialUtil;
@@ -940,7 +941,7 @@ public class EssencePlayerListener implements Listener {
                     // Don't break in case there are other command cooldowns left to clear.
                 } else if (entry.getKey().matcher(fullCommand).matches()) {
                     // User's current cooldown hasn't expired, inform and terminate cooldown code.
-                    final String commandCooldownTime = DateUtil.formatDateDiff(entry.getValue());
+                    final String commandCooldownTime = DurationFormat.format(entry.getValue() - System.currentTimeMillis());
                     user.sendTl("commandCooldown", commandCooldownTime);
                     cooldownFound = true;
                     event.setCancelled(true);

@@ -21,7 +21,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.tickets.Tickets;
-import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
@@ -86,8 +86,7 @@ public class Commandticket extends EssenceCommand {
         final User creator = this.ess.getUser(sender.getPlayer());
         final long remaining = tickets.cooldownRemaining(creator.getBase().getUniqueId());
         if (remaining > 0L) {
-            throw new TranslatableException("ticketsCooldown",
-                    DateUtil.formatDateDiff(System.currentTimeMillis() + remaining));
+            throw new TranslatableException("ticketsCooldown", DurationFormat.format(remaining));
         }
         final Tickets.Ticket filed;
         try {

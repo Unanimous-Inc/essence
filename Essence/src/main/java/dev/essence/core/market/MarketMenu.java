@@ -19,6 +19,7 @@ package dev.essence.core.market;
 
 import dev.essence.core.Essence;
 import dev.essence.core.User;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.NumberUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -142,7 +143,7 @@ public final class MarketMenu implements InventoryHolder {
                 lore.add(text(ess, user, "marketGuiListingExpires",
                         remaining(Math.max(0L, entry.getExpiresAt() - now))));
                 if (wait > 0L) {
-                    lore.add(text(ess, user, "marketGuiCooldown", String.valueOf(wait)));
+                    lore.add(text(ess, user, "marketGuiCooldown", DurationFormat.formatSeconds(wait)));
                 }
                 lore.add(text(ess, user, "marketGuiListingClick"));
                 meta.setLore(lore);

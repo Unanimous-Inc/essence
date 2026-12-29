@@ -21,6 +21,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.Settings;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.utils.DurationFormat;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -89,7 +90,7 @@ public final class DeathListener implements Listener {
         if (banSeconds > 0) {
             try {
                 this.ess.getDeaths().ban(player.getUniqueId(), System.currentTimeMillis() + banSeconds * 1000L);
-                user.sendTl("deathBanApplied", String.valueOf(banSeconds));
+                user.sendTl("deathBanApplied", DurationFormat.formatSeconds(banSeconds));
             } catch (final IllegalStateException refused) {
                 this.ess.getLogger().log(Level.WARNING, refused.getMessage(), refused);
             }
@@ -117,8 +118,7 @@ public final class DeathListener implements Listener {
             }
             return;
         }
-        final long seconds = (remaining + 999L) / 1000L;
-        player.kickPlayer(tlLiteral("deathBanRemaining", String.valueOf(seconds)));
+        player.kickPlayer(tlLiteral("deathBanRemaining", DurationFormat.format(remaining)));
     }
 
     private EssenceConfiguration config() {

@@ -3,6 +3,7 @@ package dev.essence.core.channels;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.modules.CoreModule;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.FormatUtil;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -45,7 +46,7 @@ public final class ChannelChatListener implements Listener {
         final long now = System.currentTimeMillis();
         final long remaining = channels.remainingCooldown(uuid, channel, now);
         if (remaining > 0L) {
-            user.sendTl("channelCooldown", (remaining + 999L) / 1000L);
+            user.sendTl("channelCooldown", DurationFormat.format(remaining));
             event.setCancelled(true);
             return;
         }

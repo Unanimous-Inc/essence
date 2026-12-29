@@ -3,6 +3,7 @@ package dev.essence.core;
 import dev.essence.core.api.IAsyncTeleport;
 import dev.essence.core.commands.WarpNotFoundException;
 import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.LocationUtil;
 import io.papermc.lib.PaperLib;
 import dev.essence.legacy.api.IEssence;
@@ -107,7 +108,8 @@ public class AsyncTeleport implements IAsyncTeleport {
                 time.setTimeInMillis(lastTime);
                 time.add(Calendar.SECOND, (int) cooldown);
                 time.add(Calendar.MILLISECOND, (int) ((cooldown * 1000.0) % 1000.0));
-                future.completeExceptionally(new TranslatableException("timeBeforeTeleport", DateUtil.formatDateDiff(time.getTimeInMillis())));
+                future.completeExceptionally(new TranslatableException("timeBeforeTeleport",
+                        DurationFormat.format(time.getTimeInMillis() - System.currentTimeMillis())));
                 return true;
             }
         }

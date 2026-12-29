@@ -786,9 +786,12 @@ public class CommandmailTest {
                                             + "one counter shared by the server, the way the old static pair shared it, "
                                             + "counts the other sender's two mails against this one and lets this "
                                             + "send through");
-                            assertEquals("mailDelay", refusal.getTlKey(),
-                                    "the over-limit send is refused by the mailDelay at Commandmail:130");
-                            assertEquals(2, ((Number) refusal.getArgs()[0]).intValue(),
+                            assertEquals("mailRateLimited", refusal.getTlKey(),
+                                    "the over-limit send is refused by the rate limit at Commandmail:130");
+                            assertTrue(refusal.getArgs()[0].toString().matches("\\d+[dhms].*"),
+                                    "the refusal names how long is left in the shared duration shape: "
+                                            + refusal.getArgs()[0]);
+                            assertEquals(2, ((Number) refusal.getArgs()[1]).intValue(),
                                     "the refusal quotes the configured mails-per-minute it enforced");
                         })));
 
@@ -813,7 +816,7 @@ public class CommandmailTest {
                                 + "with the limit, so with mails-per-minute at 1 the second send inside the same minute "
                                 + "is refused; a window that does not count a send, or one compared with >= instead of "
                                 + ">, lets it through");
-                assertEquals("mailDelay", refusal.getTlKey(), "the refusal is the rate limit, not another guard");
+                assertEquals("mailRateLimited", refusal.getTlKey(), "the refusal is the rate limit, not another guard");
             }));
             atTime(start + Commandmail.MAIL_WINDOW_MILLIS + 1L,
                     () -> asPermitted((PlayerMock) sender.getBase(), "essence.mail.send", () -> {
@@ -847,7 +850,7 @@ public class CommandmailTest {
                             "Commandmail:129 is past its allowance with mails-per-minute at 1, so the console's mail "
                                     + "cannot have been counted against it: one window shared by every sender lets the "
                                     + "console's send push the player over here instead of on their own second mail");
-                    assertEquals("mailDelay", playerRefusal.getTlKey(),
+                    assertEquals("mailRateLimited", playerRefusal.getTlKey(),
                             "the player is refused by the rate limit at Commandmail:130");
 
                     final TranslatableException consoleRefusal = assertThrows(TranslatableException.class,
@@ -855,8 +858,8 @@ public class CommandmailTest {
                             "Commandmail:286 counts the console as the single sender at Commandmail:39, so its second "
                                     + "mail in the minute is refused as well; exempting the console from the limit, or "
                                     + "letting it spend a player's allowance, turns this red");
-                    assertEquals("mailDelay", consoleRefusal.getTlKey(),
-                            "the console's refusal is the same mailDelay the player form uses");
+                    assertEquals("mailRateLimited", consoleRefusal.getTlKey(),
+                            "the console's refusal is the same rate limit the player form uses");
                 })));
 
         assertEquals(Arrays.asList("from-the-console", "from-the-player"), bodies(recipient),
