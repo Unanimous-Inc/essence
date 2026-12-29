@@ -282,6 +282,22 @@ control — under an independent identity and adds features of its own.
   `essence.channel`/`essence.channel.local`/`essence.channel.trade`. `%essence_channel%`
   names the channel the player currently speaks in.
 
+- **Anti-cheat hooks and staff tools** — `/freeze [player]` freezes a player in
+  place: the frozen player cannot move while they are shown the configured
+  freeze title (`anticheat.freeze.title`, `.subtitle` and `.repeat-seconds`),
+  and `/freeze` again releases them (`essence.freeze` for yourself,
+  `essence.freeze.others` for another player, `essence.freeze.exempt` keeps a
+  player free). At enable the module detects the common anti-cheat plugins
+  (`anticheat.hooks.plugins`, soft-depended on but never required) and
+  `/anticheat status` lists which are hooked while `/anticheat reload` detects
+  them again (`essence.anticheat`/`essence.anticheat.admin`). `/essence menu`
+  has a **Staff** screen (`essence.anticheat.staff`) listing online players
+  with freeze, vanish and teleport buttons gated on their nodes; a vanished
+  player is left off the list unless the viewer holds `essence.vanish.see`,
+  and the vanish button fires the same vanish event and per-rank visibility as
+  `/vanish`. PlaceholderAPI exposes `%essence_anticheat_frozen%`,
+  `%essence_anticheat_frozen_count%` and `%essence_anticheat_hooks%`. The
+  whole feature sits behind the `anticheat` module toggle.
 - **Reports** — `/report <player> <reason>` files a player report for staff
   (`essence.report`), refusing with the time left while the reporter is still on
   cooldown (`reports.cooldown-seconds`) and capping the reason at
@@ -293,7 +309,9 @@ control — under an independent identity and adds features of its own.
   `/reports dismiss <id>` are the staff queue: `essence.reports.list` lists,
   `essence.reports.view` (or the per-status `essence.reports.view.<status>`)
   decides which reports are visible, and `essence.reports.manage` claims and
-  resolves them. Each report is written to `reports.yml` before staff are shown
+  resolves them. A report outside a staff member's visible statuses is answered
+  exactly like one that does not exist, and the id and `list` status
+  completions offer only what they hold the node for. Each report is written to `reports.yml` before staff are shown
   it, and a refused write puts the queue back and tells the reporter it was not
   sent. The whole feature sits behind the `reports` module toggle, `/essence
   menu` has a **Reports** screen listing the queue, and `%essence_reports_open%`
@@ -308,7 +326,9 @@ control — under an independent identity and adds features of its own.
   work the queue: `essence.tickets.view` (or the per-status
   `essence.tickets.view.<status>`) decides which tickets are visible, and
   `essence.tickets.claim`, `essence.tickets.reply` and `essence.tickets.close`
-  move one along. Each ticket is written to `tickets.yml` before staff are shown
+  move one along. A ticket whose status the sender holds no node for is refused
+  like an id that matches nothing by `info`, `claim`, `reply` and `close` alike,
+  and tab completion offers only the ids the sender may see. Each ticket is written to `tickets.yml` before staff are shown
   it, and a refused write puts the queue back and tells the player it was not
   saved. The whole feature sits behind the `tickets` module toggle, `/essence
   menu` has a **Tickets** screen listing the queue with claim and close buttons,
@@ -498,6 +518,7 @@ store directly and keep answering while their module is switched off.
 | HUD | `%essence_hud_visible%` (alias `%essence_hud_enabled%`: whether the player sees any HUD section) |
 | PvP | `%essence_pvp_<world>%` (whether PvP is allowed in that world) |
 | command statistics | `%essence_command_uses_<command>%` (the player's own run count) |
+| anticheat | `%essence_anticheat_frozen%` (whether the player is frozen), `%essence_anticheat_frozen_count%` (online players frozen), `%essence_anticheat_hooks%` (anti-cheat plugins hooked) |
 | banks | `%essence_bank_<currency>%` (the player's balance in that currency) |
 
 ## Modules
@@ -588,6 +609,21 @@ number from 1, hours any number from 1, prices any number from 0 and the second
 intervals a whole number from 0, so a value outside them is refused before the
 file is written.
 
+The same key screen opens **worth**, **bounties**, **trade** and **mobstack**.
+**mobstack** lists `config.yml`'s `mobstack.max-stack`, `mobstack.radius`,
+`mobstack.name-format` and `mobstack.spawner-interval`; **trade** lists
+`trade.request-timeout-seconds`, the seconds a `/trade` request stays pending
+before the target can no longer answer it. **worth** lists every price under
+`worth:` in `worth.yml` and **bounties** every player pool
+`bounties.<player>.total` in `bounties.yml`. A worth price takes any number
+from `-1` (not sellable) up, a bounty pool any number from zero, the trade
+timeout a whole number of seconds from 1 to 3600, the stack limit a whole
+number from 1, the radius any number from zero and the spawner interval a whole
+number of ticks from 1 to 72000. A value outside them is refused before the file
+is drafted; a list row is shown read-only and says so. All four screens stay
+available while their module is switched off, and are gated on their file's own
+`essence.config.<file>` node.
+
 ```yaml
 modules:
   bounties:
@@ -619,7 +655,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`, `mobstack`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `hud`, `pvp`, `tickets`, `taxing`, `statusapi`, `gui`, `banks`,
+`events`, `blocklog`, `perworld`, `anticheat`, `hud`, `pvp`, `tickets`, `taxing`, `statusapi`, `gui`, `banks`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

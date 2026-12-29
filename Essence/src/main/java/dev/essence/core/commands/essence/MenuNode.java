@@ -116,6 +116,14 @@ public final class MenuNode extends EssenceTreeNode {
                 return;
             }
         }
+        if ("staff".equals(name) && plugin.getModules().isEnabled(CoreModule.ANTICHEAT)) {
+            if (!user.isAuthorized("essence.anticheat.staff")) {
+                user.sendTl("noPerm", "essence.anticheat.staff");
+                return;
+            }
+            plugin.getAnticheat().openStaff(user.getBase(), 0);
+            return;
+        }
         if (GuiCommandRegistry.isCategory(name)) {
             plugin.getMenus().openCategory(user.getBase(), name);
             return;
@@ -127,8 +135,12 @@ public final class MenuNode extends EssenceTreeNode {
     }
 
     /** Every screen name this node opens, in the order the tab completer offers them. */
-    private static String knownScreens() {
+    private String knownScreens() {
         final List<String> names = new ArrayList<>(TYPES);
+        if (this.ess instanceof Essence
+                && ((Essence) this.ess).getModules().isEnabled(CoreModule.ANTICHEAT)) {
+            names.add("staff");
+        }
         names.addAll(GuiCommandRegistry.CATEGORIES);
         return String.join(", ", names);
     }
@@ -139,6 +151,11 @@ public final class MenuNode extends EssenceTreeNode {
             return Collections.emptyList();
         }
         final List<String> completions = new ArrayList<>(TYPES);
+        if (this.ess instanceof Essence
+                && ((Essence) this.ess).getModules().isEnabled(CoreModule.ANTICHEAT)
+                && user.isAuthorized("essence.anticheat.staff")) {
+            completions.add("staff");
+        }
         completions.addAll(GuiCommandRegistry.CATEGORIES);
         if (user.isAuthorized("essence.reload")) {
             completions.add("configs");

@@ -52,6 +52,7 @@ public enum CoreModule implements FeatureModule {
     WARNINGS("warnings", "warn"),
     MODERATION("moderation", "ban", "banip", "tempban", "tempbanip", "unban", "unbanip", "kick", "kickall", "mute",
             "sudo", "socialspy", "vanish"),
+    ANTICHEAT("anticheat", "freeze", "anticheat"),
     CHAT("chat", "broadcast", "broadcastworld", "me", "msg", "r", "rtoggle", "ignore", "msgtoggle", "helpop",
             "toggleshout", "x", "customtext"),
     MAIL("mail", "mail"),

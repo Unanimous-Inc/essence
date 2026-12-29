@@ -54,6 +54,7 @@ titles:
   warp-settings: '&6&lEssence &8- &7Warps {page}'
   warp-settings-detail: '&6&lEssence &8- &7Warp {target} {page}'
   quests: '&6&lEssence &8- &7Quests {page}'
+  staff: '&6&lEssence &8- &7Staff {page}'
 
 items:
   main-homes: CHEST
@@ -68,6 +69,7 @@ items:
   main-worlds: GRASS_BLOCK
   main-modules: LEVER
   main-quests: BOOK
+  main-staff: IRON_SWORD
   module-on: LIME_DYE
   module-off: GRAY_DYE
   module-setting: GOLD_NUGGET
@@ -245,6 +247,7 @@ messages:
   ticket-close-hint: '&cLeft-click &7to close this ticket'
   report-hint: '&7Reported by &e{reporter}&7: &f{reason}&7  &8|  &e{status}&7  &8|  &7handled by &e{handler}&7  &8|  &aLeft-click &7to claim'
   menu-quests: '&7Your quest and achievement progress.'
+  menu-staff: '&7Freeze, vanish and teleport online players.'
   module-enabled-hint: '&aEnabled  &8|  &7Left-click to turn it off'
   module-disabled-hint: '&cDisabled  &8|  &7Left-click to turn it on'
   module-settings-hint: '&eRight-click &7for settings'
@@ -257,6 +260,12 @@ messages:
   economy-bad-symbol: '&cNothing was changed, a currency symbol is one character and not a digit.'
   economy-bad-balance: '&cNothing was changed, the starting balance has to be a number of zero or more.'
   economy-bad-baltop-limit: '&cNothing was changed, the baltop size has to be 1 or more, or -1 for no limit.'
+  worth-bad-price: '&cNothing was changed, a worth price has to be a number of -1 or more.'
+  bounty-bad-amount: '&cNothing was changed, a bounty pool has to be a number of zero or more.'
+  trade-bad-timeout: '&cNothing was changed, the trade timeout has to be a whole number of seconds from 1 to 3600.'
+  mobstack-bad-max-stack: '&cNothing was changed, the stack limit has to be a whole number of 1 or more.'
+  mobstack-bad-radius: '&cNothing was changed, the stacking radius has to be a number of zero or more.'
+  mobstack-bad-interval: '&cNothing was changed, the spawner interval has to be a whole number of ticks from 1 to 72000.'
   setting-bad-toggle: '&cNothing was changed, type true or false.'
   home-bad-limit: '&cNothing was changed, a home limit has to be a whole number of 1 or more.'
   spawn-bad-priority: '&cNothing was changed, the priority must be none, lowest, low, normal, high or highest.'

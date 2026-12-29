@@ -4,7 +4,7 @@ main: dev.essence.core.Essence
 version: ${full.version}
 website: https://github.com/Unanimous-Inc/essence
 description: Provides an essential, core set of commands for Bukkit.
-softdepend: [Vault, LuckPerms, PlaceholderAPI]
+softdepend: [Vault, LuckPerms, PlaceholderAPI, NoCheatPlus, Matrix, Vulcan, Spartan, AAC, GrimAC, Karhu, Verus, Reflex, AntiCheatReloaded]
 authors: [Zenexer, ementalo, Aelux, Brettflan, KimKandor, snowleo, ceulemans, Xeology, KHobbits, md_5, Iaccidentally, drtshock, vemacs, SupaHam, mdcfe, JRoy, pop4959]
 api-version: "1.13"
 commands:
@@ -12,6 +12,13 @@ commands:
     description: Marks you as away-from-keyboard.
     usage: /<command> [player/message...]
     aliases: [eafk,away,eaway]
+  anticheat:
+    description: Shows the anti-cheat plugins hooked and the frozen players.
+    usage: /<command> [status|reload]
+    aliases: [eanticheat]
+  freeze:
+    description: Freezes a player in place, or unfreezes them.
+    usage: /<command> [player]
   ah:
     description: Sells, buys and cancels auction-house listings.
     usage: /<command> <sell|browse|buy|cancel|claim|info|reload>
@@ -2037,6 +2044,24 @@ permissions:
     description: Allows access to the /unlimited command for buckets of water and lava
   essence.unlimited.others:
     description: Allows access to the /unlimited command for other players
+  essence.anticheat:
+    description: Allows access to the /anticheat command
+    default: op
+  essence.anticheat.admin:
+    description: Allows reloading the anti-cheat plugin detection
+    default: op
+  essence.anticheat.staff:
+    description: Allows opening the staff screen with /essence menu staff
+    default: op
+  essence.freeze:
+    description: Allows freezing yourself with /freeze
+    default: op
+  essence.freeze.others:
+    description: Allows freezing other players with /freeze <player>
+    default: op
+  essence.freeze.exempt:
+    description: Exempts the bearer from being frozen
+    default: false
   essence.vanish:
     description: Allows access to the /vanish command
   essence.vanish.others:

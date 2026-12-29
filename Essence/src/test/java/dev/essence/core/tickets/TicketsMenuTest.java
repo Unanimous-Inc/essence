@@ -41,6 +41,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -138,6 +139,72 @@ public class TicketsMenuTest {
             assertTrue(closed.contains("closed"), "closing from the ticket page was not confirmed: [" + closed + "]");
             assertEquals(Tickets.Status.CLOSED, this.ess.getTickets().get(1).getStatus(),
                     "closing from the ticket page did not move the ticket to closed");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aTicketThatClosedBehindTheQueueIsNotOpened() {
+        final PlayerMock creator = this.server.addPlayer("ticket_screen_closed_creator");
+        final PlayerMock staff = this.server.addPlayer("ticket_screen_open_only");
+        this.ess.getUser(creator);
+        this.ess.getUser(staff);
+        grant(creator, "essence.ticket", "essence.tickets.create");
+        grant(staff, "essence.gui.use", "essence.ticket", "essence.tickets.view.open");
+
+        Essence.TESTING = false;
+        try {
+            this.server.dispatchCommand(creator, "ticket create a ticket the queue will lose");
+            drain(creator);
+
+            this.ess.getMenus().open(staff, MenuHolder.Type.MAIN, 0);
+            this.clickEntry(staff, "tickets");
+            final MenuHolder queue = this.holder(staff);
+            assertTrue(queue.getEntries().contains("1"),
+                    "the tickets screen did not list the open ticket: " + queue.getEntries());
+
+            Essence.TESTING = true;
+            this.ess.getTickets().close(1, "console");
+            Essence.TESTING = false;
+
+            this.clickEntry(staff, "1");
+            final MenuHolder after = this.holder(staff);
+            assertEquals(MenuHolder.Type.TICKETS, after.getType(),
+                    "clicking a ticket that closed behind the screen opened its page anyway");
+            assertFalse(after.getEntries().contains("1"),
+                    "the queue still lists a closed ticket the staff member may not see: " + after.getEntries());
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aHolderOfOneStatusNodeOpensTheQueue() {
+        final PlayerMock creator = this.server.addPlayer("ticket_status_creator");
+        final PlayerMock staff = this.server.addPlayer("ticket_status_staff");
+        this.ess.getUser(creator);
+        this.ess.getUser(staff);
+        grant(creator, "essence.ticket", "essence.tickets.create");
+        grant(staff, "essence.gui.use", "essence.ticket", "essence.tickets.view.open");
+
+        Essence.TESTING = false;
+        try {
+            this.server.dispatchCommand(creator, "ticket create an open ticket for the per-status holder");
+            drain(creator);
+
+            this.ess.getMenus().open(staff, MenuHolder.Type.MAIN, 0);
+            final MenuHolder main = this.holder(staff);
+            assertTrue(main.getEntries().contains("tickets"),
+                    "the main menu did not offer tickets to a holder of essence.tickets.view.open: "
+                            + main.getEntries());
+
+            this.clickEntry(staff, "tickets");
+            final MenuHolder queue = this.holder(staff);
+            assertEquals(MenuHolder.Type.TICKETS, queue.getType(),
+                    "a holder of essence.tickets.view.open did not open the tickets screen");
+            assertTrue(queue.getEntries().contains("1"),
+                    "the tickets screen did not list the open ticket: " + queue.getEntries());
         } finally {
             Essence.TESTING = true;
         }
