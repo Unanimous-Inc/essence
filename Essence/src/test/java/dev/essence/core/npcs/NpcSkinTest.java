@@ -66,6 +66,7 @@ public class NpcSkinTest {
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
         this.world = this.server.addSimpleWorld("npcskinworld");
+        this.ess.getNpcs().setSkinLookup(name -> null);
     }
 
     @AfterAll
@@ -172,6 +173,30 @@ public class NpcSkinTest {
         assertTrue(entities.get(0) instanceof Zombie,
                 "the fallback entity is not the zombie the definition names: " + entities.get(0).getType());
         assertEquals("Guard", entities.get(0).getCustomName(), "the fallback entity lost the npc's name");
+    }
+
+    @Test
+    public void aSkinNameTheLookupCannotAnswerLeavesTheNpcStandingAsItsType() {
+        writeNpcs("npcs:\n"
+                + "  guard:\n"
+                + "    world: npcskinworld\n"
+                + "    x: 6.5\n"
+                + "    y: 64.0\n"
+                + "    z: 6.5\n"
+                + "    name: '&cGuard'\n"
+                + "    type: ZOMBIE\n"
+                + "    skin: Nobody here\n");
+
+        this.ess.reload();
+        this.server.getScheduler().waitAsyncTasksFinished();
+        this.server.getScheduler().performTicks(2L);
+
+        final List<Entity> entities = this.world.getEntities();
+        assertEquals(1, entities.size(),
+                "an npc whose skin name the lookup could not answer spawned " + entities.size()
+                        + " entities instead of falling back to its type");
+        assertTrue(entities.get(0) instanceof Zombie,
+                "the fallback entity is not the zombie the definition names: " + entities.get(0).getType());
     }
 
     private PlayerMock adminAt(final double x, final double z) {
