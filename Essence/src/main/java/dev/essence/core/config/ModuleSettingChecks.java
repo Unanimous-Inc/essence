@@ -254,7 +254,7 @@ public final class ModuleSettingChecks {
                 return Kind.COUNT;
             }
             if ("retention-hours".equals(key)) {
-                return Kind.COUNT_FROM_ZERO_HOURS;
+                return Kind.WHOLE_HOURS;
             }
             return "lookup-limit".equals(key) ? Kind.PAGE : Kind.SECONDS_FROM_ONE;
         }
