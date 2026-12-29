@@ -90,6 +90,14 @@ final class ModuleSettings {
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
             "use-nbt-serialization-in-createkit")));
 
+    /** The help module's keys. */
+    private static final Set<String> HELP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "non-ess-in-help", "hide-permissionless-help")));
+
+    /** The antibuild module's switches in the protect section. */
+    private static final Set<String> ANTIBUILD_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "protect.disable.build", "protect.disable.use", "protect.disable.warn-on-build-disallow")));
+
     /** Every switch this screen offers, which takes true or false and nothing else. */
     private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
@@ -140,6 +148,7 @@ final class ModuleSettings {
         files.put("npcs", "config.yml");
         files.put("quests", "config.yml");
         files.put("blocklog", "config.yml");
+        files.put("help", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -453,6 +462,9 @@ final class ModuleSettings {
         }
         if ("blocklog".equals(moduleId)) {
             return key.startsWith("blocklog.");
+        }
+        if ("help".equals(moduleId)) {
+            return HELP_KEYS.contains(key);
         }
         return false;
     }
