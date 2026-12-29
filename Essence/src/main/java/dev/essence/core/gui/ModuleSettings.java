@@ -218,6 +218,7 @@ final class ModuleSettings {
         files.put("moderation", "config.yml");
         files.put("chat", "config.yml");
         files.put("afk", "config.yml");
+        files.put("punishments", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
