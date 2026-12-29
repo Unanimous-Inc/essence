@@ -2147,7 +2147,7 @@ permissions:
   essence.punishments:
     description: Allows access to the /punishments command
   essence.punishments.view:
-    description: Allows using /punishments and reading your own punishment history
+    description: Allows using /punishments and reading your own punishment history in every status
   essence.punishments.view.others:
     description: Allows reading another player's punishment history
   essence.punishments.view.all:
