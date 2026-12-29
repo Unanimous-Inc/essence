@@ -170,6 +170,8 @@ public final class ModuleSettingChecks {
         keys.put("mail", Collections.unmodifiableList(Arrays.asList(
                 "attachments.enabled", "attachments.item-enabled", "attachments.money-enabled",
                 "attachments.max-money")));
+        keys.put("tickets", Collections.unmodifiableList(Arrays.asList(
+                "cooldown-seconds", "max-message-length")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -259,6 +261,9 @@ public final class ModuleSettingChecks {
         }
         if ("mail".equals(moduleId)) {
             return "attachments.max-money".equals(key) ? Kind.PRICE : Kind.FLAG;
+        }
+        if ("tickets".equals(moduleId)) {
+            return "max-message-length".equals(key) ? Kind.COUNT : Kind.SECONDS;
         }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
