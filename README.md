@@ -155,10 +155,11 @@ control — under an independent identity and adds features of its own.
   none was given) while the `mobstack` module is on. `/essence reload
   spawners.yml` re-reads the file. `%essence_spawners_count%` counts the
   configured spawners and `%essence_spawners_world%` those in the player's world.
-  A placed spawner block cycles on `mobstack.spawner.delay` ticks (an explicit
-  `/spawner set` interval overrides it), spawning `mobstack.spawner.spawn-count`
-  mobs up to `mobstack.spawner.radius` blocks from the block — 0 puts them on the
-  block — and pausing once `mobstack.spawner.max-mobs` of that type are alive
+  A placed spawner block cycles on its `mobstack.spawner-interval` ticks (an
+  explicit `/spawner set` interval overrides it), spawning
+  `mobstack.spawner.spawn-count` mobs up to `mobstack.spawner.radius` blocks
+  from the block — 0 puts them on the block — and pausing once
+  `mobstack.spawner.max-mobs` of that type are alive
   around it (0 means no limit). `mobstack.spawner.contained: true` puts a stray
   mob back inside the radius. `mobstack.spawner.worlds.<world>: false` refuses
   spawners in that world, and a `mobstack.spawner.regions.<name>` box (its

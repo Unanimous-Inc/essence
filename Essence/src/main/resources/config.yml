@@ -1313,14 +1313,12 @@ mobstack:
   radius: 6.0
   # How a stack's name reads; {type} is the mob and {count} the mobs in the stack.
   name-format: '{type} x{count}'
-  # The ticks between spawns for a custom spawner registered without an interval of its own.
+  # The ticks between spawns for a custom spawner registered without an interval of its own (the spawn delay).
   spawner-interval: 200
   # The spawner block: a placed spawner spawns its mob on a timer, and these keys shape each cycle. A spawner never
   # spawns while its chunk is unloaded or its block is broken, and the item it drops when mined carries its mob type
   # and the player who placed it.
   spawner:
-    # Ticks between two spawn cycles for a spawner registered without an interval of its own.
-    delay: 200
     # Mobs each cycle spawns.
     spawn-count: 1
     # Blocks from the block a spawned mob may land; 0 puts it on the block itself.

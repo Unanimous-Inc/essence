@@ -233,10 +233,7 @@ public final class Spawners implements IConf {
 
     /** The ticks between spawns a spawner registered without one of its own uses. */
     public int defaultInterval() {
-        final EssenceConfiguration config = settings().getConfig();
-        final int delay = config.getInt("mobstack.spawner.delay",
-                config.getInt("mobstack.spawner-interval", DEFAULT_INTERVAL));
-        return Math.max(1, delay);
+        return Math.max(1, settings().getConfig().getInt("mobstack.spawner-interval", DEFAULT_INTERVAL));
     }
 
     /** One parsed candidate set of spawners, waiting to be applied. */
