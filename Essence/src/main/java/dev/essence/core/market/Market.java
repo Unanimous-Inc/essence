@@ -26,6 +26,7 @@ import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.MaxMoneyException;
 import dev.essence.legacy.api.TranslatableException;
@@ -419,7 +420,7 @@ public final class Market implements IConf {
         }
         final long remaining = cooldownRemaining(buyer.getUniqueId());
         if (remaining > 0) {
-            throw new TranslatableException("marketCooldown", String.valueOf(remaining));
+            throw new TranslatableException("marketCooldown", DurationFormat.formatSeconds(remaining));
         }
         final User buyerUser = this.ess.getUser(buyer);
         final BigDecimal price = entry.getPrice();
