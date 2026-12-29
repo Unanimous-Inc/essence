@@ -203,8 +203,10 @@ control — under an independent identity and adds features of its own.
   paid, and a refused write leaves it queued. `/vote` (`essence.vote`) lists
   the sites from `voting.sites.<site>.url` and the `voting.reward-lines`,
   `/vote top` shows the top voters, and `/vote reset <player>`
-  (`essence.vote.admin`) clears one player's record. `%essence_votes_total%`
-  and `%essence_votes_streak%` expose the total and the streak to
+  (`essence.vote.admin`) clears one player's record. `%essence_votes_total%`,
+  `%essence_votes_streak%`, `%essence_votes_pending%`, `%essence_votes_sites%`,
+  `%essence_votes_top%` and `%essence_votes_top_total%` expose the player's
+  votes, the queued rewards, the configured sites and the top voter to
   PlaceholderAPI. The whole feature sits behind the `voting` module toggle.
 
   ```yaml
@@ -516,7 +518,8 @@ store directly and keep answering while their module is switched off.
 | chest shops | `%essence_chestshop_count%` (shops the player owns), `%essence_chestshop_total%` |
 | punishments | `%essence_punishments_total%`, `%essence_punishments_active%`, `%essence_punishments_last%` (type of the newest entry, or `none`), `%essence_punishments_last_reason%` |
 | reports | `%essence_reports_open%` (queue size), `%essence_reports_mine%` (filed by the player), `%essence_reports_cooldown%` (seconds until the player may report again) |
-| tickets | `%essence_tickets_open%` (the staff queue size) |
+| tickets | `%essence_tickets_open%` (the staff queue size), `%essence_tickets_mine%` (the player's own tickets still waiting), `%essence_tickets_cooldown%` (seconds until the player may file again) |
+| voting | `%essence_votes_total%` (the player's total votes), `%essence_votes_streak%` (their current streak), `%essence_votes_pending%` (votes queued for their next join), `%essence_votes_sites%` (configured vote sites), `%essence_votes_top%` and `%essence_votes_top_total%` (the top voter and their count) |
 | timed ranks | `%essence_rank_expiry%` (time left on the longest-running rank), `%essence_rank_count%`, `%essence_rank_list%` |
 | rewards | `%essence_daily_streak%`, `%essence_votes%` (alias `%essence_vote_count%`), `%essence_daily_ready%` |
 | random events | `%essence_events_count%`, `%essence_events_list%`, `%essence_events_interval%` (seconds), `%essence_events_chance%` (percent) |
