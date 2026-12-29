@@ -21,6 +21,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.death.Deaths;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 import org.bukkit.inventory.ItemStack;
@@ -62,7 +63,7 @@ public class Commanddeath extends EssenceCommand {
         final Long expiry = deaths.banExpiry(sender.getPlayer().getUniqueId());
         final long remaining = expiry == null ? 0L : expiry - System.currentTimeMillis();
         if (remaining > 0L) {
-            sender.sendTl("deathBanRemaining", String.valueOf((remaining + 999L) / 1000L));
+            sender.sendTl("deathBanRemaining", DurationFormat.format(remaining));
             return;
         }
         sender.sendTl("deathStatusClear");
