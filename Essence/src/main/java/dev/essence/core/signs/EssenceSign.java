@@ -6,6 +6,7 @@ import dev.essence.core.MetaItemStack;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.core.adventure.AdventureUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.FormatUtil;
 import dev.essence.core.utils.MaterialUtil;
 import dev.essence.core.utils.NumberUtil;
@@ -198,6 +199,7 @@ public class EssenceSign {
         final ISign sign = new BlockSign(block);
         final User user = ess.getUser(player);
         if (user.checkSignThrottle()) {
+            user.sendTl("signThrottled", DurationFormat.formatCeiling(user.signThrottleRemaining()));
             return false;
         }
         try {

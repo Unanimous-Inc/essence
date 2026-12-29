@@ -1333,8 +1333,18 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
     }
 
     public boolean isSignThrottled() {
-        final long minTime = lastThrottledAction + (1000 / ess.getSettings().getSignUsePerSecond());
-        return System.currentTimeMillis() < minTime;
+        return this.signThrottleRemaining() > 0L;
+    }
+
+    /**
+     * How long the sign-use throttle still holds this player back.
+     *
+     * @return the remaining wait in milliseconds, zero when the player may use a sign now
+     */
+    public long signThrottleRemaining() {
+        final long minTime = lastThrottledAction + (1000L / this.ess.getSettings().getSignUsePerSecond());
+        final long left = minTime - System.currentTimeMillis();
+        return left > 0L ? left : 0L;
     }
 
     public void updateThrottle() {
