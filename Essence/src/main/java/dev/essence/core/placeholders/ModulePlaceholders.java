@@ -37,6 +37,7 @@ import dev.essence.core.punishments.PunishmentEntry;
 import dev.essence.core.shops.ChestShops;
 import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
+import dev.essence.core.taxing.Taxing;
 import dev.essence.core.timedranks.TimedRanks;
 import dev.essence.core.voting.Voting;
 import org.bukkit.Material;
@@ -136,7 +137,11 @@ final class ModulePlaceholders {
         if (mobstackValue != null) {
             return mobstackValue;
         }
-        return voting(plugin, player, identifier);
+        final String votingValue = voting(plugin, player, identifier);
+        if (votingValue != null) {
+            return votingValue;
+        }
+        return taxing(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -567,6 +572,36 @@ final class ModulePlaceholders {
                 final List<Voting.Record> top = store.top(1);
                 return top.isEmpty() ? "0" : String.valueOf(top.get(0).getTotal());
             }
+            default:
+                return null;
+        }
+    }
+
+    private static String taxing(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.TAXING) || plugin.getTaxing() == null) {
+            return null;
+        }
+        final Taxing store = plugin.getTaxing();
+        final Taxing.Run run = store.lastRun();
+        switch (identifier) {
+            case "taxing_interval":
+                return String.valueOf(store.intervalSeconds());
+            case "taxing_next_run": {
+                final long next = store.nextRunAt();
+                return String.valueOf(next <= 0L ? 0L : Math.max(0L, (next - System.currentTimeMillis()) / 1000L));
+            }
+            case "taxing_percent":
+                return store.taxPercent().stripTrailingZeros().toPlainString();
+            case "taxing_payout":
+                return store.payoutAmount().stripTrailingZeros().toPlainString();
+            case "taxing_last_taxed":
+                return String.valueOf(run == null ? 0 : run.taxedPlayers());
+            case "taxing_last_tax_total":
+                return run == null ? "0" : run.taxTotal().stripTrailingZeros().toPlainString();
+            case "taxing_last_paid":
+                return String.valueOf(run == null ? 0 : run.paidPlayers());
+            case "taxing_last_payout_total":
+                return run == null ? "0" : run.payoutTotal().stripTrailingZeros().toPlainString();
             default:
                 return null;
         }
