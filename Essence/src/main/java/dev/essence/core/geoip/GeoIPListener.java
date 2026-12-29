@@ -50,6 +50,15 @@ public class GeoIPListener implements Listener, IConf {
     // A missing database is one configuration state, not one event per join.
     private boolean announcedMissingDatabase;
 
+    /**
+     * The live geoip.yml tree the plugin is serving.
+     *
+     * @return the configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
     public GeoIPListener(final Essence ess, final File dataFolder) {
         this.ess = ess;
         this.dataFolder = dataFolder;
