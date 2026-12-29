@@ -420,7 +420,7 @@ public class Commandmail extends EssenceCommand {
      * refused.
      *
      * <p>The count follows the delivery: a sender whose only mail of the minute was refused has nothing in a mailbox,
-     * and the retry the refusal itself invites is answered {@code mailDelay} unless the count is handed back.</p>
+     * and the retry the refusal itself invites is answered {@code mailRateLimited} unless the count is handed back.</p>
      *
      * @param sender the player's UUID or {@link #CONSOLE_SENDER}
      * @param delivery the mailbox write
@@ -430,7 +430,7 @@ public class Commandmail extends EssenceCommand {
         final int limit = ess.getSettings().getMailsPerMinute();
         final long wait = permitSend(sender, limit);
         if (wait > 0L) {
-            throw new TranslatableException("mailDelay", DurationFormat.format(wait), String.valueOf(limit));
+            throw new TranslatableException("mailRateLimited", DurationFormat.format(wait), limit);
         }
         try {
             storeMail(delivery);
