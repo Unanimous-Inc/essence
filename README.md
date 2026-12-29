@@ -468,8 +468,10 @@ control — under an independent identity and adds features of its own.
   `Authorization: Bearer <token>` on every request. The listener follows
   `modules.statusapi.enabled`: a reload that turns the module off closes the
   port and one that turns it back on opens it, and shutdown closes it. `0` as
-  the port asks the operating system for a free one. The JSON documents, the
-  refusal codes and the sample responses are in [docs/API.md](docs/API.md).
+  the port asks the operating system for a free one. `%essence_statusapi_running%`
+  and `%essence_statusapi_port%` expose the listener state and port to
+  PlaceholderAPI. The JSON documents, the refusal codes and the sample
+  responses are in [docs/API.md](docs/API.md).
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -540,6 +542,7 @@ store directly and keep answering while their module is switched off.
 | command statistics | `%essence_command_uses_<command>%` (the player's own run count) |
 | anticheat | `%essence_anticheat_frozen%` (whether the player is frozen), `%essence_anticheat_frozen_count%` (online players frozen), `%essence_anticheat_hooks%` (anti-cheat plugins hooked) |
 | banks | `%essence_bank_<currency>%` (the player's balance in that currency) |
+| status API | `%essence_statusapi_running%` (whether the listener is bound), `%essence_statusapi_port%` (the bound port, or the configured port while it is stopped) |
 
 ## Modules
 
