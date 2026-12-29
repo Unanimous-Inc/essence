@@ -153,6 +153,9 @@ public final class ModuleSettingChecks {
         }
     }
 
+    /** Full paths inside files that have no module-named section, keyed by the file id. */
+    private static final Map<String, Map<String, Kind>> FILE_KINDS = buildFileKinds();
+
     private static final Map<String, List<String>> KEYS = buildKeys();
     private static final Map<String, Kind> KINDS = buildKinds();
     private static final Map<String, Map<String, String>> READ_ONLY = buildReadOnly();
@@ -208,6 +211,26 @@ public final class ModuleSettingChecks {
         keys.put("jails", Collections.unmodifiableList(Arrays.asList(
                 "online-time", "teleport-when-freed")));
         return Collections.unmodifiableMap(keys);
+    }
+
+    private static Map<String, Map<String, Kind>> buildFileKinds() {
+        final Map<String, Map<String, Kind>> files = new LinkedHashMap<>();
+        final Map<String, Kind> config = new LinkedHashMap<>();
+        config.put("statusapi.host", Kind.HOST);
+        config.put("statusapi.port", Kind.PORT);
+        config.put("statusapi.sample-seconds", Kind.COUNT);
+        config.put("statusapi.sparkline-capacity", Kind.COUNT);
+        files.put("config.yml", Collections.unmodifiableMap(config));
+        final Map<String, Kind> geoip = new LinkedHashMap<>();
+        geoip.put("database.show-cities", Kind.FLAG);
+        geoip.put("database.download-if-missing", Kind.FLAG);
+        geoip.put("database.update.enable", Kind.FLAG);
+        geoip.put("database.update.by-every-x-days", Kind.COUNT);
+        geoip.put("show-on-login", Kind.FLAG);
+        geoip.put("show-on-whois", Kind.FLAG);
+        geoip.put("enable-locale", Kind.FLAG);
+        files.put("geoip.yml", Collections.unmodifiableMap(geoip));
+        return Collections.unmodifiableMap(files);
     }
 
     private static Map<String, Kind> buildKinds() {
@@ -546,6 +569,23 @@ public final class ModuleSettingChecks {
     }
 
     /**
+     * The gui.yml message key for a value one file-keyed setting refuses, or null when it accepts the value.
+     *
+     * @param fileId the reload file id the setting lives in
+     * @param path the path inside that file
+     * @param text the answer as typed
+     * @return the gui.yml message key of the refusal, or null when the value is accepted
+     */
+    public static String fileRefusalKey(final String fileId, final String path, final String text) {
+        final Map<String, Kind> kinds = FILE_KINDS.get(fileId);
+        final Kind kind = kinds == null ? null : kinds.get(path);
+        if (kind == null || kind.accepts(text == null ? "" : text.trim())) {
+            return null;
+        }
+        return messageKeyFor(kind);
+    }
+
+    /**
      * The full config path of one key on a module's screen.
      *
      * @param moduleId the module id under {@code modules:}
@@ -604,6 +644,17 @@ public final class ModuleSettingChecks {
                 continue;
             }
             if (!entry.getValue().accepts(node.raw())) {
+                problems.add(ConfigProblem.of(file, entry.getKey(), entry.getValue().description(),
+                        ConfigNodes.describe(node)));
+            }
+        }
+        final Map<String, Kind> fileKinds = FILE_KINDS.get(file.getName());
+        if (fileKinds != null) {
+            for (final Map.Entry<String, Kind> entry : fileKinds.entrySet()) {
+                final CommentedConfigurationNode node = candidate.node(entry.getKey().split("\\."));
+                if (node.virtual() || node.raw() == null || entry.getValue().accepts(node.raw())) {
+                    continue;
+                }
                 problems.add(ConfigProblem.of(file, entry.getKey(), entry.getValue().description(),
                         ConfigNodes.describe(node)));
             }
