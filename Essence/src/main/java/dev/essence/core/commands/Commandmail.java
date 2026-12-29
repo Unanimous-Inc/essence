@@ -523,7 +523,11 @@ public class Commandmail extends EssenceCommand {
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final User user, final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            final List<String> options = Lists.newArrayList("read", "clear");
+            final List<String> options = new ArrayList<>();
+            if (user.isAuthorized("essence.mail")) {
+                options.add("read");
+                options.add("clear");
+            }
             if (user.isAuthorized("essence.mail.claim")) {
                 options.add("claim");
             }
