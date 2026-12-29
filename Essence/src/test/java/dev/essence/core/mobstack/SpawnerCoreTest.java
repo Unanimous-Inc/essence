@@ -267,7 +267,7 @@ public class SpawnerCoreTest {
 
     @Test
     public void aConfigFileReloadRestartsTheSpawnerTaskWhenTheModuleIsSwitchedOn() {
-        final Location block = this.spawnerAt(600, 64, 600);
+        final Location block = this.spawnerAt(900, 64, 900);
         this.writeConfig("modules.mobstack.enabled", false);
         this.ess.reload();
 
