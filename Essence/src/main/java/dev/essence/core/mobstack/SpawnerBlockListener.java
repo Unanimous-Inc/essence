@@ -21,6 +21,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.EnumUtil;
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -213,8 +214,32 @@ public final class SpawnerBlockListener implements Listener {
             return;
         }
         for (int index = 0; index < entry.getStack(); index++) {
-            at.getWorld().dropItemNaturally(at, itemOf(entry));
+            at.getWorld().dropItemNaturally(at, namedItem(entry));
         }
+    }
+
+    private ItemStack namedItem(final SpawnerEntry entry) {
+        final SpawnerRules rules = new SpawnerRules(this.ess);
+        final ItemStack item = itemOf(entry);
+        final ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return item;
+        }
+        meta.setDisplayName(colour(SpawnerHologram.format(rules.nameFormat(), entry)));
+        final List<String> lore = new ArrayList<>();
+        lore.add(colour(SpawnerHologram.format(rules.stackLore(), entry)));
+        if (!entry.getOwner().isEmpty()) {
+            lore.add(colour(rules.ownerLore().replace("{owner}", entry.getOwner())
+                    .replace("{stack}", String.valueOf(entry.getStack()))
+                    .replace("{type}", entry.getType().name().toLowerCase(Locale.ENGLISH))));
+        }
+        meta.setLore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static String colour(final String text) {
+        return ChatColor.translateAlternateColorCodes('&', text);
     }
 
     /**
@@ -248,6 +273,7 @@ public final class SpawnerBlockListener implements Listener {
             return item;
         }
         raw.getPersistentDataContainer().set(TYPE_KEY, PersistentDataType.STRING, entry.getType().name());
+        raw.getPersistentDataContainer().set(STACK_KEY, PersistentDataType.INTEGER, 1);
         if (!entry.getOwner().isEmpty()) {
             raw.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, entry.getOwner());
         }
