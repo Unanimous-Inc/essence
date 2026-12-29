@@ -221,7 +221,15 @@ public class MailTest {
 
         final Commandmail command = new Commandmail();
         command.setEssence(ess);
-        command.run(server, user, "mail", new String[] {"read"});
+        final org.bukkit.permissions.PermissionAttachment attachment =
+                ((PlayerMock) user.getBase()).addAttachment(ess, "essence.mail", true);
+        Essence.TESTING = false;
+        try {
+            command.run(server, user, "mail", new String[] {"read"});
+        } finally {
+            Essence.TESTING = true;
+            attachment.remove();
+        }
 
         final List<MailMessage> remaining = user.getMailMessages();
         assertEquals(1, remaining.size(), "/mail read must drop the expired message instead of leaving it stored");

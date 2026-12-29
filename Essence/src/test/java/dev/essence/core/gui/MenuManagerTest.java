@@ -1668,6 +1668,7 @@ public class MenuManagerTest {
     @Test
     public void aPlayerWithoutTheMailNodeCannotOpenTheMailScreen() {
         final PlayerMock player = this.player("NoMail");
+        player.addAttachment(this.ess, "essence.mail", false);
 
         this.server.dispatchCommand(player, "mail read");
         final String commandSays = player.nextMessage();
