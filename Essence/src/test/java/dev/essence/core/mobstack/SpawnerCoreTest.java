@@ -70,6 +70,7 @@ public class SpawnerCoreTest {
     private ServerMock server;
     private Essence ess;
     private World world;
+    private SpawnerBlockListener listener;
     private byte[] shippedConfig;
 
     @BeforeAll
@@ -78,6 +79,7 @@ public class SpawnerCoreTest {
         this.world = this.server.addSimpleWorld("stackworld");
         Essence.TESTING = true;
         this.ess = MockBukkit.load(Essence.class);
+        this.listener = new SpawnerBlockListener(this.ess);
         this.shippedConfig = readConfigFile();
     }
 
@@ -221,15 +223,10 @@ public class SpawnerCoreTest {
         block.setType(Material.SPAWNER);
         this.world.loadChunk(480 >> 4, 480 >> 4);
 
-        final boolean testing = Essence.TESTING;
-        Essence.TESTING = false;
-        try {
-            this.server.getPluginManager().callEvent(new BlockPlaceEvent(block, against.getState(), against,
-                    this.spawnerItem(EntityType.SKELETON, player.getUniqueId().toString()), player, true,
-                    EquipmentSlot.HAND));
-        } finally {
-            Essence.TESTING = testing;
-        }
+        final BlockPlaceEvent place = new BlockPlaceEvent(block, against.getState(), against,
+                this.spawnerItem(EntityType.SKELETON, player.getUniqueId().toString()), player, true,
+                EquipmentSlot.HAND);
+        this.listener.onPlace(place);
 
         final YamlConfiguration written = YamlConfiguration.loadConfiguration(storeFile());
         final String key = SpawnerEntry.keyOf(block.getLocation());
@@ -249,15 +246,9 @@ public class SpawnerCoreTest {
         this.world.loadChunk(540 >> 4, 540 >> 4);
         final String owner = player.getUniqueId().toString();
 
-        final boolean testing = Essence.TESTING;
-        Essence.TESTING = false;
-        try {
-            this.server.getPluginManager().callEvent(new BlockPlaceEvent(block, against.getState(), against,
-                    this.spawnerItem(EntityType.SKELETON, owner), player, true, EquipmentSlot.HAND));
-            this.server.getPluginManager().callEvent(new BlockBreakEvent(block, player));
-        } finally {
-            Essence.TESTING = testing;
-        }
+        this.listener.onPlace(new BlockPlaceEvent(block, against.getState(), against,
+                this.spawnerItem(EntityType.SKELETON, owner), player, true, EquipmentSlot.HAND));
+        this.listener.onBreak(new BlockBreakEvent(block, player));
 
         assertNull(this.ess.getSpawners().at(block.getLocation()),
                 "the mined spawner is still registered in spawners.yml");

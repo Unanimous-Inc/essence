@@ -79,17 +79,6 @@ public final class SpawnerBlockListener implements Listener {
         EntityType type = EntityType.PIG;
         String owner = "";
         if (meta != null) {
-            final String named = meta.getPersistentDataContainer().get(TYPE_KEY, PersistentDataType.STRING);
-            if (named != null) {
-                final EntityType stored = typeOf(named);
-                if (stored != null) {
-                    type = stored;
-                }
-            }
-            final String carriedOwner = meta.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING);
-            if (carriedOwner != null) {
-                owner = carriedOwner;
-            }
             final CreatureSpawner carried = spawnerState(meta);
             if (carried != null) {
                 final EntityType stored = carried.getSpawnedType();
@@ -100,6 +89,17 @@ public final class SpawnerBlockListener implements Listener {
                 if (stateOwner != null) {
                     owner = stateOwner;
                 }
+            }
+            final String named = meta.getPersistentDataContainer().get(TYPE_KEY, PersistentDataType.STRING);
+            if (named != null) {
+                final EntityType stored = typeOf(named);
+                if (stored != null) {
+                    type = stored;
+                }
+            }
+            final String carriedOwner = meta.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING);
+            if (carriedOwner != null) {
+                owner = carriedOwner;
             }
         }
         try {
