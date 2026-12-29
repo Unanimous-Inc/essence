@@ -38,6 +38,7 @@ import dev.essence.core.shops.ChestShops;
 import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
 import dev.essence.core.timedranks.TimedRanks;
+import dev.essence.core.voting.Voting;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -131,7 +132,11 @@ final class ModulePlaceholders {
         if (channelsValue != null) {
             return channelsValue;
         }
-        return mobstack(plugin, player, identifier);
+        final String mobstackValue = mobstack(plugin, player, identifier);
+        if (mobstackValue != null) {
+            return mobstackValue;
+        }
+        return voting(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -538,6 +543,29 @@ final class ModulePlaceholders {
                     }
                 }
                 return String.valueOf(count);
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static String voting(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.VOTING) || plugin.getVoting() == null) {
+            return null;
+        }
+        final Voting store = plugin.getVoting();
+        switch (identifier) {
+            case "votes_pending":
+                return String.valueOf(store.pendingFor(player.getUniqueId()).size());
+            case "votes_sites":
+                return String.valueOf(store.sites().size());
+            case "votes_top": {
+                final List<Voting.Record> top = store.top(1);
+                return top.isEmpty() ? "" : top.get(0).getName();
+            }
+            case "votes_top_total": {
+                final List<Voting.Record> top = store.top(1);
+                return top.isEmpty() ? "0" : String.valueOf(top.get(0).getTotal());
             }
             default:
                 return null;
