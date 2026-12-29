@@ -32,12 +32,16 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -157,6 +161,49 @@ public final class SpawnerBlockListener implements Listener {
         event.setDropItems(false);
         SpawnerHologram.clear(this.ess, block.getLocation());
         this.dropAll(entry);
+    }
+
+    /**
+     * Drops every spawner a stack holds, one item per spawner with the type and owner intact.
+     *
+     * @param event the explosion
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntityExplode(final EntityExplodeEvent event) {
+        this.breakAll(event.blockList());
+    }
+
+    /**
+     * Drops every spawner a stack holds when a block explosion breaks its block.
+     *
+     * @param event the explosion
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBlockExplode(final BlockExplodeEvent event) {
+        this.breakAll(event.blockList());
+    }
+
+    private void breakAll(final List<Block> blocks) {
+        if (!this.ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
+            return;
+        }
+        for (final Block block : new ArrayList<>(blocks)) {
+            if (block.getType() != SPAWNER_BLOCK) {
+                continue;
+            }
+            final SpawnerEntry entry = this.ess.getSpawners().at(block.getLocation());
+            if (entry == null) {
+                continue;
+            }
+            try {
+                this.ess.getSpawners().remove(block.getLocation());
+            } catch (final IllegalStateException refused) {
+                blocks.remove(block);
+                continue;
+            }
+            SpawnerHologram.clear(this.ess, block.getLocation());
+            this.dropAll(entry);
+        }
     }
 
     private void dropAll(final SpawnerEntry entry) {
