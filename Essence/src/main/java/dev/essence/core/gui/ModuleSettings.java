@@ -17,6 +17,8 @@
  */
 package dev.essence.core.gui;
 
+import dev.essence.core.config.ModuleSettingChecks;
+
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,6 +40,10 @@ import java.util.Set;
 final class ModuleSettings {
 
     private static final Map<String, String> FILES = files();
+
+    /** The modules whose settings are judged here before the store sees them. */
+    private static final Set<String> WALLET_MODULES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "rewards", "reports", "banks", "stats")));
 
     /** The leaf names of an event definition the screen offers, so the reward tables stay out of it. */
     private static final Set<String> EVENT_FIELDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -107,6 +113,10 @@ final class ModuleSettings {
         files.put("warps", "config.yml");
         files.put("spawn", "config.yml");
         files.put("kits", "config.yml");
+        files.put("rewards", "config.yml");
+        files.put("reports", "config.yml");
+        files.put("banks", "config.yml");
+        files.put("stats", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -208,6 +218,16 @@ final class ModuleSettings {
      * @return the gui.yml message key of the refusal, or null when the answer is acceptable
      */
     static String refusal(final String key, final String text) {
+        final int dot = key == null ? -1 : key.indexOf('.');
+        if (dot > 0) {
+            final String moduleId = key.substring(0, dot);
+            if (WALLET_MODULES.contains(moduleId)) {
+                final String refused = ModuleSettingChecks.refusalKey(moduleId, key.substring(dot + 1), text);
+                if (refused != null) {
+                    return refused;
+                }
+            }
+        }
         final String value = text == null ? "" : text.trim();
         if ("currency-symbol".equals(key)) {
             return value.length() == 1 && !Character.isDigit(value.charAt(0)) ? null : "economy-bad-symbol";
@@ -313,6 +333,9 @@ final class ModuleSettings {
     }
 
     private static boolean belongs(final String moduleId, final String key) {
+        if (ModuleSettingChecks.has(moduleId)) {
+            return ModuleSettingChecks.lists(moduleId, key);
+        }
         if ("crates".equals(moduleId)) {
             return key.startsWith("crates.");
         }
