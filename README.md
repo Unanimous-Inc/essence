@@ -182,6 +182,19 @@ control — under an independent identity and adds features of its own.
   Nothing spawns while the chunk is unloaded or the block is broken. The spawner
   item carries its mob type and the player who placed it: placing one registers
   it, and mining the block drops the same item back with both intact.
+  Placing another spawner of the same type on an existing spawner block raises
+  the block's stack up to `mobstack.spawner.stack-cap` (16; further placements
+  are refused), and the cycle speeds up with the stack: each spawner past the
+  first shaves `mobstack.spawner.stack-speed-percent` (10) of the base interval,
+  never below `mobstack.spawner.stack-min-interval` (20 ticks), so a stack of
+  `n` runs every `max(min, base - base * percent * (n - 1) / 100)` ticks. A
+  stack of two or more floats a hologram above the block in
+  `mobstack.spawner.stack-hologram-format` when `mobstack.spawner.stack-hologram`
+  is true, and mining the block drops one spawner item per stack, each named in
+  `mobstack.spawner.stack-name-format` with `mobstack.spawner.stack-lore-format`
+  and `mobstack.spawner.owner-lore-format` lore and its type and owner on the
+  item. An explosion that breaks the block drops the same spawners, and a
+  switched-off `mobstack` module neither stacks, drops nor holograms.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
