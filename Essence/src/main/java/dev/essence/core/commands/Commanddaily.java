@@ -21,7 +21,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.rewards.Rewards;
-import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.legacy.api.MaxMoneyException;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
@@ -51,7 +51,7 @@ public class Commanddaily extends EssenceCommand {
         final Rewards.DailyClaim claim = rewards.claimDaily(user.getBase().getUniqueId(), user.getName(),
                 rewards.multiplierFor(user));
         if (!claim.isGranted()) {
-            sender.sendTl("rewardsDailyCooldown", DateUtil.formatDateDiff(System.currentTimeMillis() + claim.getRemainingMillis()));
+            sender.sendTl("rewardsDailyCooldown", DurationFormat.format(claim.getRemainingMillis()));
             return;
         }
         final UUID id = user.getBase().getUniqueId();
