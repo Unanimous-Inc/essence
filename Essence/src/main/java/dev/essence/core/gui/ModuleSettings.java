@@ -97,6 +97,23 @@ final class ModuleSettings {
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
             "use-nbt-serialization-in-createkit")));
 
+    /** The signs module's keys; the two sign lists are listed but stay read-only on the screen. */
+    private static final Set<String> SIGNS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "sign-use-per-second", "allow-old-id-signs", "enabledSigns", "unprotected-sign-names")));
+
+    /** The mobs module's keys. */
+    private static final Set<String> MOBS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "spawnmob-limit")));
+
+    /** The utilities module's keys. */
+    private static final Set<String> UTILITIES_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "heal-cooldown", "remove-effects-on-heal", "near-radius", "send-fly-enable-on-join",
+            "world-time-permissions", "max-walk-speed", "max-fly-speed")));
+
+    /** The fun module's keys. */
+    private static final Set<String> FUN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "warn-on-smite", "max-projectile-speed", "tree-command-range-limit", "milk-bucket-easter-egg")));
+
     /** The help module's keys. */
     private static final Set<String> HELP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "non-ess-in-help", "hide-permissionless-help")));
@@ -110,7 +127,9 @@ final class ModuleSettings {
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
             "per-warp-permission", "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit", "non-ess-in-help", "hide-permissionless-help")));
+            "use-nbt-serialization-in-createkit", "allow-old-id-signs", "remove-effects-on-heal",
+            "send-fly-enable-on-join", "world-time-permissions", "warn-on-smite",
+            "milk-bucket-easter-egg", "non-ess-in-help", "hide-permissionless-help")));
 
     /** The values the server reads for the two listener priorities. */
     private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -155,6 +174,10 @@ final class ModuleSettings {
         files.put("npcs", "config.yml");
         files.put("quests", "config.yml");
         files.put("blocklog", "config.yml");
+        files.put("signs", "config.yml");
+        files.put("mobs", "config.yml");
+        files.put("utilities", "config.yml");
+        files.put("fun", "config.yml");
         files.put("help", "config.yml");
         files.put("selectors", "config.yml");
         files.put("protect", "config.yml");
@@ -275,6 +298,14 @@ final class ModuleSettings {
             }
         }
         final String value = text == null ? "" : text.trim();
+        if ("sign-use-per-second".equals(key)) {
+            try {
+                final int rate = Integer.parseInt(value);
+                return rate >= 1 && rate <= 20 ? null : "signs-bad-rate";
+            } catch (final NumberFormatException notANumber) {
+                return "signs-bad-rate";
+            }
+        }
         if ("currency-symbol".equals(key)) {
             return value.length() == 1 && !Character.isDigit(value.charAt(0)) ? null : "economy-bad-symbol";
         }
@@ -291,6 +322,13 @@ final class ModuleSettings {
                 return limit == -1 || limit >= 1 ? null : "economy-bad-baltop-limit";
             } catch (final NumberFormatException notANumber) {
                 return "economy-bad-baltop-limit";
+            }
+        }
+        if ("spawnmob-limit".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "mobs-bad-limit";
+            } catch (final NumberFormatException notANumber) {
+                return "mobs-bad-limit";
             }
         }
         if ("selectors.max-dispatches".equals(key)) {
@@ -343,6 +381,20 @@ final class ModuleSettings {
         if ("mobstack.spawner-interval".equals(key)) {
             return wholeBetween(value, 1, 72000) ? null : "mobstack-bad-interval";
         }
+        if ("max-projectile-speed".equals(key)) {
+            try {
+                return new BigDecimal(value).compareTo(new BigDecimal("0.1")) >= 0 ? null : "fun-bad-projectile";
+            } catch (final NumberFormatException notANumber) {
+                return "fun-bad-projectile";
+            }
+        }
+        if ("tree-command-range-limit".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "fun-bad-tree-range";
+            } catch (final NumberFormatException notANumber) {
+                return "fun-bad-tree-range";
+            }
+        }
         if (TOGGLE_KEYS.contains(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
         }
@@ -362,6 +414,29 @@ final class ModuleSettings {
                 return Integer.parseInt(value) >= 1 ? null : "home-bad-limit";
             } catch (final NumberFormatException notANumber) {
                 return "home-bad-limit";
+            }
+        }
+        if ("heal-cooldown".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 0 ? null : "utilities-bad-cooldown";
+            } catch (final NumberFormatException notANumber) {
+                return "utilities-bad-cooldown";
+            }
+        }
+        if ("near-radius".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "utilities-bad-radius";
+            } catch (final NumberFormatException notANumber) {
+                return "utilities-bad-radius";
+            }
+        }
+        if ("max-walk-speed".equals(key) || "max-fly-speed".equals(key)) {
+            try {
+                final BigDecimal speed = new BigDecimal(value);
+                return speed.compareTo(new BigDecimal("0.1")) >= 0 && speed.compareTo(BigDecimal.ONE) <= 0
+                        ? null : "utilities-bad-speed";
+            } catch (final NumberFormatException notANumber) {
+                return "utilities-bad-speed";
             }
         }
         if ("respawn-listener-priority".equals(key) || "spawn-join-listener-priority".equals(key)) {
@@ -556,6 +631,18 @@ final class ModuleSettings {
         }
         if ("blocklog".equals(moduleId)) {
             return key.startsWith("blocklog.");
+        }
+        if ("signs".equals(moduleId)) {
+            return SIGNS_KEYS.contains(key);
+        }
+        if ("mobs".equals(moduleId)) {
+            return MOBS_KEYS.contains(key);
+        }
+        if ("utilities".equals(moduleId)) {
+            return UTILITIES_KEYS.contains(key);
+        }
+        if ("fun".equals(moduleId)) {
+            return FUN_KEYS.contains(key);
         }
         if ("help".equals(moduleId)) {
             return HELP_KEYS.contains(key);
