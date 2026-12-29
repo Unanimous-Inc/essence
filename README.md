@@ -202,6 +202,20 @@ control — under an independent identity and adds features of its own.
   and `mobstack.spawner.owner-lore-format` lore and its type and owner on the
   item. An explosion that breaks the block drops the same spawners, and a
   switched-off `mobstack` module neither stacks, drops nor holograms.
+  A spawner can also be upgraded through tiers priced under
+  `mobstack.spawner.upgrades`: `/spawner upgrade` (behind
+  `essence.spawner.upgrade`) or right-clicking a registered spawner block opens
+  the upgrade screen, showing the current tier and the next one with its price
+  and what it changes. Tier `<n>` costs
+  `mobstack.spawner.upgrades.tiers.<n>.cost` in money, or `item` and
+  `item-amount` of a material instead; a player who cannot pay is refused with
+  nothing written and nothing charged. The tier is stored on the spawner's entry
+  in `spawners.yml` (`tier:`) and carried on the dropped item
+  (`essence:spawner-tier` and the
+  `mobstack.spawner.upgrades.tier-lore-format` line). `speed-percent` shaves the
+  cycle after the stack curve (never below `stack-min-interval`),
+  `drop-multiplier` scales that tier's drops and `capacity` replaces `max-mobs`
+  while it is above zero.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
