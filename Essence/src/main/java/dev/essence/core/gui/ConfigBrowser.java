@@ -187,10 +187,10 @@ final class ConfigBrowser {
             return this.ess.getWorlds().getTree();
         }
         if ("worth.yml".equals(id)) {
-            return this.ess.getWorth().getConfig();
+            return this.ess.getWorth().getConfig().getRootNode();
         }
         if ("bounties.yml".equals(id)) {
-            return this.ess.getBounties().getConfig();
+            return this.ess.getBounties().getConfig().getRootNode();
         }
         return null;
     }
