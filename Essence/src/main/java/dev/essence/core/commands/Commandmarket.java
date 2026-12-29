@@ -60,18 +60,13 @@ public class Commandmarket extends EssenceCommand {
         EconomyGuard.requireEnabled(this.ess);
         final Market market = ((Essence) this.ess).getMarket();
         if (args.length < 1) {
-            requireAuth(sender, USE_NODE);
-            final Player player = requirePlayer(sender, commandLabel);
-            player.openInventory(MarketMenu.browse((Essence) this.ess, player, 0).getInventory());
+            this.browse(sender, commandLabel, 0);
             return;
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
 
         if ("browse".equals(action)) {
-            requireAuth(sender, USE_NODE);
-            final Player player = requirePlayer(sender, commandLabel);
-            final int page = args.length > 1 ? page(args[1]) : 0;
-            player.openInventory(MarketMenu.browse((Essence) this.ess, player, page).getInventory());
+            this.browse(sender, commandLabel, args.length > 1 ? page(args[1]) : 0);
             return;
         }
 
@@ -214,6 +209,15 @@ public class Commandmarket extends EssenceCommand {
         }
 
         throw new NotEnoughArgumentsException();
+    }
+
+    /** Opens the browse screen: a player without the browse node is told so and sees only their own listings. */
+    private void browse(final CommandSource sender, final String commandLabel, final int page) throws Exception {
+        final Player player = requirePlayer(sender, commandLabel);
+        if (!sender.isAuthorized(USE_NODE)) {
+            sender.sendTl("noPerm", USE_NODE);
+        }
+        player.openInventory(MarketMenu.browse((Essence) this.ess, player, page).getInventory());
     }
 
     private void requireAuth(final CommandSource sender, final String node) throws TranslatableException {
