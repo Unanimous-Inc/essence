@@ -270,6 +270,46 @@ public class ModuleSettingsScreensTest {
                 "a non-boolean switch reached the served banks store");
     }
 
+    @Test
+    public void statusapiSettingsEditThePortAndRefuseAnOutOfRangeOne() throws Exception {
+        final PlayerMock player = this.editor("StatusEditor");
+        this.setModuleOff("statusapi");
+        this.openModuleScreen(player, "statusapi");
+        assertTrue(this.holder(player).getEntries().contains("statusapi.port"),
+                "the statusapi screen does not list its port while the module is off: "
+                        + this.holder(player).getEntries());
+
+        this.clickEntry(player, "statusapi.port");
+        this.answer(player, "8100");
+        this.server.getScheduler().performTicks(4L);
+        assertEquals(8100, this.ess.getStatusApi().getPort(),
+                "the statusapi port did not reach config.yml: " + this.messages(player));
+
+        this.clickEntry(player, "statusapi.port");
+        this.answer(player, "70000");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"), "a port above 65535 must say nothing changed: " + said);
+        assertEquals(8100, this.ess.getStatusApi().getPort(), "an out-of-range port reached the served status api");
+    }
+
+    @Test
+    public void geoipSettingsToggleFromTheScreenAndGuiRowsStayReadOnly() throws Exception {
+        final PlayerMock player = this.editor("GeoEditor");
+        this.openModuleScreen(player, "geoip");
+        assertTrue(this.holder(player).getEntries().contains("show-on-login"),
+                "the geoip screen does not list show-on-login: " + this.holder(player).getEntries());
+        this.clickEntry(player, "show-on-login");
+        this.answer(player, "false");
+        this.server.getScheduler().performTicks(4L);
+        assertFalse(this.ess.getGeoIP().getConfig().getBoolean("show-on-login", true),
+                "the geoip switch did not reach geoip.yml: " + this.messages(player));
+
+        this.openModuleScreen(player, "gui");
+        this.clickEntry(player, "titles.main");
+        final String said = this.messages(player);
+        assertTrue(said.contains("read only"), "a gui.yml row must say it is read only here: " + said);
+    }
+
     private void stubMetrics() {
         final MetricsWrapper metrics = Mockito.mock(MetricsWrapper.class);
         Mockito.when(metrics.getRegistry()).thenReturn(new MetricsRegistry());
@@ -290,6 +330,14 @@ public class ModuleSettingsScreensTest {
         attachment.setPermission("essence.config.config.yml", true);
         attachment.setPermission("essence.config.hud.yml", true);
         return player;
+    }
+
+    private void setModuleOff(final String moduleId) throws Exception {
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(this.configFile());
+        config.set("modules." + moduleId + ".enabled", Boolean.FALSE);
+        config.save(this.configFile());
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(3L);
     }
 
     private void openModuleScreen(final PlayerMock player, final String moduleId) {
