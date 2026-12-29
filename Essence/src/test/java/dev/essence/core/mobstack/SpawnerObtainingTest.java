@@ -187,6 +187,32 @@ public class SpawnerObtainingTest {
     }
 
     @Test
+    public void aPatternKeyMissingFromItemsRefusesTheRecipe() {
+        configureRecipe("ZOMBIE", Arrays.asList("ABA", "ABA", "ABA"), "A: STONE");
+        this.ess.reload();
+
+        assertFalse(this.ess.getSpawnerObtaining().isRecipeRegistered(),
+                "a pattern using an unmapped ingredient key was still registered");
+    }
+
+    @Test
+    public void theGiveCommandRefusesAStackOutsideOneToSixtyFour() {
+        final PlayerMock admin = addPlayer("spawner_giver_stack", "essence.spawner", "essence.spawner.admin");
+        final PlayerMock target = addPlayer("spawner_receiver_stack");
+        Essence.TESTING = false;
+        try {
+            this.server.dispatchCommand(admin, "spawner give " + target.getName() + " zombie 65");
+        } finally {
+            Essence.TESTING = true;
+        }
+
+        assertNull(findSpawner(target), "a stack above 64 was still handed out");
+        final String said = drain(admin);
+        assertTrue(said.contains("whole stack"),
+                "an out-of-range stack did not explain what was refused: " + said);
+    }
+
+    @Test
     public void theShopPriceUsesTheBaseAndPerTypeOverride() {
         writeConfig("mobstack.spawner.obtaining.shop.price", 100.5D);
         writeConfig("mobstack.spawner.obtaining.shop.per-type.ZOMBIE", 250.0D);
