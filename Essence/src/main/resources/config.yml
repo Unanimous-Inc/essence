@@ -1322,6 +1322,20 @@ mobstack:
 
 ############################################################
 # +------------------------------------------------------+ #
+# |                       Trading                        | #
+# +------------------------------------------------------+ #
+############################################################
+
+# '/trade <player>' asks a player to open a trade window; the request stays pending for the timeout below and is
+# dropped without a notice once it lapses, so the sender may ask again. The whole feature is switched by
+# 'modules.trade.enabled' above.
+
+trade:
+  # The seconds a trade request stays pending before the target can no longer answer it.
+  request-timeout-seconds: 30
+
+############################################################
+# +------------------------------------------------------+ #
 # |                     Chest shops                      #
 # +------------------------------------------------------+ #
 ############################################################

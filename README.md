@@ -598,6 +598,21 @@ number from 1, hours any number from 1, prices any number from 0 and the second
 intervals a whole number from 0, so a value outside them is refused before the
 file is written.
 
+The same key screen opens **worth**, **bounties**, **trade** and **mobstack**.
+**mobstack** lists `config.yml`'s `mobstack.max-stack`, `mobstack.radius`,
+`mobstack.name-format` and `mobstack.spawner-interval`; **trade** lists
+`trade.request-timeout-seconds`, the seconds a `/trade` request stays pending
+before the target can no longer answer it. **worth** lists every price under
+`worth:` in `worth.yml` and **bounties** every player pool
+`bounties.<player>.total` in `bounties.yml`. A worth price takes any number
+from `-1` (not sellable) up, a bounty pool any number from zero, the trade
+timeout a whole number of seconds from 1 to 3600, the stack limit a whole
+number from 1, the radius any number from zero and the spawner interval a whole
+number of ticks from 1 to 72000. A value outside them is refused before the file
+is drafted; a list row is shown read-only and says so. All four screens stay
+available while their module is switched off, and are gated on their file's own
+`essence.config.<file>` node.
+
 ```yaml
 modules:
   bounties:

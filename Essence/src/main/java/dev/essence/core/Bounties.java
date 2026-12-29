@@ -67,6 +67,15 @@ public final class Bounties implements dev.essence.core.IConf {
     }
 
     /**
+     * The live configuration the bounty pools are served from.
+     *
+     * @return the configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
+    /**
      * Parses {@code bounties.yml} into a candidate without touching the pools the plugin is serving.
      *
      * @return the candidate
