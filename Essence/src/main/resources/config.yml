@@ -1337,6 +1337,12 @@ mobstack:
     contained: false
     # Per-world switch: true lets spawners run in that world, false refuses them. An unlisted world is allowed.
     worlds: {}
+    # The most placed spawner blocks one player may own, counted from the owner each block carries in spawners.yml.
+    # Off by default. A player holding the node essence.spawner.limit.<n> gets the highest number they hold when it
+    # is above 'default', and essence.spawner.limit.bypass (or essence.spawner.admin) lifts the cap.
+    limits:
+      enabled: false
+      default: 10
     # Named boxes that allow or refuse spawners inside them; the first box holding the block decides. Uncomment and
     # change the coordinates to use one; a box needs its world, its two corners and 'allow'.
     # regions:
