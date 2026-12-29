@@ -22,6 +22,7 @@ import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.blocklog.BlockEntry;
 import dev.essence.core.punishments.PunishmentType;
+import dev.essence.core.taxing.Taxing;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
@@ -407,6 +408,125 @@ public class PlaceholderModuleTest {
         final String[] modules = {"worth", "trade", "jails", "warnings", "bounties", "kits", "channels", "mobstack"};
         final String[] ids = {"worth_multiplier", "trade_trading", "jail_name", "warn_last_reason",
             "bounty_count", "kit_cooldown_tools", "channel", "spawners_count"};
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final byte[] shipped = Files.readAllBytes(file.toPath());
+        try {
+            for (final String module : modules) {
+                this.writeModuleEnabled(file, module, false);
+            }
+            this.ess.reload();
+            for (int i = 0; i < modules.length; i++) {
+                assertNull(this.placeholder(subject, ids[i]),
+                        "module " + modules[i] + " is off but " + ids[i] + " still answered");
+            }
+        } finally {
+            Files.write(file.toPath(), shipped);
+            this.ess.reload();
+        }
+    }
+
+    @Test
+    public void theVotingPlaceholdersReportPendingVotesSitesAndTheTopVoter() throws IOException {
+        final PlayerMock subject = this.player("ph_voter");
+        final OfflinePlayer voter = this.server.getOfflinePlayer("ph_offline_voter");
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final byte[] shipped = Files.readAllBytes(file.toPath());
+        try {
+            final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+            config.set("modules.voting.enabled", Boolean.TRUE);
+            config.set("voting.listener.token", "secret");
+            config.save(file);
+            this.ess.reload();
+            this.ess.getVoting().handleVote(voter.getName(), "example", "secret");
+
+            assertEquals("1", this.placeholder(voter, "votes_pending"),
+                    "the pending votes placeholder did not count the queued reward");
+            assertEquals(String.valueOf(this.ess.getVoting().sites().size()),
+                    this.placeholder(subject, "votes_sites"),
+                    "the vote sites placeholder did not report the configured sites");
+            assertEquals(voter.getName(), this.placeholder(subject, "votes_top"),
+                    "the top voter placeholder did not name the only voter");
+            assertEquals("1", this.placeholder(subject, "votes_top_total"),
+                    "the top voter total placeholder did not report the vote count");
+        } finally {
+            this.ess.getVoting().reset(voter.getUniqueId());
+            Files.write(file.toPath(), shipped);
+            this.ess.reload();
+        }
+    }
+
+    @Test
+    public void theTaxingPlaceholdersReportTheScheduleAndTheLastRun() throws Exception {
+        final PlayerMock subject = this.player("ph_taxing");
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final byte[] shipped = Files.readAllBytes(file.toPath());
+        try {
+            final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+            config.set("taxing.tax.percent", Double.valueOf(10.0D));
+            config.set("taxing.payout.amount", Double.valueOf(5.0D));
+            config.save(file);
+            this.ess.reload();
+            this.ess.getUser(subject).setMoney(BigDecimal.valueOf(1000.0D));
+            final Taxing.Run run = this.ess.getTaxing().runNow();
+
+            assertEquals(String.valueOf(this.ess.getTaxing().intervalSeconds()),
+                    this.placeholder(subject, "taxing_interval"),
+                    "the taxing interval placeholder did not report the configured interval");
+            assertEquals("10", this.placeholder(subject, "taxing_percent"),
+                    "the taxing percent placeholder did not report the configured percent");
+            assertEquals("5", this.placeholder(subject, "taxing_payout"),
+                    "the taxing payout placeholder did not report the configured payout");
+            assertEquals(String.valueOf(run.taxedPlayers()), this.placeholder(subject, "taxing_last_taxed"),
+                    "the last-taxed placeholder did not report the players the last run taxed");
+            assertEquals(run.taxTotal().stripTrailingZeros().toPlainString(),
+                    this.placeholder(subject, "taxing_last_tax_total"),
+                    "the last tax total placeholder did not report the amount collected");
+            assertEquals(String.valueOf(run.paidPlayers()), this.placeholder(subject, "taxing_last_paid"),
+                    "the last-paid placeholder did not report the players the last run paid");
+            assertEquals(run.payoutTotal().stripTrailingZeros().toPlainString(),
+                    this.placeholder(subject, "taxing_last_payout_total"),
+                    "the last payout total placeholder did not report the amount paid out");
+            final String nextRun = this.placeholder(subject, "taxing_next_run");
+            assertTrue(nextRun != null && Long.parseLong(nextRun) > 0L,
+                    "the next-run placeholder should report a positive number of seconds, saw " + nextRun);
+        } finally {
+            Files.write(file.toPath(), shipped);
+            this.ess.reload();
+        }
+    }
+
+    @Test
+    public void theStatusApiPlaceholdersReportTheListenerStateAndPort() {
+        final PlayerMock subject = this.player("ph_status");
+        final int bound = this.ess.getStatusApi().getBoundPort();
+        final int expectedPort = bound > 0 ? bound : this.ess.getStatusApi().getPort();
+
+        assertEquals(this.ess.getStatusApi().isRunning() ? "true" : "false",
+                this.placeholder(subject, "statusapi_running"),
+                "the statusapi running placeholder did not report the listener state");
+        assertEquals(String.valueOf(expectedPort), this.placeholder(subject, "statusapi_port"),
+                "the statusapi port placeholder did not report the listening port");
+    }
+
+    @Test
+    public void theTicketPlaceholdersReportOwnWaitingTicketsAndCooldown() {
+        final PlayerMock subject = this.player("ph_ticket");
+        assertEquals("0", this.placeholder(subject, "tickets_mine"),
+                "a player with no tickets should read zero own waiting tickets");
+
+        this.ess.getTickets().submit(subject.getUniqueId(), subject.getName(), "please help");
+        assertEquals("1", this.placeholder(subject, "tickets_mine"),
+                "the ticket count did not count the ticket the player filed");
+        final String cooldown = this.placeholder(subject, "tickets_cooldown");
+        assertTrue(cooldown != null && Long.parseLong(cooldown) > 0L,
+                "a player on ticket cooldown should see a positive number of seconds, saw " + cooldown);
+    }
+
+    @Test
+    public void aSwitchedOffNewModuleAnswersNoPlaceholders() throws IOException {
+        final PlayerMock subject = this.player("ph_new_off");
+        final String[] modules = {"voting", "taxing", "statusapi", "tickets"};
+        final String[] ids = {"votes_pending", "taxing_interval", "statusapi_running", "tickets_mine"};
         final File file = new File(this.ess.getDataFolder(), "config.yml");
         final byte[] shipped = Files.readAllBytes(file.toPath());
         try {

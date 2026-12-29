@@ -225,8 +225,10 @@ control — under an independent identity and adds features of its own.
   paid, and a refused write leaves it queued. `/vote` (`essence.vote`) lists
   the sites from `voting.sites.<site>.url` and the `voting.reward-lines`,
   `/vote top` shows the top voters, and `/vote reset <player>`
-  (`essence.vote.admin`) clears one player's record. `%essence_votes_total%`
-  and `%essence_votes_streak%` expose the total and the streak to
+  (`essence.vote.admin`) clears one player's record. `%essence_votes_total%`,
+  `%essence_votes_streak%`, `%essence_votes_pending%`, `%essence_votes_sites%`,
+  `%essence_votes_top%` and `%essence_votes_top_total%` expose the player's
+  votes, the queued rewards, the configured sites and the top voter to
   PlaceholderAPI. The whole feature sits behind the `voting` module toggle.
 
   ```yaml
@@ -363,7 +365,9 @@ control — under an independent identity and adds features of its own.
   it, and a refused write puts the queue back and tells the player it was not
   saved. The whole feature sits behind the `tickets` module toggle, `/essence
   menu` has a **Tickets** screen listing the queue with claim and close buttons,
-  and `%essence_tickets_open%` exposes how many tickets still wait for staff.
+  and `%essence_tickets_open%`, `%essence_tickets_mine%` and
+  `%essence_tickets_cooldown%` expose the queue size, the player's own waiting
+  tickets and the seconds until they may file again.
 - **Taxing** — a scheduled run on `taxing.interval-seconds` taxes every stored
   balance above `taxing.tax.exempt-below` by `taxing.tax.percent` plus
   `taxing.tax.flat`, capped at `taxing.tax.cap`, and pays `taxing.payout.amount`
@@ -375,7 +379,12 @@ control — under an independent identity and adds features of its own.
   last run's counts and totals and when the next is due, and `/tax run` runs one
   on demand (`essence.tax.admin`). The whole feature sits behind the `taxing`
   module toggle, and right-clicking **taxing** on the Modules screen edits its
-  `taxing.*` keys through the config editor.
+  `taxing.*` keys through the config editor. `%essence_taxing_interval%`,
+  `%essence_taxing_next_run%`, `%essence_taxing_percent%`,
+  `%essence_taxing_payout%`, `%essence_taxing_last_taxed%`,
+  `%essence_taxing_last_tax_total%`, `%essence_taxing_last_paid%` and
+  `%essence_taxing_last_payout_total%` expose the schedule and the last run to
+  PlaceholderAPI.
 - **Timed ranks** — each rank in `timedranks.yml` is a permission node
   granted to a player for a limited time (`permission`, `duration-hours` and
   an optional `price`). Grants live in the same file with their expiry,
@@ -483,8 +492,10 @@ control — under an independent identity and adds features of its own.
   `Authorization: Bearer <token>` on every request. The listener follows
   `modules.statusapi.enabled`: a reload that turns the module off closes the
   port and one that turns it back on opens it, and shutdown closes it. `0` as
-  the port asks the operating system for a free one. The JSON documents, the
-  refusal codes and the sample responses are in [docs/API.md](docs/API.md).
+  the port asks the operating system for a free one. `%essence_statusapi_running%`
+  and `%essence_statusapi_port%` expose the listener state and port to
+  PlaceholderAPI. The JSON documents, the refusal codes and the sample
+  responses are in [docs/API.md](docs/API.md).
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
   1.12 provider paths, so one jar covers the server versions listed below.
 
@@ -535,7 +546,8 @@ placeholder is left unanswered only where it resolves through a module's own
 gate: crates, enchants, market, the visible-warp listings (`%essence_warps%`
 and `%essence_warp_categories%`), quests and achievements, command statistics,
 tickets, stats, auction house, chest shops, punishments, events, death,
-holograms, NPCs, timed ranks and block log. The rest — `%essence_balance%`,
+holograms, NPCs, timed ranks, block log, voting, taxing and the
+status API. The rest — `%essence_balance%`,
 `%essence_kit_count%` and `%essence_reports_open%` among them — read their
 store directly and keep answering while their module is switched off.
 
@@ -560,9 +572,11 @@ store directly and keep answering while their module is switched off.
 | chest shops | `%essence_chestshop_count%` (shops the player owns), `%essence_chestshop_total%` |
 | punishments | `%essence_punishments_total%`, `%essence_punishments_active%`, `%essence_punishments_last%` (type of the newest entry, or `none`), `%essence_punishments_last_reason%` |
 | reports | `%essence_reports_open%` (queue size), `%essence_reports_mine%` (filed by the player), `%essence_reports_cooldown%` (seconds until the player may report again) |
-| tickets | `%essence_tickets_open%` (the staff queue size) |
+| tickets | `%essence_tickets_open%` (the staff queue size), `%essence_tickets_mine%` (the player's own tickets still waiting), `%essence_tickets_cooldown%` (seconds until the player may file again) |
+| voting | `%essence_votes_total%` (the player's total votes), `%essence_votes_streak%` (their current streak), `%essence_votes_pending%` (votes queued for their next join), `%essence_votes_sites%` (configured vote sites), `%essence_votes_top%` and `%essence_votes_top_total%` (the top voter and their count) |
 | timed ranks | `%essence_rank_expiry%` (time left on the longest-running rank), `%essence_rank_count%`, `%essence_rank_list%` |
 | rewards | `%essence_daily_streak%`, `%essence_votes%` (alias `%essence_vote_count%`), `%essence_daily_ready%` |
+| taxing | `%essence_taxing_interval%` (seconds), `%essence_taxing_next_run%` (seconds until the next run, `0` while the task is off), `%essence_taxing_percent%`, `%essence_taxing_payout%`, `%essence_taxing_last_taxed%`, `%essence_taxing_last_tax_total%`, `%essence_taxing_last_paid%`, `%essence_taxing_last_payout_total%` |
 | random events | `%essence_events_count%`, `%essence_events_list%`, `%essence_events_interval%` (seconds), `%essence_events_chance%` (percent) |
 | death | `%essence_death_corpse%` (true/false), `%essence_death_corpse_items%`, `%essence_death_ban%`, `%essence_death_ban_remaining%` |
 | holograms | `%essence_holograms_visible%` (holograms this player may see), `%essence_holograms_count%` |
@@ -575,6 +589,7 @@ store directly and keep answering while their module is switched off.
 | command statistics | `%essence_command_uses_<command>%` (the player's own run count) |
 | anticheat | `%essence_anticheat_frozen%` (whether the player is frozen), `%essence_anticheat_frozen_count%` (online players frozen), `%essence_anticheat_hooks%` (anti-cheat plugins hooked) |
 | banks | `%essence_bank_<currency>%` (the player's balance in that currency) |
+| status API | `%essence_statusapi_running%` (whether the listener is bound), `%essence_statusapi_port%` (the bound port, or the configured port while it is stopped) |
 
 ## Modules
 
