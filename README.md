@@ -79,7 +79,10 @@ control — under an independent identity and adds features of its own.
   `%essence_auction_total%`, `%essence_auction_max_lots%` and
   `%essence_auction_expiring%`. The whole feature sits behind the
   `auction-house` module toggle and `essence.auctionhouse.use`/
-  `essence.auctionhouse.sell`/`essence.auctionhouse.admin`.
+  `essence.auctionhouse.sell`/`essence.auctionhouse.admin`. `/ah browse` lists
+  every listing to a player holding `essence.auctionhouse.use`; a player
+  without that node sees only their own listings and is told which node
+  reveals the rest.
 - **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
   while holding the item to sell, registers it as a shop; `remove`, `info`, `list`
   and `reload` manage it. Right-clicking a shop chest buys one item out of the
@@ -90,7 +93,10 @@ control — under an independent identity and adds features of its own.
   by `/essence reload chest-shops.yml`. PlaceholderAPI exposes
   `%essence_chestshop_count%` and `%essence_chestshop_total%`. The whole
   feature sits behind the `chest-shops` module toggle and `essence.chestshops.use`/
-  `essence.chestshops.create`/`essence.chestshops.admin`.
+  `essence.chestshops.create`/`essence.chestshops.admin`. `/chestshop list`
+  shows every shop to a player holding `essence.chestshops.use`; a player
+  without that node sees only their own shops and is told which node reveals
+  the rest.
 - **Player market** — `/market` opens a browse screen of every listing you may
   see; clicking one opens a confirmation screen that shows the item, its price
   and the seller before the purchase settles. `/market sell <price>` lists the
@@ -100,7 +106,10 @@ control — under an independent identity and adds features of its own.
   through the user economy; a refunded write puts the listing, the item and the
   buyer's money back. A buyer is refused for a configured cooldown after each
   purchase (`market.buy-cooldown-seconds`) and told how long is left. A listing
-  with a `permission` is hidden from and unbuyable by players without that node;
+  with a `permission` is hidden from and unbuyable by players without that node,
+  and the browse screen lists every listing a player with `essence.market` may
+  see while a player without it sees only their own rows and is told which node
+  reveals the rest;
   look for one that has expired in `/market claim`. Listings live in
   `market.yml` through `market:` config keys (`max-lots-per-player`,
   `listing-fee-percent`, `tax-percent`, `default-duration-hours`,
@@ -160,6 +169,19 @@ control — under an independent identity and adds features of its own.
   none was given) while the `mobstack` module is on. `/essence reload
   spawners.yml` re-reads the file. `%essence_spawners_count%` counts the
   configured spawners and `%essence_spawners_world%` those in the player's world.
+  A placed spawner block cycles on its `mobstack.spawner-interval` ticks (an
+  explicit `/spawner set` interval overrides it), spawning
+  `mobstack.spawner.spawn-count` mobs up to `mobstack.spawner.radius` blocks
+  from the block — 0 puts them on the block — and pausing once
+  `mobstack.spawner.max-mobs` of that type are alive
+  around it (0 means no limit). `mobstack.spawner.contained: true` puts a stray
+  mob back inside the radius. `mobstack.spawner.worlds.<world>: false` refuses
+  spawners in that world, and a `mobstack.spawner.regions.<name>` box (its
+  `world`, `min-x`/`min-y`/`min-z`, `max-x`/`max-y`/`max-z` and `allow`) allows
+  or refuses the spawners inside it, the first box holding the block deciding.
+  Nothing spawns while the chunk is unloaded or the block is broken. The spawner
+  item carries its mob type and the player who placed it: placing one registers
+  it, and mining the block drops the same item back with both intact.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -481,6 +503,28 @@ control — under an independent identity and adds features of its own.
   sits behind the `banks` module toggle and `essence.bank`, and
   `%essence_bank_<currency>%` exposes a player's balance to PlaceholderAPI.
 
+## Permissions
+
+Every command is gated by its `essence.<command>` permission (the `/r` alias uses
+`essence.msg`). `plugin.yml` is the full list; the table below records the broader
+nodes that also grant narrower nodes.
+
+| Broader node | Also grants |
+| --- | --- |
+| `essence.tax` | `essence.tax.admin` |
+| `essence.pvp` | `essence.pvp.admin` |
+| `essence.reports.view` | `essence.reports.view.open`, `essence.reports.view.claimed`, `essence.reports.view.closed`, `essence.reports.view.dismissed` |
+| `essence.tickets.view` | `essence.tickets.view.open`, `essence.tickets.view.claimed`, `essence.tickets.view.closed` |
+| `essence.gamemode.*` | `essence.gamemode`, `essence.gamemode.others`, `essence.gamemode.all` |
+| `essence.gui.permissions.edit` | `essence.gui.permissions` |
+| `essence.seen.extra` | `essence.seen.ip`, `essence.seen.location`, `essence.seen.uuid`, `essence.seen.firstlogin`, `essence.seen.whitelist` |
+| `essence.exempt` | `essence.invsee.preventmodify`, `essence.ban.exempt`, `essence.kick.exempt`, `essence.mute.exempt`, `essence.chat.ignoreexempt`, `essence.sudo.exempt`, `essence.tempban.exempt`, `essence.warn.exempt`, `essence.exempt.protect`, `essence.editsign.waxed.exempt` |
+| `essence.exempt.protect` | `essence.protect.alerts.notrigger`, `essence.protect.exemptbreak`, `essence.protect.exemptplacement`, `essence.protect.exemptusage` |
+
+Legacy alias nodes `essence.warp.otherplayers`, `essence.potion.<potion-name>` and
+`essence.give.item-<item-name>` are kept for existing grants and continue to be
+checked alongside their newer counterparts.
+
 ## Placeholders
 
 Essence registers a PlaceholderAPI expansion with the identifier `essence`, so
@@ -634,6 +678,19 @@ number of ticks from 1 to 72000. A value outside them is refused before the file
 is drafted; a list row is shown read-only and says so. All four screens stay
 available while their module is switched off, and are gated on their file's own
 `essence.config.<file>` node.
+Right-clicking **help**, **selectors**, **protect** or **antibuild** opens that
+module's key screen on `config.yml`: help lists `non-ess-in-help` and
+`hide-permissionless-help`; selectors lists `selectors.max-dispatches` and the
+`selectors.deny` and `selectors.other-plugins` lists, which are shown read-only
+and edited in `config.yml`; protect lists every `protect.prevent.*` and
+`protect.disable.*` switch except the AntiBuild ones, plus
+`protect.creeper.max-height` and `protect.enderdragon-fakeexplosions`;
+antibuild lists `protect.disable.build`, `protect.disable.use` and
+`protect.disable.warn-on-build-disallow`. The dispatch limit takes a whole
+number of 1 or more and the creeper max height a whole number of -1 or more (a
+minus one lets creepers explode at any height); anything else is refused before
+`config.yml` is touched.
+
 Right-clicking **signs**, **mobs**, **utilities** or **fun** opens that
 module's key screen on `config.yml`: signs lists `sign-use-per-second`,
 `allow-old-id-signs` and the `enabledSigns` and `unprotected-sign-names` lists,

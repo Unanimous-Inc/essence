@@ -40,6 +40,7 @@ import java.util.Locale;
 /** Creates, inspects, lists and removes the chest shops. */
 public class Commandchestshop extends EssenceCommand {
 
+    private static final String USE_NODE = "essence.chestshops.use";
     private static final String CREATE_NODE = "essence.chestshops.create";
     private static final String ADMIN_NODE = "essence.chestshops.admin";
     private static final List<String> ACTIONS = Arrays.asList("create", "remove", "info", "list", "reload");
@@ -115,11 +116,15 @@ public class Commandchestshop extends EssenceCommand {
 
         if ("list".equals(action)) {
             final Player player = requirePlayer(sender, commandLabel);
+            final boolean canBrowse = sender.isAuthorized(USE_NODE);
             final List<ShopRecord> owned = new ArrayList<>();
             for (final ShopRecord shop : shops.all().values()) {
-                if (shop.getOwner().equals(player.getUniqueId())) {
+                if (canBrowse || shop.getOwner().equals(player.getUniqueId())) {
                     owned.add(shop);
                 }
+            }
+            if (!canBrowse) {
+                sender.sendTl("noPerm", USE_NODE);
             }
             if (owned.isEmpty()) {
                 sender.sendTl("chestshopListEmpty");

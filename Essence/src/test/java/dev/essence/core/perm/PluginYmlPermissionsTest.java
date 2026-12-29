@@ -43,6 +43,21 @@ public class PluginYmlPermissionsTest {
      */
     private static final Set<String> EXEMPT = Collections.emptySet();
 
+    /**
+     * Broader permission nodes and the narrower nodes they also grant. A command whose gate is only ever set on the
+     * narrow node still has to be usable by a holder of the documented broad node; declaring the pair as a parent
+     * and child documents that inheritance for permission plugins, and the command side accepts either node.
+     */
+    private static final String[][] BROADER_GRANTS = {{"essence.tax", "essence.tax.admin"},
+        {"essence.pvp", "essence.pvp.admin"},
+        {"essence.reports.view", "essence.reports.view.open"},
+        {"essence.reports.view", "essence.reports.view.claimed"},
+        {"essence.reports.view", "essence.reports.view.closed"},
+        {"essence.reports.view", "essence.reports.view.dismissed"},
+        {"essence.tickets.view", "essence.tickets.view.open"},
+        {"essence.tickets.view", "essence.tickets.view.claimed"},
+        {"essence.tickets.view", "essence.tickets.view.closed"}};
+
     /** Selector nodes whose default decides whether a stock server exposes @a/@p/@r/@s at all. */
     private static final String[] SELECTOR_NODES = {"essence.selectors.use", "essence.selectors.all",
         "essence.selectors.random", "essence.selectors.closest", "essence.selectors.self"};
@@ -256,6 +271,119 @@ public class PluginYmlPermissionsTest {
                 "MetaItemStack gates these assembled permissions but plugin.yml does not declare them: " + undeclared);
     }
 
+    /**
+     * Pins the declared side of the audit: every permission {@code plugin.yml} publishes must be reached by something
+     * in {@code src/main} - a literal gate, the command dispatcher's {@code essence.<command>} gate, a dynamic
+     * family the code assembles, or a grouping parent whose children carry the grant.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void everyDeclaredPermissionIsReferencedInTheSource() throws IOException {
+        final Set<String> declared = declaredPermissions();
+        final Set<String> referenced = new TreeSet<>();
+        final StringBuilder source = new StringBuilder();
+        final Set<String> prefixes = new TreeSet<>();
+        final Set<String> formatBases = new TreeSet<>();
+        final File core = coreSourceRoot();
+        final Path javaRoot = core.toPath().getParent().getParent().getParent();
+        final Path mainRoot = javaRoot.getParent();
+        final List<Path> files;
+        try (Stream<Path> walk = Files.walk(mainRoot)) {
+            files = walk.filter(path -> Files.isRegularFile(path)
+                            && !"plugin.yml".equals(path.getFileName().toString()))
+                    .collect(Collectors.toList());
+        }
+
+        for (final Path file : files) {
+            final String name = file.getFileName().toString();
+            final String raw = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
+            if (name.endsWith(".java")) {
+                final String code = stripComments(raw);
+                source.append(code).append('\n');
+                final Matcher prefix = Pattern.compile("\"(essence\\.[A-Za-z0-9_.-]*[.\\-])\"").matcher(code);
+                while (prefix.find()) {
+                    if (!"essence.".equals(prefix.group(1))) {
+                        prefixes.add(prefix.group(1));
+                    }
+                }
+                final Matcher format = Pattern.compile(
+                        "(?:formatString|formatMessage|unformatString|getSupported)\\s*\\([^,]+,\\s*\"(essence\\.[^\"]*)\"")
+                        .matcher(code);
+                while (format.find()) {
+                    formatBases.add(format.group(1));
+                }
+            } else {
+                source.append(raw).append('\n');
+            }
+        }
+
+        final String text = source.toString();
+        for (final String node : declared) {
+            if (Pattern.compile("(?<![A-Za-z0-9_.-])" + Pattern.quote(node) + "(?![A-Za-z0-9_.-])")
+                    .matcher(text).find()) {
+                referenced.add(node);
+            }
+            for (final String prefix : prefixes) {
+                if (node.startsWith(prefix)) {
+                    referenced.add(node);
+                    break;
+                }
+            }
+            for (final String base : formatBases) {
+                if (node.startsWith(base + ".") && isFormatSuffix(node.substring(base.length() + 1))) {
+                    referenced.add(node);
+                    break;
+                }
+            }
+        }
+
+        final Map<String, Object> commands = (Map<String, Object>) pluginYmlRoot().get("commands");
+        assertNotNull(commands, "plugin.yml has no commands section");
+        for (final String command : commands.keySet()) {
+            referenced.add("essence." + ("r".equals(command) ? "msg" : command));
+        }
+        for (final Map.Entry<String, Object> entry : declaredPermissionDeclarations().entrySet()) {
+            final Object children = entry.getValue() instanceof Map
+                    ? ((Map<String, Object>) entry.getValue()).get("children") : null;
+            if (children instanceof Map) {
+                referenced.add(entry.getKey());
+            }
+        }
+
+        final Set<String> unreferenced = new TreeSet<>(declared);
+        unreferenced.removeAll(referenced);
+        assertTrue(unreferenced.isEmpty(),
+                "plugin.yml declares permissions no code gate, command gate, dynamic family or grouping parent "
+                        + "reaches in src/main: " + unreferenced);
+    }
+
+    /**
+     * The narrower gates the broader nodes cover. Declaring the pair makes the inheritance visible to permission
+     * plugins and catches a broad node whose documented access is refused by the gate the command actually runs.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void broaderPermissionNodesGrantEveryNarrowerNodeTheyCover() throws IOException {
+        final Map<String, Object> declarations = declaredPermissionDeclarations();
+        final Map<String, String> wrong = new TreeMap<>();
+        for (final String[] pair : BROADER_GRANTS) {
+            final Map<String, Object> declaration = (Map<String, Object>) declarations.get(pair[0]);
+            final Object children = declaration == null ? null : declaration.get("children");
+            final boolean granted = children instanceof Map
+                    && Boolean.TRUE.equals(((Map<String, Object>) children).get(pair[1]));
+            if (!granted) {
+                wrong.put(pair[0] + " -> " + pair[1], "not declared as a child");
+            }
+        }
+        assertTrue(wrong.isEmpty(),
+                "these broader permission nodes must grant their narrower children in plugin.yml: " + wrong);
+    }
+
+    private static boolean isFormatSuffix(final String suffix) {
+        return "color".equals(suffix) || "format".equals(suffix) || "magic".equals(suffix)
+                || "rgb".equals(suffix) || "url".equals(suffix);
+    }
+
     private static void collect(final Pattern pattern, final String code, final Set<String> into) {
         final Matcher matcher = pattern.matcher(code);
         while (matcher.find()) {
@@ -272,15 +400,20 @@ public class PluginYmlPermissionsTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> declaredPermissionDeclarations() throws IOException {
+    private static Map<String, Object> pluginYmlRoot() throws IOException {
         final InputStream stream = PluginYmlPermissionsTest.class.getClassLoader().getResourceAsStream("plugin.yml");
         assertNotNull(stream, "plugin.yml is missing from the test classpath");
-        final Map<String, Object> permissions;
+        final Map<String, Object> root;
         try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-            final Map<String, Object> root = new Yaml().loadAs(reader, Map.class);
-            assertNotNull(root, "plugin.yml is empty");
-            permissions = (Map<String, Object>) root.get("permissions");
+            root = new Yaml().loadAs(reader, Map.class);
         }
+        assertNotNull(root, "plugin.yml is empty");
+        return root;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> declaredPermissionDeclarations() throws IOException {
+        final Map<String, Object> permissions = (Map<String, Object>) pluginYmlRoot().get("permissions");
         assertNotNull(permissions, "plugin.yml has no permissions section");
         return permissions;
     }

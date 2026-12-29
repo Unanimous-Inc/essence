@@ -144,7 +144,7 @@ public class Commandspawner extends EssenceCommand {
         }
         final SpawnerEntry entry;
         try {
-            entry = store.set(target, mob.getType(), interval);
+            entry = store.set(target, mob.getType(), interval, user.getUUID().toString());
         } catch (final IllegalStateException refused) {
             throw new TranslatableException("mobstackRefused", refused.getMessage());
         }

@@ -33,6 +33,7 @@ import java.util.Locale;
 /** Turns PvP on or off for one world. */
 public class Commandpvp extends EssenceCommand {
 
+    private static final String BASE_NODE = "essence.pvp";
     private static final String ADMIN_NODE = "essence.pvp.admin";
 
     public Commandpvp() {
@@ -42,7 +43,7 @@ public class Commandpvp extends EssenceCommand {
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel,
                        final String[] args) throws Exception {
-        if (!sender.isAuthorized(ADMIN_NODE)) {
+        if (!sender.isAuthorized(ADMIN_NODE) && !sender.isAuthorized(BASE_NODE)) {
             throw new TranslatableException("noPerm", ADMIN_NODE);
         }
         if (args.length != 2) {

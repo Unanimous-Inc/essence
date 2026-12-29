@@ -188,6 +188,33 @@ public class PvpTest {
                 "the admin was not told PvP is now off: " + told);
     }
 
+    @Test
+    public void theBroaderPvpNodeAllowsTheChange() {
+        final PlayerMock moderator = this.player("pvp_broad");
+        moderator.addAttachment(this.ess, "essence.pvp", true);
+
+        this.dispatch(moderator, "pvp pvpWorld off");
+
+        assertFalse(this.ess.getPvp().isAllowed("pvpWorld"),
+                "a holder of essence.pvp alone could not turn PvP off");
+        final String told = this.drain(moderator);
+        assertTrue(told.contains("PvP is now off"),
+                "a holder of essence.pvp alone was not told the change landed: " + told);
+    }
+
+    @Test
+    public void aPlayerWithNeitherPvpNodeIsRefused() {
+        final PlayerMock nobody = this.player("pvp_none");
+
+        this.dispatch(nobody, "pvp pvpWorld off");
+
+        final String told = this.drain(nobody);
+        assertTrue(told.contains("You do not have the"),
+                "a player with neither PvP node was not refused: " + told);
+        assertTrue(this.ess.getPvp().isAllowed("pvpWorld"),
+                "a refused /pvp still changed the world setting");
+    }
+
     private void grantAdmin(final PlayerMock player) {
         player.addAttachment(this.ess, "essence.pvp", true);
         player.addAttachment(this.ess, "essence.pvp.admin", true);
