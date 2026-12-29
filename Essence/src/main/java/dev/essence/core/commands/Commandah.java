@@ -62,8 +62,17 @@ public class Commandah extends EssenceCommand {
         final String action = args[0].toLowerCase(Locale.ENGLISH);
 
         if ("browse".equals(action)) {
-            requireAuth(sender, USE_NODE);
-            final List<AuctionEntry> entries = new ArrayList<>(house.all().values());
+            final boolean canBrowse = sender.isAuthorized(USE_NODE);
+            final Player viewer = sender.getSender() instanceof Player ? sender.getPlayer() : null;
+            final List<AuctionEntry> entries = new ArrayList<>();
+            for (final AuctionEntry entry : house.all().values()) {
+                if (canBrowse || (viewer != null && entry.getSeller().equals(viewer.getUniqueId()))) {
+                    entries.add(entry);
+                }
+            }
+            if (!canBrowse) {
+                sender.sendTl("noPerm", USE_NODE);
+            }
             if (entries.isEmpty()) {
                 sender.sendTl("ahListEmpty");
                 return;
