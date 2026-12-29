@@ -188,10 +188,12 @@ public class CooldownTimeLeftTest {
 
     private PlayerMock player(final String name) {
         final PlayerMock player = this.server.addPlayer(name + ++this.serial);
-        for (final String node : new String[] {"essence.channel", "essence.heal", "essence.report",
-                "essence.ticket", "essence.list", "essence.death"}) {
-            this.attachments.add(player.addAttachment(this.ess, node, true));
-        }
+        this.attachments.add(player.addAttachment(this.ess, "essence.channel", true));
+        this.attachments.add(player.addAttachment(this.ess, "essence.heal", true));
+        this.attachments.add(player.addAttachment(this.ess, "essence.report", true));
+        this.attachments.add(player.addAttachment(this.ess, "essence.ticket", true));
+        this.attachments.add(player.addAttachment(this.ess, "essence.list", true));
+        this.attachments.add(player.addAttachment(this.ess, "essence.death", true));
         return player;
     }
 
