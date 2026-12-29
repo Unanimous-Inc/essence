@@ -191,12 +191,20 @@ public class TaxingModuleTest {
             assertTrue(view.contains("Last run"), "the tax view did not list the last run: [" + view + "]");
             assertTrue(view.contains("Next tax run in"), "the tax view did not list the next run: [" + view + "]");
 
+            final PlayerMock broad = this.server.addPlayer("tax_broad");
+            drain(broad);
+            grant(broad, "essence.tax");
+            this.server.dispatchCommand(broad, "tax");
+            final String allowed = plain(drain(broad));
+            assertTrue(allowed.contains("Next tax run in"),
+                    "a holder of essence.tax alone was refused the /tax view: [" + allowed + "]");
+
             final PlayerMock plain = this.server.addPlayer("tax_no_perm");
-            grant(plain, "essence.tax");
+            drain(plain);
             this.server.dispatchCommand(plain, "tax");
             final String refused = plain(drain(plain));
-            assertTrue(refused.contains("essence.tax.admin"),
-                    "a player without the admin node was not refused: [" + refused + "]");
+            assertTrue(refused.contains("You do not have the"),
+                    "a player with neither tax node was not refused: [" + refused + "]");
         } finally {
             Essence.TESTING = true;
         }

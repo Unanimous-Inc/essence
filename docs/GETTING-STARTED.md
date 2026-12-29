@@ -196,6 +196,13 @@ Essence registers itself as a Vault economy provider, and plugins that talk to V
 these balances. If a different Vault economy plugin is installed as well, Essence uses
 that plugin's accounts instead of its own.
 
+### Broader permission nodes also grant their narrower children
+
+A few command permissions cover a narrower node as well: `essence.tax` grants
+`essence.tax.admin` and `essence.pvp` grants `essence.pvp.admin`. Those pairs are
+declared as `children` in `plugin.yml` and listed in the README's Permissions table; a
+holder of the broader node passes the narrower gate, while a holder of neither is refused.
+
 ## Things a new admin gets wrong
 
 ### Target selectors are staff-only by default

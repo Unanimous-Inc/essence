@@ -786,6 +786,8 @@ permissions:
   essence.pvp:
     description: Allows access to the /pvp command.
     default: op
+    children:
+      essence.pvp.admin: true
   essence.pvp.admin:
     description: Allows turning PvP on or off for a world.
     default: op
@@ -1794,6 +1796,11 @@ permissions:
   essence.reports.view:
     description: Allows seeing every report in the queue, whatever its status
     default: op
+    children:
+      essence.reports.view.open: true
+      essence.reports.view.claimed: true
+      essence.reports.view.closed: true
+      essence.reports.view.dismissed: true
   essence.reports.view.open:
     description: Allows seeing reports still waiting for staff
     default: op
@@ -1818,6 +1825,10 @@ permissions:
   essence.tickets.view:
     description: Allows seeing every ticket in the queue, whatever its status
     default: op
+    children:
+      essence.tickets.view.open: true
+      essence.tickets.view.claimed: true
+      essence.tickets.view.closed: true
   essence.tickets.view.open:
     description: Allows seeing tickets still waiting for staff
     default: op
@@ -1839,6 +1850,8 @@ permissions:
   essence.tax:
     description: Allows access to the /tax command
     default: op
+    children:
+      essence.tax.admin: true
   essence.tax.admin:
     description: Allows reading the tax results and running a tax pass on demand
     default: op

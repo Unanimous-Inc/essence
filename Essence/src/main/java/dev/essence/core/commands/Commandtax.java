@@ -32,6 +32,7 @@ import java.util.List;
 /** Shows the last tax run and when the next is due, and runs one on demand. */
 public class Commandtax extends EssenceCommand {
 
+    private static final String BASE_NODE = "essence.tax";
     private static final String ADMIN_NODE = "essence.tax.admin";
 
     public Commandtax() {
@@ -41,7 +42,7 @@ public class Commandtax extends EssenceCommand {
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel,
                        final String[] args) throws Exception {
-        if (!sender.isAuthorized(ADMIN_NODE)) {
+        if (!sender.isAuthorized(ADMIN_NODE) && !sender.isAuthorized(BASE_NODE)) {
             throw new TranslatableException("noPerm", ADMIN_NODE);
         }
         final Taxing taxing = ((Essence) this.ess).getTaxing();
