@@ -172,6 +172,8 @@ public final class ModuleSettingChecks {
                 "attachments.max-money")));
         keys.put("tickets", Collections.unmodifiableList(Arrays.asList(
                 "cooldown-seconds", "max-message-length")));
+        keys.put("jails", Collections.unmodifiableList(Arrays.asList(
+                "online-time", "teleport-when-freed")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -265,6 +267,9 @@ public final class ModuleSettingChecks {
         if ("tickets".equals(moduleId)) {
             return "max-message-length".equals(key) ? Kind.COUNT : Kind.SECONDS;
         }
+        if ("jails".equals(moduleId)) {
+            return "online-time".equals(key) ? Kind.FLAG : Kind.TEXT;
+        }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
         }
@@ -309,10 +314,15 @@ public final class ModuleSettingChecks {
      * @return true when the path is one of the module's listed keys
      */
     public static boolean lists(final String moduleId, final String path) {
-        if (moduleId == null || path == null || !path.startsWith(moduleId + ".")) {
+        if (moduleId == null || path == null) {
             return false;
         }
-        return keys(moduleId).contains(path.substring(moduleId.length() + 1));
+        for (final String key : keys(moduleId)) {
+            if (path(moduleId, key).equals(path)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -324,7 +334,7 @@ public final class ModuleSettingChecks {
      * @return the gui.yml message key of the refusal, or null when the value is accepted
      */
     public static String refusalKey(final String moduleId, final String key, final String text) {
-        final Kind kind = KINDS.get(moduleId + "." + key);
+        final Kind kind = KINDS.get(path(moduleId, key));
         if (kind == null || kind.accepts(text == null ? "" : text.trim())) {
             return null;
         }
@@ -354,6 +364,9 @@ public final class ModuleSettingChecks {
      * @return the path the config editor writes
      */
     public static String path(final String moduleId, final String key) {
+        if ("jails".equals(moduleId)) {
+            return "online-time".equals(key) ? "jail-" + key : key;
+        }
         return moduleId + "." + key;
     }
 
