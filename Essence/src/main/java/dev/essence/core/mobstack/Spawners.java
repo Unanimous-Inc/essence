@@ -107,7 +107,7 @@ public final class Spawners implements IConf {
             entries.put(key, new SpawnerEntry(key, node.node("world").getString(""), node.node("x").getInt(0),
                     node.node("y").getInt(0), node.node("z").getInt(0), type,
                     node.node("interval").getInt(DEFAULT_INTERVAL), node.node("owner").getString(""),
-                    node.node("stack").getInt(1)));
+                    node.node("stack").getInt(1), node.node("tier").getInt(0)));
         }
         return Collections.unmodifiableMap(entries);
     }
@@ -165,7 +165,7 @@ public final class Spawners implements IConf {
     public SpawnerEntry set(final Location location, final EntityType type, final int intervalTicks,
                             final String owner) {
         final int interval = intervalTicks > 0 ? intervalTicks : defaultInterval();
-        return this.write(location, type, interval, owner, 1);
+        return this.write(location, type, interval, owner, 1, 0);
     }
 
     /**
@@ -183,6 +183,24 @@ public final class Spawners implements IConf {
      */
     public SpawnerEntry place(final Location location, final EntityType type, final int intervalTicks,
                               final String owner, final int amount, final int cap) {
+        return this.place(location, type, intervalTicks, owner, amount, cap, 0);
+    }
+
+    /**
+     * Raises the stack of the spawner on a block, keeping the higher of the block's tier and the carried one.
+     *
+     * @param location the block to mark
+     * @param type the mob to spawn
+     * @param intervalTicks the ticks between two spawns, or 0 to keep the block's interval or the configured default
+     * @param owner the uuid of the player who placed the spawner, or an empty string when unknown
+     * @param amount how many spawners are being added, at least one
+     * @param cap the most spawners the block may hold, or 0 for no cap
+     * @param carriedTier the tier the placed item carries, zero for none
+     * @return the spawner registered
+     * @throws IllegalStateException when the file refused the write, with nothing changed
+     */
+    public SpawnerEntry place(final Location location, final EntityType type, final int intervalTicks,
+                              final String owner, final int amount, final int cap, final int carriedTier) {
         final SpawnerEntry existing = this.at(location);
         final boolean same = existing != null && existing.getType() == type;
         int stack = (same ? existing.getStack() : 0) + Math.max(1, amount);
@@ -191,11 +209,12 @@ public final class Spawners implements IConf {
         }
         final int interval = intervalTicks > 0 ? intervalTicks
                 : (same ? existing.getInterval() : defaultInterval());
-        return this.write(location, type, interval, owner, stack);
+        final int tier = Math.max(same ? existing.getTier() : 0, Math.max(0, carriedTier));
+        return this.write(location, type, interval, owner, stack, tier);
     }
 
     private SpawnerEntry write(final Location location, final EntityType type, final int interval,
-                               final String owner, final int stack) {
+                               final String owner, final int stack, final int tier) {
         final String key = SpawnerEntry.keyOf(location);
         synchronized (this.writeLock) {
             final CommentedConfigurationNode held = this.config.getRootNode().copy();
@@ -209,6 +228,7 @@ public final class Spawners implements IConf {
                 node.node("interval").set(interval);
                 node.node("owner").set(owner == null ? "" : owner);
                 node.node("stack").set(stack);
+                node.node("tier").set(tier);
             } catch (final SerializationException impossible) {
                 this.config.swap(held);
                 throw new IllegalStateException(FILE_NAME + " could not hold that spawner: " + impossible.getMessage(),
@@ -244,6 +264,35 @@ public final class Spawners implements IConf {
             writeOrRestore(held);
             publish();
             return true;
+        }
+    }
+
+    /**
+     * Sets the upgrade tier of the spawner on a block, writing it to the file before the store serves it.
+     *
+     * @param location the marked block
+     * @param tier the tier bought, at least zero
+     * @return the spawner as it now stands, or null when the block carries none
+     * @throws IllegalStateException when the file refused the write, with the old tier kept
+     */
+    public SpawnerEntry upgrade(final Location location, final int tier) {
+        final String key = SpawnerEntry.keyOf(location);
+        final SpawnerEntry existing = this.snapshot.get(key);
+        if (existing == null) {
+            return null;
+        }
+        synchronized (this.writeLock) {
+            final CommentedConfigurationNode held = this.config.getRootNode().copy();
+            try {
+                this.config.getRootNode().node("spawners").node(key).node("tier").set(Math.max(0, tier));
+            } catch (final SerializationException impossible) {
+                this.config.swap(held);
+                throw new IllegalStateException(FILE_NAME + " could not hold that tier: " + impossible.getMessage(),
+                        impossible);
+            }
+            writeOrRestore(held);
+            publish();
+            return this.snapshot.get(key);
         }
     }
 
