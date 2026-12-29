@@ -224,7 +224,7 @@ public class SpawnerCoreTest {
         final boolean testing = Essence.TESTING;
         Essence.TESTING = false;
         try {
-            this.server.getPluginManager().callEvent(new BlockPlaceEvent(block, block.getState(), against,
+            this.server.getPluginManager().callEvent(new BlockPlaceEvent(block, against.getState(), against,
                     this.spawnerItem(EntityType.SKELETON, player.getUniqueId().toString()), player, true,
                     EquipmentSlot.HAND));
         } finally {
@@ -252,7 +252,7 @@ public class SpawnerCoreTest {
         final boolean testing = Essence.TESTING;
         Essence.TESTING = false;
         try {
-            this.server.getPluginManager().callEvent(new BlockPlaceEvent(block, block.getState(), against,
+            this.server.getPluginManager().callEvent(new BlockPlaceEvent(block, against.getState(), against,
                     this.spawnerItem(EntityType.SKELETON, owner), player, true, EquipmentSlot.HAND));
             this.server.getPluginManager().callEvent(new BlockBreakEvent(block, player));
         } finally {
