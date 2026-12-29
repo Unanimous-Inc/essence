@@ -22,7 +22,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.EntityType;
 
-/** One custom spawner: the block it marks, the mob it spawns, the ticks between two spawns and its owner. */
+/** One custom spawner: the block it marks, the mob it spawns, the ticks between two spawns, its owner and its stack. */
 public final class SpawnerEntry {
 
     private final String key;
@@ -33,6 +33,7 @@ public final class SpawnerEntry {
     private final EntityType type;
     private final int interval;
     private final String owner;
+    private final int stack;
 
     /**
      * Builds one entry.
@@ -45,9 +46,10 @@ public final class SpawnerEntry {
      * @param type the mob spawned
      * @param interval the ticks between two spawns
      * @param owner the uuid of the player who placed the spawner, or an empty string when unknown
+     * @param stack how many spawners the block holds, at least one
      */
     public SpawnerEntry(final String key, final String world, final int x, final int y, final int z,
-                        final EntityType type, final int interval, final String owner) {
+                        final EntityType type, final int interval, final String owner, final int stack) {
         this.key = key;
         this.world = world;
         this.x = x;
@@ -56,6 +58,24 @@ public final class SpawnerEntry {
         this.type = type;
         this.interval = Math.max(1, interval);
         this.owner = owner == null ? "" : owner;
+        this.stack = Math.max(1, stack);
+    }
+
+    /**
+     * Builds one entry holding a single spawner.
+     *
+     * @param key the block's key, as {@link #keyOf(Location)} builds it
+     * @param world the world name
+     * @param x the block's x
+     * @param y the block's y
+     * @param z the block's z
+     * @param type the mob spawned
+     * @param interval the ticks between two spawns
+     * @param owner the uuid of the player who placed the spawner, or an empty string when unknown
+     */
+    public SpawnerEntry(final String key, final String world, final int x, final int y, final int z,
+                        final EntityType type, final int interval, final String owner) {
+        this(key, world, x, y, z, type, interval, owner, 1);
     }
 
     /**
@@ -100,6 +120,11 @@ public final class SpawnerEntry {
     /** The uuid of the player who placed the spawner, or an empty string when unknown. */
     public String getOwner() {
         return this.owner;
+    }
+
+    /** How many spawners the block holds, at least one. */
+    public int getStack() {
+        return this.stack;
     }
 
     /**
