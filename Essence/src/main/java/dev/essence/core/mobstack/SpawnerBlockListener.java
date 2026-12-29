@@ -21,6 +21,9 @@ import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.EnumUtil;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
@@ -31,12 +34,16 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -50,6 +57,9 @@ public final class SpawnerBlockListener implements Listener {
 
     /** The item key holding the mob type name beside the block state, for servers that read it back. */
     public static final NamespacedKey TYPE_KEY = new NamespacedKey("essence", "spawner-type");
+
+    /** The item key holding how many spawners the item stands for when it is placed. */
+    public static final NamespacedKey STACK_KEY = new NamespacedKey("essence", "spawner-stack");
 
     private static final Material SPAWNER_BLOCK = EnumUtil.getMaterial("SPAWNER", "MOB_SPAWNER");
 
@@ -125,13 +135,29 @@ public final class SpawnerBlockListener implements Listener {
                 owner = carriedOwner;
             }
         }
+        final SpawnerRules rules = new SpawnerRules(this.ess);
+        final int amount = amountOf(meta);
+        if (existing != null && existing.getType() == type && existing.getStack() + amount > rules.stackCap()) {
+            event.setCancelled(true);
+            return;
+        }
+        final SpawnerEntry entry;
         try {
-            this.ess.getSpawners().set(block.getLocation(), type, 0, owner);
+            entry = this.ess.getSpawners().place(block.getLocation(), type, 0, owner, amount, rules.stackCap());
         } catch (final IllegalStateException refused) {
             this.ess.getLogger().warning("spawners.yml refused the placed spawner: " + refused.getMessage());
             return;
         }
+        SpawnerHologram.sync(this.ess, entry);
         silenceVanilla(block);
+    }
+
+    private static int amountOf(final ItemMeta meta) {
+        if (meta == null) {
+            return 1;
+        }
+        final Integer carried = meta.getPersistentDataContainer().get(STACK_KEY, PersistentDataType.INTEGER);
+        return carried == null || carried < 1 ? 1 : carried;
     }
 
     /**
@@ -162,7 +188,86 @@ public final class SpawnerBlockListener implements Listener {
             return;
         }
         event.setDropItems(false);
-        block.getWorld().dropItemNaturally(block.getLocation().add(0.5D, 0.5D, 0.5D), itemOf(entry));
+        SpawnerHologram.clear(this.ess, block.getLocation());
+        this.dropAll(entry);
+    }
+
+    /**
+     * Drops every spawner a stack holds, one item per spawner with the type and owner intact.
+     *
+     * @param event the explosion
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntityExplode(final EntityExplodeEvent event) {
+        this.breakAll(event.blockList());
+    }
+
+    /**
+     * Drops every spawner a stack holds when a block explosion breaks its block.
+     *
+     * @param event the explosion
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onBlockExplode(final BlockExplodeEvent event) {
+        this.breakAll(event.blockList());
+    }
+
+    private void breakAll(final List<Block> blocks) {
+        if (!this.ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
+            return;
+        }
+        for (final Block block : new ArrayList<>(blocks)) {
+            if (block.getType() != SPAWNER_BLOCK) {
+                continue;
+            }
+            final SpawnerEntry entry = this.ess.getSpawners().at(block.getLocation());
+            if (entry == null) {
+                continue;
+            }
+            try {
+                this.ess.getSpawners().remove(block.getLocation());
+            } catch (final IllegalStateException refused) {
+                blocks.remove(block);
+                continue;
+            }
+            SpawnerHologram.clear(this.ess, block.getLocation());
+            this.dropAll(entry);
+        }
+    }
+
+    private void dropAll(final SpawnerEntry entry) {
+        final Location at = new Location(Bukkit.getWorld(entry.getWorld()), entry.getX() + 0.5D,
+                entry.getY() + 0.5D, entry.getZ() + 0.5D);
+        if (at.getWorld() == null) {
+            return;
+        }
+        for (int index = 0; index < entry.getStack(); index++) {
+            at.getWorld().dropItemNaturally(at, namedItem(entry));
+        }
+    }
+
+    private ItemStack namedItem(final SpawnerEntry entry) {
+        final SpawnerRules rules = new SpawnerRules(this.ess);
+        final ItemStack item = itemOf(entry);
+        final ItemMeta meta = item.getItemMeta();
+        if (meta == null) {
+            return item;
+        }
+        meta.setDisplayName(colour(SpawnerHologram.format(rules.nameFormat(), entry)));
+        final List<String> lore = new ArrayList<>();
+        lore.add(colour(SpawnerHologram.format(rules.stackLore(), entry)));
+        if (!entry.getOwner().isEmpty()) {
+            lore.add(colour(rules.ownerLore().replace("{owner}", entry.getOwner())
+                    .replace("{stack}", String.valueOf(entry.getStack()))
+                    .replace("{type}", entry.getType().name().toLowerCase(Locale.ENGLISH))));
+        }
+        meta.setLore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static String colour(final String text) {
+        return ChatColor.translateAlternateColorCodes('&', text);
     }
 
     /**
@@ -196,6 +301,7 @@ public final class SpawnerBlockListener implements Listener {
             return item;
         }
         raw.getPersistentDataContainer().set(TYPE_KEY, PersistentDataType.STRING, entry.getType().name());
+        raw.getPersistentDataContainer().set(STACK_KEY, PersistentDataType.INTEGER, 1);
         if (!entry.getOwner().isEmpty()) {
             raw.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, entry.getOwner());
         }

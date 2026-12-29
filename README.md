@@ -188,18 +188,33 @@ control — under an independent identity and adds features of its own.
   or refuses the spawners inside it, the first box holding the block deciding.
   Nothing spawns while the chunk is unloaded or the block is broken. The spawner
   item carries its mob type and the player who placed it: placing one registers
-  it, and mining the block drops the same item back with both intact. Placing a
-  spawner block takes `essence.spawner.place`, breaking one
+  it, and mining the block drops the same item back with both intact.
+  Placing another spawner of the same type on an existing spawner block raises
+  the block's stack up to `mobstack.spawner.stack-cap` (16; further placements
+  are refused), and the cycle speeds up with the stack: each spawner past the
+  first shaves `mobstack.spawner.stack-speed-percent` (10) of the base interval,
+  never below `mobstack.spawner.stack-min-interval` (20 ticks), so a stack of
+  `n` runs every `max(min, base - base * percent * (n - 1) / 100)` ticks. A
+  stack of two or more floats a hologram above the block in
+  `mobstack.spawner.stack-hologram-format` when `mobstack.spawner.stack-hologram`
+  is true, and mining the block drops one spawner item per stack, each named in
+  `mobstack.spawner.stack-name-format` with `mobstack.spawner.stack-lore-format`
+  and `mobstack.spawner.owner-lore-format` lore and its type and owner on the
+  item. An explosion that breaks the block drops the same spawners, and a
+  switched-off `mobstack` module neither stacks, drops nor holograms.
+  Placing a spawner block takes `essence.spawner.place`, breaking one
   `essence.spawner.break` and placing a spawner onto a block that already
   carries a registered one `essence.spawner.upgrade`, with
   `essence.spawner.admin` carrying all three; all three default to op, and a
-  missing node cancels the action and names the node. With `mobstack.spawner.limits.enabled: true` a player may
-  own at most `mobstack.spawner.limits.default` placed spawner blocks (default
-  10), counted from the owner each block carries in `spawners.yml`; the highest
+  missing node cancels the action and names the node. With
+  `mobstack.spawner.limits.enabled: true` a player may own at most
+  `mobstack.spawner.limits.default` placed spawner blocks (default 10), counted
+  from the owner each block carries in `spawners.yml`; the highest
   `essence.spawner.limit.<n>` node they hold raises that cap when it is larger,
-  `essence.spawner.limit.bypass` (default false) lifts it, and a placement past it is refused
-  with the cap in the message. Breaking a spawner or upgrading one that is
-  already registered frees or keeps the slot rather than taking a second one.
+  `essence.spawner.limit.bypass` (default false) lifts it, and a placement past
+  it is refused with the cap in the message. Breaking a spawner or upgrading one
+  that is already registered frees or keeps the slot rather than taking a second
+  one.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -751,6 +766,15 @@ seconds of zero or more, the near radius a whole number of 1 or more, the two
 speeds a number from 0.1 to 1.0, the projectile speed a number of 0.1 or more
 and the tree range a whole number of 1 or more; anything else is refused before
 `config.yml` is touched.
+
+The same key screen opens **punishments**, **mail**, **tickets** and **jails**
+from `config.yml`: `punishments.history-limit` (a whole number from 0) and
+`punishments.confirm-apply` (true or false); `mail.attachments.enabled`,
+`item-enabled` and `money-enabled` (true or false) with
+`mail.attachments.max-money` (a number from 0); `tickets.cooldown-seconds` (a
+whole number of seconds from 0) and `tickets.max-message-length` (a whole number
+from 1); and `jail-online-time` (true or false) with `teleport-when-freed` (back,
+off or a policy name).
 
 ```yaml
 modules:
