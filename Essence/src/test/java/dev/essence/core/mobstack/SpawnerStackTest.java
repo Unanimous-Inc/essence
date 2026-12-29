@@ -50,10 +50,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -151,6 +149,7 @@ public class SpawnerStackTest {
         final Block block = this.spawnerBlock(180, 64, 180);
         final PlayerMock player = this.server.addPlayer("stack_rate");
         this.place(block, player, "owner-three");
+        this.place(block, player, "owner-three");
         assertEquals(2, this.storedStack(block), "the fixture did not stack the spawner to two: "
                 + this.storeText());
 
@@ -178,7 +177,7 @@ public class SpawnerStackTest {
             final ItemStack stack = drop.getItemStack();
             assertEquals(Material.SPAWNER, stack.getType(), "a dropped spawner item is not a spawner: " + stack);
             final ItemMeta meta = stack.getItemMeta();
-            assertEquals("SKELETON", meta.getPersistentDataContainer().get(TYPE_KEY, PersistentDataType.STRING),
+            assertEquals("ZOMBIE", meta.getPersistentDataContainer().get(TYPE_KEY, PersistentDataType.STRING),
                     "a dropped spawner item lost its mob type");
             assertEquals("owner-four", meta.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING),
                     "a dropped spawner item lost its owner");
@@ -253,7 +252,7 @@ public class SpawnerStackTest {
     private ItemStack spawnerItem(final String owner) {
         final ItemStack item = new ItemStack(Material.SPAWNER);
         final ItemMeta meta = item.getItemMeta();
-        meta.getPersistentDataContainer().set(TYPE_KEY, PersistentDataType.STRING, EntityType.SKELETON.name());
+        meta.getPersistentDataContainer().set(TYPE_KEY, PersistentDataType.STRING, EntityType.ZOMBIE.name());
         meta.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, owner);
         item.setItemMeta(meta);
         return item;
