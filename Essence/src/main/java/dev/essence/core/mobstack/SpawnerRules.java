@@ -36,6 +36,12 @@ public final class SpawnerRules {
     public static final double DEFAULT_RADIUS = 0.0D;
     /** Most mobs alive around one spawner when {@code max-mobs} is unset. */
     public static final int DEFAULT_MAX_MOBS = 16;
+    /** Most spawners a block holds when {@code stack-cap} is unset. */
+    public static final int DEFAULT_STACK_CAP = 16;
+    /** Percent of the base interval each extra spawner shaves when {@code stack-speed-percent} is unset. */
+    public static final int DEFAULT_SPEED_PERCENT = 10;
+    /** The floor the stacked interval never drops below when {@code stack-min-interval} is unset. */
+    public static final int DEFAULT_MIN_INTERVAL = 20;
 
     private final Essence ess;
 
@@ -70,6 +76,38 @@ public final class SpawnerRules {
     /** Whether a spawned mob is held inside the radius. */
     public boolean contained() {
         return this.config().getBoolean("mobstack.spawner.contained", false);
+    }
+
+    /** The most spawners one block holds. */
+    public int stackCap() {
+        return Math.max(1, this.config().getInt("mobstack.spawner.stack-cap", DEFAULT_STACK_CAP));
+    }
+
+    /** The percent of the base interval each extra spawner shaves, from 0 to 100. */
+    public int speedPercent() {
+        return Math.min(100, Math.max(0, this.config().getInt("mobstack.spawner.stack-speed-percent",
+                DEFAULT_SPEED_PERCENT)));
+    }
+
+    /** The floor the stacked interval never drops below. */
+    public int minInterval() {
+        return Math.max(1, this.config().getInt("mobstack.spawner.stack-min-interval", DEFAULT_MIN_INTERVAL));
+    }
+
+    /**
+     * The ticks between two spawn cycles for a block holding a stack: each spawner past the first shaves
+     * {@link #speedPercent()} of the base interval, and the result never falls below {@link #minInterval()}.
+     *
+     * @param base the interval of a single spawner
+     * @param stack how many spawners the block holds
+     * @return the ticks to wait between two cycles
+     */
+    public int effectiveInterval(final int base, final int stack) {
+        if (stack <= 1) {
+            return Math.max(1, base);
+        }
+        final long cut = (long) base * this.speedPercent() * (stack - 1) / 100L;
+        return (int) Math.max(this.minInterval(), base - cut);
     }
 
     /**
