@@ -73,15 +73,17 @@ public final class SpawnerBlockListener implements Listener {
         final ItemMeta meta = item == null ? null : item.getItemMeta();
         EntityType type = EntityType.PIG;
         String owner = "";
-        if (meta instanceof BlockStateMeta && ((BlockStateMeta) meta).getBlockState() instanceof CreatureSpawner) {
-            final CreatureSpawner spawner = (CreatureSpawner) ((BlockStateMeta) meta).getBlockState();
+        final BlockState carried = meta instanceof BlockStateMeta
+                ? ((BlockStateMeta) meta).getBlockState() : null;
+        if (carried instanceof CreatureSpawner) {
+            final CreatureSpawner spawner = (CreatureSpawner) carried;
             final EntityType stored = spawner.getSpawnedType();
             if (stored != null) {
                 type = stored;
             }
-            final String carried = spawner.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING);
-            if (carried != null) {
-                owner = carried;
+            final String carriedOwner = spawner.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING);
+            if (carriedOwner != null) {
+                owner = carriedOwner;
             }
         }
         try {
@@ -115,7 +117,8 @@ public final class SpawnerBlockListener implements Listener {
             return;
         }
         event.setDropItems(false);
-        block.getWorld().dropItemNaturally(block.getLocation().add(0.5D, 0.5D, 0.5D), itemOf(entry));
+        block.getWorld().dropItemNaturally(block.getLocation().add(0.5D, 0.5D, 0.5D),
+                itemOf(entry, block.getState()));
     }
 
     /**
@@ -133,17 +136,18 @@ public final class SpawnerBlockListener implements Listener {
     }
 
     /**
-     * The spawner item that carries one entry's mob type and owner.
+     * The spawner item that carries one entry's mob type and owner, built on the mined block's own spawner state.
      *
      * @param entry the spawner
+     * @param state the mined block's state
      * @return the item dropped when its block is mined
      */
-    public static ItemStack itemOf(final SpawnerEntry entry) {
+    public static ItemStack itemOf(final SpawnerEntry entry, final BlockState state) {
         final ItemStack item = new ItemStack(SPAWNER_BLOCK);
         final ItemMeta raw = item.getItemMeta();
-        if (raw instanceof BlockStateMeta && ((BlockStateMeta) raw).getBlockState() instanceof CreatureSpawner) {
+        if (raw instanceof BlockStateMeta && state instanceof CreatureSpawner) {
             final BlockStateMeta meta = (BlockStateMeta) raw;
-            final CreatureSpawner spawner = (CreatureSpawner) meta.getBlockState();
+            final CreatureSpawner spawner = (CreatureSpawner) state;
             spawner.setSpawnedType(entry.getType());
             if (!entry.getOwner().isEmpty()) {
                 spawner.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, entry.getOwner());

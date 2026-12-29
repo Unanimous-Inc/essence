@@ -24,6 +24,7 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockState;
 import org.bukkit.block.CreatureSpawner;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
@@ -277,11 +278,15 @@ public class SpawnerCoreTest {
     }
 
     private ItemStack spawnerItem(final EntityType type, final String owner) {
-        final ItemStack item = new ItemStack(Material.SPAWNER);
-        final BlockStateMeta meta = (BlockStateMeta) item.getItemMeta();
-        final CreatureSpawner state = (CreatureSpawner) meta.getBlockState();
+        final Block scratch = this.world.getBlockAt(0, 200, 0);
+        scratch.setType(Material.SPAWNER);
+        final BlockState raw = scratch.getState();
+        assertTrue(raw instanceof CreatureSpawner, "the fixture could not read a spawner block state: " + raw);
+        final CreatureSpawner state = (CreatureSpawner) raw;
         state.setSpawnedType(type);
         state.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, owner);
+        final ItemStack item = new ItemStack(Material.SPAWNER);
+        final BlockStateMeta meta = (BlockStateMeta) item.getItemMeta();
         meta.setBlockState(state);
         item.setItemMeta(meta);
         return item;
