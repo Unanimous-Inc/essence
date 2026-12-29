@@ -282,6 +282,13 @@ final class ModuleSettings {
                 return "economy-bad-baltop-limit";
             }
         }
+        if ("selectors.max-dispatches".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "selectors-bad-dispatches";
+            } catch (final NumberFormatException notANumber) {
+                return "selectors-bad-dispatches";
+            }
+        }
         if ("claims.max-area".equals(key)) {
             try {
                 return Long.parseLong(value) > 0L ? null : "claim-bad-area";
