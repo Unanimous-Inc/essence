@@ -80,9 +80,13 @@ public final class MarketMenu implements InventoryHolder {
     public static MarketMenu browse(final Essence ess, final Player viewer, final int page) {
         final Market market = ess.getMarket();
         final User user = ess.getUser(viewer);
+        final boolean canBrowse = viewer.hasPermission("essence.market");
         final List<MarketEntry> visible = new ArrayList<>();
         for (final MarketEntry entry : market.all().values()) {
-            if (entry.isVisibleTo(viewer)) {
+            if (!entry.isVisibleTo(viewer)) {
+                continue;
+            }
+            if (canBrowse || entry.getSeller().equals(viewer.getUniqueId())) {
                 visible.add(entry);
             }
         }
