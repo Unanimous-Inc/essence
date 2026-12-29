@@ -335,6 +335,17 @@ final class ModuleSettings {
         if (TOGGLE_KEYS.contains(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
         }
+        if ("protect.creeper.max-height".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= -1 ? null : "protect-bad-creeper-height";
+            } catch (final NumberFormatException notANumber) {
+                return "protect-bad-creeper-height";
+            }
+        }
+        if (key.startsWith("protect.prevent.") || key.startsWith("protect.disable.")
+                || "protect.enderdragon-fakeexplosions".equals(key)) {
+            return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
+        }
         if (key.startsWith("sethome-multiple.")) {
             try {
                 return Integer.parseInt(value) >= 1 ? null : "home-bad-limit";
