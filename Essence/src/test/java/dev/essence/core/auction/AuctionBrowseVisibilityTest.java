@@ -97,8 +97,10 @@ public class AuctionBrowseVisibilityTest {
     public void aPlayerWithoutTheBrowseNodeSeesNoOtherPlayersListingAndGetsTheRefusal() throws Exception {
         final PlayerMock seller = addPlayer("ah_vis_seller_one");
         seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(seller, "essence.ah");
         granted(seller, "essence.auctionhouse.sell");
         final PlayerMock stranger = addPlayer("ah_vis_stranger_one");
+        granted(stranger, "essence.ah");
 
         Essence.TESTING = false;
         try {
@@ -122,6 +124,7 @@ public class AuctionBrowseVisibilityTest {
     public void anOwnerWithoutTheBrowseNodeStillSeesTheirOwnListing() throws Exception {
         final PlayerMock seller = addPlayer("ah_vis_owner_one");
         seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(seller, "essence.ah");
         granted(seller, "essence.auctionhouse.sell");
 
         Essence.TESTING = false;
@@ -146,8 +149,10 @@ public class AuctionBrowseVisibilityTest {
     public void aPlayerWithTheBrowseNodeSeesOtherPlayersListings() throws Exception {
         final PlayerMock seller = addPlayer("ah_vis_seller_two");
         seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(seller, "essence.ah");
         granted(seller, "essence.auctionhouse.sell");
         final PlayerMock browser = addPlayer("ah_vis_browser_two");
+        granted(browser, "essence.ah");
         granted(browser, "essence.auctionhouse.use");
 
         Essence.TESTING = false;

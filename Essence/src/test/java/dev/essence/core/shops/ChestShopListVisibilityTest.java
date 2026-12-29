@@ -104,7 +104,9 @@ public class ChestShopListVisibilityTest {
         final PlayerMock stranger = addPlayer("shoplist_stranger_one");
         faceChest(owner);
         owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(owner, "essence.chestshop");
         granted(owner, "essence.chestshops.create");
+        granted(stranger, "essence.chestshop");
         placeChest();
 
         Essence.TESTING = false;
@@ -130,6 +132,7 @@ public class ChestShopListVisibilityTest {
         final PlayerMock owner = addPlayer("shoplist_owner_two");
         faceChest(owner);
         owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(owner, "essence.chestshop");
         granted(owner, "essence.chestshops.create");
         placeChest();
 
@@ -157,7 +160,9 @@ public class ChestShopListVisibilityTest {
         final PlayerMock browser = addPlayer("shoplist_browser_three");
         faceChest(owner);
         owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(owner, "essence.chestshop");
         granted(owner, "essence.chestshops.create");
+        granted(browser, "essence.chestshop");
         granted(browser, "essence.chestshops.use");
         placeChest();
 

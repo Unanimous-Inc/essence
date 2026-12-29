@@ -125,12 +125,14 @@ public class MarketBrowseVisibilityTest {
     public void anOwnerWithoutTheBrowseNodeStillSeesTheirOwnRows() throws Exception {
         final PlayerMock seller = addPlayer("market_vis_owner_one");
         seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        final PermissionAttachment browseNode = granted(seller, "essence.market");
         granted(seller, "essence.market.sell");
 
         Essence.TESTING = false;
         try {
             dispatch(seller, "market sell 100");
             listedId();
+            browseNode.setPermission("essence.market", false);
             drain(seller);
 
             dispatch(seller, "market browse");
@@ -181,8 +183,10 @@ public class MarketBrowseVisibilityTest {
         return player;
     }
 
-    private void granted(final PlayerMock player, final String node) {
-        this.attachments.add(player.addAttachment(this.ess, node, true));
+    private PermissionAttachment granted(final PlayerMock player, final String node) {
+        final PermissionAttachment attachment = player.addAttachment(this.ess, node, true);
+        this.attachments.add(attachment);
+        return attachment;
     }
 
     private void dispatch(final PlayerMock player, final String command) {
