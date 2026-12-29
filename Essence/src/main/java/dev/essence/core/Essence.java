@@ -1382,6 +1382,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("bounties.yml", bounties::readCandidate, bounties::applyCandidate);
         configReload.register("bossbars.yml", bossBars::readCandidate, bossBars::applyCandidate);
         configReload.register("hud.yml", hud::readCandidate, hud::applyCandidate);
+        configReload.register("geoip.yml", geoIP::readCandidate, geoIP::applyCandidate);
         configReload.register("holograms.yml", holograms::readCandidate, holograms::applyCandidate);
         configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
