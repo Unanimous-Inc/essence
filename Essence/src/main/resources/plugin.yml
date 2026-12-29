@@ -1796,6 +1796,11 @@ permissions:
   essence.reports.view:
     description: Allows seeing every report in the queue, whatever its status
     default: op
+    children:
+      essence.reports.view.open: true
+      essence.reports.view.claimed: true
+      essence.reports.view.closed: true
+      essence.reports.view.dismissed: true
   essence.reports.view.open:
     description: Allows seeing reports still waiting for staff
     default: op
