@@ -267,6 +267,8 @@ messages:
   mobstack-bad-radius: '&cNothing was changed, the stacking radius has to be a number of zero or more.'
   mobstack-bad-interval: '&cNothing was changed, the spawner interval has to be a whole number of ticks from 1 to 72000.'
   setting-bad-toggle: '&cNothing was changed, type true or false.'
+  selectors-bad-dispatches: '&cNothing was changed, the dispatch limit has to be a whole number of 1 or more.'
+  protect-bad-creeper-height: '&cNothing was changed, the creeper max height has to be a whole number of -1 or more.'
   home-bad-limit: '&cNothing was changed, a home limit has to be a whole number of 1 or more.'
   spawn-bad-priority: '&cNothing was changed, the priority must be none, lowest, low, normal, high or highest.'
   spawn-bad-location: '&cNothing was changed, type a location name or none.'

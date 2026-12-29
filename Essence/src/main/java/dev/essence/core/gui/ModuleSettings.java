@@ -90,12 +90,20 @@ final class ModuleSettings {
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
             "use-nbt-serialization-in-createkit")));
 
+    /** The help module's keys. */
+    private static final Set<String> HELP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "non-ess-in-help", "hide-permissionless-help")));
+
+    /** The antibuild module's switches in the protect section. */
+    private static final Set<String> ANTIBUILD_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "protect.disable.build", "protect.disable.use", "protect.disable.warn-on-build-disallow")));
+
     /** Every switch this screen offers, which takes true or false and nothing else. */
     private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
             "per-warp-permission", "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit")));
+            "use-nbt-serialization-in-createkit", "non-ess-in-help", "hide-permissionless-help")));
 
     /** The values the server reads for the two listener priorities. */
     private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -140,6 +148,10 @@ final class ModuleSettings {
         files.put("npcs", "config.yml");
         files.put("quests", "config.yml");
         files.put("blocklog", "config.yml");
+        files.put("help", "config.yml");
+        files.put("selectors", "config.yml");
+        files.put("protect", "config.yml");
+        files.put("antibuild", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -270,6 +282,13 @@ final class ModuleSettings {
                 return "economy-bad-baltop-limit";
             }
         }
+        if ("selectors.max-dispatches".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= 1 ? null : "selectors-bad-dispatches";
+            } catch (final NumberFormatException notANumber) {
+                return "selectors-bad-dispatches";
+            }
+        }
         if ("claims.max-area".equals(key)) {
             try {
                 return Long.parseLong(value) > 0L ? null : "claim-bad-area";
@@ -314,6 +333,17 @@ final class ModuleSettings {
             return wholeBetween(value, 1, 72000) ? null : "mobstack-bad-interval";
         }
         if (TOGGLE_KEYS.contains(key)) {
+            return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
+        }
+        if ("protect.creeper.max-height".equals(key)) {
+            try {
+                return Integer.parseInt(value) >= -1 ? null : "protect-bad-creeper-height";
+            } catch (final NumberFormatException notANumber) {
+                return "protect-bad-creeper-height";
+            }
+        }
+        if (key.startsWith("protect.prevent.") || key.startsWith("protect.disable.")
+                || "protect.enderdragon-fakeexplosions".equals(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
         }
         if (key.startsWith("sethome-multiple.")) {
@@ -453,6 +483,22 @@ final class ModuleSettings {
         }
         if ("blocklog".equals(moduleId)) {
             return key.startsWith("blocklog.");
+        }
+        if ("help".equals(moduleId)) {
+            return HELP_KEYS.contains(key);
+        }
+        if ("selectors".equals(moduleId)) {
+            return key.startsWith("selectors.");
+        }
+        if ("protect".equals(moduleId)) {
+            if (ANTIBUILD_KEYS.contains(key)) {
+                return false;
+            }
+            return "protect.creeper.max-height".equals(key) || "protect.enderdragon-fakeexplosions".equals(key)
+                    || key.startsWith("protect.prevent.") || key.startsWith("protect.disable.");
+        }
+        if ("antibuild".equals(moduleId)) {
+            return ANTIBUILD_KEYS.contains(key);
         }
         return false;
     }
