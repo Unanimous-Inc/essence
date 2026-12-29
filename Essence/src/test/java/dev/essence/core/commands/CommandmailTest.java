@@ -444,6 +444,27 @@ public class CommandmailTest {
     }
 
     @Test
+    public void completionOffersReadAndClearOnlyToHoldersOfTheModuleNode() throws Exception {
+        final User user = newUser("node3");
+        final PlayerMock player = (PlayerMock) user.getBase();
+
+        final List<String> denied = command().tabComplete(server, user, "mail", null, new String[]{""});
+        assertFalse(denied.contains("read"), "a denied player was offered read: " + denied);
+        assertFalse(denied.contains("clear"), "a denied player was offered clear: " + denied);
+
+        final PermissionAttachment attachment = player.addAttachment(ess, "essence.mail", true);
+        try {
+            Essence.TESTING = false;
+            final List<String> offered = command().tabComplete(server, user, "mail", null, new String[]{""});
+            assertTrue(offered.contains("read") && offered.contains("clear"),
+                    "a holder of essence.mail was not offered read and clear: " + offered);
+        } finally {
+            Essence.TESTING = true;
+            attachment.remove();
+        }
+    }
+
+    @Test
     public void aHolderOfTheModuleNodeReadsTheirOwnMailbox() throws Exception {
         final User user = userWithMail("node2", mail(false, 0L, "seen"));
 
