@@ -192,6 +192,15 @@ final class ConfigBrowser {
         if ("bounties.yml".equals(id)) {
             return this.ess.getBounties().getConfig().getRootNode();
         }
+        if ("bossbars.yml".equals(id)) {
+            return this.ess.getBossBars() == null ? null : this.ess.getBossBars().getConfig();
+        }
+        if ("geoip.yml".equals(id)) {
+            return this.ess.getGeoIP() == null ? null : this.ess.getGeoIP().getConfig();
+        }
+        if ("gui.yml".equals(id)) {
+            return this.ess.getGuiConfig() == null ? null : this.ess.getGuiConfig().getConfig();
+        }
         return null;
     }
 
