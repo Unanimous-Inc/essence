@@ -343,7 +343,9 @@ control — under an independent identity and adds features of its own.
   it, and a refused write puts the queue back and tells the player it was not
   saved. The whole feature sits behind the `tickets` module toggle, `/essence
   menu` has a **Tickets** screen listing the queue with claim and close buttons,
-  and `%essence_tickets_open%` exposes how many tickets still wait for staff.
+  and `%essence_tickets_open%`, `%essence_tickets_mine%` and
+  `%essence_tickets_cooldown%` expose the queue size, the player's own waiting
+  tickets and the seconds until they may file again.
 - **Taxing** — a scheduled run on `taxing.interval-seconds` taxes every stored
   balance above `taxing.tax.exempt-below` by `taxing.tax.percent` plus
   `taxing.tax.flat`, capped at `taxing.tax.cap`, and pays `taxing.payout.amount`
