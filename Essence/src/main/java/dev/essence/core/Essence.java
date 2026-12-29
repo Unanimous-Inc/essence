@@ -1216,12 +1216,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             }
         }
 
-        final PluginManager pm = getServer().getPluginManager();
-        registerListeners(pm);
-        // The server swallows a listener's failure after logging it, so the reporting executor is the only place that
-        // sees it. It re-registers the same listeners with the same settings and calls the original executor.
-        SentryReporter.wrapListeners(this);
-        applyModuleTasks();
+        this.applyModuleState();
 
         // The watch list is one of the settings a reload applies, so the watcher is rebuilt from it rather than left
         // as it was: a file added to the list starts being watched, a file taken out stops, and the start replaces the
@@ -1312,6 +1307,33 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      * Registers the files {@code /essence reload <file>} accepts, each with the store that reads it and the rule that
      * refuses it, so a reload never swaps a file the store itself could not use.
      */
+    /**
+     * Re-reads the module settings that live in {@code config.yml} after that file is swapped by itself.
+     *
+     * <p>The stores whose settings live in their own file observe the swap through their candidate applier; these
+     * modules read the shared settings tree, so a {@code config.yml}-only reload has to call them explicitly.</p>
+     */
+    private void applyConfigModuleSettings() {
+        if (this.statusApi != null) {
+            this.statusApi.reloadConfig();
+        }
+        if (this.holograms != null) {
+            this.holograms.applySettingsReload();
+        }
+    }
+
+    /**
+     * Re-registers the listeners and applies the module task switches after the module toggles may have changed.
+     */
+    private void applyModuleState() {
+        final PluginManager pm = getServer().getPluginManager();
+        registerListeners(pm);
+        // The server swallows a listener's failure after logging it, so the reporting executor is the only place that
+        // sees it. It re-registers the same listeners with the same settings and calls the original executor.
+        SentryReporter.wrapListeners(this);
+        applyModuleTasks();
+    }
+
     private void registerReloadTargets() {
         // The settings field is typed as the legacy interface, which predates the candidate reader and cannot grow a
         // method without breaking every plugin compiled against it.
@@ -1321,6 +1343,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             // A '/essence reload config.yml' has to move the crash reporter too, or an admin who edits only this file
             // waits for a restart to start or stop it.
             this.applySentrySettings();
+            this.applyConfigModuleSettings();
+            this.applyModuleState();
             return counts;
         }, settingsStore::problemsIn);
         // The stores whose maps are published as one snapshot, in the order the swap slice converts them.
