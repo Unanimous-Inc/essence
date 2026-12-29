@@ -86,6 +86,11 @@ public class NpcSkinTest {
         for (final PlayerMock player : new ArrayList<>(this.server.getOnlinePlayers())) {
             player.disconnect();
         }
+        for (final Entity entity : new ArrayList<>(this.world.getEntities())) {
+            if (entity.getScoreboardTags().contains(Npcs.TAG)) {
+                entity.remove();
+            }
+        }
         try {
             Files.deleteIfExists(npcsFile().toPath());
         } catch (final IOException ex) {
@@ -166,10 +171,10 @@ public class NpcSkinTest {
 
         this.ess.reload();
 
-        final List<Entity> entities = this.world.getEntities();
+        final List<Entity> entities = entitiesInWorld();
         assertEquals(1, entities.size(),
-                "a skinned npc whose player-shaped entity could not be built spawned " + entities.size()
-                        + " entities instead of falling back to its type");
+                "a skinned npc whose player-shaped entity could not be built left " + entities
+                        + " in the world instead of falling back to its type");
         assertTrue(entities.get(0) instanceof Zombie,
                 "the fallback entity is not the zombie the definition names: " + entities.get(0).getType());
         assertEquals("Guard", entities.get(0).getCustomName(), "the fallback entity lost the npc's name");
@@ -191,12 +196,22 @@ public class NpcSkinTest {
         this.server.getScheduler().waitAsyncTasksFinished();
         this.server.getScheduler().performTicks(2L);
 
-        final List<Entity> entities = this.world.getEntities();
+        final List<Entity> entities = entitiesInWorld();
         assertEquals(1, entities.size(),
-                "an npc whose skin name the lookup could not answer spawned " + entities.size()
-                        + " entities instead of falling back to its type");
+                "an npc whose skin name the lookup could not answer left " + entities
+                        + " in the world instead of falling back to its type");
         assertTrue(entities.get(0) instanceof Zombie,
                 "the fallback entity is not the zombie the definition names: " + entities.get(0).getType());
+    }
+
+    private List<Entity> entitiesInWorld() {
+        final List<Entity> found = new ArrayList<>();
+        for (final Entity entity : this.world.getEntities()) {
+            if (entity.getScoreboardTags().contains(Npcs.TAG)) {
+                found.add(entity);
+            }
+        }
+        return found;
     }
 
     private PlayerMock adminAt(final double x, final double z) {
