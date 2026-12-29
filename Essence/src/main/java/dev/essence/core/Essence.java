@@ -1304,10 +1304,6 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     }
 
     /**
-     * Registers the files {@code /essence reload <file>} accepts, each with the store that reads it and the rule that
-     * refuses it, so a reload never swaps a file the store itself could not use.
-     */
-    /**
      * Re-reads the module settings that live in {@code config.yml} after that file is swapped by itself.
      *
      * <p>The stores whose settings live in their own file observe the swap through their candidate applier; these
@@ -1334,6 +1330,10 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         applyModuleTasks();
     }
 
+    /**
+     * Registers the files {@code /essence reload <file>} accepts, each with the store that reads it and the rule that
+     * refuses it, so a reload never swaps a file the store itself could not use.
+     */
     private void registerReloadTargets() {
         // The settings field is typed as the legacy interface, which predates the candidate reader and cannot grow a
         // method without breaking every plugin compiled against it.
