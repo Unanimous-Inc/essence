@@ -481,6 +481,28 @@ control — under an independent identity and adds features of its own.
   sits behind the `banks` module toggle and `essence.bank`, and
   `%essence_bank_<currency>%` exposes a player's balance to PlaceholderAPI.
 
+## Permissions
+
+Every command is gated by its `essence.<command>` permission (the `/r` alias uses
+`essence.msg`). `plugin.yml` is the full list; the table below records the broader
+nodes that also grant narrower nodes.
+
+| Broader node | Also grants |
+| --- | --- |
+| `essence.tax` | `essence.tax.admin` |
+| `essence.pvp` | `essence.pvp.admin` |
+| `essence.reports.view` | `essence.reports.view.open`, `essence.reports.view.claimed`, `essence.reports.view.closed`, `essence.reports.view.dismissed` |
+| `essence.tickets.view` | `essence.tickets.view.open`, `essence.tickets.view.claimed`, `essence.tickets.view.closed` |
+| `essence.gamemode.*` | `essence.gamemode`, `essence.gamemode.others`, `essence.gamemode.all` |
+| `essence.gui.permissions.edit` | `essence.gui.permissions` |
+| `essence.seen.extra` | `essence.seen.ip`, `essence.seen.location`, `essence.seen.uuid`, `essence.seen.firstlogin`, `essence.seen.whitelist` |
+| `essence.exempt` | `essence.invsee.preventmodify`, `essence.ban.exempt`, `essence.kick.exempt`, `essence.mute.exempt`, `essence.chat.ignoreexempt`, `essence.sudo.exempt`, `essence.tempban.exempt`, `essence.warn.exempt`, `essence.exempt.protect`, `essence.editsign.waxed.exempt` |
+| `essence.exempt.protect` | `essence.protect.alerts.notrigger`, `essence.protect.exemptbreak`, `essence.protect.exemptplacement`, `essence.protect.exemptusage` |
+
+Legacy alias nodes `essence.warp.otherplayers`, `essence.potion.<potion-name>` and
+`essence.give.item-<item-name>` are kept for existing grants and continue to be
+checked alongside their newer counterparts.
+
 ## Placeholders
 
 Essence registers a PlaceholderAPI expansion with the identifier `essence`, so
