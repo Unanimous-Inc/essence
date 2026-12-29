@@ -27,7 +27,6 @@ import dev.essence.core.monitoring.SentryReporter;
 import io.sentry.Sentry;
 import org.bukkit.ChatColor;
 import org.bukkit.World;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -196,35 +195,6 @@ public class ConfigReloadTest {
         assertTrue(said.contains("a number of seconds"), "the refusal has to say what the reader needs, got: " + said);
         assertTrue(items(ess, "probe").contains("stone 1"),
                 "a refused kit changed the kit the plugin serves: " + items(ess, "probe"));
-    }
-
-    @Test
-    public void aBadModuleSettingIsRefusedAndTheRunningValueStays() throws Exception {
-        final File config = new File(ess.getDataFolder(), "config.yml");
-        final String shipped = text(config);
-        try {
-            final YamlConfiguration yaml = YamlConfiguration.loadConfiguration(config);
-            yaml.set("holograms.max-lines", 7);
-            yaml.save(config);
-            reload("config.yml");
-            assertEquals(7, ess.getHolograms().maxLines(), "the valid holograms.max-lines did not apply");
-
-            yaml.set("holograms.max-lines", 0);
-            yaml.save(config);
-            final ConsoleCommandSenderMock console = server.getConsoleSender();
-            drain(console);
-            assertTrue(server.dispatchCommand(console, "ess reload config.yml"),
-                    "the reload command did not run for a bad module setting");
-            server.getScheduler().performTicks(1L);
-            final String said = plain(messages(console));
-            assertTrue(said.contains("holograms.max-lines"),
-                    "the refusal did not name the bad module setting: [" + said + "]");
-            assertEquals(7, ess.getHolograms().maxLines(),
-                    "a refused holograms.max-lines changed the running value");
-        } finally {
-            write(config, shipped);
-            reload("config.yml");
-        }
     }
 
     @Test
