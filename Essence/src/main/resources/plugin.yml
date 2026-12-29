@@ -786,6 +786,8 @@ permissions:
   essence.pvp:
     description: Allows access to the /pvp command.
     default: op
+    children:
+      essence.pvp.admin: true
   essence.pvp.admin:
     description: Allows turning PvP on or off for a world.
     default: op
