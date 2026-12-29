@@ -79,7 +79,10 @@ control — under an independent identity and adds features of its own.
   `%essence_auction_total%`, `%essence_auction_max_lots%` and
   `%essence_auction_expiring%`. The whole feature sits behind the
   `auction-house` module toggle and `essence.auctionhouse.use`/
-  `essence.auctionhouse.sell`/`essence.auctionhouse.admin`.
+  `essence.auctionhouse.sell`/`essence.auctionhouse.admin`. `/ah browse` lists
+  every listing to a player holding `essence.auctionhouse.use`; a player
+  without that node sees only their own listings and is told which node
+  reveals the rest.
 - **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
   while holding the item to sell, registers it as a shop; `remove`, `info`, `list`
   and `reload` manage it. Right-clicking a shop chest buys one item out of the
