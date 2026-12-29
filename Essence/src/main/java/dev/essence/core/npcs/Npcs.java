@@ -26,6 +26,7 @@ import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.core.utils.FormatUtil;
+import org.bukkit.ChatColor;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -42,6 +43,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -71,8 +73,19 @@ public final class Npcs implements IConf {
     private final EssenceConfiguration config;
     /** The definitions being served. A reload builds a whole new set and publishes it with one assignment. */
     private volatile Map<String, Npc> snapshot = Collections.emptyMap();
-    /** The entity spawned for each NPC, primary thread only. */
-    private final Map<String, UUID> live = new LinkedHashMap<>();
+    /**
+     * The entity spawned for each NPC, primary thread only. The entity is held rather than its uuid because a
+     * player-shaped NPC is not in the server's entity index, so a lookup by uuid would not find it.
+     */
+    private final Map<String, Entity> live = new LinkedHashMap<>();
+    /** The texture each skin name resolved to, keyed by the lowercased name. */
+    private final Map<String, NpcSkin> textures = new ConcurrentHashMap<>();
+    /** The skin names a lookup is already running for, so one name is never asked for twice at once. */
+    private final Set<String> lookups = ConcurrentHashMap.newKeySet();
+    /** The skin names whose lookup came back empty, so one warning is logged per name. */
+    private final Set<String> warnedSkins = ConcurrentHashMap.newKeySet();
+    /** Turns a skin name into its texture; a test installs its own answer. */
+    private volatile SkinLookup skinLookup = new MojangSkinLookup();
     /** Serialises the copy-on-write updates so two edits made at once cannot lose one another. */
     private final Object writeLock = new Object();
     /** The last time each player clicked each NPC, for the cooldown. */
@@ -94,6 +107,7 @@ public final class Npcs implements IConf {
     public void reloadConfig() {
         this.config.load();
         this.snapshot = build(this.config.getRootNode());
+        requestSkins();
         if (this.active) {
             respawnAll();
         }
@@ -121,6 +135,7 @@ public final class Npcs implements IConf {
         final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
         this.config.swap(candidate.root);
         this.snapshot = candidate.snapshot;
+        requestSkins();
         if (this.active) {
             respawnAll();
         }
@@ -141,7 +156,8 @@ public final class Npcs implements IConf {
             parsed.put(id, new Npc(id, world, node.node("x").getDouble(0D), node.node("y").getDouble(0D),
                     node.node("z").getDouble(0D), name, node.node("type").getString(""),
                     node.node("command").getString(""), node.node("permission").getString(""),
-                    node.node("cooldown-ms").getInt(-1)));
+                    node.node("cooldown-ms").getInt(-1), node.node("skin").getString(""),
+                    node.node("skin-value").getString(""), node.node("skin-signature").getString("")));
         }
         return Collections.unmodifiableMap(parsed);
     }
@@ -324,6 +340,123 @@ public final class Npcs implements IConf {
     }
 
     /**
+     * Sets or clears the player whose skin an NPC wears.
+     *
+     * <p>Setting a name clears any texture written beside it, so the name decides the look; the name is resolved
+     * off the main thread and the NPC falls back to its entity type until the texture arrives.</p>
+     *
+     * @param id   the NPC id
+     * @param name the player name, or an empty string or {@code none} to wear no skin
+     * @return true when the NPC exists
+     * @throws IllegalStateException when the file refused the write
+     */
+    public boolean setSkin(final String id, final String name) {
+        final String value = name == null ? "" : name.trim();
+        if (value.isEmpty() || "none".equalsIgnoreCase(value) || "-".equals(value)) {
+            return writeSkin(id, null, null, null);
+        }
+        return writeSkin(id, value, null, null);
+    }
+
+    /**
+     * Replaces the lookup that turns a skin name into its texture.
+     *
+     * @param lookup the lookup to use from now on
+     */
+    public void setSkinLookup(final SkinLookup lookup) {
+        this.skinLookup = lookup == null ? new MojangSkinLookup() : lookup;
+    }
+
+    private boolean writeSkin(final String id, final String name, final String value, final String signature) {
+        final Npc existing = get(id);
+        if (existing == null) {
+            return false;
+        }
+        synchronized (this.writeLock) {
+            final CommentedConfigurationNode stored = storedSection();
+            final String base = "npcs." + existing.getId();
+            writeFieldOrClear(base + ".skin", "skin", existing.getId(), name);
+            writeFieldOrClear(base + ".skin-value", "skin-value", existing.getId(), value);
+            writeFieldOrClear(base + ".skin-signature", "skin-signature", existing.getId(), signature);
+            writeOrRestore(stored);
+            publish();
+            return true;
+        }
+    }
+
+    private void writeFieldOrClear(final String path, final String field, final String id, final String value) {
+        if (value == null) {
+            removeNode("npcs", id, field);
+        } else {
+            this.config.setProperty(path, value);
+        }
+    }
+
+    /**
+     * Asks the lookup for every skin name the new set names and does not have a texture for yet. The lookup blocks
+     * on a network call, so it runs off the main thread and the NPCs respawn on the main thread once a texture lands.
+     */
+    private void requestSkins() {
+        final SkinLookup lookup = this.skinLookup;
+        for (final Npc npc : this.snapshot.values()) {
+            final String name = npc.getSkin();
+            if (name.isEmpty() || !npc.getSkinValue().isEmpty()) {
+                continue;
+            }
+            final String key = name.toLowerCase(Locale.ENGLISH);
+            if (this.textures.containsKey(key) || !this.lookups.add(key)) {
+                continue;
+            }
+            this.ess.runTaskAsynchronously(() -> {
+                NpcSkin found = null;
+                try {
+                    found = lookup.lookup(name);
+                } catch (final RuntimeException refused) {
+                    found = null;
+                }
+                this.lookups.remove(key);
+                if (found == null || !found.hasTexture()) {
+                    warnUnknownSkin(name);
+                    return;
+                }
+                this.textures.put(key, found);
+                this.ess.getServer().getScheduler().runTask(this.ess, () -> {
+                    if (this.active) {
+                        respawnAll();
+                    }
+                });
+            });
+        }
+    }
+
+    private NpcSkin skinOf(final Npc npc) {
+        if (!npc.getSkinValue().isEmpty()) {
+            return new NpcSkin(npc.getSkin(), npc.getSkinValue(), npc.getSkinSignature());
+        }
+        if (npc.getSkin().isEmpty()) {
+            return null;
+        }
+        return this.textures.get(npc.getSkin().toLowerCase(Locale.ENGLISH));
+    }
+
+    private static String profileName(final String name) {
+        final String plain = ChatColor.stripColor(FormatUtil.replaceFormat(name));
+        final String trimmed = plain == null ? "" : plain.trim();
+        if (trimmed.isEmpty()) {
+            return "NPC";
+        }
+        return trimmed.length() > 16 ? trimmed.substring(0, 16) : trimmed;
+    }
+
+    private void warnUnknownSkin(final String name) {
+        if (!this.warnedSkins.add(name.toLowerCase(Locale.ENGLISH))) {
+            return;
+        }
+        Essence.getWrappedLogger().warning("The skin of player " + name + " could not be resolved, so the NPC"
+                + " falls back to its entity type.");
+    }
+
+    /**
      * The cooldown in force for an NPC: its own when it names one, the server default otherwise.
      *
      * @param npc the NPC
@@ -385,6 +518,7 @@ public final class Npcs implements IConf {
 
     private void publish() {
         this.snapshot = build(this.config.getRootNode());
+        requestSkins();
         if (this.active) {
             respawnAll();
         }
@@ -463,8 +597,7 @@ public final class Npcs implements IConf {
 
     /** Removes every spawned NPC and sweeps any tagged NPC left behind in a loaded world. */
     public void removeAll() {
-        for (final UUID uuid : this.live.values()) {
-            final Entity entity = this.ess.getServer().getEntity(uuid);
+        for (final Entity entity : this.live.values()) {
             if (entity != null && entity.isValid()) {
                 entity.remove();
             }
@@ -503,7 +636,15 @@ public final class Npcs implements IConf {
         final EntityType type = npc.getType().isEmpty() ? defaultType() : parseType(npc.getType());
         final EntityType spawnType = type == null ? defaultType() : type;
         final Location at = new Location(world, npc.getX(), npc.getY(), npc.getZ());
-        final Entity entity = world.spawnEntity(at, spawnType);
+        final NpcSkin skin = skinOf(npc);
+        Entity spawned = null;
+        if (skin != null && skin.hasTexture()) {
+            spawned = SkinnedPlayer.spawn(this.ess, at, profileName(npc.getName()), skin);
+        }
+        if (spawned == null) {
+            spawned = world.spawnEntity(at, spawnType);
+        }
+        final Entity entity = spawned;
         if (!(entity instanceof LivingEntity)) {
             entity.remove();
             return;
@@ -520,7 +661,7 @@ public final class Npcs implements IConf {
         living.setCustomNameVisible(true);
         living.getScoreboardTags().add(TAG);
         living.getScoreboardTags().add(TAG_PREFIX + npc.getId());
-        this.live.put(npc.getId(), living.getUniqueId());
+        this.live.put(npc.getId(), living);
     }
 
     /**
@@ -600,12 +741,8 @@ public final class Npcs implements IConf {
      */
     public void applyVisibility(final Player player) {
         for (final Npc npc : this.snapshot.values()) {
-            final UUID uuid = this.live.get(npc.getId());
-            if (uuid == null) {
-                continue;
-            }
-            final Entity entity = this.ess.getServer().getEntity(uuid);
-            if (entity == null) {
+            final Entity entity = this.live.get(npc.getId());
+            if (entity == null || !entity.isValid()) {
                 continue;
             }
             if (npc.isVisibleTo(player)) {
