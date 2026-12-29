@@ -149,6 +149,7 @@ final class ModuleSettings {
         files.put("quests", "config.yml");
         files.put("blocklog", "config.yml");
         files.put("help", "config.yml");
+        files.put("selectors", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -465,6 +466,9 @@ final class ModuleSettings {
         }
         if ("help".equals(moduleId)) {
             return HELP_KEYS.contains(key);
+        }
+        if ("selectors".equals(moduleId)) {
+            return key.startsWith("selectors.");
         }
         return false;
     }
