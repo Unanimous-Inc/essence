@@ -81,7 +81,9 @@ public final class ModuleSettingChecks {
                 return "replace".equalsIgnoreCase(text) || "add".equalsIgnoreCase(text);
             }
         },
-        TEXT("a value from the list the config documents", 0, 0, false);
+        TEXT("a value from the list the config documents", 0, 0, false),
+        PORT("a TCP port from 1 to 65535", 1, 65535, false),
+        HOST("a host name or address this machine can bind", 0, 0, false);
 
         private final String description;
         private final double min;
@@ -124,6 +126,9 @@ public final class ModuleSettingChecks {
             }
             if (this == TEXT) {
                 return raw != null && !String.valueOf(raw).trim().isEmpty();
+            }
+            if (this == HOST) {
+                return !text.isEmpty() && text.matches("[A-Za-z0-9.:_-]{1,253}");
             }
             final BigDecimal number;
             try {
@@ -476,6 +481,11 @@ public final class ModuleSettingChecks {
         if (kind == null || kind.accepts(text == null ? "" : text.trim())) {
             return null;
         }
+        return messageKeyFor(kind);
+    }
+
+    /** The gui.yml refusal line one kind's failed value shows. */
+    private static String messageKeyFor(final Kind kind) {
         switch (kind) {
             case FLAG:
                 return "module-bad-flag";
@@ -484,6 +494,10 @@ public final class ModuleSettingChecks {
                 return "module-bad-count";
             case COUNT_FROM_ZERO:
                 return "module-bad-count-zero";
+            case PORT:
+                return "module-bad-port";
+            case HOST:
+                return "module-bad-host";
             case AMOUNT:
                 return "module-bad-amount";
             case PRICE:
