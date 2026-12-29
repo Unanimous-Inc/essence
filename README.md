@@ -106,7 +106,10 @@ control — under an independent identity and adds features of its own.
   through the user economy; a refunded write puts the listing, the item and the
   buyer's money back. A buyer is refused for a configured cooldown after each
   purchase (`market.buy-cooldown-seconds`) and told how long is left. A listing
-  with a `permission` is hidden from and unbuyable by players without that node;
+  with a `permission` is hidden from and unbuyable by players without that node,
+  and the browse screen lists every listing a player with `essence.market` may
+  see while a player without it sees only their own rows and is told which node
+  reveals the rest;
   look for one that has expired in `/market claim`. Listings live in
   `market.yml` through `market:` config keys (`max-lots-per-player`,
   `listing-fee-percent`, `tax-percent`, `default-duration-hours`,
