@@ -1075,7 +1075,7 @@ public final class MenuManager {
      */
     private void writeModuleSetting(final Player player, final String moduleId, final String file,
                                     final String key, final String text) {
-        final String refusal = ModuleSettings.refusal(key, text);
+        final String refusal = ModuleSettings.refusal(moduleId, key, text);
         if (refusal != null) {
             this.sayGui(player, refusal, "value", text == null ? "" : text.trim());
             this.openModuleSettingKeys(player, moduleId);
