@@ -227,6 +227,8 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.punishments.Punishments punishments;
     private transient dev.essence.core.mobstack.MobStacker mobStacker;
     private transient dev.essence.core.mobstack.Spawners spawners;
+
+    private transient dev.essence.core.mobstack.SpawnerUpgrades upgrades;
     private transient dev.essence.core.mobstack.SpawnerRunner spawnerRunner;
 
     private transient dev.essence.core.banks.Banks banks;
@@ -466,6 +468,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             spawners = new dev.essence.core.mobstack.Spawners(this);
             confList.add(spawners);
+            upgrades = new dev.essence.core.mobstack.SpawnerUpgrades(this);
             mobStacker = new dev.essence.core.mobstack.MobStacker(this);
             spawnerRunner = new dev.essence.core.mobstack.SpawnerRunner(this, spawners);
 
@@ -785,6 +788,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.MOBSTACK) && this.mobStacker != null) {
             pm.registerEvents(new dev.essence.core.mobstack.MobStackListener(this.mobStacker), this);
             pm.registerEvents(new dev.essence.core.mobstack.SpawnerBlockListener(this), this);
+            pm.registerEvents(new dev.essence.core.mobstack.SpawnerUpgradeListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.WARPS)) {
@@ -1854,6 +1858,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.mobstack.Spawners getSpawners() {
         return this.spawners;
+    }
+
+    /**
+     * The spawner upgrade purchases: tier prices and the charges they make.
+     *
+     * @return the upgrades service
+     */
+    public dev.essence.core.mobstack.SpawnerUpgrades getUpgrades() {
+        return this.upgrades;
     }
 
     /**
