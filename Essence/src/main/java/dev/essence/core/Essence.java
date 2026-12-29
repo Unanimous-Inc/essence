@@ -784,6 +784,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.MOBSTACK) && this.mobStacker != null) {
             pm.registerEvents(new dev.essence.core.mobstack.MobStackListener(this.mobStacker), this);
+            pm.registerEvents(new dev.essence.core.mobstack.SpawnerBlockListener(this), this);
         }
 
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.WARPS)) {

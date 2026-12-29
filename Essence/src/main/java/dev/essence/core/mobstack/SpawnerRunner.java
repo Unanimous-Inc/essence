@@ -20,13 +20,18 @@ package dev.essence.core.mobstack;
 import dev.essence.core.Essence;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.EnumUtil;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Random;
+import java.util.UUID;
 
 /**
  * Spawns the configured mob at each registered custom spawner on its own interval.
@@ -40,7 +45,10 @@ public final class SpawnerRunner implements Runnable {
 
     private final Essence ess;
     private final Spawners store;
+    private final SpawnerRules rules;
+    private final Random random = new Random();
     private final Map<String, Long> lastSpawn = new HashMap<>();
+    private final Map<String, Map<UUID, Location>> held = new HashMap<>();
     private BukkitTask task;
     private boolean active;
 
@@ -53,6 +61,7 @@ public final class SpawnerRunner implements Runnable {
     public SpawnerRunner(final Essence ess, final Spawners store) {
         this.ess = ess;
         this.store = store;
+        this.rules = new SpawnerRules(ess);
     }
 
     /**
@@ -117,10 +126,6 @@ public final class SpawnerRunner implements Runnable {
     }
 
     private void tick(final SpawnerEntry entry, final long now) {
-        final Long last = this.lastSpawn.get(entry.getKey());
-        if (last != null && now < last + entry.getInterval() * 50L) {
-            return;
-        }
         final Location center = entry.center();
         if (center == null) {
             return;
@@ -132,7 +137,68 @@ public final class SpawnerRunner implements Runnable {
         if (world.getBlockAt(entry.getX(), entry.getY(), entry.getZ()).getType() != SPAWNER_BLOCK) {
             return;
         }
-        world.spawnEntity(center, entry.getType());
+        if (!this.rules.allows(center)) {
+            return;
+        }
+        this.hold(entry, center);
+        final Long last = this.lastSpawn.get(entry.getKey());
+        if (last != null && now < last + entry.getInterval() * 50L) {
+            return;
+        }
+        final int limit = this.rules.maxMobs();
+        final int alive = this.aliveAround(entry, center);
+        if (limit > 0 && alive >= limit) {
+            return;
+        }
+        int toSpawn = this.rules.count();
+        if (limit > 0) {
+            toSpawn = Math.min(toSpawn, limit - alive);
+        }
+        for (int index = 0; index < toSpawn; index++) {
+            final Entity spawned = world.spawnEntity(this.spawnPoint(center, this.rules.radius()), entry.getType());
+            if (spawned != null && this.rules.contained()) {
+                this.held.computeIfAbsent(entry.getKey(), ignored -> new LinkedHashMap<>())
+                        .put(spawned.getUniqueId(), center.clone());
+            }
+        }
         this.lastSpawn.put(entry.getKey(), now);
+    }
+
+    private int aliveAround(final SpawnerEntry entry, final Location center) {
+        final double range = Math.max(1.0D, this.rules.radius());
+        int alive = 0;
+        for (final Entity entity : center.getWorld().getNearbyEntities(center, range, range, range)) {
+            if (entity.getType() == entry.getType()) {
+                alive++;
+            }
+        }
+        return alive;
+    }
+
+    private Location spawnPoint(final Location center, final double radius) {
+        if (radius <= 0.0D) {
+            return center.clone();
+        }
+        final double angle = this.random.nextDouble() * Math.PI * 2.0D;
+        final double distance = radius * Math.sqrt(this.random.nextDouble());
+        return center.clone().add(Math.cos(angle) * distance, 0.0D, Math.sin(angle) * distance);
+    }
+
+    private void hold(final SpawnerEntry entry, final Location center) {
+        final Map<UUID, Location> tracked = this.held.get(entry.getKey());
+        if (tracked == null || tracked.isEmpty()) {
+            return;
+        }
+        final double radius = this.rules.radius();
+        for (final UUID id : new java.util.ArrayList<>(tracked.keySet())) {
+            final Entity entity = Bukkit.getEntity(id);
+            if (entity == null || !entity.isValid()) {
+                tracked.remove(id);
+                continue;
+            }
+            if (!this.rules.contained() || entity.getLocation().distanceSquared(center) > radius * radius) {
+                entity.teleport(center);
+            }
+        }
     }
 }
