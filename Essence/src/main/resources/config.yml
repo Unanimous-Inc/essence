@@ -210,6 +210,10 @@ modules:
   voting:
     enabled: false
 
+# Warnings (the 'warnings' module). Staff holding 'essence.warn.notify' receive every /warn notice.
+warnings:
+  notify-staff: true
+
 # Death handling (the 'death' module). Each key below applies to every world. A world overrides any of them under
 # 'death.worlds.<world>' with the same key names, except that the ban timeout there is the flattened 'ban-seconds'.
 death:

@@ -46,7 +46,19 @@ public final class ModuleSettingChecks {
         PRICE("a price from 0", 0, Double.MAX_VALUE, true),
         HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
         SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false),
+        TIMEOUT("a whole number of seconds from 1, or -1 for no limit", -1, Integer.MAX_VALUE, false) {
+            @Override
+            public boolean accepts(final Object raw) {
+                try {
+                    final long seconds = Long.parseLong(String.valueOf(raw).trim());
+                    return seconds == -1L || seconds >= 1L;
+                } catch (final NumberFormatException notANumber) {
+                    return false;
+                }
+            }
+        },
         COUNT("a whole number from 1", 1, Integer.MAX_VALUE, false),
+        COUNT_FROM_ZERO("a whole number from 0", 0, Integer.MAX_VALUE, false),
         DISTANCE("a number of blocks from 0", 0, Double.MAX_VALUE, true),
         TICKS("a whole number of ticks from 1", 1, 72000, false),
         COOLDOWN("a whole number of seconds from 1", 1, 3600, false),
@@ -86,16 +98,24 @@ public final class ModuleSettingChecks {
          * @return true when the value reads as this kind
          */
         public boolean accepts(final Object raw) {
+            final String text = String.valueOf(raw).trim();
             if (this == FLAG) {
-                final String text = String.valueOf(raw).trim();
                 return "true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text);
             }
             if (this == ENTITY) {
                 return Npcs.isValidType(String.valueOf(raw));
             }
+            if (this == TIMEOUT) {
+                try {
+                    final long seconds = Long.parseLong(text);
+                    return seconds == -1L || seconds >= 1L;
+                } catch (final NumberFormatException notANumber) {
+                    return false;
+                }
+            }
             final BigDecimal number;
             try {
-                number = new BigDecimal(String.valueOf(raw).trim());
+                number = new BigDecimal(text);
             } catch (final NumberFormatException notANumber) {
                 return false;
             }
@@ -155,6 +175,30 @@ public final class ModuleSettingChecks {
         kinds.put("mobstack.max-stack", Kind.COUNT);
         kinds.put("mobstack.radius", Kind.DISTANCE);
         kinds.put("mobstack.spawner-interval", Kind.TICKS);
+        kinds.put("max-mute-time", Kind.TIMEOUT);
+        kinds.put("max-tempban-time", Kind.TIMEOUT);
+        kinds.put("auto-afk", Kind.TIMEOUT);
+        kinds.put("auto-afk-timeout", Kind.TIMEOUT);
+        kinds.put("chat.radius", Kind.COUNT_FROM_ZERO);
+        kinds.put("last-message-reply-recipient-timeout", Kind.SECONDS);
+        kinds.put("warnings.notify-staff", Kind.FLAG);
+        kinds.put("socialspy-listen-muted-players", Kind.FLAG);
+        kinds.put("socialspy-messages", Kind.FLAG);
+        kinds.put("socialspy-uses-displaynames", Kind.FLAG);
+        kinds.put("chat.shout-default", Kind.FLAG);
+        kinds.put("chat.persist-shout", Kind.FLAG);
+        kinds.put("chat.question-enabled", Kind.FLAG);
+        kinds.put("chat.paper-chat-events", Kind.FLAG);
+        kinds.put("last-message-reply-recipient", Kind.FLAG);
+        kinds.put("last-message-reply-vanished", Kind.FLAG);
+        kinds.put("freeze-afk-players", Kind.FLAG);
+        kinds.put("disable-item-pickup-while-afk", Kind.FLAG);
+        kinds.put("cancel-afk-on-interact", Kind.FLAG);
+        kinds.put("cancel-afk-on-move", Kind.FLAG);
+        kinds.put("cancel-afk-on-chat", Kind.FLAG);
+        kinds.put("cancel-afk-on-fish", Kind.FLAG);
+        kinds.put("sleep-ignores-afk-players", Kind.FLAG);
+        kinds.put("broadcast-afk-message", Kind.FLAG);
         return Collections.unmodifiableMap(kinds);
     }
 
@@ -268,6 +312,7 @@ public final class ModuleSettingChecks {
             case FLAG:
                 return "module-bad-flag";
             case COUNT:
+            case COUNT_FROM_ZERO:
             case LOTS:
                 return "module-bad-count";
             case AMOUNT:

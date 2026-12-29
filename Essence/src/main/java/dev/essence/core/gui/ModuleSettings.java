@@ -134,6 +134,34 @@ final class ModuleSettings {
     /** The values the server reads for the two listener priorities. */
     private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "none", "lowest", "low", "normal", "high", "highest")));
+    /** The warnings module's settings in config.yml. */
+    private static final Set<String> WARNINGS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "warnings.notify-staff")));
+
+    /** The moderation module's settings in config.yml. */
+    private static final Set<String> MODERATION_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "max-mute-time", "max-tempban-time", "mute-commands", "socialspy-commands",
+            "socialspy-listen-muted-players", "socialspy-messages", "socialspy-uses-displaynames")));
+
+    /** The chat module's settings in config.yml. */
+    private static final Set<String> CHAT_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "chat.radius", "chat.shout-default", "chat.persist-shout", "chat.question-enabled",
+            "chat.paper-chat-events", "last-message-reply-recipient", "last-message-reply-recipient-timeout",
+            "last-message-reply-vanished")));
+
+    /** The afk module's settings in config.yml. */
+    private static final Set<String> AFK_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "auto-afk", "auto-afk-timeout", "freeze-afk-players", "disable-item-pickup-while-afk",
+            "cancel-afk-on-interact", "cancel-afk-on-move", "cancel-afk-on-chat", "cancel-afk-on-fish",
+            "sleep-ignores-afk-players", "afk-list-name", "broadcast-afk-message", "afk-timeout-commands")));
+
+    /** The settings whose answer has to read as true or false. */
+    private static final Set<String> BOOLEAN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "warnings.notify-staff", "socialspy-listen-muted-players", "socialspy-messages",
+            "socialspy-uses-displaynames", "chat.shout-default", "chat.persist-shout", "chat.question-enabled",
+            "chat.paper-chat-events", "last-message-reply-recipient", "last-message-reply-vanished",
+            "freeze-afk-players", "disable-item-pickup-while-afk", "cancel-afk-on-interact", "cancel-afk-on-move",
+            "cancel-afk-on-chat", "cancel-afk-on-fish", "sleep-ignores-afk-players", "broadcast-afk-message")));
 
     private ModuleSettings() {
     }
@@ -186,6 +214,10 @@ final class ModuleSettings {
         files.put("random-teleport", "tpr.yml");
         files.put("backup", "config.yml");
         files.put("worlds", "worlds.yml");
+        files.put("warnings", "config.yml");
+        files.put("moderation", "config.yml");
+        files.put("chat", "config.yml");
+        files.put("afk", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -273,7 +305,8 @@ final class ModuleSettings {
         if ("refresh-seconds".equals(key)) {
             return String.valueOf(Integer.parseInt(value) * 20);
         }
-        if ("scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key)) {
+        if (BOOLEAN_KEYS.contains(key) || "scoreboard-enabled".equals(key) || "bossbar.enabled".equals(key)
+                || "tablist.enabled".equals(key)) {
             return value.toLowerCase(Locale.ENGLISH);
         }
         return text;
@@ -494,6 +527,26 @@ final class ModuleSettings {
         if (isToggle(key)) {
             return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value) ? null : "setting-bad-toggle";
         }
+        if (BOOLEAN_KEYS.contains(key)) {
+            return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value)
+                    ? null : "module-setting-boolean";
+        }
+        if ("max-mute-time".equals(key) || "max-tempban-time".equals(key) || "auto-afk".equals(key)
+                || "auto-afk-timeout".equals(key)) {
+            try {
+                final long seconds = Long.parseLong(value);
+                return seconds == -1L || seconds >= 1L ? null : "module-setting-seconds";
+            } catch (final NumberFormatException notANumber) {
+                return "module-setting-seconds";
+            }
+        }
+        if ("chat.radius".equals(key) || "last-message-reply-recipient-timeout".equals(key)) {
+            try {
+                return Long.parseLong(value) >= 0L ? null : "module-setting-count";
+            } catch (final NumberFormatException notANumber) {
+                return "module-setting-count";
+            }
+        }
         return null;
     }
 
@@ -616,6 +669,18 @@ final class ModuleSettings {
         }
         if ("kits".equals(moduleId)) {
             return KITS_KEYS.contains(key);
+        }
+        if ("warnings".equals(moduleId)) {
+            return WARNINGS_KEYS.contains(key);
+        }
+        if ("moderation".equals(moduleId)) {
+            return MODERATION_KEYS.contains(key);
+        }
+        if ("chat".equals(moduleId)) {
+            return CHAT_KEYS.contains(key);
+        }
+        if ("afk".equals(moduleId)) {
+            return AFK_KEYS.contains(key);
         }
         if ("anticheat".equals(moduleId)) {
             return key.startsWith("anticheat.");

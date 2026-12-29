@@ -3,6 +3,7 @@ package dev.essence.core.commands;
 import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.OfflinePlayerStub;
+import dev.essence.core.Settings;
 import dev.essence.core.User;
 import dev.essence.core.Warnings;
 import dev.essence.core.utils.DateUtil;
@@ -66,7 +67,11 @@ public class Commandwarn extends EssenceCommand {
         }
         ess.getLogger().log(Level.INFO, ess.getAdventureFacet().miniToLegacy(
                 tlLiteral("warnNotify", issuer, user.getName(), reason)));
-        ess.broadcastTl(null, "essence.warn.notify", "warnNotify", new Object[]{issuer, user.getName(), reason});
+        if (((Settings) ((Essence) ess).getSettings()).getConfig()
+                .getBoolean("warnings.notify-staff", true)) {
+            ess.broadcastTl(null, "essence.warn.notify", "warnNotify",
+                    new Object[]{issuer, user.getName(), reason});
+        }
     }
 
     private void runListOrClear(final Server server, final CommandSource sender, final String[] args, final String action) throws Exception {
