@@ -36,6 +36,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -149,6 +150,27 @@ public class PunishmentsModuleTest {
     }
 
     @Test
+    public void aStatusNodeShowsOnlyTheRowsOfThatStatus() throws Exception {
+        final PlayerMock staff = addPlayer("punish_status_expired", "essence.punishments",
+                "essence.punishments.view.expired", "essence.punishments.view.others");
+        final PlayerMock target = addPlayer("punish_status_target");
+        recordHistory(staff, target);
+
+        Essence.TESTING = false;
+        try {
+            final String out = dispatchForOutput(staff, "punishments " + target.getName());
+            assertTrue(out.contains("expired-entry"),
+                    "a holder of essence.punishments.view.expired did not see the expired entry: " + out);
+            assertFalse(out.contains("permanent-entry"),
+                    "a holder of only the expired node saw a permanent entry: " + out);
+            assertFalse(out.contains("running-entry"),
+                    "a holder of only the expired node saw an entry still in force: " + out);
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aTemplateIsSavedListedAndAppliedOnlyAfterConfirmation() throws Exception {
         final PlayerMock admin = addPlayer("punish_admin_four", "essence.punishments", "essence.punishments.admin",
                 "essence.punishments.view", "essence.punishments.view.others");
@@ -212,6 +234,17 @@ public class PunishmentsModuleTest {
         } finally {
             file.delete();
         }
+    }
+
+    private void recordHistory(final PlayerMock staff, final PlayerMock target) {
+        final long now = System.currentTimeMillis();
+        final UUID staffId = staff.getUniqueId();
+        this.ess.getPunishments().record(PunishmentType.BAN, staffId, staff.getName(),
+                target.getUniqueId(), target.getName(), "permanent-entry", 0L);
+        this.ess.getPunishments().record(PunishmentType.TEMP_BAN, staffId, staff.getName(),
+                target.getUniqueId(), target.getName(), "running-entry", now + 600000L);
+        this.ess.getPunishments().record(PunishmentType.TEMP_BAN, staffId, staff.getName(),
+                target.getUniqueId(), target.getName(), "expired-entry", now - 60000L);
     }
 
     private PlayerMock addPlayer(final String name, final String... nodes) throws Exception {
