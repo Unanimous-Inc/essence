@@ -89,6 +89,8 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
     /** The skipped values already reported, so one broken file costs one line per setting rather than one per load. */
     private final Set<String> reportedSkips = new HashSet<>();
     private String defaultWorldName;
+    /** The parsed tree of the file the store last applied, served to the config browser so its keys are live. */
+    private CommentedConfigurationNode liveTree;
     /** The last problem reported, so a reload of the same broken state does not repeat the line on every reload. */
     private String reportedProblem;
 
@@ -119,7 +121,21 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         this.reportedProblem = null;
     }
 
+    /**
+     * The parsed tree of the file this store last applied, so a menu can show the keys it is serving.
+     *
+     * @return the root node, or null when the file is absent or was refused
+     */
+    public synchronized CommentedConfigurationNode getTree() {
+        return this.liveTree;
+    }
+
     @Override
+    /**
+     * The worlds the file lists.
+     *
+     * @return the entries keyed by world name
+     */
     public synchronized Map<String, WorldEntry> getEntries() {
         return this.entries;
     }
@@ -143,7 +159,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
     public Candidate readCandidate() throws ConfigCandidateException {
         if (!this.file.isFile()) {
             return new Candidate(Collections.<String, WorldEntry>emptyMap(), null, true,
-                    Collections.<String, List<ConfigProblem>>emptyMap());
+                    Collections.<String, List<ConfigProblem>>emptyMap(), null);
         }
         final CommentedConfigurationNode root;
         try {
@@ -177,7 +193,8 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
             }
         }
         final String fromFile = this.text(root, DEFAULT_WORLD);
-        return new Candidate(parsed, fromFile == null || fromFile.isEmpty() ? null : fromFile, false, skippedValues);
+        return new Candidate(parsed, fromFile == null || fromFile.isEmpty() ? null : fromFile, false, skippedValues,
+                root);
     }
 
     /**
@@ -500,6 +517,7 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         this.skipped = new LinkedHashMap<>(candidate.skippedValues);
         this.reportedSkips.clear();
         this.defaultWorldName = candidate.defaultWorldName;
+        this.liveTree = candidate.tree;
         return ChangeCounts.of(added, changed, removed);
     }
 
@@ -748,13 +766,15 @@ public class Worlds implements IConf, dev.essence.api.v2.services.IWorlds {
         private final String defaultWorldName;
         private final boolean absent;
         private final Map<String, List<ConfigProblem>> skippedValues;
+        private final CommentedConfigurationNode tree;
 
         Candidate(final Map<String, WorldEntry> entries, final String defaultWorldName, final boolean absent,
-                  final Map<String, List<ConfigProblem>> skippedValues) {
+                  final Map<String, List<ConfigProblem>> skippedValues, final CommentedConfigurationNode tree) {
             this.entries = Collections.unmodifiableMap(new LinkedHashMap<>(entries));
             this.defaultWorldName = defaultWorldName;
             this.absent = absent;
             this.skippedValues = skippedValues;
+            this.tree = tree;
         }
 
         /**
