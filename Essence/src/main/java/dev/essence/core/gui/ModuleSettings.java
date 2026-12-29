@@ -52,6 +52,24 @@ final class ModuleSettings {
     /** The channels module reads its channels from {@code config.yml}. */
     private static final String CHANNEL_PREFIX = "chat.channels.";
 
+    /** The keys {@link ModuleSettingChecks} validates, with the message each refusal names. */
+    private static final Map<String, String> MODULE_REFUSALS = moduleRefusals();
+
+    private static Map<String, String> moduleRefusals() {
+        final Map<String, String> refusals = new LinkedHashMap<>();
+        refusals.put("holograms.line-spacing", "hologram-bad-spacing");
+        refusals.put("holograms.max-lines", "hologram-bad-lines");
+        refusals.put("holograms.refresh-seconds", "hologram-bad-refresh");
+        refusals.put("npcs.default-type", "npc-bad-default-type");
+        refusals.put("npcs.click-cooldown-ms", "npc-bad-cooldown-ms");
+        refusals.put("quests.announce-achievements", "quest-bad-toggle");
+        refusals.put("blocklog.max-entries", "blocklog-bad-entries");
+        refusals.put("blocklog.retention-hours", "blocklog-bad-retention");
+        refusals.put("blocklog.lookup-limit", "blocklog-bad-lookup-limit");
+        refusals.put("blocklog.confirm-seconds", "blocklog-bad-confirm-seconds");
+        return Collections.unmodifiableMap(refusals);
+    }
+
     /** The economy module's keys: the money format, the starting balance and what baltop shows. */
     private static final Set<String> ECONOMY_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "currency-symbol", "currency-symbol-suffix", "starting-balance", "show-zero-baltop",
@@ -118,6 +136,10 @@ final class ModuleSettings {
         files.put("banks", "config.yml");
         files.put("stats", "config.yml");
         files.put("anticheat", "config.yml");
+        files.put("holograms", "config.yml");
+        files.put("npcs", "config.yml");
+        files.put("quests", "config.yml");
+        files.put("blocklog", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -307,6 +329,10 @@ final class ModuleSettings {
         if ("random-spawn-location".equals(key) || "random-respawn-location".equals(key)) {
             return value.isEmpty() ? "spawn-bad-location" : null;
         }
+        final String refusal = MODULE_REFUSALS.get(key);
+        if (refusal != null) {
+            return ModuleSettingChecks.accepts(key, value) ? null : refusal;
+        }
         return null;
     }
 
@@ -415,6 +441,18 @@ final class ModuleSettings {
         }
         if ("anticheat".equals(moduleId)) {
             return key.startsWith("anticheat.");
+        }
+        if ("holograms".equals(moduleId)) {
+            return key.startsWith("holograms.");
+        }
+        if ("npcs".equals(moduleId)) {
+            return key.startsWith("npcs.");
+        }
+        if ("quests".equals(moduleId)) {
+            return key.startsWith("quests.");
+        }
+        if ("blocklog".equals(moduleId)) {
+            return key.startsWith("blocklog.");
         }
         return false;
     }

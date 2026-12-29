@@ -549,6 +549,10 @@ position and deleted; NPCs can be created and have their entity type, name,
 click command, permission and per-NPC click cooldown changed, moved or
 deleted. Each edit writes the module's own file through the same store the
 commands use, so its messages and its refusal on a failed write are the same.
+A **Config settings** row on each of those two screens opens the module's key
+screen: `holograms.line-spacing`, `holograms.max-lines` and
+`holograms.refresh-seconds`, or `npcs.default-type` and
+`npcs.click-cooldown-ms`, from `config.yml`.
 
 The same right-click opens **kits** (`essence.createkit`) and **warps**
 (`essence.setwarp`): a kit's items and cooldown can be created, changed,
@@ -558,8 +562,8 @@ own permission node, when set, is the node `/warp` checks instead of
 `essence.warps.<name>`.
 
 Right-clicking **channels**, **timedranks**, **events**, **perworld**, **pvp**,
-**economy**, **crates**, **enchants**, **items**, **death** or **cmdstats**
-opens that module's key screen: `chat.channels.<name>.<field>`,
+**economy**, **crates**, **enchants**, **items**, **death**, **cmdstats**,
+**quests** or **blocklog** opens that module's key screen: `chat.channels.<name>.<field>`,
 `timedranks.default-duration-hours`, `crates.*`, `enchants.*`, `item-factory.*`,
 every `death.*` key including the `death.worlds.<world>.*` overrides and
 `cmdstats.*` from `config.yml`, `events.yml`'s
@@ -567,13 +571,20 @@ every `death.*` key including the `death.worlds.<world>.*` overrides and
 `permission`/`enabled`, `perworld.yml`'s `spawn-on-join` and `spawn-on-respawn`,
 `pvp.yml`'s `default` plus any `worlds.<world>` override, and `config.yml`'s
 `currency-symbol`, `currency-symbol-suffix`, `starting-balance`,
-`show-zero-baltop` and `baltop-entry-limit`. Each row shows the live value the
+`show-zero-baltop`, `baltop-entry-limit`, `quests.announce-achievements`,
+`blocklog.max-entries`, `blocklog.retention-hours`, `blocklog.lookup-limit` and
+`blocklog.confirm-seconds`. Each row shows the live value the
 plugin is serving and a click writes the new one through the config editor, so
 a value the file refuses leaves it untouched and shows the reason; the screen is
 gated on the file's own `essence.config.<file>` node. Economy answers are
 checked before the file is touched: a currency symbol must be one non-digit
 character, a starting balance a number of zero or more, and a baltop size a
-positive count or `-1` for no limit. A list row such as `cmdstats.excluded` is
+positive count or `-1` for no limit. The hologram screen takes a line spacing
+from 0.05 to 10, a max-lines count from 1 and a refresh from 0 to 3600 seconds;
+the NPC screen takes a spawnable entity type and a cooldown of zero or more
+milliseconds; `quests.announce-achievements` is `true` or `false`; and the
+block log takes a max-entries and retention-hours count from 1, a lookup limit
+from 1 to 100 and a confirm window from 1 second. A list row such as `cmdstats.excluded` is
 shown read-only and says it is edited in `config.yml`.
 
 Right-clicking **homes** or **spawn** opens that module's key screen, and the

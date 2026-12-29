@@ -17,6 +17,7 @@
  */
 package dev.essence.core.config;
 
+import dev.essence.core.npcs.Npcs;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.File;
@@ -52,7 +53,14 @@ public final class ModuleSettingChecks {
         AMOUNT("a whole amount from 0", 0, Double.MAX_VALUE, false),
         HOURS_FROM_ZERO("a number of hours from 0", 0, Integer.MAX_VALUE, true),
         MINUTES("a number of minutes from 0", 0, Integer.MAX_VALUE, false),
-        FLAG("true or false", 0, 0, false);
+        FLAG("true or false", 0, 0, false),
+        SPACING("a line spacing from 0.05 to 10", 0.05, 10, true),
+        REFRESH("a number of seconds from 0 to 3600", 0, 3600, false),
+        MILLIS("a number of milliseconds from 0", 0, Integer.MAX_VALUE, false),
+        ENTITY("a spawnable entity type", 0, 0, false),
+        WHOLE_HOURS("a whole number of hours from 1", 1, Integer.MAX_VALUE, false),
+        PAGE("a whole number from 1 to 100", 1, 100, false),
+        SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false);
 
         private final String description;
         private final double min;
@@ -81,6 +89,9 @@ public final class ModuleSettingChecks {
             if (this == FLAG) {
                 final String text = String.valueOf(raw).trim();
                 return "true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text);
+            }
+            if (this == ENTITY) {
+                return Npcs.isValidType(String.valueOf(raw));
             }
             final BigDecimal number;
             try {
@@ -124,6 +135,12 @@ public final class ModuleSettingChecks {
         keys.put("stats", Collections.unmodifiableList(Arrays.asList(
                 "track.kills", "track.deaths", "track.playtime", "track.blocks-mined",
                 "leaderboard-size", "playtime-flush-seconds")));
+        keys.put("holograms", Collections.unmodifiableList(Arrays.asList(
+                "line-spacing", "max-lines", "refresh-seconds")));
+        keys.put("npcs", Collections.unmodifiableList(Arrays.asList("default-type", "click-cooldown-ms")));
+        keys.put("quests", Collections.unmodifiableList(Arrays.asList("announce-achievements")));
+        keys.put("blocklog", Collections.unmodifiableList(Arrays.asList(
+                "max-entries", "retention-hours", "lookup-limit", "confirm-seconds")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -162,6 +179,27 @@ public final class ModuleSettingChecks {
                 return Kind.FLAG;
             }
             return key.endsWith("-size") ? Kind.COUNT : Kind.SECONDS;
+        }
+        if ("holograms".equals(moduleId)) {
+            if ("line-spacing".equals(key)) {
+                return Kind.SPACING;
+            }
+            return "max-lines".equals(key) ? Kind.COUNT : Kind.REFRESH;
+        }
+        if ("npcs".equals(moduleId)) {
+            return "default-type".equals(key) ? Kind.ENTITY : Kind.MILLIS;
+        }
+        if ("quests".equals(moduleId)) {
+            return Kind.FLAG;
+        }
+        if ("blocklog".equals(moduleId)) {
+            if ("max-entries".equals(key)) {
+                return Kind.COUNT;
+            }
+            if ("retention-hours".equals(key)) {
+                return Kind.WHOLE_HOURS;
+            }
+            return "lookup-limit".equals(key) ? Kind.PAGE : Kind.SECONDS_FROM_ONE;
         }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
@@ -252,6 +290,18 @@ public final class ModuleSettingChecks {
      */
     public static String path(final String moduleId, final String key) {
         return moduleId + "." + key;
+    }
+
+    /**
+     * Whether a value is one the module setting at this path accepts.
+     *
+     * @param path the full config path, {@code <module>.<key>}
+     * @param value the value being written
+     * @return true when the path is one this class checks and takes the value
+     */
+    public static boolean accepts(final String path, final Object value) {
+        final Kind kind = KINDS.get(path);
+        return kind != null && kind.accepts(value);
     }
 
     /**
