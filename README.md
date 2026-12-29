@@ -245,7 +245,11 @@ control — under an independent identity and adds features of its own.
   `money-enabled`, `max-money`). `/mail read` shows the attachment with the
   message and `/mail claim` delivers it (`essence.mail.claim`): money through
   the economy and items after an inventory room check. A refused mailbox write
-  leaves the item or money with the sender.
+  leaves the item or money with the sender. `/mail read` and `/mail clear` of
+  your own mailbox require `essence.mail`, which ships with `default: true`;
+  naming another player with `/mail clear <player>` needs
+  `essence.mail.clear.others`, and completion offers `read`/`clear` only to a
+  holder of `essence.mail`.
 - **Crates** — crate keys and weighted loot boxes. `/crates` lists the crates,
   `/crates preview <crate>` opens a GUI showing every drop with its chance,
   `/crates give <player> <crate> [amount]` issues keys, and `/crates set <crate>`
@@ -385,7 +389,9 @@ control — under an independent identity and adds features of its own.
   `/essence reload blocklog.yml`. PlaceholderAPI exposes
   `%essence_blocklog_count%` and `%essence_blocklog_player%`. The whole feature
   sits behind the `blocklog` module toggle and `essence.blocklog`/`essence.blocklog.lookup`/
-  `essence.blocklog.rollback`.
+  `essence.blocklog.rollback`: `lookup` rows are shown only to a holder of
+  `essence.blocklog.lookup`, a sender without that node sees none of them, and
+  completion offers only the actions the sender holds nodes for.
 - **Per-world spawns** — `/worldspawn set [world]` stores the spawn point of a
   world (your current position for the world you stand in, the world's own
   spawn otherwise) in `perworld.yml`, `/worldspawn clear [world]` removes it
@@ -695,8 +701,10 @@ flush.
 
 - `/cmdstats` (`essence.cmdstats`, default op) prints how many commands and
   runs have been counted; `/cmdstats top [limit]` lists the most used commands
-  and `/cmdstats <command>` one command's count. A viewer sees only the
-  commands their own `essence.<command>` permissions allow.
+  and `/cmdstats <command>` one command's count. Every view and the completion
+  require `essence.cmdstats`; a viewer also sees only the commands their own
+  `essence.<command>` permissions allow, so a player denied `essence.cmdstats`
+  sees none of the rows.
 - `cmdstats.excluded` names the commands that are never counted; it lists
   `cmdstats` itself by default.
 - With PlaceholderAPI installed, `%essence_command_uses_<command>%` returns
