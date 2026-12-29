@@ -153,8 +153,12 @@ public final class SpawnerObtaining {
         }
         final ShapedRecipe recipe = new ShapedRecipe(key, item(type, ""));
         recipe.shape(pattern.toArray(new String[0]));
-        for (final Map.Entry<Character, Material> ingredient : ingredients.entrySet()) {
-            recipe.setIngredient(ingredient.getKey(), ingredient.getValue());
+        for (final String row : pattern) {
+            for (final char slot : row.toCharArray()) {
+                if (slot != ' ') {
+                    recipe.setIngredient(slot, ingredients.get(slot));
+                }
+            }
         }
         return recipe;
     }
