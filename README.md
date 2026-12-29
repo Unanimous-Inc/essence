@@ -282,6 +282,22 @@ control — under an independent identity and adds features of its own.
   `essence.channel`/`essence.channel.local`/`essence.channel.trade`. `%essence_channel%`
   names the channel the player currently speaks in.
 
+- **Anti-cheat hooks and staff tools** — `/freeze [player]` freezes a player in
+  place: the frozen player cannot move while they are shown the configured
+  freeze title (`anticheat.freeze.title`, `.subtitle` and `.repeat-seconds`),
+  and `/freeze` again releases them (`essence.freeze` for yourself,
+  `essence.freeze.others` for another player, `essence.freeze.exempt` keeps a
+  player free). At enable the module detects the common anti-cheat plugins
+  (`anticheat.hooks.plugins`, soft-depended on but never required) and
+  `/anticheat status` lists which are hooked while `/anticheat reload` detects
+  them again (`essence.anticheat`/`essence.anticheat.admin`). `/essence menu`
+  has a **Staff** screen (`essence.anticheat.staff`) listing online players
+  with freeze, vanish and teleport buttons gated on their nodes; a vanished
+  player is left off the list unless the viewer holds `essence.vanish.see`,
+  and the vanish button fires the same vanish event and per-rank visibility as
+  `/vanish`. PlaceholderAPI exposes `%essence_anticheat_frozen%`,
+  `%essence_anticheat_frozen_count%` and `%essence_anticheat_hooks%`. The
+  whole feature sits behind the `anticheat` module toggle.
 - **Reports** — `/report <player> <reason>` files a player report for staff
   (`essence.report`), refusing with the time left while the reporter is still on
   cooldown (`reports.cooldown-seconds`) and capping the reason at
@@ -502,6 +518,7 @@ store directly and keep answering while their module is switched off.
 | HUD | `%essence_hud_visible%` (alias `%essence_hud_enabled%`: whether the player sees any HUD section) |
 | PvP | `%essence_pvp_<world>%` (whether PvP is allowed in that world) |
 | command statistics | `%essence_command_uses_<command>%` (the player's own run count) |
+| anticheat | `%essence_anticheat_frozen%` (whether the player is frozen), `%essence_anticheat_frozen_count%` (online players frozen), `%essence_anticheat_hooks%` (anti-cheat plugins hooked) |
 | banks | `%essence_bank_<currency>%` (the player's balance in that currency) |
 
 ## Modules
@@ -612,7 +629,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `punishments`, `mobstack`,
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
-`events`, `blocklog`, `perworld`, `hud`, `pvp`, `tickets`, `taxing`, `statusapi`, `gui`, `banks`,
+`events`, `blocklog`, `perworld`, `anticheat`, `hud`, `pvp`, `tickets`, `taxing`, `statusapi`, `gui`, `banks`,
 `selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;

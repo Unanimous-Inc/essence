@@ -251,6 +251,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
     private transient dev.essence.core.blocklog.BlockLog blockLog;
     private transient dev.essence.core.quests.Quests quests;
     private transient dev.essence.core.statusapi.StatusApi statusApi;
+    private transient dev.essence.core.anticheat.Anticheat anticheat;
     private final transient dev.essence.core.modules.ModuleRegistry modules = new dev.essence.core.modules.ModuleRegistry();
 
     static {
@@ -528,6 +529,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
 
             statusApi = new dev.essence.core.statusapi.StatusApi(this);
             confList.add(statusApi);
+            anticheat = new dev.essence.core.anticheat.Anticheat(this);
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
@@ -824,6 +826,11 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             pm.registerEvents(new dev.essence.core.quests.QuestsListener(this), this);
         }
 
+        if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.ANTICHEAT)) {
+            pm.registerEvents(new dev.essence.core.anticheat.AnticheatListener(this), this);
+            pm.registerEvents(new dev.essence.core.anticheat.AnticheatStaffMenuListener(this), this);
+        }
+
         // Chat handling used to live in the EssenceChat addon.
         if (this.modules.isEnabled(dev.essence.core.modules.CoreModule.CHAT)) {
             if (VersionUtil.getServerBukkitVersion().isHigherThanOrEqualTo(VersionUtil.v1_16_5_R01) && VersionUtil.isPaper() && getSettings().isUsePaperChatEvent()) {
@@ -964,6 +971,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (this.taxing != null) {
             this.taxing.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.TAXING));
+        }
+        if (this.anticheat != null) {
+            this.anticheat.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.ANTICHEAT));
         }
     }
 
@@ -1961,6 +1971,15 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
      */
     public dev.essence.core.taxing.Taxing getTaxing() {
         return this.taxing;
+    }
+
+    /**
+     * The anti-cheat module: the detected plugin hooks, freeze state and staff screen.
+     *
+     * @return the service
+     */
+    public dev.essence.core.anticheat.Anticheat getAnticheat() {
+        return this.anticheat;
     }
 
     /**

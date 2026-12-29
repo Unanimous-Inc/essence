@@ -202,6 +202,10 @@ public final class PlaceholderSupport {
                 return reports(plugin, player, identifier);
             case "tickets_open":
                 return tickets(plugin, player, identifier);
+            case "anticheat_frozen":
+            case "anticheat_frozen_count":
+            case "anticheat_hooks":
+                return anticheat(plugin, player, identifier);
             default:
                 final String module = ModulePlaceholders.resolve(plugin, player, requested);
                 final String fallback = module != null ? module : questPlaceholder(plugin, player, identifier);
@@ -300,6 +304,34 @@ public final class PlaceholderSupport {
             return "0";
         }
         return String.valueOf(ess.getTickets().openCount());
+    }
+
+    /**
+     * The anticheat placeholders: whether the player is frozen, how many online players are frozen, and how many
+     * anti-cheat plugins are hooked.
+     *
+     * @param ess the plugin
+     * @param player the player the placeholder is about
+     * @param identifier the placeholder name without the {@code essence_} prefix
+     * @return the value, or null when the identifier names no anticheat placeholder
+     */
+    public static String anticheat(final Essence ess, final OfflinePlayer player, final String identifier) {
+        if (ess.getAnticheat() == null || identifier == null
+                || !ess.getModules().isEnabled(dev.essence.core.modules.CoreModule.ANTICHEAT)) {
+            return null;
+        }
+        switch (identifier.toLowerCase(java.util.Locale.ENGLISH)) {
+            case "anticheat_frozen": {
+                final User user = player == null ? null : ess.getUser(player.getUniqueId());
+                return user != null && user.isFreeze() ? "true" : "false";
+            }
+            case "anticheat_frozen_count":
+                return String.valueOf(ess.getAnticheat().frozenCount());
+            case "anticheat_hooks":
+                return String.valueOf(ess.getAnticheat().getHooks().hooked().size());
+            default:
+                return null;
+        }
     }
 
     /**

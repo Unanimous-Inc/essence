@@ -186,6 +186,10 @@ modules:
   # Status API: the read-only HTTP status server configured by the 'statusapi' section below.
   statusapi:
     enabled: true
+  # Anti-cheat hooks: /freeze, /anticheat, the staff screen under '/essence menu staff' and the hooks for
+  # common anti-cheat plugins.
+  anticheat:
+    enabled: true
   # GUI: /essence menu, /menu, gui.yml and the menu listeners.
   gui:
     enabled: true
@@ -2211,5 +2215,40 @@ voting:
         - 'give {player} diamond 1'
         - 'broadcast &e{player} voted on {site}!'
 
+############################################################
+# +------------------------------------------------------+ #
+# |                      Anti-cheat                      | #
+# +------------------------------------------------------+ #
+############################################################
+
+# Anti-cheat hooks and staff tools. '/freeze [player]' freezes a player in place (the freeze flag and a title),
+# '/anticheat status' lists the anti-cheat plugins detected at enable, and '/essence menu staff' opens the staff
+# screen with freeze, vanish and teleport buttons. The whole feature is switched by 'modules.anticheat.enabled' above.
+
+anticheat:
+  hooks:
+    # Whether the module watches for the anti-cheat plugins below and reports them as hooked.
+    enabled: true
+    # The anti-cheat plugins looked for at enable. A missing plugin is simply reported as absent.
+    plugins:
+      - NoCheatPlus
+      - Matrix
+      - Vulcan
+      - Spartan
+      - AAC
+      - GrimAC
+      - Karhu
+      - Verus
+      - Reflex
+      - AntiCheatReloaded
+  freeze:
+    # The title and subtitle a frozen player is shown, with '&' colour codes.
+    title: '&cYou are frozen'
+    subtitle: '&7Do not move while staff review your case'
+    # Seconds between title repeats while a player stays frozen; 0 shows the title only when frozen.
+    repeat-seconds: 3
+  vanish:
+    # Whether the staff screen lists vanished players to holders of 'essence.vanish.see'.
+    show-in-staff-screen: true
 
 # End of file <-- No seriously, you're done with configuration.
