@@ -50,6 +50,9 @@ public final class SpawnerBlockListener implements Listener {
     /** The item key holding the mob type name beside the block state, for servers that read it back. */
     public static final NamespacedKey TYPE_KEY = new NamespacedKey("essence", "spawner-type");
 
+    /** The item key holding how many spawners the item stands for when it is placed. */
+    public static final NamespacedKey STACK_KEY = new NamespacedKey("essence", "spawner-stack");
+
     private static final Material SPAWNER_BLOCK = EnumUtil.getMaterial("SPAWNER", "MOB_SPAWNER");
 
     private final Essence ess;
@@ -102,13 +105,30 @@ public final class SpawnerBlockListener implements Listener {
                 owner = carriedOwner;
             }
         }
+        final SpawnerRules rules = new SpawnerRules(this.ess);
+        final SpawnerEntry existing = this.ess.getSpawners().at(block.getLocation());
+        final int amount = amountOf(meta);
+        if (existing != null && existing.getType() == type && existing.getStack() + amount > rules.stackCap()) {
+            event.setCancelled(true);
+            return;
+        }
+        final SpawnerEntry entry;
         try {
-            this.ess.getSpawners().set(block.getLocation(), type, 0, owner);
+            entry = this.ess.getSpawners().place(block.getLocation(), type, 0, owner, amount, rules.stackCap());
         } catch (final IllegalStateException refused) {
             this.ess.getLogger().warning("spawners.yml refused the placed spawner: " + refused.getMessage());
             return;
         }
+        SpawnerHologram.sync(this.ess, entry);
         silenceVanilla(block);
+    }
+
+    private static int amountOf(final ItemMeta meta) {
+        if (meta == null) {
+            return 1;
+        }
+        final Integer carried = meta.getPersistentDataContainer().get(STACK_KEY, PersistentDataType.INTEGER);
+        return carried == null || carried < 1 ? 1 : carried;
     }
 
     /**
@@ -133,6 +153,7 @@ public final class SpawnerBlockListener implements Listener {
             return;
         }
         event.setDropItems(false);
+        SpawnerHologram.clear(this.ess, block.getLocation());
         block.getWorld().dropItemNaturally(block.getLocation().add(0.5D, 0.5D, 0.5D), itemOf(entry));
     }
 
