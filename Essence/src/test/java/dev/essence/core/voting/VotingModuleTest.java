@@ -272,6 +272,23 @@ public class VotingModuleTest {
     }
 
     @Test
+    public void aReloadAppliesANewListenerPortWithoutARestart() {
+        final int secondPort = freePort();
+        this.writeConfigFile(true, secondPort, "127.0.0.1", "secret");
+        this.reloadConfigFile();
+        assertTrue(this.voting.isListenerRunning(), "a config.yml reload stopped the voting listener");
+        assertEquals(secondPort, this.voting.listenerBoundPort(),
+                "a config.yml reload did not rebind the voting listener on the new port");
+
+        final int thirdPort = freePort();
+        this.writeConfigFile(true, thirdPort, "127.0.0.1", "secret");
+        this.ess.reload();
+        assertTrue(this.voting.isListenerRunning(), "a full reload stopped the voting listener");
+        assertEquals(thirdPort, this.voting.listenerBoundPort(),
+                "a full reload did not rebind the voting listener on the new port");
+    }
+
+    @Test
     public void theShippedConfigShipsTheListenerClosed() {
         final YamlConfiguration shipped = YamlConfiguration.loadConfiguration(
                 new StringReader(new String(this.shippedConfig, StandardCharsets.UTF_8)));
@@ -302,6 +319,11 @@ public class VotingModuleTest {
     }
 
     private void writeConfig(final boolean moduleOn, final int port, final String host, final String token) {
+        this.writeConfigFile(moduleOn, port, host, token);
+        this.ess.reload();
+    }
+
+    private void writeConfigFile(final boolean moduleOn, final int port, final String host, final String token) {
         try {
             final File file = configFile();
             Files.write(file.toPath(), this.shippedConfig);
@@ -316,10 +338,14 @@ public class VotingModuleTest {
             config.set("voting.sites.example.commands",
                     Arrays.asList("give {player} diamond 1", "broadcast {player} voted on {site}!"));
             config.save(file);
-            this.ess.reload();
         } catch (final IOException ex) {
             throw new AssertionError("could not write the voting config for the case", ex);
         }
+    }
+
+    private void reloadConfigFile() {
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(1L);
     }
 
     private void writeConfig(final boolean moduleOn, final int port, final String token) {
