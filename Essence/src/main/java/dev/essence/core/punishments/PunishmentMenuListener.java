@@ -17,7 +17,6 @@
  */
 package dev.essence.core.punishments;
 
-import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -65,12 +64,11 @@ public final class PunishmentMenuListener implements Listener {
 
     private void open(final Player player, final PunishmentMenu menu, final int page) {
         final Punishments store = this.ess.getPunishments();
-        final CommandSource sender = new CommandSource(this.ess, player);
-        final long now = System.currentTimeMillis();
+        final boolean seesAll = player.hasPermission("essence.punishments.view.all");
         final java.util.List<PunishmentEntry> visible = new java.util.ArrayList<>();
         final java.util.UUID target = this.ess.getUser(menu.getTargetName()).getBase().getUniqueId();
         for (final PunishmentEntry entry : store.history(target)) {
-            if (PunishmentVisibility.visible(sender, entry, now)) {
+            if (entry.isVisibleTo(player.getUniqueId(), seesAll)) {
                 visible.add(entry);
             }
         }
