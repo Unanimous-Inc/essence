@@ -502,7 +502,8 @@ placeholder is left unanswered only where it resolves through a module's own
 gate: crates, enchants, market, the visible-warp listings (`%essence_warps%`
 and `%essence_warp_categories%`), quests and achievements, command statistics,
 tickets, stats, auction house, chest shops, punishments, events, death,
-holograms, NPCs, timed ranks and block log. The rest — `%essence_balance%`,
+holograms, NPCs, timed ranks, block log, voting, taxing and the
+status API. The rest — `%essence_balance%`,
 `%essence_kit_count%` and `%essence_reports_open%` among them — read their
 store directly and keep answering while their module is switched off.
 
