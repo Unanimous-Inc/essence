@@ -21,7 +21,7 @@ import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.User;
 import dev.essence.core.reports.Reports;
-import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
@@ -51,8 +51,7 @@ public class Commandreport extends EssenceCommand {
         }
         final long remaining = reports.cooldownRemaining(reporter.getBase().getUniqueId());
         if (remaining > 0L) {
-            throw new TranslatableException("reportsCooldown",
-                    DateUtil.formatDateDiff(System.currentTimeMillis() + remaining));
+            throw new TranslatableException("reportsCooldown", DurationFormat.format(remaining));
         }
         if (reports.waitingReportBy(reporter.getBase().getUniqueId(), target.getBase().getUniqueId()) != null) {
             throw new TranslatableException("reportsAlreadyOpen", target.getName());
