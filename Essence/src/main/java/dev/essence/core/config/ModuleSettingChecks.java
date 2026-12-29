@@ -72,7 +72,8 @@ public final class ModuleSettingChecks {
         ENTITY("a spawnable entity type", 0, 0, false),
         WHOLE_HOURS("a whole number of hours from 1", 1, Integer.MAX_VALUE, false),
         PAGE("a whole number from 1 to 100", 1, 100, false),
-        SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false);
+        SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false),
+        TEXT("a value from the list the config documents", 0, 0, false);
 
         private final String description;
         private final double min;
@@ -112,6 +113,9 @@ public final class ModuleSettingChecks {
                 } catch (final NumberFormatException notANumber) {
                     return false;
                 }
+            }
+            if (this == TEXT) {
+                return raw != null && !String.valueOf(raw).trim().isEmpty();
             }
             final BigDecimal number;
             try {
