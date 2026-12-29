@@ -58,12 +58,20 @@ control — under an independent identity and adds features of its own.
   `%essence_holograms_visible%` counts the holograms the player may see and
   `%essence_holograms_count%` all of them.
 - **NPCs** — `/npc create <id> <name...>` places a right-clickable NPC where
-  you stand; `rename`, `move`, `command`, `permission`, `delete`, `list`, `info`
-  and `reload` manage it in game. An NPC runs its `command` as the player who
-  clicks it (`%player%` expands to their name), takes `&`/`&#rrggbb` colour
-  codes in its name, and can require a `permission` to be seen and clicked.
+  you stand; `rename`, `move`, `command`, `permission`, `skin`, `delete`,
+  `list`, `info` and `reload` manage it in game. An NPC runs its `command` as
+  the player who clicks it (`%player%` expands to their name), takes
+  `&`/`&#rrggbb` colour codes in its name, and can require a `permission` to be
+  seen and clicked. An NPC can wear a player skin: `/npc skin <id> <player>`
+  sets it and `/npc skin <id> none` clears it. The definition stores the name as
+  `skin` in `npcs.yml`; the plugin asks Mojang's profile API for that player's
+  texture off the main thread, and the NPC then stands in the world as a
+  player-shaped entity wearing it. A server that cannot build one, or a name
+  the API does not answer, falls back to the NPC's `type` (logging once) rather
+  than failing to spawn. For a name the API cannot answer, store the signed
+  texture yourself as `skin-value` with `skin-signature` beside it.
   Definitions live in `npcs.yml` (world, x/y/z, name, `type`, optional
-  `command` and `permission`), survive restarts and are re-read by
+  `command`, `permission` and skin), survive restarts and are re-read by
   `/essence reload npcs.yml`. The whole feature sits behind the `npcs` module
   toggle and `essence.npc`/`essence.npc.admin`. `%essence_npcs_visible%` counts
   the NPCs the player may see and `%essence_npcs_count%` all of them.
