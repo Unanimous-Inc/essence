@@ -25,6 +25,7 @@ import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
+import dev.essence.core.utils.DurationFormat;
 import org.bukkit.entity.Player;
 import org.bukkit.permissions.PermissionAttachment;
 import org.spongepowered.configurate.CommentedConfigurationNode;
@@ -389,27 +390,7 @@ public final class TimedRanks implements IConf {
      * @return the label, "0s" when the duration is zero
      */
     public static String formatDuration(final long millis) {
-        long left = Math.max(0L, millis) / 1000L;
-        final long days = left / 86400L;
-        left %= 86400L;
-        final long hours = left / 3600L;
-        left %= 3600L;
-        final long minutes = left / 60L;
-        final long seconds = left % 60L;
-        final StringBuilder label = new StringBuilder();
-        if (days > 0L) {
-            label.append(days).append('d').append(' ');
-        }
-        if (hours > 0L) {
-            label.append(hours).append('h').append(' ');
-        }
-        if (minutes > 0L) {
-            label.append(minutes).append('m').append(' ');
-        }
-        if (seconds > 0L || label.length() == 0) {
-            label.append(seconds).append('s');
-        }
-        return label.toString().trim();
+        return DurationFormat.format(millis);
     }
 
     /**
