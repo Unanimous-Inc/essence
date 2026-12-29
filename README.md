@@ -192,12 +192,12 @@ control — under an independent identity and adds features of its own.
   spawner block takes `essence.spawner.place`, breaking one
   `essence.spawner.break` and placing a spawner onto a block that already
   carries a registered one `essence.spawner.upgrade`, with
-  `essence.spawner.admin` carrying all three; a missing node cancels the action
-  and names the node. With `mobstack.spawner.limits.enabled: true` a player may
+  `essence.spawner.admin` carrying all three; all three default to op, and a
+  missing node cancels the action and names the node. With `mobstack.spawner.limits.enabled: true` a player may
   own at most `mobstack.spawner.limits.default` placed spawner blocks (default
   10), counted from the owner each block carries in `spawners.yml`; the highest
   `essence.spawner.limit.<n>` node they hold raises that cap when it is larger,
-  `essence.spawner.limit.bypass` lifts it, and a placement past it is refused
+  `essence.spawner.limit.bypass` (default false) lifts it, and a placement past it is refused
   with the cap in the message. Breaking a spawner or upgrading one that is
   already registered frees or keeps the slot rather than taking a second one.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
