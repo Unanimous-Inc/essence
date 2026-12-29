@@ -433,6 +433,7 @@ public class PlaceholderModuleTest {
         final byte[] shipped = Files.readAllBytes(file.toPath());
         try {
             final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+            config.set("modules.voting.enabled", Boolean.TRUE);
             config.set("voting.listener.token", "secret");
             config.save(file);
             this.ess.reload();
