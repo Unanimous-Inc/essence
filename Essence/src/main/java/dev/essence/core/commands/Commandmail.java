@@ -76,6 +76,9 @@ public class Commandmail extends EssenceCommand {
     @Override
     public void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
         if (args.length >= 1 && "read".equalsIgnoreCase(args[0])) {
+            if (!user.isAuthorized("essence.mail")) {
+                throw new TranslatableException("noPerm", "essence.mail");
+            }
             final ArrayList<MailMessage> mail = user.getMailMessages();
             if (mail == null || mail.size() == 0) {
                 user.sendTl("noMail");
