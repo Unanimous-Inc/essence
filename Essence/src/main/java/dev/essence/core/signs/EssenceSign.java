@@ -199,7 +199,7 @@ public class EssenceSign {
         final ISign sign = new BlockSign(block);
         final User user = ess.getUser(player);
         if (user.checkSignThrottle()) {
-            user.sendTl("signThrottled", DurationFormat.formatCeiling(user.signThrottleRemaining()));
+            user.sendTl("signThrottled", DurationFormat.format(user.signThrottleRemaining()));
             return false;
         }
         try {

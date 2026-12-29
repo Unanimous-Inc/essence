@@ -29,13 +29,14 @@ public final class DurationFormat {
     }
 
     /**
-     * A compact label of days, hours, minutes and seconds for a duration.
+     * A compact label of days, hours, minutes and seconds for a duration, rounded up to the next whole second so a
+     * wait is never shown shorter than it is.
      *
      * @param millis the duration in milliseconds
-     * @return the label, {@code 0s} when the duration is zero or negative
+     * @return the label, {@code 1s} for a positive wait under a second, {@code 0s} at zero
      */
     public static String format(final long millis) {
-        long left = Math.max(0L, millis) / 1000L;
+        long left = (Math.max(0L, millis) + 999L) / 1000L;
         final long days = left / 86400L;
         left %= 86400L;
         final long hours = left / 3600L;
@@ -68,15 +69,4 @@ public final class DurationFormat {
         return format(seconds * 1000L);
     }
 
-    /**
-     * A compact label of a duration rounded up to the next whole second, so a wait that has not yet reached a full
-     * second still reads as one.
-     *
-     * @param millis the duration in milliseconds
-     * @return the label, {@code 1s} when the duration is positive but under a second, {@code 0s} at zero
-     */
-    public static String formatCeiling(final long millis) {
-        final long seconds = (Math.max(0L, millis) + 999L) / 1000L;
-        return format(seconds * 1000L);
-    }
 }
