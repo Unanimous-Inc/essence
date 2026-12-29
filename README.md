@@ -355,7 +355,12 @@ control — under an independent identity and adds features of its own.
   last run's counts and totals and when the next is due, and `/tax run` runs one
   on demand (`essence.tax.admin`). The whole feature sits behind the `taxing`
   module toggle, and right-clicking **taxing** on the Modules screen edits its
-  `taxing.*` keys through the config editor.
+  `taxing.*` keys through the config editor. `%essence_taxing_interval%`,
+  `%essence_taxing_next_run%`, `%essence_taxing_percent%`,
+  `%essence_taxing_payout%`, `%essence_taxing_last_taxed%`,
+  `%essence_taxing_last_tax_total%`, `%essence_taxing_last_paid%` and
+  `%essence_taxing_last_payout_total%` expose the schedule and the last run to
+  PlaceholderAPI.
 - **Timed ranks** — each rank in `timedranks.yml` is a permission node
   granted to a player for a limited time (`permission`, `duration-hours` and
   an optional `price`). Grants live in the same file with their expiry,
@@ -522,6 +527,7 @@ store directly and keep answering while their module is switched off.
 | voting | `%essence_votes_total%` (the player's total votes), `%essence_votes_streak%` (their current streak), `%essence_votes_pending%` (votes queued for their next join), `%essence_votes_sites%` (configured vote sites), `%essence_votes_top%` and `%essence_votes_top_total%` (the top voter and their count) |
 | timed ranks | `%essence_rank_expiry%` (time left on the longest-running rank), `%essence_rank_count%`, `%essence_rank_list%` |
 | rewards | `%essence_daily_streak%`, `%essence_votes%` (alias `%essence_vote_count%`), `%essence_daily_ready%` |
+| taxing | `%essence_taxing_interval%` (seconds), `%essence_taxing_next_run%` (seconds until the next run, `0` while the task is off), `%essence_taxing_percent%`, `%essence_taxing_payout%`, `%essence_taxing_last_taxed%`, `%essence_taxing_last_tax_total%`, `%essence_taxing_last_paid%`, `%essence_taxing_last_payout_total%` |
 | random events | `%essence_events_count%`, `%essence_events_list%`, `%essence_events_interval%` (seconds), `%essence_events_chance%` (percent) |
 | death | `%essence_death_corpse%` (true/false), `%essence_death_corpse_items%`, `%essence_death_ban%`, `%essence_death_ban_remaining%` |
 | holograms | `%essence_holograms_visible%` (holograms this player may see), `%essence_holograms_count%` |
