@@ -2148,12 +2148,18 @@ permissions:
   essence.punishments:
     description: Allows access to the /punishments command
   essence.punishments.view:
-    description: Allows using /punishments and reading your own punishment history
+    description: Allows using /punishments and reading your own punishment history in every status
   essence.punishments.view.others:
     description: Allows reading another player's punishment history
   essence.punishments.view.all:
     description: Allows reading history entries recorded by other staff
     default: op
+  essence.punishments.view.active:
+    description: Allows reading punishment history entries that are still in force
+  essence.punishments.view.expired:
+    description: Allows reading punishment history entries that have run out
+  essence.punishments.view.permanent:
+    description: Allows reading punishment history entries issued without an end
   essence.punishments.admin:
     description: Allows adding, removing and applying punishment templates
     default: op

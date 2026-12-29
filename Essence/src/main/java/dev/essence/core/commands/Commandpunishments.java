@@ -25,6 +25,7 @@ import dev.essence.core.punishments.PunishmentMenu;
 import dev.essence.core.punishments.PunishmentTemplate;
 import dev.essence.core.punishments.PunishmentType;
 import dev.essence.core.punishments.Punishments;
+import dev.essence.core.punishments.PunishmentVisibility;
 import dev.essence.core.utils.DateUtil;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.BanList;
@@ -41,9 +42,7 @@ import java.util.UUID;
 /** Prints a player's punishment history, opens it as a screen, and manages and applies punishment templates. */
 public class Commandpunishments extends EssenceCommand {
 
-    private static final String VIEW_SELF_NODE = "essence.punishments.view";
-    private static final String VIEW_OTHERS_NODE = "essence.punishments.view.others";
-    private static final String VIEW_ALL_NODE = "essence.punishments.view.all";
+    private static final String VIEW_OTHERS_NODE = PunishmentVisibility.OTHERS_NODE;
     private static final String ADMIN_NODE = "essence.punishments.admin";
     private static final List<String> ACTIONS = Arrays.asList("menu", "template");
 
@@ -55,7 +54,9 @@ public class Commandpunishments extends EssenceCommand {
     protected void run(final Server server, final CommandSource sender, final String commandLabel,
                        final String[] args) throws Exception {
         final Essence ess = (Essence) this.ess;
-        requireAuth(sender, VIEW_SELF_NODE);
+        if (PunishmentVisibility.statuses(sender).isEmpty()) {
+            throw new TranslatableException("noPerm", PunishmentVisibility.VIEW_NODE);
+        }
         if (args.length >= 1 && "template".equalsIgnoreCase(args[0])) {
             templates(ess, server, sender, args);
             return;
@@ -211,11 +212,10 @@ public class Commandpunishments extends EssenceCommand {
     }
 
     private List<PunishmentEntry> visible(final Essence ess, final CommandSource sender, final UUID target) {
-        final boolean seesAll = sender.isAuthorized(VIEW_ALL_NODE);
-        final UUID viewer = sender.isPlayer() ? sender.getPlayer().getUniqueId() : null;
+        final long now = System.currentTimeMillis();
         final List<PunishmentEntry> shown = new ArrayList<>();
         for (final PunishmentEntry entry : ess.getPunishments().history(target)) {
-            if (entry.isVisibleTo(viewer, seesAll)) {
+            if (PunishmentVisibility.visible(sender, entry, now)) {
                 shown.add(entry);
             }
         }
