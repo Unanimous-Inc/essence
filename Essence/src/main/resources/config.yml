@@ -1331,20 +1331,6 @@ mobstack:
     max-mobs: 16
     # When true, a spawned mob is put back inside 'radius' whenever it strays further.
     contained: false
-    # The most spawners one block holds when the same spawner is placed on it again; a further placement is refused.
-    stack-cap: 16
-    # Each spawner past the first speeds the cycle by this percent of the base interval, and the interval never falls
-    # below 'stack-min-interval': effective = max(stack-min-interval, base - base * percent * (stack - 1) / 100).
-    stack-speed-percent: 10
-    stack-min-interval: 20
-    # When true a block holding two or more spawners floats a hologram above it (needs the holograms module on).
-    stack-hologram: true
-    # The hologram line, the dropped item's display name and its lore lines. {type} is the mob, {stack} the count and
-    # {owner} the uuid of the player who placed it.
-    stack-hologram-format: '&e{type} Spawner &7x{stack}'
-    stack-name-format: '&e{type} Spawner &7x{stack}'
-    stack-lore-format: '&7Stack: &e{stack}'
-    owner-lore-format: '&7Owner: &e{owner}'
     # Per-world switch: true lets spawners run in that world, false refuses them. An unlisted world is allowed.
     worlds: {}
     # Named boxes that allow or refuse spawners inside them; the first box holding the block decides. Uncomment and

@@ -106,8 +106,7 @@ public final class Spawners implements IConf {
             }
             entries.put(key, new SpawnerEntry(key, node.node("world").getString(""), node.node("x").getInt(0),
                     node.node("y").getInt(0), node.node("z").getInt(0), type,
-                    node.node("interval").getInt(DEFAULT_INTERVAL), node.node("owner").getString(""),
-                    node.node("stack").getInt(1)));
+                    node.node("interval").getInt(DEFAULT_INTERVAL), node.node("owner").getString("")));
         }
         return Collections.unmodifiableMap(entries);
     }
@@ -165,37 +164,6 @@ public final class Spawners implements IConf {
     public SpawnerEntry set(final Location location, final EntityType type, final int intervalTicks,
                             final String owner) {
         final int interval = intervalTicks > 0 ? intervalTicks : defaultInterval();
-        return this.write(location, type, interval, owner, 1);
-    }
-
-    /**
-     * Raises the stack of the spawner on a block: a spawner of the same type adds its amount to the held stack, a
-     * different type replaces the block's spawner, and the stack never passes the cap.
-     *
-     * @param location the block to mark
-     * @param type the mob to spawn
-     * @param intervalTicks the ticks between two spawns, or 0 to keep the block's interval or the configured default
-     * @param owner the uuid of the player who placed the spawner, or an empty string when unknown
-     * @param amount how many spawners are being added, at least one
-     * @param cap the most spawners the block may hold, or 0 for no cap
-     * @return the spawner registered
-     * @throws IllegalStateException when the file refused the write, with nothing changed
-     */
-    public SpawnerEntry place(final Location location, final EntityType type, final int intervalTicks,
-                              final String owner, final int amount, final int cap) {
-        final SpawnerEntry existing = this.at(location);
-        final boolean same = existing != null && existing.getType() == type;
-        int stack = (same ? existing.getStack() : 0) + Math.max(1, amount);
-        if (cap > 0) {
-            stack = Math.min(stack, cap);
-        }
-        final int interval = intervalTicks > 0 ? intervalTicks
-                : (same ? existing.getInterval() : defaultInterval());
-        return this.write(location, type, interval, owner, stack);
-    }
-
-    private SpawnerEntry write(final Location location, final EntityType type, final int interval,
-                               final String owner, final int stack) {
         final String key = SpawnerEntry.keyOf(location);
         synchronized (this.writeLock) {
             final CommentedConfigurationNode held = this.config.getRootNode().copy();
@@ -208,7 +176,6 @@ public final class Spawners implements IConf {
                 node.node("type").set(type.name());
                 node.node("interval").set(interval);
                 node.node("owner").set(owner == null ? "" : owner);
-                node.node("stack").set(stack);
             } catch (final SerializationException impossible) {
                 this.config.swap(held);
                 throw new IllegalStateException(FILE_NAME + " could not hold that spawner: " + impossible.getMessage(),
