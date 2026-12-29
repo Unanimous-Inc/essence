@@ -17,8 +17,10 @@
  */
 package dev.essence.core.blocklog;
 
+import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.commands.EssenceCommand;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -46,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -154,6 +157,41 @@ public class BlockLogModuleTest {
         } finally {
             Essence.TESTING = true;
         }
+    }
+
+    @Test
+    public void aLookupWithoutTheLookupNodeSeesNoneOfTheRows() throws Exception {
+        final PlayerMock player = this.player("blocklog_norows", "essence.blocklog");
+        final PlayerMock target = this.player("blocklog_hidden", "essence.blocklog");
+        logBreak(target, 9, 64, 9, Material.DIAMOND_BLOCK);
+
+        Essence.TESTING = false;
+        try {
+            send(player, "blocklog lookup blocklog_hidden");
+            final String said = plain(drain(player));
+            assertTrue(said.contains("essence.blocklog.lookup"),
+                    "a viewer without the lookup node was not refused naming it: [" + said + "]");
+            assertFalse(said.contains("DIAMOND_BLOCK"),
+                    "a viewer without the lookup node still saw the history rows: [" + said + "]");
+            final List<String> offered = ((EssenceCommand) this.ess.getCommandMap().get("blocklog"))
+                    .tabComplete(this.server, new CommandSource(this.ess, player), "blocklog", null,
+                            new String[]{""});
+            assertTrue(offered.isEmpty(),
+                    "a viewer without either node was offered actions: " + offered);
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void completionOffersOnlyTheActionsTheSenderHoldsNodesFor() {
+        final PlayerMock player = this.player("blocklog_complete", "essence.blocklog",
+                "essence.blocklog.lookup");
+        final List<String> offered = ((EssenceCommand) this.ess.getCommandMap().get("blocklog"))
+                .tabComplete(this.server, new CommandSource(this.ess, player), "blocklog", null,
+                        new String[]{""});
+        assertEquals(java.util.Collections.singletonList("lookup"), offered,
+                "a lookup-only holder was offered actions they cannot run: " + offered);
     }
 
     @Test
