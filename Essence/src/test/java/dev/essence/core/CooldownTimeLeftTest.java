@@ -20,6 +20,7 @@ package dev.essence.core;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -144,9 +145,9 @@ public class CooldownTimeLeftTest {
     public void theTicketCooldownNamesTheTimeLeftAsMinutesAndSeconds() throws Exception {
         this.set("tickets.cooldown-seconds", 65);
         final PlayerMock opener = this.player("cdt_ticket");
-        this.dispatch(opener, "ticket a first ticket");
+        this.dispatch(opener, "ticket create a first ticket");
 
-        this.dispatch(opener, "ticket a second ticket");
+        this.dispatch(opener, "ticket create a second ticket");
 
         final String said = this.drain(opener);
         assertTrue(said.contains("1m"),
@@ -159,9 +160,10 @@ public class CooldownTimeLeftTest {
     public void theCommandCooldownNamesTheTimeLeftAsMinutesAndSeconds() throws Exception {
         this.set("command-cooldowns.list", 65);
         final PlayerMock runner = this.player("cdt_command");
-        this.dispatch(runner, "list");
+        this.command(runner, "/list");
 
-        this.dispatch(runner, "list");
+        final PlayerCommandPreprocessEvent second = this.command(runner, "/list");
+        assertTrue(second.isCancelled(), "the second /list inside the command cooldown was not refused");
 
         final String said = this.drain(runner);
         assertTrue(said.contains("1m"),
@@ -208,6 +210,17 @@ public class CooldownTimeLeftTest {
         } finally {
             Essence.TESTING = true;
         }
+    }
+
+    private PlayerCommandPreprocessEvent command(final PlayerMock player, final String line) {
+        final PlayerCommandPreprocessEvent event = new PlayerCommandPreprocessEvent(player, line);
+        Essence.TESTING = false;
+        try {
+            this.server.getPluginManager().callEvent(event);
+        } finally {
+            Essence.TESTING = true;
+        }
+        return event;
     }
 
     private void say(final PlayerMock speaker, final String message) {
