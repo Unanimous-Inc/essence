@@ -46,15 +46,18 @@ public final class ModuleSettingChecks {
         PRICE("a price from 0", 0, Double.MAX_VALUE, true),
         HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
         SECONDS("a number of seconds from 0", 0, Integer.MAX_VALUE, false),
-        SPACING("a line spacing from 0.05 to 10", 0.05, 10, true),
         COUNT("a whole number from 1", 1, Integer.MAX_VALUE, false),
+        AMOUNT("a whole amount from 0", 0, Double.MAX_VALUE, false),
+        HOURS_FROM_ZERO("a number of hours from 0", 0, Integer.MAX_VALUE, true),
+        MINUTES("a number of minutes from 0", 0, Integer.MAX_VALUE, false),
+        FLAG("true or false", 0, 0, false),
+        SPACING("a line spacing from 0.05 to 10", 0.05, 10, true),
         REFRESH("a number of seconds from 0 to 3600", 0, 3600, false),
         MILLIS("a number of milliseconds from 0", 0, Integer.MAX_VALUE, false),
         ENTITY("a spawnable entity type", 0, 0, false),
         WHOLE_HOURS("a whole number of hours from 1", 1, Integer.MAX_VALUE, false),
         PAGE("a whole number from 1 to 100", 1, 100, false),
-        SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false),
-        TOGGLE("true or false", 0, 0, false);
+        SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false);
 
         private final String description;
         private final double min;
@@ -80,9 +83,9 @@ public final class ModuleSettingChecks {
          * @return true when the value reads as this kind
          */
         public boolean accepts(final Object raw) {
-            if (this == TOGGLE) {
-                final String value = String.valueOf(raw).trim();
-                return "true".equalsIgnoreCase(value) || "false".equalsIgnoreCase(value);
+            if (this == FLAG) {
+                final String text = String.valueOf(raw).trim();
+                return "true".equalsIgnoreCase(text) || "false".equalsIgnoreCase(text);
             }
             if (this == ENTITY) {
                 return Npcs.isValidType(String.valueOf(raw));
@@ -116,6 +119,16 @@ public final class ModuleSettingChecks {
         keys.put("market", Collections.unmodifiableList(Arrays.asList(
                 "max-lots-per-player", "listing-fee-percent", "tax-percent",
                 "default-duration-hours", "expire-check-seconds", "buy-cooldown-seconds")));
+        keys.put("rewards", Collections.unmodifiableList(Arrays.asList(
+                "daily.money-per-day", "daily.max-streak-days", "daily.cooldown-hours", "daily.grace-hours",
+                "vote.money", "vote.leaderboard-size")));
+        keys.put("reports", Collections.unmodifiableList(Arrays.asList(
+                "cooldown-seconds", "max-reason-length")));
+        keys.put("banks", Collections.unmodifiableList(Arrays.asList(
+                "interest-enabled", "interest-interval-minutes")));
+        keys.put("stats", Collections.unmodifiableList(Arrays.asList(
+                "track.kills", "track.deaths", "track.playtime", "track.blocks-mined",
+                "leaderboard-size", "playtime-flush-seconds")));
         keys.put("holograms", Collections.unmodifiableList(Arrays.asList(
                 "line-spacing", "max-lines", "refresh-seconds")));
         keys.put("npcs", Collections.unmodifiableList(Arrays.asList("default-type", "click-cooldown-ms")));
@@ -136,6 +149,27 @@ public final class ModuleSettingChecks {
     }
 
     private static Kind kindOf(final String moduleId, final String key) {
+        if ("rewards".equals(moduleId)) {
+            if (key.endsWith("-hours")) {
+                return Kind.HOURS_FROM_ZERO;
+            }
+            if (key.endsWith("-days") || key.endsWith("-size")) {
+                return Kind.COUNT;
+            }
+            return Kind.AMOUNT;
+        }
+        if ("reports".equals(moduleId)) {
+            return key.endsWith("-length") ? Kind.COUNT : Kind.SECONDS;
+        }
+        if ("banks".equals(moduleId)) {
+            return "interest-enabled".equals(key) ? Kind.FLAG : Kind.MINUTES;
+        }
+        if ("stats".equals(moduleId)) {
+            if (key.startsWith("track.")) {
+                return Kind.FLAG;
+            }
+            return key.endsWith("-size") ? Kind.COUNT : Kind.SECONDS;
+        }
         if ("holograms".equals(moduleId)) {
             if ("line-spacing".equals(key)) {
                 return Kind.SPACING;
@@ -146,7 +180,7 @@ public final class ModuleSettingChecks {
             return "default-type".equals(key) ? Kind.ENTITY : Kind.MILLIS;
         }
         if ("quests".equals(moduleId)) {
-            return Kind.TOGGLE;
+            return Kind.FLAG;
         }
         if ("blocklog".equals(moduleId)) {
             if ("max-entries".equals(key)) {
@@ -191,6 +225,50 @@ public final class ModuleSettingChecks {
     public static List<String> keys(final String moduleId) {
         final List<String> keys = moduleId == null ? null : KEYS.get(moduleId);
         return keys == null ? Collections.<String>emptyList() : keys;
+    }
+
+    /**
+     * Whether one full config path is a key this module's screen offers.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @param path the full config path
+     * @return true when the path is one of the module's listed keys
+     */
+    public static boolean lists(final String moduleId, final String path) {
+        if (moduleId == null || path == null || !path.startsWith(moduleId + ".")) {
+            return false;
+        }
+        return keys(moduleId).contains(path.substring(moduleId.length() + 1));
+    }
+
+    /**
+     * The gui.yml message key for a value one setting key refuses, or null when it accepts the value.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @param key the key under the module's own section
+     * @param text the answer as typed
+     * @return the gui.yml message key of the refusal, or null when the value is accepted
+     */
+    public static String refusalKey(final String moduleId, final String key, final String text) {
+        final Kind kind = KINDS.get(moduleId + "." + key);
+        if (kind == null || kind.accepts(text == null ? "" : text.trim())) {
+            return null;
+        }
+        switch (kind) {
+            case FLAG:
+                return "module-bad-flag";
+            case COUNT:
+            case LOTS:
+                return "module-bad-count";
+            case AMOUNT:
+            case PRICE:
+                return "module-bad-amount";
+            case HOURS:
+            case HOURS_FROM_ZERO:
+                return "module-bad-hours";
+            default:
+                return "module-bad-number";
+        }
     }
 
     /**

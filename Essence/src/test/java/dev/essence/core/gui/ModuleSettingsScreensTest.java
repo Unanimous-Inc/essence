@@ -209,6 +209,67 @@ public class ModuleSettingsScreensTest {
                 "a refused open still changed the served HUD setting");
     }
 
+    @Test
+    public void walletModuleSettingsEditTheirPayoutsSizesAndIntervals() {
+        final PlayerMock player = this.editor("WalletEditor");
+        this.openModuleScreen(player, "rewards");
+        assertTrue(this.holder(player).getEntries().contains("rewards.daily.money-per-day"),
+                "the rewards screen does not list its payout: " + this.holder(player).getEntries());
+        this.clickEntry(player, "rewards.daily.money-per-day");
+        this.answer(player, "250");
+        this.server.getScheduler().performTicks(4L);
+        assertEquals(250L, this.ess.getRewards().dailyMoneyPerDay(),
+                "the rewards payout did not reach config.yml: " + this.messages(player));
+
+        this.openModuleScreen(player, "reports");
+        assertTrue(this.holder(player).getEntries().contains("reports.max-reason-length"),
+                "the reports screen does not list its reason length: " + this.holder(player).getEntries());
+        this.clickEntry(player, "reports.max-reason-length");
+        this.answer(player, "200");
+        this.server.getScheduler().performTicks(4L);
+        assertEquals(200, this.ess.getReports().maxReasonLength(),
+                "the reports reason length did not reach config.yml: " + this.messages(player));
+
+        this.openModuleScreen(player, "banks");
+        assertTrue(this.holder(player).getEntries().contains("banks.interest-interval-minutes"),
+                "the banks screen does not list its interest interval: " + this.holder(player).getEntries());
+        this.clickEntry(player, "banks.interest-interval-minutes");
+        this.answer(player, "30");
+        this.server.getScheduler().performTicks(4L);
+        assertEquals(30, this.ess.getBanks().interestIntervalMinutes(),
+                "the banks interest interval did not reach config.yml: " + this.messages(player));
+
+        this.openModuleScreen(player, "stats");
+        assertTrue(this.holder(player).getEntries().contains("stats.leaderboard-size"),
+                "the stats screen does not list its leaderboard size: " + this.holder(player).getEntries());
+        this.clickEntry(player, "stats.leaderboard-size");
+        this.answer(player, "20");
+        this.server.getScheduler().performTicks(4L);
+        assertEquals(20, this.ess.getStats().getLeaderboardSize(),
+                "the stats leaderboard size did not reach config.yml: " + this.messages(player));
+    }
+
+    @Test
+    public void aRefusedWalletSettingLeavesConfigAlone() {
+        final PlayerMock player = this.editor("WalletRefusal");
+        this.openModuleScreen(player, "stats");
+        this.clickEntry(player, "stats.leaderboard-size");
+        this.answer(player, "0");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"), "an invalid leaderboard size must say nothing changed: " + said);
+        assertTrue(this.ess.getStats().getLeaderboardSize() >= 1,
+                "an invalid leaderboard size reached the served stats store");
+
+        this.openModuleScreen(player, "banks");
+        this.clickEntry(player, "banks.interest-enabled");
+        this.answer(player, "maybe");
+        final String flagSaid = this.messages(player);
+        assertTrue(flagSaid.contains("Nothing was changed"),
+                "a non-boolean switch must say nothing changed: " + flagSaid);
+        assertTrue(this.ess.getBanks().interestEnabled(),
+                "a non-boolean switch reached the served banks store");
+    }
+
     private void stubMetrics() {
         final MetricsWrapper metrics = Mockito.mock(MetricsWrapper.class);
         Mockito.when(metrics.getRegistry()).thenReturn(new MetricsRegistry());
