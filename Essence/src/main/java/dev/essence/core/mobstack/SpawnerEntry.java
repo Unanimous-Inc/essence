@@ -34,6 +34,7 @@ public final class SpawnerEntry {
     private final int interval;
     private final String owner;
     private final int stack;
+    private final int tier;
 
     /**
      * Builds one entry.
@@ -50,6 +51,26 @@ public final class SpawnerEntry {
      */
     public SpawnerEntry(final String key, final String world, final int x, final int y, final int z,
                         final EntityType type, final int interval, final String owner, final int stack) {
+        this(key, world, x, y, z, type, interval, owner, stack, 0);
+    }
+
+    /**
+     * Builds one entry with its upgrade tier.
+     *
+     * @param key the block's key, as {@link #keyOf(Location)} builds it
+     * @param world the world name
+     * @param x the block's x
+     * @param y the block's y
+     * @param z the block's z
+     * @param type the mob spawned
+     * @param interval the ticks between two spawns
+     * @param owner the uuid of the player who placed the spawner, or an empty string when unknown
+     * @param stack how many spawners the block holds, at least one
+     * @param tier the upgrade tier bought for the block, zero for none
+     */
+    public SpawnerEntry(final String key, final String world, final int x, final int y, final int z,
+                        final EntityType type, final int interval, final String owner, final int stack,
+                        final int tier) {
         this.key = key;
         this.world = world;
         this.x = x;
@@ -59,6 +80,7 @@ public final class SpawnerEntry {
         this.interval = Math.max(1, interval);
         this.owner = owner == null ? "" : owner;
         this.stack = Math.max(1, stack);
+        this.tier = Math.max(0, tier);
     }
 
     /**
@@ -125,6 +147,11 @@ public final class SpawnerEntry {
     /** How many spawners the block holds, at least one. */
     public int getStack() {
         return this.stack;
+    }
+
+    /** The upgrade tier bought for the block, zero for none. */
+    public int getTier() {
+        return this.tier;
     }
 
     /**
