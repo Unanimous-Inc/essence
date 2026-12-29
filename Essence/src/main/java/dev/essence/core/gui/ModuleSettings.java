@@ -151,6 +151,7 @@ final class ModuleSettings {
         files.put("help", "config.yml");
         files.put("selectors", "config.yml");
         files.put("protect", "config.yml");
+        files.put("antibuild", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -477,6 +478,9 @@ final class ModuleSettings {
             }
             return "protect.creeper.max-height".equals(key) || "protect.enderdragon-fakeexplosions".equals(key)
                     || key.startsWith("protect.prevent.") || key.startsWith("protect.disable.");
+        }
+        if ("antibuild".equals(moduleId)) {
+            return ANTIBUILD_KEYS.contains(key);
         }
         return false;
     }
