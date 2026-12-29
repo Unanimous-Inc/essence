@@ -136,6 +136,12 @@ public final class SpawnerBlockListener implements Listener {
         if (block.getType() != SPAWNER_BLOCK || !this.ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
             return;
         }
+        final User user = this.ess.getUser(event.getPlayer());
+        if (!SpawnerAccess.allows(user, SpawnerAccess.BREAK)) {
+            event.setCancelled(true);
+            user.sendTl("spawnerNoBreak");
+            return;
+        }
         final SpawnerEntry entry = this.ess.getSpawners().at(block.getLocation());
         if (entry == null) {
             return;
