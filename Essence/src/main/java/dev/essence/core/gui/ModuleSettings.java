@@ -88,7 +88,7 @@ final class ModuleSettings {
     /** The kits module's keys. */
     private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit")));
+            "use-nbt-serialization-in-createkit", "non-ess-in-help", "hide-permissionless-help")));
 
     /** The help module's keys. */
     private static final Set<String> HELP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
