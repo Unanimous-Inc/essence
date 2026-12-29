@@ -68,8 +68,7 @@ final class SkinnedPlayer {
             return null;
         }
         try {
-            final Object minecraftServer = call(at.getWorld().getClass().getClassLoader() == null
-                    ? ess.getServer() : ess.getServer(), "getServer");
+            final Object minecraftServer = call(ess.getServer(), "getServer");
             final Object level = call(at.getWorld(), "getHandle");
             final Class<?> profileClass = Class.forName(GAME_PROFILE);
             final Object profile = profileClass.getConstructor(UUID.class, String.class)
