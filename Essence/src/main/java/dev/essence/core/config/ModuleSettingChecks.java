@@ -58,6 +58,7 @@ public final class ModuleSettingChecks {
             }
         },
         COUNT("a whole number from 1", 1, Integer.MAX_VALUE, false),
+        COUNT_FROM_ZERO("a whole number from 0", 0, Integer.MAX_VALUE, false),
         DISTANCE("a number of blocks from 0", 0, Double.MAX_VALUE, true),
         TICKS("a whole number of ticks from 1", 1, 72000, false),
         COOLDOWN("a whole number of seconds from 1", 1, 3600, false),
@@ -311,6 +312,7 @@ public final class ModuleSettingChecks {
             case FLAG:
                 return "module-bad-flag";
             case COUNT:
+            case COUNT_FROM_ZERO:
             case LOTS:
                 return "module-bad-count";
             case AMOUNT:
