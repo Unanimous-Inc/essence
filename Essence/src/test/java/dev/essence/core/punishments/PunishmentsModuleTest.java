@@ -171,6 +171,24 @@ public class PunishmentsModuleTest {
     }
 
     @Test
+    public void theBaseViewNodeStillShowsEveryStatus() throws Exception {
+        final PlayerMock staff = addPlayer("punish_status_all", "essence.punishments",
+                "essence.punishments.view", "essence.punishments.view.others");
+        final PlayerMock target = addPlayer("punish_status_target_all");
+        recordHistory(staff, target);
+
+        Essence.TESTING = false;
+        try {
+            final String out = dispatchForOutput(staff, "punishments " + target.getName());
+            assertTrue(out.contains("permanent-entry") && out.contains("running-entry")
+                            && out.contains("expired-entry"),
+                    "the base view node no longer shows every status: " + out);
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void aTemplateIsSavedListedAndAppliedOnlyAfterConfirmation() throws Exception {
         final PlayerMock admin = addPlayer("punish_admin_four", "essence.punishments", "essence.punishments.admin",
                 "essence.punishments.view", "essence.punishments.view.others");
