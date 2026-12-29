@@ -1839,6 +1839,8 @@ permissions:
   essence.tax:
     description: Allows access to the /tax command
     default: op
+    children:
+      essence.tax.admin: true
   essence.tax.admin:
     description: Allows reading the tax results and running a tax pass on demand
     default: op
