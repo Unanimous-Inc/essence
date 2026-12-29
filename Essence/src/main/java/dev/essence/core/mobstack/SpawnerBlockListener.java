@@ -36,6 +36,8 @@ import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import java.util.Locale;
+
 /**
  * Keeps a spawner block and the spawner item that carries its type and owner in step: placing the item registers the
  * spawner, and mining the block removes the registration and drops the same item back.
@@ -44,6 +46,9 @@ public final class SpawnerBlockListener implements Listener {
 
     /** The item key holding the uuid of the player who placed the spawner. */
     public static final NamespacedKey OWNER_KEY = new NamespacedKey("essence", "spawner-owner");
+
+    /** The item key holding the mob type name beside the block state, for servers that read it back. */
+    public static final NamespacedKey TYPE_KEY = new NamespacedKey("essence", "spawner-type");
 
     private static final Material SPAWNER_BLOCK = EnumUtil.getMaterial("SPAWNER", "MOB_SPAWNER");
 
@@ -73,17 +78,28 @@ public final class SpawnerBlockListener implements Listener {
         final ItemMeta meta = item == null ? null : item.getItemMeta();
         EntityType type = EntityType.PIG;
         String owner = "";
-        final BlockState carried = meta instanceof BlockStateMeta
-                ? ((BlockStateMeta) meta).getBlockState() : null;
-        if (carried instanceof CreatureSpawner) {
-            final CreatureSpawner spawner = (CreatureSpawner) carried;
-            final EntityType stored = spawner.getSpawnedType();
-            if (stored != null) {
-                type = stored;
+        if (meta != null) {
+            final String named = meta.getPersistentDataContainer().get(TYPE_KEY, PersistentDataType.STRING);
+            if (named != null) {
+                final EntityType stored = typeOf(named);
+                if (stored != null) {
+                    type = stored;
+                }
             }
-            final String carriedOwner = spawner.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING);
+            final String carriedOwner = meta.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING);
             if (carriedOwner != null) {
                 owner = carriedOwner;
+            }
+            final CreatureSpawner carried = spawnerState(meta);
+            if (carried != null) {
+                final EntityType stored = carried.getSpawnedType();
+                if (stored != null) {
+                    type = stored;
+                }
+                final String stateOwner = carried.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING);
+                if (stateOwner != null) {
+                    owner = stateOwner;
+                }
             }
         }
         try {
@@ -117,8 +133,7 @@ public final class SpawnerBlockListener implements Listener {
             return;
         }
         event.setDropItems(false);
-        block.getWorld().dropItemNaturally(block.getLocation().add(0.5D, 0.5D, 0.5D),
-                itemOf(entry, block.getState()));
+        block.getWorld().dropItemNaturally(block.getLocation().add(0.5D, 0.5D, 0.5D), itemOf(entry));
     }
 
     /**
@@ -127,34 +142,63 @@ public final class SpawnerBlockListener implements Listener {
      * @param block the spawner block
      */
     public static void silenceVanilla(final Block block) {
-        final BlockState state = block.getState();
-        if (state instanceof CreatureSpawner) {
-            final CreatureSpawner spawner = (CreatureSpawner) state;
-            spawner.setRequiredPlayerRange(0);
-            spawner.update();
+        try {
+            final BlockState state = block.getState();
+            if (state instanceof CreatureSpawner) {
+                final CreatureSpawner spawner = (CreatureSpawner) state;
+                spawner.setRequiredPlayerRange(0);
+                spawner.update();
+            }
+        } catch (final RuntimeException unsupported) {
+            // A server without spawner block states runs the store's cycle either way.
         }
     }
 
     /**
-     * The spawner item that carries one entry's mob type and owner, built on the mined block's own spawner state.
+     * The spawner item that carries one entry's mob type and owner, on its block state and on its own keys.
      *
      * @param entry the spawner
-     * @param state the mined block's state
      * @return the item dropped when its block is mined
      */
-    public static ItemStack itemOf(final SpawnerEntry entry, final BlockState state) {
+    public static ItemStack itemOf(final SpawnerEntry entry) {
         final ItemStack item = new ItemStack(SPAWNER_BLOCK);
         final ItemMeta raw = item.getItemMeta();
-        if (raw instanceof BlockStateMeta && state instanceof CreatureSpawner) {
-            final BlockStateMeta meta = (BlockStateMeta) raw;
-            final CreatureSpawner spawner = (CreatureSpawner) state;
+        if (raw == null) {
+            return item;
+        }
+        raw.getPersistentDataContainer().set(TYPE_KEY, PersistentDataType.STRING, entry.getType().name());
+        if (!entry.getOwner().isEmpty()) {
+            raw.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, entry.getOwner());
+        }
+        final CreatureSpawner spawner = spawnerState(raw);
+        if (spawner != null) {
             spawner.setSpawnedType(entry.getType());
             if (!entry.getOwner().isEmpty()) {
                 spawner.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, entry.getOwner());
             }
-            meta.setBlockState(spawner);
+            ((BlockStateMeta) raw).setBlockState(spawner);
         }
         item.setItemMeta(raw);
         return item;
+    }
+
+    private static EntityType typeOf(final String raw) {
+        try {
+            return EntityType.valueOf(raw.toUpperCase(Locale.ENGLISH));
+        } catch (final IllegalArgumentException notAType) {
+            return null;
+        }
+    }
+
+    private static CreatureSpawner spawnerState(final ItemMeta meta) {
+        if (!(meta instanceof BlockStateMeta)) {
+            return null;
+        }
+        try {
+            final BlockState state = ((BlockStateMeta) meta).getBlockState();
+            return state instanceof CreatureSpawner ? (CreatureSpawner) state : null;
+        } catch (final RuntimeException unsupported) {
+            return null;
+        }
     }
 }

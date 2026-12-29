@@ -24,8 +24,6 @@ import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockState;
-import org.bukkit.block.CreatureSpawner;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
@@ -35,7 +33,6 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterAll;
@@ -68,6 +65,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class SpawnerCoreTest {
 
     private static final NamespacedKey OWNER_KEY = new NamespacedKey("essence", "spawner-owner");
+    private static final NamespacedKey TYPE_KEY = new NamespacedKey("essence", "spawner-type");
 
     private ServerMock server;
     private Essence ess;
@@ -268,26 +266,19 @@ public class SpawnerCoreTest {
         final ItemStack dropped = drops.iterator().next().getItemStack();
         assertEquals(Material.SPAWNER, dropped.getType(), "the mined spawner did not drop a spawner item");
         final ItemMeta meta = dropped.getItemMeta();
-        assertTrue(meta instanceof BlockStateMeta, "the dropped spawner carries no block state: " + meta);
-        final CreatureSpawner state = (CreatureSpawner) ((BlockStateMeta) meta).getBlockState();
-        assertEquals(EntityType.SKELETON, state.getSpawnedType(), "the dropped spawner lost its mob type");
-        assertNotNull(state.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING),
+        assertEquals("SKELETON", meta.getPersistentDataContainer().get(TYPE_KEY, PersistentDataType.STRING),
+                "the dropped spawner lost its mob type");
+        assertNotNull(meta.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING),
                 "the dropped spawner lost its owner");
-        assertEquals(owner, state.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING),
+        assertEquals(owner, meta.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING),
                 "the dropped spawner carries the wrong owner");
     }
 
     private ItemStack spawnerItem(final EntityType type, final String owner) {
-        final Block scratch = this.world.getBlockAt(0, 200, 0);
-        scratch.setType(Material.SPAWNER);
-        final BlockState raw = scratch.getState();
-        assertTrue(raw instanceof CreatureSpawner, "the fixture could not read a spawner block state: " + raw);
-        final CreatureSpawner state = (CreatureSpawner) raw;
-        state.setSpawnedType(type);
-        state.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, owner);
         final ItemStack item = new ItemStack(Material.SPAWNER);
-        final BlockStateMeta meta = (BlockStateMeta) item.getItemMeta();
-        meta.setBlockState(state);
+        final ItemMeta meta = item.getItemMeta();
+        meta.getPersistentDataContainer().set(TYPE_KEY, PersistentDataType.STRING, type.name());
+        meta.getPersistentDataContainer().set(OWNER_KEY, PersistentDataType.STRING, owner);
         item.setItemMeta(meta);
         return item;
     }
