@@ -65,6 +65,15 @@ public final class BossBars implements dev.essence.core.IConf {
         startRainbowTask();
     }
 
+    /**
+     * The live bossbars.yml tree the plugin is serving.
+     *
+     * @return the configuration
+     */
+    public EssenceConfiguration getConfig() {
+        return this.config;
+    }
+
     /** Boss bars need the 1.9 boss bar API. */
     public static boolean isSupported() {
         return BossBarBridge.isAvailable();
