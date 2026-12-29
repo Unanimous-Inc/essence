@@ -229,6 +229,24 @@ public class TaxingModuleTest {
         }
     }
 
+    @Test
+    public void changingTheIntervalOnReloadReschedulesTheTaxTask() throws Exception {
+        this.writeConfigValue("taxing.interval-seconds", 1L);
+        this.ess.reload();
+        final long now = System.currentTimeMillis();
+        final long next = this.ess.getTaxing().nextRunAt();
+        assertTrue(next > 0L, "the taxing task has no next run after reloading with the module on");
+        assertTrue(next - now <= 5000L,
+                "reloading taxing.interval-seconds to 1 left the next run " + (next - now) + " ms away");
+    }
+
+    private void writeConfigValue(final String path, final Object value) throws IOException {
+        final File file = this.configFile();
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set(path, value);
+        config.save(file);
+    }
+
     private void configure(final double percent, final double flat, final double cap, final double exemptBelow,
                            final double payout, final boolean onlineOnly) throws IOException {
         final File file = this.configFile();
