@@ -37,6 +37,7 @@ import dev.essence.core.punishments.PunishmentEntry;
 import dev.essence.core.shops.ChestShops;
 import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
+import dev.essence.core.tickets.Tickets;
 import dev.essence.core.statusapi.StatusApi;
 import dev.essence.core.taxing.Taxing;
 import dev.essence.core.timedranks.TimedRanks;
@@ -146,7 +147,11 @@ final class ModulePlaceholders {
         if (taxingValue != null) {
             return taxingValue;
         }
-        return statusApi(plugin, player, identifier);
+        final String statusValue = statusApi(plugin, player, identifier);
+        if (statusValue != null) {
+            return statusValue;
+        }
+        return tickets(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -624,6 +629,28 @@ final class ModulePlaceholders {
                 final int bound = api.getBoundPort();
                 return String.valueOf(bound > 0 ? bound : api.getPort());
             }
+            default:
+                return null;
+        }
+    }
+
+    private static String tickets(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.TICKETS) || plugin.getTickets() == null) {
+            return null;
+        }
+        final Tickets store = plugin.getTickets();
+        switch (identifier) {
+            case "tickets_mine": {
+                int waiting = 0;
+                for (final Tickets.Ticket ticket : store.all()) {
+                    if (ticket.getCreator().equals(player.getUniqueId()) && ticket.getStatus().isWaiting()) {
+                        waiting++;
+                    }
+                }
+                return String.valueOf(waiting);
+            }
+            case "tickets_cooldown":
+                return String.valueOf((store.cooldownRemaining(player.getUniqueId()) + 999L) / 1000L);
             default:
                 return null;
         }
