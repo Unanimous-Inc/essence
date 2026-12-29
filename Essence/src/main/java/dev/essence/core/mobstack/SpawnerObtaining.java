@@ -105,7 +105,7 @@ public final class SpawnerObtaining {
                 this.refuse("pattern rows must hold one to three ingredient keys, found '" + row + "'");
                 return null;
             }
-            pattern.add(row.toLowerCase(Locale.ENGLISH));
+            pattern.add(row.toUpperCase(Locale.ENGLISH));
         }
         if (pattern.isEmpty() || pattern.size() > 3) {
             this.refuse("pattern must have one to three rows");
@@ -135,7 +135,7 @@ public final class SpawnerObtaining {
                 this.refuse("items." + entry.getKey() + " names unknown material '" + raw + "'");
                 return null;
             }
-            ingredients.put(entry.getKey().toLowerCase(Locale.ENGLISH).charAt(0), material);
+            ingredients.put(entry.getKey().toUpperCase(Locale.ENGLISH).charAt(0), material);
         }
         for (final String row : pattern) {
             for (final char slot : row.toCharArray()) {
