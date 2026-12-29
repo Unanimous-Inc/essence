@@ -19,6 +19,7 @@ package dev.essence.core.npcs;
 
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.utils.FormatUtil;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -177,7 +178,8 @@ public class NpcSkinTest {
                         + " in the world instead of falling back to its type");
         assertTrue(entities.get(0) instanceof Zombie,
                 "the fallback entity is not the zombie the definition names: " + entities.get(0).getType());
-        assertEquals("Guard", entities.get(0).getCustomName(), "the fallback entity lost the npc's name");
+        assertEquals(FormatUtil.replaceFormat("&cGuard"), entities.get(0).getCustomName(),
+                "the fallback entity lost the npc's name");
     }
 
     @Test
