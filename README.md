@@ -584,6 +584,17 @@ modules:
   # every other module has the same entry; see config.yml for the full list
 ```
 
+Right-clicking **rewards**, **reports**, **banks** or **stats** opens its key
+screen from `config.yml`: rewards lists `daily.money-per-day`,
+`daily.max-streak-days`, `daily.cooldown-hours`, `daily.grace-hours`, `vote.money`
+and `vote.leaderboard-size`; reports lists `cooldown-seconds` and
+`max-reason-length`; banks lists `interest-enabled` and
+`interest-interval-minutes`; stats lists the four `track.*` switches,
+`leaderboard-size` and `playtime-flush-seconds`. Payouts are whole amounts from
+0, streak and reason-length counts a whole number from 1, hours a number from 0,
+the interval and flush keys whole numbers from 0, and the switches `true` or
+`false`; anything else is refused before the file is written.
+
 Right-clicking **claims** opens its settings screen for `claims.max-area` and
 `claims.price-per-block`; right-clicking **hud** opens one for the refresh in
 seconds and the `scoreboard-enabled`, `bossbar.enabled` and `tablist.enabled`
