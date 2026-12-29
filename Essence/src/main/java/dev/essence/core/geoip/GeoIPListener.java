@@ -10,9 +10,13 @@ import com.maxmind.geoip2.model.CountryResponse;
 import dev.essence.core.Essence;
 import dev.essence.core.IConf;
 import dev.essence.core.User;
+import dev.essence.core.config.ConfigCandidateException;
+import dev.essence.core.config.ConfigDiff;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
 import org.bukkit.entity.Player;
+import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -57,6 +61,28 @@ public class GeoIPListener implements Listener, IConf {
      */
     public EssenceConfiguration getConfig() {
         return this.config;
+    }
+
+    /**
+     * Parses {@code geoip.yml} into a candidate without touching the settings the plugin serves.
+     *
+     * @return the candidate tree
+     * @throws ConfigCandidateException when the file does not parse
+     */
+    public CommentedConfigurationNode readCandidate() throws ConfigCandidateException {
+        return this.config.readCandidateOrEmpty();
+    }
+
+    /**
+     * Makes a candidate this store already parsed the settings the plugin serves.
+     *
+     * @param candidate what {@link #readCandidate()} returned
+     * @return how many values the candidate changed
+     */
+    public ChangeCounts applyCandidate(final CommentedConfigurationNode candidate) {
+        final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate);
+        this.config.swap(candidate);
+        return counts;
     }
 
     public GeoIPListener(final Essence ess, final File dataFolder) {
