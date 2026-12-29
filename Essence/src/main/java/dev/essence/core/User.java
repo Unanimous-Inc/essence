@@ -10,6 +10,7 @@ import dev.essence.core.economy.EconomyLayers;
 import dev.essence.core.messaging.IMessageRecipient;
 import dev.essence.core.messaging.SimpleMessageRecipient;
 import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.EnumUtil;
 import dev.essence.core.utils.FormatUtil;
 import dev.essence.core.utils.NumberUtil;
@@ -294,7 +295,8 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             cooldownTime.add(Calendar.SECOND, (int) cooldown);
             cooldownTime.add(Calendar.MILLISECOND, (int) ((cooldown * 1000.0) % 1000.0));
             if (cooldownTime.after(now) && !isAuthorized("essence.heal.cooldown.bypass")) {
-                throw new TranslatableException("timeBeforeHeal", DateUtil.formatDateDiff(cooldownTime.getTimeInMillis()));
+                throw new TranslatableException("timeBeforeHeal",
+                        DurationFormat.format(cooldownTime.getTimeInMillis() - System.currentTimeMillis()));
             }
         }
         setLastHealTimestamp(now.getTimeInMillis());
