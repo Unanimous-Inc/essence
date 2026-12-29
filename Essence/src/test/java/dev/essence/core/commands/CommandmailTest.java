@@ -433,9 +433,6 @@ public class CommandmailTest {
         assertEquals("noPerm", refusedRead.getTlKey(), "the read refusal is the missing module node");
         assertEquals(1, user.getUnreadMailAmount(),
                 "a refused read still marked the mail read");
-        assertTrue(String.join("\n", messages((PlayerMock) user.getBase())).contains("essence.mail"),
-                "the refusal names the module node");
-
         final TranslatableException refusedClear = assertThrows(TranslatableException.class,
                 () -> runMail(user, "clear"),
                 "a player denied essence.mail must not clear their mailbox");

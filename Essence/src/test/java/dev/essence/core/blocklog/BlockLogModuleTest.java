@@ -187,11 +187,16 @@ public class BlockLogModuleTest {
     public void completionOffersOnlyTheActionsTheSenderHoldsNodesFor() {
         final PlayerMock player = this.player("blocklog_complete", "essence.blocklog",
                 "essence.blocklog.lookup");
-        final List<String> offered = ((EssenceCommand) this.ess.getCommandMap().get("blocklog"))
-                .tabComplete(this.server, new CommandSource(this.ess, player), "blocklog", null,
-                        new String[]{""});
-        assertEquals(java.util.Collections.singletonList("lookup"), offered,
-                "a lookup-only holder was offered actions they cannot run: " + offered);
+        Essence.TESTING = false;
+        try {
+            final List<String> offered = ((EssenceCommand) this.ess.getCommandMap().get("blocklog"))
+                    .tabComplete(this.server, new CommandSource(this.ess, player), "blocklog", null,
+                            new String[]{""});
+            assertEquals(java.util.Collections.singletonList("lookup"), offered,
+                    "a lookup-only holder was offered actions they cannot run: " + offered);
+        } finally {
+            Essence.TESTING = true;
+        }
     }
 
     @Test
