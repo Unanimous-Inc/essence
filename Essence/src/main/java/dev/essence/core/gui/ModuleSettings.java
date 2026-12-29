@@ -150,6 +150,7 @@ final class ModuleSettings {
         files.put("blocklog", "config.yml");
         files.put("help", "config.yml");
         files.put("selectors", "config.yml");
+        files.put("protect", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -469,6 +470,13 @@ final class ModuleSettings {
         }
         if ("selectors".equals(moduleId)) {
             return key.startsWith("selectors.");
+        }
+        if ("protect".equals(moduleId)) {
+            if (ANTIBUILD_KEYS.contains(key)) {
+                return false;
+            }
+            return "protect.creeper.max-height".equals(key) || "protect.enderdragon-fakeexplosions".equals(key)
+                    || key.startsWith("protect.prevent.") || key.startsWith("protect.disable.");
         }
         return false;
     }
