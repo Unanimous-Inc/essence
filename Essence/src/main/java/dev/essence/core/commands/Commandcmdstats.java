@@ -32,6 +32,7 @@ import java.util.Map;
 /** Shows how often each Essence command has been run. */
 public class Commandcmdstats extends EssenceCommand {
 
+    private static final String NODE = "essence.cmdstats";
     private static final int DEFAULT_TOP = 10;
     private static final int MAX_TOP = 25;
 
@@ -41,6 +42,9 @@ public class Commandcmdstats extends EssenceCommand {
 
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
+        if (!sender.isAuthorized(NODE)) {
+            throw new TranslatableException("noPerm", NODE);
+        }
         final CmdStats stats = ((Essence) this.ess).getCmdStats();
         if (args.length == 0) {
             showSummary(sender, stats);
@@ -120,6 +124,9 @@ public class Commandcmdstats extends EssenceCommand {
 
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+        if (!sender.isAuthorized(NODE)) {
+            return Collections.emptyList();
+        }
         if (args.length == 1) {
             final List<String> options = new ArrayList<>();
             options.add("top");
