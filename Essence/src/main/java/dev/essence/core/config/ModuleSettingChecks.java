@@ -167,6 +167,9 @@ public final class ModuleSettingChecks {
                 "max-entries", "retention-hours", "lookup-limit", "confirm-seconds")));
         keys.put("punishments", Collections.unmodifiableList(Arrays.asList(
                 "history-limit", "confirm-apply")));
+        keys.put("mail", Collections.unmodifiableList(Arrays.asList(
+                "attachments.enabled", "attachments.item-enabled", "attachments.money-enabled",
+                "attachments.max-money")));
         return Collections.unmodifiableMap(keys);
     }
 
@@ -253,6 +256,9 @@ public final class ModuleSettingChecks {
         }
         if ("punishments".equals(moduleId)) {
             return "confirm-apply".equals(key) ? Kind.FLAG : Kind.WHOLE;
+        }
+        if ("mail".equals(moduleId)) {
+            return "attachments.max-money".equals(key) ? Kind.PRICE : Kind.FLAG;
         }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
