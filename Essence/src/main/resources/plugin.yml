@@ -1825,6 +1825,10 @@ permissions:
   essence.tickets.view:
     description: Allows seeing every ticket in the queue, whatever its status
     default: op
+    children:
+      essence.tickets.view.open: true
+      essence.tickets.view.claimed: true
+      essence.tickets.view.closed: true
   essence.tickets.view.open:
     description: Allows seeing tickets still waiting for staff
     default: op
