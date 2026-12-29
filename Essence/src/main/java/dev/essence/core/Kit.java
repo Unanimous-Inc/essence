@@ -7,6 +7,7 @@ import dev.essence.core.textreader.IText;
 import dev.essence.core.textreader.KeywordReplacer;
 import dev.essence.core.textreader.SimpleTextInput;
 import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.NumberUtil;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.TranslatableException;
@@ -65,7 +66,7 @@ public class Kit {
             user.sendTl("kitOnce");
             throw new NoChargeException();
         } else {
-            user.sendTl("kitTimed", DateUtil.formatDateDiff(nextUse));
+            user.sendTl("kitTimed", DurationFormat.format(nextUse - System.currentTimeMillis()));
             throw new NoChargeException();
         }
     }
