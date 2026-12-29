@@ -132,7 +132,11 @@ control — under an independent identity and adds features of its own.
   that history and `/punishments menu [player]` opens it as a paged screen (also
   offered from `/essence menu`); an entry recorded by another staff member is
   shown only to a viewer holding `essence.punishments.view.all`, and the count of
-  hidden entries is named. `/punishments template list|add|remove` keeps named
+  hidden entries is named. Rows are also filtered by status: `essence.punishments.view`
+  covers every status, while `essence.punishments.view.active`, `.expired` and
+  `.permanent` cover one each — an entry still in force, one whose end has passed,
+  and one issued without an end — and the command opens for a holder of any of
+  them. `/punishments template list|add|remove` keeps named
   templates in the same file and `/punishments template apply <name> <player>
   confirm` applies one, refusing without the confirming word while
   `punishments.confirm-apply` is on. Nodes: `essence.punishments`,
