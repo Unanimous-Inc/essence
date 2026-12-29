@@ -214,7 +214,7 @@ public class MarketModuleTest {
                     "the buyer was charged again inside the cooldown: " + money(buyer));
             assertEquals(1, listingIds().size(), "the second buy removed its listing inside the cooldown");
             final String told = drain(buyer);
-            assertTrue(told.contains("second"), "the buyer was not told how long the cooldown lasts: " + told);
+            assertTrue(told.contains("5s"), "the buyer was not told how long the cooldown lasts in the shared shape: " + told);
         } finally {
             Essence.TESTING = true;
         }
