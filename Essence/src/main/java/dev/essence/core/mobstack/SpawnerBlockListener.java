@@ -83,10 +83,19 @@ public final class SpawnerBlockListener implements Listener {
                 user.sendTl("spawnerNoUpgrade");
                 return;
             }
-        } else if (!SpawnerAccess.allows(user, SpawnerAccess.PLACE)) {
-            event.setCancelled(true);
-            user.sendTl("spawnerNoPlace");
-            return;
+        } else {
+            if (!SpawnerAccess.allows(user, SpawnerAccess.PLACE)) {
+                event.setCancelled(true);
+                user.sendTl("spawnerNoPlace");
+                return;
+            }
+            final SpawnerLimits limits = new SpawnerLimits(this.ess);
+            final int cap = limits.capFor(user);
+            if (limits.enabled() && !limits.bypassed(user) && limits.ownedCount(user.getUUID()) >= cap) {
+                event.setCancelled(true);
+                user.sendTl("spawnerLimit", String.valueOf(cap));
+                return;
+            }
         }
         final ItemStack item = event.getItemInHand();
         final ItemMeta meta = item == null ? null : item.getItemMeta();
