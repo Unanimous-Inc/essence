@@ -59,6 +59,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -332,6 +333,32 @@ public class AnticheatModuleTest {
         } finally {
             Essence.TESTING = true;
         }
+    }
+
+    @Test
+    public void changingTheFreezeRepeatOnReloadReschedulesTheTitleTask() throws Exception {
+        final PlayerMock target = this.server.addPlayer("ac_repeat");
+        final User user = this.ess.getUser(target);
+        this.writeConfigValue("anticheat.freeze.repeat-seconds", 1);
+        this.ess.reload();
+        this.ess.getAnticheat().setFrozen(user, true);
+        target.nextTitle();
+        this.server.getScheduler().performTicks(20L);
+        assertNotNull(target.nextTitle(), "the one-second repeat did not show a title after twenty ticks");
+
+        this.writeConfigValue("anticheat.freeze.repeat-seconds", 3);
+        this.ess.reload();
+        target.nextTitle();
+        this.server.getScheduler().performTicks(21L);
+        assertNull(target.nextTitle(),
+                "the title task kept its old one-second schedule after reload set it to three seconds");
+    }
+
+    private void writeConfigValue(final String path, final Object value) throws IOException {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set(path, value);
+        config.save(file);
     }
 
     /** TESTING skips provider selection, and enabling another plugin asks Essence for the known commands. */
