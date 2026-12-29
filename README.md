@@ -634,6 +634,18 @@ number of ticks from 1 to 72000. A value outside them is refused before the file
 is drafted; a list row is shown read-only and says so. All four screens stay
 available while their module is switched off, and are gated on their file's own
 `essence.config.<file>` node.
+Right-clicking **help**, **selectors**, **protect** or **antibuild** opens that
+module's key screen on `config.yml`: help lists `non-ess-in-help` and
+`hide-permissionless-help`; selectors lists `selectors.max-dispatches` and the
+`selectors.deny` and `selectors.other-plugins` lists, which are shown read-only
+and edited in `config.yml`; protect lists every `protect.prevent.*` and
+`protect.disable.*` switch except the AntiBuild ones, plus
+`protect.creeper.max-height` and `protect.enderdragon-fakeexplosions`;
+antibuild lists `protect.disable.build`, `protect.disable.use` and
+`protect.disable.warn-on-build-disallow`. The dispatch limit takes a whole
+number of 1 or more and the creeper max height a whole number of -1 or more (a
+minus one lets creepers explode at any height); anything else is refused before
+`config.yml` is touched.
 
 ```yaml
 modules:
