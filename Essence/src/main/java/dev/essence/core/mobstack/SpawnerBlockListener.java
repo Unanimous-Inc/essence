@@ -76,7 +76,14 @@ public final class SpawnerBlockListener implements Listener {
             return;
         }
         final User user = this.ess.getUser(event.getPlayer());
-        if (!SpawnerAccess.allows(user, SpawnerAccess.PLACE)) {
+        final SpawnerEntry existing = this.ess.getSpawners().at(block.getLocation());
+        if (existing != null) {
+            if (!SpawnerAccess.allows(user, SpawnerAccess.UPGRADE)) {
+                event.setCancelled(true);
+                user.sendTl("spawnerNoUpgrade");
+                return;
+            }
+        } else if (!SpawnerAccess.allows(user, SpawnerAccess.PLACE)) {
             event.setCancelled(true);
             user.sendTl("spawnerNoPlace");
             return;
