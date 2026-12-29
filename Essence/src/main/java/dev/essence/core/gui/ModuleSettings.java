@@ -88,7 +88,7 @@ final class ModuleSettings {
     /** The kits module's keys. */
     private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit", "non-ess-in-help", "hide-permissionless-help")));
+            "use-nbt-serialization-in-createkit")));
 
     /** The help module's keys. */
     private static final Set<String> HELP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -103,7 +103,7 @@ final class ModuleSettings {
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
             "per-warp-permission", "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
             "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit")));
+            "use-nbt-serialization-in-createkit", "non-ess-in-help", "hide-permissionless-help")));
 
     /** The values the server reads for the two listener priorities. */
     private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
