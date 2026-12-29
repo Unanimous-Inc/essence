@@ -20,6 +20,8 @@ package dev.essence.core.mobstack;
 import dev.essence.core.Essence;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.EnumUtil;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
@@ -154,7 +156,18 @@ public final class SpawnerBlockListener implements Listener {
         }
         event.setDropItems(false);
         SpawnerHologram.clear(this.ess, block.getLocation());
-        block.getWorld().dropItemNaturally(block.getLocation().add(0.5D, 0.5D, 0.5D), itemOf(entry));
+        this.dropAll(entry);
+    }
+
+    private void dropAll(final SpawnerEntry entry) {
+        final Location at = new Location(Bukkit.getWorld(entry.getWorld()), entry.getX() + 0.5D,
+                entry.getY() + 0.5D, entry.getZ() + 0.5D);
+        if (at.getWorld() == null) {
+            return;
+        }
+        for (int index = 0; index < entry.getStack(); index++) {
+            at.getWorld().dropItemNaturally(at, itemOf(entry));
+        }
     }
 
     /**
