@@ -138,9 +138,9 @@ public final class SpawnerObtaining {
             ingredients.put(entry.getKey().toLowerCase(Locale.ENGLISH).charAt(0), material);
         }
         for (final String row : pattern) {
-            for (final char key : row.toCharArray()) {
-                if (key != ' ' && !ingredients.containsKey(key)) {
-                    this.refuse("pattern key '" + key + "' is not in items");
+            for (final char slot : row.toCharArray()) {
+                if (slot != ' ' && !ingredients.containsKey(slot)) {
+                    this.refuse("pattern key '" + slot + "' is not in items");
                     return null;
                 }
             }
