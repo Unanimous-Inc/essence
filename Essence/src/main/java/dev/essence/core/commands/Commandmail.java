@@ -7,6 +7,7 @@ import dev.essence.core.messaging.IMessageRecipient;
 import dev.essence.core.textreader.SimpleTextPager;
 import dev.essence.core.textreader.SimpleTranslatableText;
 import dev.essence.core.utils.DateUtil;
+import dev.essence.core.utils.DurationFormat;
 import dev.essence.core.utils.FormatUtil;
 import dev.essence.core.utils.MailItemCodec;
 import dev.essence.core.utils.NumberUtil;
@@ -427,8 +428,9 @@ public class Commandmail extends EssenceCommand {
      */
     private void deliver(final Object sender, final Runnable delivery) throws TranslatableException {
         final int limit = ess.getSettings().getMailsPerMinute();
-        if (!permitSend(sender, limit)) {
-            throw new TranslatableException("mailDelay", limit);
+        final long wait = permitSend(sender, limit);
+        if (wait > 0L) {
+            throw new TranslatableException("mailDelay", DurationFormat.format(wait), String.valueOf(limit));
         }
         try {
             storeMail(delivery);
@@ -448,7 +450,7 @@ public class Commandmail extends EssenceCommand {
         }
     }
 
-    private static boolean permitSend(final Object sender, final int limit) {
+    private static long permitSend(final Object sender, final int limit) {
         final long now = clock.getAsLong();
         synchronized (mailWindows) {
             final Iterator<Map.Entry<Object, MailWindow>> windows = mailWindows.entrySet().iterator();
@@ -464,7 +466,10 @@ public class Commandmail extends EssenceCommand {
                 mailWindows.put(sender, window);
             }
             window.sent++;
-            return window.sent <= limit;
+            if (window.sent <= limit) {
+                return 0L;
+            }
+            return Math.max(1L, MAIL_WINDOW_MILLIS - (now - window.start));
         }
     }
 
