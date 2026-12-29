@@ -270,6 +270,9 @@ public class Commandmail extends EssenceCommand {
             return;
         }
         if (args.length >= 1 && "clear".equalsIgnoreCase(args[0])) {
+            if (!user.isAuthorized("essence.mail")) {
+                throw new TranslatableException("noPerm", "essence.mail");
+            }
             User mailUser = user;
             int toRemove = -1;
             if (args.length > 1) {
