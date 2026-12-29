@@ -20,6 +20,7 @@ package dev.essence.core.tickets;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.permissions.PermissionAttachment;
 import org.junit.jupiter.api.AfterAll;
@@ -40,6 +41,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -231,8 +233,8 @@ public class TicketsModuleTest {
 
             send(openOnly, "ticket info 1");
             final String hidden = plain(drain(openOnly));
-            assertTrue(hidden.contains("permission"),
-                    "a closed ticket was shown to a holder of the open node only: [" + hidden + "]");
+            assertTrue(hidden.contains("There is no ticket"),
+                    "a closed ticket was answered as anything but a missing one: [" + hidden + "]");
             assertFalse(hidden.contains("a secret question"),
                     "the refusal leaked the message of a ticket the staff member may not see: [" + hidden + "]");
 
@@ -240,6 +242,86 @@ public class TicketsModuleTest {
             final String listed = plain(drain(openOnly));
             assertTrue(listed.contains("no tickets to show"),
                     "the queue listed a ticket this staff member may not see: [" + listed + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void aStaffMemberWithoutTheClaimedNodeCannotActOnAClaimedTicket() {
+        final PlayerMock creator = this.server.addPlayer("ticket_act_creator");
+        final PlayerMock staff = this.server.addPlayer("ticket_act_staff");
+        this.ess.getUser(creator);
+        this.ess.getUser(staff);
+        grant(creator, "essence.ticket", "essence.tickets.create");
+        grant(staff, "essence.ticket", "essence.tickets.view.open", "essence.tickets.claim",
+                "essence.tickets.reply", "essence.tickets.close");
+
+        Essence.TESTING = false;
+        try {
+            send(creator, "ticket create a question another handler claimed");
+            drain(creator);
+            Essence.TESTING = true;
+            this.ess.getTickets().claim(1, "other_staff");
+            Essence.TESTING = false;
+
+            send(staff, "ticket claim 1");
+            final String claimed = plain(drain(staff));
+            assertTrue(claimed.contains("There is no ticket"),
+                    "claiming a claimed ticket without the claimed node was not answered like a missing one: ["
+                            + claimed + "]");
+            assertFalse(claimed.contains("other_staff"),
+                    "the refusal named the handler of a ticket the staff member may not see: [" + claimed + "]");
+
+            send(staff, "ticket reply 1 a reply the holder of the open node may not add");
+            final String replied = plain(drain(staff));
+            assertTrue(replied.contains("There is no ticket"),
+                    "a holder of the open node only was allowed to reply to a claimed ticket: [" + replied + "]");
+
+            send(staff, "ticket close 1");
+            final String closed = plain(drain(staff));
+            assertTrue(closed.contains("There is no ticket"),
+                    "a holder of the open node only was allowed to close a claimed ticket: [" + closed + "]");
+            assertEquals(Tickets.Status.CLAIMED, this.ess.getTickets().get(1).getStatus(),
+                    "a staff member without the claimed node moved the ticket");
+            assertFalse(readTicketsFile().contains("a reply the holder of the open node may not add"),
+                    "the refused reply still reached tickets.yml: [" + readTicketsFile() + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void theCompletionOffersOnlyTheTicketsTheSenderMaySee() {
+        final PlayerMock first = this.server.addPlayer("ticket_tab_first");
+        final PlayerMock second = this.server.addPlayer("ticket_tab_second");
+        final PlayerMock openOnly = this.server.addPlayer("ticket_tab_open");
+        this.ess.getUser(first);
+        this.ess.getUser(second);
+        this.ess.getUser(openOnly);
+        grant(first, "essence.ticket", "essence.tickets.create");
+        grant(second, "essence.ticket", "essence.tickets.create");
+        grant(openOnly, "essence.ticket", "essence.tickets.view.open");
+
+        Essence.TESTING = false;
+        try {
+            send(first, "ticket create the open ticket");
+            drain(first);
+            send(second, "ticket create the closed ticket");
+            drain(second);
+            Essence.TESTING = true;
+            this.ess.getTickets().close(2, "console");
+            Essence.TESTING = false;
+
+            final PluginCommand command = this.server.getPluginCommand("ticket");
+            assertNotNull(command, "plugin.yml no longer declares /ticket, so these cases cannot complete it");
+            final List<String> offered = this.ess.onTabComplete(openOnly, command, "ticket",
+                    new String[] {"info", ""});
+            assertNotNull(offered, "/ticket info returned null completions instead of a list");
+            assertTrue(offered.contains("1"),
+                    "the completion did not offer the open ticket: " + offered);
+            assertFalse(offered.contains("2"),
+                    "the completion offered the id of a closed ticket to a holder of the open node only: " + offered);
         } finally {
             Essence.TESTING = true;
         }

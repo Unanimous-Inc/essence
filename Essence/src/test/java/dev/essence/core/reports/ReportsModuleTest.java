@@ -23,6 +23,7 @@ import dev.essence.core.gui.MenuHolder;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.InventoryView;
@@ -47,6 +48,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -450,6 +452,28 @@ public class ReportsModuleTest {
             final String listed = plain(drain(openOnly));
             assertTrue(listed.contains("No reports to show"),
                     "the review queue listed a report this staff member may not see: [" + listed + "]");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
+    public void theListCompletionOffersOnlyTheStatusesTheSenderMaySee() {
+        final PlayerMock openOnly = this.server.addPlayer("report_completion_open");
+        this.ess.getUser(openOnly);
+        grant(openOnly, "essence.reports", "essence.reports.list", "essence.reports.view.open");
+
+        Essence.TESTING = false;
+        try {
+            final PluginCommand command = this.server.getPluginCommand("reports");
+            assertNotNull(command, "plugin.yml no longer declares /reports, so this case cannot complete it");
+            final List<String> offered = this.ess.onTabComplete(openOnly, command, "reports",
+                    new String[] {"list", ""});
+            assertNotNull(offered, "/reports list returned null completions instead of a list");
+            assertTrue(offered.contains("open"),
+                    "the completion did not offer the status the sender may view: " + offered);
+            assertFalse(offered.contains("closed"),
+                    "the completion offered a report status the sender holds no node for: " + offered);
         } finally {
             Essence.TESTING = true;
         }

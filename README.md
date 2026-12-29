@@ -293,7 +293,9 @@ control — under an independent identity and adds features of its own.
   `/reports dismiss <id>` are the staff queue: `essence.reports.list` lists,
   `essence.reports.view` (or the per-status `essence.reports.view.<status>`)
   decides which reports are visible, and `essence.reports.manage` claims and
-  resolves them. Each report is written to `reports.yml` before staff are shown
+  resolves them. A report outside a staff member's visible statuses is answered
+  exactly like one that does not exist, and the id and `list` status
+  completions offer only what they hold the node for. Each report is written to `reports.yml` before staff are shown
   it, and a refused write puts the queue back and tells the reporter it was not
   sent. The whole feature sits behind the `reports` module toggle, `/essence
   menu` has a **Reports** screen listing the queue, and `%essence_reports_open%`
@@ -308,7 +310,9 @@ control — under an independent identity and adds features of its own.
   work the queue: `essence.tickets.view` (or the per-status
   `essence.tickets.view.<status>`) decides which tickets are visible, and
   `essence.tickets.claim`, `essence.tickets.reply` and `essence.tickets.close`
-  move one along. Each ticket is written to `tickets.yml` before staff are shown
+  move one along. A ticket whose status the sender holds no node for is refused
+  like an id that matches nothing by `info`, `claim`, `reply` and `close` alike,
+  and tab completion offers only the ids the sender may see. Each ticket is written to `tickets.yml` before staff are shown
   it, and a refused write puts the queue back and tells the player it was not
   saved. The whole feature sits behind the `tickets` module toggle, `/essence
   menu` has a **Tickets** screen listing the queue with claim and close buttons,
