@@ -910,6 +910,18 @@ and `vote.leaderboard-size`; reports lists `cooldown-seconds` and
 the interval and flush keys whole numbers from 0, and the switches `true` or
 `false`; anything else is refused before the file is written.
 
+Right-clicking **statusapi**, **geoip**, **gui** or **bossbar** closes the set:
+statusapi lists `statusapi.host`, `statusapi.port`, `statusapi.sample-seconds`
+and `statusapi.sparkline-capacity` from `config.yml` (a port must be 1–65535 and
+a host must be a name or address the machine can bind; the bearer token stays
+file-only); geoip lists `database.show-cities`, `database.download-if-missing`,
+`database.update.enable`, `database.update.by-every-x-days`, `show-on-login`,
+`show-on-whois` and `enable-locale` from `geoip.yml`, which now reloads through
+the same service as the other module files; gui and bossbar list their
+`gui.yml` and `bossbars.yml` rows read-only, since neither file is swapped by a
+reload. Every module registered in the plugin now has a right-click settings
+screen.
+
 Right-clicking **claims** opens its settings screen for `claims.max-area` and
 `claims.price-per-block`; right-clicking **hud** opens one for the refresh in
 seconds and the `scoreboard-enabled`, `bossbar.enabled` and `tablist.enabled`
