@@ -192,6 +192,37 @@ public class StatusApiModuleTest {
     }
 
     @Test
+    public void aConfigFileReloadRebindsTheListenerOnTheNewPort() throws Exception {
+        final int firstPort = this.freePort();
+        final int secondPort = this.freePort();
+        this.writeStatusConfig("127.0.0.1", firstPort, "", true);
+        this.ess.reload();
+        assertTrue(this.ess.getStatusApi().isRunning(), "the listener did not start on the first reload");
+
+        this.writeStatusConfig("127.0.0.1", secondPort, "", true);
+        this.reloadConfigFile();
+        assertEquals(secondPort, this.ess.getStatusApi().getBoundPort(),
+                "a config.yml reload did not rebind the status listener on the new port");
+    }
+
+    @Test
+    public void changingSampleSecondsOnReloadReschedulesTheSamplingTask() throws Exception {
+        final int port = this.freePort();
+        this.writeStatusConfig("127.0.0.1", port, "", true);
+        this.writeSampleSeconds(1);
+        this.ess.reload();
+        this.server.getScheduler().performTicks(20L);
+        final int before = this.sampleCount(port);
+        assertTrue(before >= 1, "the one-second sampling period recorded no TPS sample");
+
+        this.writeSampleSeconds(5);
+        this.ess.reload();
+        this.server.getScheduler().performTicks(21L);
+        assertEquals(before, this.sampleCount(port),
+                "the sparkline kept sampling on the old one-second period after reload set five seconds");
+    }
+
+    @Test
     public void unknownPathsAnswer404AndNonGetMethodsAnswer405() throws Exception {
         this.writeStatusConfig("127.0.0.1", this.freePort(), "", true);
         this.ess.reload();
@@ -273,6 +304,29 @@ public class StatusApiModuleTest {
         try (ServerSocket probe = new ServerSocket(0)) {
             return probe.getLocalPort();
         }
+    }
+
+    private void reloadConfigFile() {
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(1L);
+    }
+
+    private void writeSampleSeconds(final int seconds) throws IOException {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set("statusapi.sample-seconds", seconds);
+        config.save(file);
+    }
+
+    private int sampleCount(final int port) throws Exception {
+        final HttpReply reply = this.get(port, "/status/sparkline", null);
+        assertEquals(200, reply.status(), "GET /status/sparkline was not answered 200: [" + reply.body() + "]");
+        final String prefix = "\"samples\":[";
+        final int start = reply.body().indexOf(prefix);
+        assertTrue(start >= 0, "the sparkline body carried no samples array: [" + reply.body() + "]");
+        final int end = reply.body().indexOf(']', start);
+        final String inside = reply.body().substring(start + prefix.length(), end).trim();
+        return inside.isEmpty() ? 0 : inside.split(",").length;
     }
 
     private void writeStatusConfig(final String host, final int port, final String token, final boolean enabled)
