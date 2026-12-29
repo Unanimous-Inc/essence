@@ -67,4 +67,16 @@ public final class DurationFormat {
     public static String formatSeconds(final long seconds) {
         return format(seconds * 1000L);
     }
+
+    /**
+     * A compact label of a duration rounded up to the next whole second, so a wait that has not yet reached a full
+     * second still reads as one.
+     *
+     * @param millis the duration in milliseconds
+     * @return the label, {@code 1s} when the duration is positive but under a second, {@code 0s} at zero
+     */
+    public static String formatCeiling(final long millis) {
+        final long seconds = (Math.max(0L, millis) + 999L) / 1000L;
+        return format(seconds * 1000L);
+    }
 }
