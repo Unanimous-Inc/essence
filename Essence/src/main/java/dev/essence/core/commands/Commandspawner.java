@@ -184,7 +184,7 @@ public class Commandspawner extends EssenceCommand {
                 throw new TranslatableException("mobstackSpawnerGiveStack", args[3]);
             }
         }
-        final ItemStack item = SpawnerObtaining.item(mob.getType(), target.getUniqueId().toString());
+        final ItemStack item = SpawnerObtaining.item(mob.getType(), target.getUUID().toString());
         item.setAmount(amount);
         final Map<Integer, ItemStack> leftovers = target.getBase().getInventory().addItem(item);
         for (final ItemStack left : leftovers.values()) {
