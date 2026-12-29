@@ -524,7 +524,8 @@ statusapi:
 
 The listener opens with the plugin when the module is on, follows the toggle on
 `/essence reload`, and closes on shutdown. A reload that changes `host` or `port` rebinds on the new
-address; a change to `token` applies to the next request without a restart. A bind failure is
+address; a change to `sample-seconds` reschedules the sampling task; `sparkline-capacity` is resized
+immediately; a change to `token` applies to the next request without a restart. A bind failure is
 reported as `statusapi could not open the listener: <reason>` and the plugin keeps running without
 the API.
 

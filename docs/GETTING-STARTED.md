@@ -255,7 +255,16 @@ It is not a plugin restart, and it will not apply:
 
 `/essence reload <file>` re-reads one file by name, for example `/essence reload hud.yml`
 or `/essence reload quests.yml`; adding the name to `watched-config-files` in `config.yml`
-makes `/essence reload` pick up an edit to that file once it stops changing.
+makes `/essence reload` pick up an edit to that file once it stops changing. Reloading
+`config.yml` also applies its module toggles and module settings: listeners are rebuilt and
+module tasks start or stop without a restart. The module toggles on the **Modules** screen
+use the same reload path.
+
+No module toggle or module setting in `config.yml` is restart-only. A reload rebinds the
+voting listener and the status API to a changed host or port, reschedules the status API's
+`sample-seconds`, the taxing interval and the anti-cheat freeze repeat, and redraws holograms
+with a changed `line-spacing` or `refresh-seconds`; reports, tickets, spawner rules and NPC
+settings are read live from the reloaded file.
 
 There is no separate permission node for the reload: it is covered by `essence.essence`,
 the node for `/essence` itself, which defaults to op.

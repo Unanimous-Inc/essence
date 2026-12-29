@@ -491,9 +491,11 @@ control — under an independent identity and adds features of its own.
   `curl http://127.0.0.1:8099/status`. Setting `statusapi.token` requires
   `Authorization: Bearer <token>` on every request. The listener follows
   `modules.statusapi.enabled`: a reload that turns the module off closes the
-  port and one that turns it back on opens it, and shutdown closes it. `0` as
-  the port asks the operating system for a free one. `%essence_statusapi_running%`
-  and `%essence_statusapi_port%` expose the listener state and port to
+  port and one that turns it back on opens it; a reload that changes `host` or
+  `port` rebinds it and one that changes `sample-seconds` reschedules the
+  sampling task, and shutdown closes it. `0` as the port asks the operating
+  system for a free one. `%essence_statusapi_running%` and
+  `%essence_statusapi_port%` expose the listener state and port to
   PlaceholderAPI. The JSON documents, the refusal codes and the sample
   responses are in [docs/API.md](docs/API.md).
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and
