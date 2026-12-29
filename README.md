@@ -188,7 +188,18 @@ control — under an independent identity and adds features of its own.
   or refuses the spawners inside it, the first box holding the block deciding.
   Nothing spawns while the chunk is unloaded or the block is broken. The spawner
   item carries its mob type and the player who placed it: placing one registers
-  it, and mining the block drops the same item back with both intact.
+  it, and mining the block drops the same item back with both intact. Placing a
+  spawner block takes `essence.spawner.place`, breaking one
+  `essence.spawner.break` and placing a spawner onto a block that already
+  carries a registered one `essence.spawner.upgrade`, with
+  `essence.spawner.admin` carrying all three; a missing node cancels the action
+  and names the node. With `mobstack.spawner.limits.enabled: true` a player may
+  own at most `mobstack.spawner.limits.default` placed spawner blocks (default
+  10), counted from the owner each block carries in `spawners.yml`; the highest
+  `essence.spawner.limit.<n>` node they hold raises that cap when it is larger,
+  `essence.spawner.limit.bypass` lifts it, and a placement past it is refused
+  with the cap in the message. Breaking a spawner or upgrading one that is
+  already registered frees or keeps the slot rather than taking a second one.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.
@@ -537,6 +548,7 @@ nodes that also grant narrower nodes.
 | `essence.gui.permissions.edit` | `essence.gui.permissions` |
 | `essence.seen.extra` | `essence.seen.ip`, `essence.seen.location`, `essence.seen.uuid`, `essence.seen.firstlogin`, `essence.seen.whitelist` |
 | `essence.exempt` | `essence.invsee.preventmodify`, `essence.ban.exempt`, `essence.kick.exempt`, `essence.mute.exempt`, `essence.chat.ignoreexempt`, `essence.sudo.exempt`, `essence.tempban.exempt`, `essence.warn.exempt`, `essence.exempt.protect`, `essence.editsign.waxed.exempt` |
+| `essence.spawner.admin` | `essence.spawner.place`, `essence.spawner.break`, `essence.spawner.upgrade`, `essence.spawner.limit.bypass` |
 | `essence.exempt.protect` | `essence.protect.alerts.notrigger`, `essence.protect.exemptbreak`, `essence.protect.exemptplacement`, `essence.protect.exemptusage` |
 
 Legacy alias nodes `essence.warp.otherplayers`, `essence.potion.<potion-name>` and
