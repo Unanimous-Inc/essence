@@ -37,6 +37,7 @@ import dev.essence.core.punishments.PunishmentEntry;
 import dev.essence.core.shops.ChestShops;
 import dev.essence.core.shops.ShopRecord;
 import dev.essence.core.stats.Stats;
+import dev.essence.core.statusapi.StatusApi;
 import dev.essence.core.taxing.Taxing;
 import dev.essence.core.timedranks.TimedRanks;
 import dev.essence.core.voting.Voting;
@@ -141,7 +142,11 @@ final class ModulePlaceholders {
         if (votingValue != null) {
             return votingValue;
         }
-        return taxing(plugin, player, identifier);
+        final String taxingValue = taxing(plugin, player, identifier);
+        if (taxingValue != null) {
+            return taxingValue;
+        }
+        return statusApi(plugin, player, identifier);
     }
 
     private static String stats(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -602,6 +607,23 @@ final class ModulePlaceholders {
                 return String.valueOf(run == null ? 0 : run.paidPlayers());
             case "taxing_last_payout_total":
                 return run == null ? "0" : run.payoutTotal().stripTrailingZeros().toPlainString();
+            default:
+                return null;
+        }
+    }
+
+    private static String statusApi(final Essence plugin, final OfflinePlayer player, final String identifier) {
+        if (!plugin.getModules().isEnabled(CoreModule.STATUSAPI) || plugin.getStatusApi() == null) {
+            return null;
+        }
+        final StatusApi api = plugin.getStatusApi();
+        switch (identifier) {
+            case "statusapi_running":
+                return api.isRunning() ? "true" : "false";
+            case "statusapi_port": {
+                final int bound = api.getBoundPort();
+                return String.valueOf(bound > 0 ? bound : api.getPort());
+            }
             default:
                 return null;
         }
