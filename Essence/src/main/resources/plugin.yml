@@ -1926,6 +1926,18 @@ permissions:
     description: Allows access to set the delay of a spawner with the /spawner command
   essence.spawner.*:
     description: Allows access to set the type of a spawner with the /spawner command to all types
+  essence.spawner.place:
+    description: Allows placing a spawner block
+    default: true
+  essence.spawner.break:
+    description: Allows breaking a spawner block
+    default: true
+  essence.spawner.upgrade:
+    description: Allows placing a spawner onto a block that already carries a registered spawner
+    default: true
+  essence.spawner.limit.bypass:
+    description: Places spawner blocks without counting them against the per-player cap
+    default: false
   essence.spawner.<mob-type>:
     description: Allows access to set the type of a spawner with the /spawner command to a specific type
   essence.spawnerconvert.*:
