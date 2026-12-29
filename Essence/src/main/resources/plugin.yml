@@ -1448,7 +1448,8 @@ permissions:
   essence.list.hidden:
     description: Allow access to view hidden players in the /list command
   essence.mail:
-    description: Allows access to the /mail command
+    description: Allows access to the /mail command, including reading and clearing your own mailbox
+    default: true
   essence.mail.send:
     description: Allows access to send mail with the /mail command
   essence.mail.sendall:

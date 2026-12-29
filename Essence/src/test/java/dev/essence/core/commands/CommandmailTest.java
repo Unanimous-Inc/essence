@@ -307,6 +307,11 @@ public class CommandmailTest {
         command().run(server, user, "mail", args);
     }
 
+    /** The read and clear branches walk the player's own mailbox, which needs the module's permissive node. */
+    private static void mailAs(final User user, final String... args) throws Exception {
+        asPermitted((PlayerMock) user.getBase(), "essence.mail", () -> runMail(user, args));
+    }
+
     private static void consoleMail(final String... args) throws Exception {
         command().run(server, new CommandSource(ess, server.getConsoleSender()), "mail", args);
     }
@@ -394,7 +399,7 @@ public class CommandmailTest {
         final long now = System.currentTimeMillis();
         User user = userWithMail("reader1", mail(false, now + HOUR, "first-mail"), mail(false, now + HOUR, "second-mail"));
 
-        runMail(user, "read");
+        mailAs(user, "read");
 
         assertEquals(2, user.getMailMessages().size(),
                 "/mail read shows the mail, it does not delete live messages; Commandmail drops only entries isExpired "
@@ -419,6 +424,55 @@ public class CommandmailTest {
     }
 
     @Test
+    public void readingAndClearingYourOwnMailNeedsTheModuleNode() {
+        final User user = userWithMail("node1", mail(false, 0L, "kept"));
+
+        final TranslatableException refusedRead = assertThrows(TranslatableException.class,
+                () -> runMail(user, "read"),
+                "a player denied essence.mail must not see their mailbox rows");
+        assertEquals("noPerm", refusedRead.getTlKey(), "the read refusal is the missing module node");
+        assertEquals(1, user.getUnreadMailAmount(),
+                "a refused read still marked the mail read");
+        final TranslatableException refusedClear = assertThrows(TranslatableException.class,
+                () -> runMail(user, "clear"),
+                "a player denied essence.mail must not clear their mailbox");
+        assertEquals("noPerm", refusedClear.getTlKey(), "the clear refusal is the missing module node");
+        assertEquals(Arrays.asList("kept"), bodies(user), "a refused clear emptied the inbox");
+    }
+
+    @Test
+    public void completionOffersReadAndClearOnlyToHoldersOfTheModuleNode() throws Exception {
+        final User user = newUser("node3");
+        final PlayerMock player = (PlayerMock) user.getBase();
+
+        final List<String> denied = command().tabComplete(server, user, "mail", null, new String[]{""});
+        assertFalse(denied.contains("read"), "a denied player was offered read: " + denied);
+        assertFalse(denied.contains("clear"), "a denied player was offered clear: " + denied);
+
+        final PermissionAttachment attachment = player.addAttachment(ess, "essence.mail", true);
+        try {
+            Essence.TESTING = false;
+            final List<String> offered = command().tabComplete(server, user, "mail", null, new String[]{""});
+            assertTrue(offered.contains("read") && offered.contains("clear"),
+                    "a holder of essence.mail was not offered read and clear: " + offered);
+        } finally {
+            Essence.TESTING = true;
+            attachment.remove();
+        }
+    }
+
+    @Test
+    public void aHolderOfTheModuleNodeReadsTheirOwnMailbox() throws Exception {
+        final User user = userWithMail("node2", mail(false, 0L, "seen"));
+
+        mailAs(user, "read");
+
+        assertEquals(Arrays.asList("seen"), bodies(user), "the holder read their mail");
+        assertTrue(user.getMailMessages().get(0).isRead(),
+                "reading as a holder did not mark the message read");
+    }
+
+    @Test
     public void readingShowsNineMessagesPerPageAndTheRestOnTheNextPage() throws Exception {
         final MailMessage[] messages = new MailMessage[10];
         for (int i = 0; i < messages.length; i++) {
@@ -427,7 +481,7 @@ public class CommandmailTest {
         final User user = userWithMail("reader2", messages);
         final PlayerMock player = (PlayerMock) user.getBase();
 
-        runMail(user, "read");
+        mailAs(user, "read");
 
         final List<String> firstPage = messages(player);
         assertEquals(9, countMentions(firstPage, "Sender"),
@@ -439,7 +493,7 @@ public class CommandmailTest {
                 "Commandmail rewrites every entry it walked before the pager renders, so reading page one of ten marks "
                         + "the whole inbox read; marking only the visible page turns this red");
 
-        runMail(user, "read", "2");
+        mailAs(user, "read", "2");
 
         final List<String> secondPage = messages(player);
         assertEquals(1, countMentions(secondPage, "Sender"),
@@ -452,7 +506,7 @@ public class CommandmailTest {
     public void readingAnEmptyInboxSaysThereIsNoMailAndChargesNothing() {
         final User user = newUser("reader3");
 
-        assertThrows(NoChargeException.class, () -> runMail(user, "read"),
+        assertThrows(NoChargeException.class, () -> mailAs(user, "read"),
                 "Commandmail read sends noMail and throws NoChargeException when the inbox is empty; paging an empty "
                         + "inbox instead turns this red");
         assertTrue(String.join("\n", messages((PlayerMock) user.getBase())).contains("You do not have any mail."),
@@ -466,7 +520,7 @@ public class CommandmailTest {
                 mail(false, now - HOUR, "dead-first"), mail(false, now - HOUR, "dead-second"));
         final PlayerMock player = (PlayerMock) user.getBase();
 
-        assertThrows(NoChargeException.class, () -> runMail(user, "read"),
+        assertThrows(NoChargeException.class, () -> mailAs(user, "read"),
                 "an inbox whose every entry isExpired leaves input.getLines() empty at Commandmail:56, so the read "
                         + "branch answers noMail and throws NoChargeException; charging for it turns this red");
         assertTrue(String.join("\n", messages(player)).contains("You do not have any mail."),
@@ -482,7 +536,7 @@ public class CommandmailTest {
                         + "expired messages and filters them out again");
 
         drainMessages(player);
-        assertThrows(NoChargeException.class, () -> runMail(reloaded, "read"),
+        assertThrows(NoChargeException.class, () -> mailAs(reloaded, "read"),
                 "a second read still costs nothing, because the empty inbox is now caught at Commandmail:38-41");
         final List<String> secondRead = messages(player);
         assertTrue(String.join("\n", secondRead).contains("You do not have any mail."),
@@ -498,7 +552,7 @@ public class CommandmailTest {
         User user = userWithMail("expired2", mail(false, 0L, "live-first"),
                 mail(false, now - HOUR, "dead"), mail(false, now + HOUR, "live-second"));
 
-        runMail(user, "read");
+        mailAs(user, "read");
 
         assertEquals(Arrays.asList("live-first", "live-second"), bodies(user),
                 "Commandmail:47-49 removes only the entry isExpired reports on and leaves the rest in list order; "
@@ -520,7 +574,7 @@ public class CommandmailTest {
         final long now = System.currentTimeMillis();
         User user = userWithMail("live1", mail(false, 0L, "first-live"), mail(false, now + HOUR, "second-live"));
 
-        runMail(user, "read");
+        mailAs(user, "read");
 
         assertEquals(Arrays.asList("first-live", "second-live"), bodies(user),
                 "no entry isExpired, so the filter at Commandmail:47-49 removes nothing; a prune that fires on every "
@@ -550,7 +604,7 @@ public class CommandmailTest {
     public void clearingMailEmptiesTheInboxOnDisk() throws Exception {
         final User user = userWithMail("clearer1", mail(false, 0L, "one"), mail(true, 0L, "two"));
 
-        runMail(user, "clear");
+        mailAs(user, "clear");
 
         assertEquals(0, user.getMailMessages().size(),
                 "Commandmail clear without a number calls setMailList(null), which the holder reopens as an empty list; "
@@ -569,7 +623,7 @@ public class CommandmailTest {
     public void clearingOneIndexKeepsTheRestInOrder() throws Exception {
         User user = userWithMail("clearer2", mail(false, 0L, "first"), mail(false, 0L, "second"), mail(false, 0L, "third"));
 
-        runMail(user, "clear", "2");
+        mailAs(user, "clear", "2");
 
         assertEquals(Arrays.asList("first", "third"), bodies(user),
                 "the counted form deletes mails.remove(toRemove - 1), so /mail clear 2 drops the second message and "
@@ -585,7 +639,7 @@ public class CommandmailTest {
     public void clearingAnIndexPastTheEndKeepsEverything() {
         final User user = userWithMail("clearer3", mail(false, 0L, "only"));
 
-        assertThrows(NoChargeException.class, () -> runMail(user, "clear", "5"),
+        assertThrows(NoChargeException.class, () -> mailAs(user, "clear", "5"),
                 "an index above the inbox size sends mailClearIndex and throws NoChargeException before removing "
                         + "anything; clamping to the last message turns this red");
         assertTrue(String.join("\n", messages((PlayerMock) user.getBase())).contains("between 1-"),

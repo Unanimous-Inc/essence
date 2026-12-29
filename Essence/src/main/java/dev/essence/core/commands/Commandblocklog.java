@@ -25,7 +25,7 @@ import dev.essence.core.utils.DateUtil;
 import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -37,7 +37,6 @@ public class Commandblocklog extends EssenceCommand {
     private static final String BASE_NODE = "essence.blocklog";
     private static final String LOOKUP_NODE = "essence.blocklog.lookup";
     private static final String ROLLBACK_NODE = "essence.blocklog.rollback";
-    private static final List<String> ACTIONS = Arrays.asList("lookup", "rollback", "confirm", "cancel");
 
     public Commandblocklog() {
         super("blocklog");
@@ -150,9 +149,21 @@ public class Commandblocklog extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel,
             final String[] args) {
         if (args.length == 1) {
-            return ACTIONS;
+            final List<String> actions = new ArrayList<>();
+            if (sender.isAuthorized(LOOKUP_NODE)) {
+                actions.add("lookup");
+            }
+            if (sender.isAuthorized(ROLLBACK_NODE)) {
+                actions.add("rollback");
+                actions.add("confirm");
+                actions.add("cancel");
+            }
+            return actions;
         }
-        if (args.length == 2 && ("lookup".equalsIgnoreCase(args[0]) || "rollback".equalsIgnoreCase(args[0]))) {
+        if (args.length == 2 && "lookup".equalsIgnoreCase(args[0]) && sender.isAuthorized(LOOKUP_NODE)) {
+            return getPlayers(sender);
+        }
+        if (args.length == 2 && "rollback".equalsIgnoreCase(args[0]) && sender.isAuthorized(ROLLBACK_NODE)) {
             return getPlayers(sender);
         }
         return Collections.emptyList();

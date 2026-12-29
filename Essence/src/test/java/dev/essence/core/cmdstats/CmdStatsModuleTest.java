@@ -17,8 +17,10 @@
  */
 package dev.essence.core.cmdstats;
 
+import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.commands.EssenceCommand;
 import dev.essence.core.placeholders.PlaceholderSupport;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.permissions.PermissionAttachment;
@@ -294,6 +296,25 @@ public class CmdStatsModuleTest {
         final String top = drainAfter(player, "cmdstats top");
         assertTrue(top.contains("home") && !top.contains("eco"),
                 "the top list showed a command outside the viewer's permissions: [" + top + "]");
+    }
+
+    @Test
+    public void aViewerWithoutTheBaseNodeSeesNoRowsAndGetsNoCompletion() throws Exception {
+        final PlayerMock player = newPlayer("cmd_no_base");
+        grant(player, "essence.home");
+        this.ess.getCmdStats().record("home", player.getUniqueId());
+
+        final String refused = drainAfter(player, "cmdstats");
+        assertTrue(refused.contains("essence.cmdstats"),
+                "a viewer without the base node was not refused naming it: [" + refused + "]");
+        final String refusedTop = drainAfter(player, "cmdstats top");
+        assertTrue(refusedTop.contains("essence.cmdstats"),
+                "the top list did not refuse a viewer without the base node: [" + refusedTop + "]");
+        final List<String> offered = ((EssenceCommand) this.ess.getCommandMap().get("cmdstats"))
+                .tabComplete(this.server, new CommandSource(this.ess, player), "cmdstats", null,
+                        new String[]{""});
+        assertTrue(offered.isEmpty(),
+                "a viewer without the base node was offered completion rows: " + offered);
     }
 
     @Test
