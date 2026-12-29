@@ -221,6 +221,7 @@ final class ModuleSettings {
         files.put("punishments", "config.yml");
         files.put("mail", "config.yml");
         files.put("tickets", "config.yml");
+        files.put("jails", "config.yml");
         return Collections.unmodifiableMap(files);
     }
 
