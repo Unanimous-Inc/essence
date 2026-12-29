@@ -42,6 +42,13 @@ control — under an independent identity and adds features of its own.
   inventory, teleport and manage economy for that target.
   `/warn <player> [reason]`, `/warn list <player>` and `/warn clear <player>`
   provide persistent warnings in `warn.yml`. No separate GUI plugin is needed.
+- **Cooldown and limit refusals name the wait** — every refusal that makes a
+  player wait (`/kit`, teleport warmups for `/home`, `/warp` and `/tpa`,
+  `/heal`, `/market`, `/report`, `/ticket`, `/daily`, `/mail`, command
+  cooldowns, channel chat, sign use and death bans) says how long is left in
+  one compact form: `45s`, `1m 5s`, `2h 3m`, `1d 2h`. `/ah` has no timed
+  refusal (only its listing cap), and `/rtp` and `/tpa` carry no cooldown of
+  their own.
 - **Upgraded sudo** — `/sudo [-s] <player> <command [args]>` forces a target to
   run a command (or several, separated by `|`), while `c:<message>` makes them
   send a chat message. `-s` suppresses the staff confirmation. Exempt players
