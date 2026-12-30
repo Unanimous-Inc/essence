@@ -151,7 +151,9 @@ public final class ModuleSettingChecks {
                 "max-stack", "radius", "name-format", "spawner-interval",
                 "spawner.spawn-count", "spawner.radius", "spawner.max-mobs", "spawner.contained",
                 "spawner.stack-cap", "spawner.stack-speed-percent", "spawner.stack-min-interval",
-                "spawner.stack-hologram")));
+                "spawner.stack-hologram", "spawner.stack-hologram-format", "spawner.stack-name-format",
+                "spawner.stack-lore-format", "spawner.owner-lore-format",
+                "spawner.upgrades.tier-lore-format")));
         keys.put("rewards", Collections.unmodifiableList(Arrays.asList(
                 "daily.money-per-day", "daily.max-streak-days", "daily.cooldown-hours", "daily.grace-hours",
                 "vote.money", "vote.leaderboard-size")));
@@ -274,7 +276,7 @@ public final class ModuleSettingChecks {
             return "online-time".equals(key) ? Kind.FLAG : Kind.TEXT;
         }
         if ("mobstack".equals(moduleId)) {
-            if ("name-format".equals(key)) {
+            if (key.endsWith("-format")) {
                 return Kind.TEXT;
             }
             if ("spawner.spawn-count".equals(key)) {
