@@ -223,6 +223,17 @@ control — under an independent identity and adds features of its own.
   `/spawner give <player> <mob> [stack]` gives a spawner item carrying its mob
   type and the recipient as owner, with a stack from 1 to 64, behind
   `essence.spawner.admin`.
+  A mob a spawner block spawned is marked, and its death rolls the table in
+  `mobstack.spawner.drops.<TYPE>`: each entry is `MATERIAL:count` or
+  `MATERIAL:count:chance` (a percent, 100 when left off), and an entry naming a
+  material that is unknown or not an item is refused with a logged warning and
+  skipped while the rest of the table rolls. `mobstack.spawner.drops.mode`
+  (`replace`, the default, or `add`) decides whether the table replaces the
+  mob's own drops or joins them, and `mobstack.spawner.drops.keep-on-ground:
+  false` puts the rolled drops straight into the killer's inventory instead of
+  the ground. `mobstack.spawner.economy.money-per-kill.<TYPE>` pays the killer
+  through the economy on each kill and `mobstack.spawner.economy.xp.<TYPE>`
+  sets the experience the death drops, both 0 by default.
 - **Stats** — `/stats` prints your kills, deaths, playtime and blocks mined;
   `/stats <player>` prints another player's (`essence.stats.others`) and
   `/stats top <kills|deaths|playtime|blocks-mined>` lists the leaderboard.

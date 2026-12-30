@@ -157,6 +157,9 @@ public final class SpawnerRunner implements Runnable {
         }
         for (int index = 0; index < toSpawn; index++) {
             final Entity spawned = world.spawnEntity(this.spawnPoint(center, this.rules.radius()), entry.getType());
+            if (spawned != null) {
+                SpawnerDrops.tag(spawned);
+            }
             if (spawned != null && this.rules.contained()) {
                 this.held.computeIfAbsent(entry.getKey(), ignored -> new LinkedHashMap<>())
                         .put(spawned.getUniqueId(), center.clone());
