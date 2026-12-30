@@ -68,7 +68,7 @@ Two API generations coexist:
 | `core.itemfactory` | Named item templates | `ItemFactory`, `ItemTemplate` |
 | `core.market` | Player market listings | `Market`, `MarketEntry`, `MarketListener`, `MarketMenu` |
 | `core.migration` | EssentialsX import | `EssentialsMigration` |
-| `core.mobstack` | Mob stacking and custom spawners | `MobStacker`, `MobStackListener`, `Spawners`, `SpawnerEntry`, `SpawnerRunner` |
+| `core.mobstack` | Mob stacking and custom spawners | `MobStacker`, `MobStackListener`, `Spawners`, `SpawnerEntry`, `SpawnerRunner`, `SpawnerHologram` |
 | `core.modules` | The module switch behind `modules.<id>.enabled` | `CoreModule`, `ModuleRegistry`, `FeatureModule` |
 | `core.monitoring` | Sentry crash reporting and install identity | `SentryReporter`, `SentryBridge`, `CrashBudget`, `DsnCheck`, `InstallIdentity`, `SentrySdkLog`, `EssenceCrashFilter` |
 | `core.npcs` | NPC definitions and their entities | `Npcs`, `Npc`, `NpcListener` |
