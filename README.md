@@ -807,17 +807,32 @@ intervals a whole number from 0, so a value outside them is refused before the
 file is written.
 
 The same key screen opens **worth**, **bounties**, **trade** and **mobstack**.
-**mobstack** lists `config.yml`'s `mobstack.max-stack`, `mobstack.radius` and
-`mobstack.spawner-interval` (`mobstack.name-format` is edited in `config.yml`);
+**mobstack** lists `config.yml`'s `mobstack.max-stack`, `mobstack.radius`,
+`mobstack.name-format` and `mobstack.spawner-interval`, plus the spawner
+block's `mobstack.spawner.spawn-count`, `radius`, `max-mobs`, `contained`,
+`stack-cap`, `stack-speed-percent`, `stack-min-interval`, `stack-hologram`,
+the `stack-hologram-format`, `stack-name-format`, `stack-lore-format`,
+`owner-lore-format`, `upgrades.enabled`, `upgrades.tier-lore-format`,
+`drops.mode`, `drops.keep-on-ground`, `limits.enabled`, `limits.default`,
+`obtaining.recipe.enabled`, `obtaining.recipe.type` and
+`obtaining.shop.price` keys. Its numbered upgrade tiers, per-mob loot tables,
+per-mob payouts and experience, per-world switches, region boxes, recipe
+pattern and ingredient map and per-mob shop prices are tables the screen
+cannot edit: they are documented read-only in `ModuleSettingChecks` and edited
+in `config.yml`.
 **trade** lists
 `trade.request-timeout-seconds`, the seconds a `/trade` request stays pending
 before the target can no longer answer it. **worth** lists every price under
 `worth:` in `worth.yml` and **bounties** every player pool
 `bounties.<player>.total` in `bounties.yml`. A worth price takes any number
 from `-1` (not sellable) up, a bounty pool any number from zero, the trade
-timeout a whole number of seconds from 1 to 3600, the stack limit a whole
-number from 1, the radius any number from zero and the spawner interval a whole
-number of ticks from 1 to 72000. A value outside them is refused before the file
+timeout a whole number of seconds from 1 to 3600, the stack limit, spawner
+count and stack cap a whole number from 1, max-mobs and the limits default a
+whole number from zero, the stack speed percent from 0 to 100, the stack
+minimum interval and spawner interval a whole number of ticks from 1 to 72000,
+the drops mode `replace` or `add`, the recipe type a spawnable entity type, the
+shop price a number from zero, the radius any number from zero and the formats
+a non-empty string. A value outside them is refused before the file
 is drafted; a list row is shown read-only and says so. All four screens stay
 available while their module is switched off, and are gated on their file's own
 `essence.config.<file>` node.
