@@ -208,13 +208,14 @@ control — under an independent identity and adds features of its own.
   `n` runs every `max(min, base - base * percent * (n - 1) / 100)` ticks. A
   stack of two or more floats a hologram above the block in
   `mobstack.spawner.stack-hologram-format` when `mobstack.spawner.stack-hologram`
-  is true, and mining the block drops one spawner item per stack, each named in
+  is true (the `holograms` module must also be on for the hologram to render),
+  and mining the block drops one spawner item per stack, each named in
   `mobstack.spawner.stack-name-format` with `mobstack.spawner.stack-lore-format`
   and `mobstack.spawner.owner-lore-format` lore and its type and owner on the
   item. An explosion that breaks the block drops the same spawners, and a
   switched-off `mobstack` module neither stacks, drops nor holograms.
-  A spawner can also be upgraded through tiers priced under
-  `mobstack.spawner.upgrades`: `/spawner upgrade` (behind
+  A spawner can also be upgraded, when `mobstack.spawner.upgrades.enabled` is
+  true, through tiers priced under `mobstack.spawner.upgrades`: `/spawner upgrade` (behind
   `essence.spawner.upgrade`) or right-clicking a registered spawner block opens
   the upgrade screen, showing the current tier and the next one with its price
   and what it changes. Tier `<n>` costs
