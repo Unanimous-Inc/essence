@@ -329,6 +329,9 @@ public class ModuleSettingsScreensTest {
         attachment.setPermission("essence.gui.use", true);
         attachment.setPermission("essence.config.config.yml", true);
         attachment.setPermission("essence.config.hud.yml", true);
+        attachment.setPermission("essence.config.geoip.yml", true);
+        attachment.setPermission("essence.config.gui.yml", true);
+        attachment.setPermission("essence.config.bossbars.yml", true);
         return player;
     }
 
