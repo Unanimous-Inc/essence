@@ -202,6 +202,19 @@ control — under an independent identity and adds features of its own.
   and `mobstack.spawner.owner-lore-format` lore and its type and owner on the
   item. An explosion that breaks the block drops the same spawners, and a
   switched-off `mobstack` module neither stacks, drops nor holograms.
+  A spawner item can also be obtained with
+  `mobstack.spawner.obtaining.recipe.enabled: true`, which registers a shaped
+  recipe from `mobstack.spawner.obtaining.recipe.pattern` rows and its `items`
+  mapping (each pattern key mapped to a Bukkit material); the recipe's `type`
+  is the mob the crafted spawner carries. The recipe is registered only while
+  the `mobstack` module is on and the switch is true, and is removed on reload
+  or module-off; an unknown material logs the offending key and refuses the
+  recipe rather than registering an empty one.
+  `mobstack.spawner.obtaining.shop.price` sets the shop price and the optional
+  `per-type` map (for example `ZOMBIE: 250.0`) overrides it per mob.
+  `/spawner give <player> <mob> [stack]` gives a spawner item carrying its mob
+  type and the recipient as owner, with a stack from 1 to 64, behind
+  `essence.spawner.admin`.
   A mob a spawner block spawned is marked, and its death rolls the table in
   `mobstack.spawner.drops.<TYPE>`: each entry is `MATERIAL:count` or
   `MATERIAL:count:chance` (a percent, 100 when left off), and an entry naming a
