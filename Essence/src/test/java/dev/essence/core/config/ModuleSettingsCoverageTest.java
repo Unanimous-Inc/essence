@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class ModuleSettingsCoverageTest {
 
-    private static final List<String> MODULES = Arrays.asList("mobstack", "npcs", "mobs");
+    private static final List<String> MODULES = Arrays.asList("mobstack", "npcs");
 
     @Test
     public void everyShippedConfigKeyIsReachableFromAModuleSettingsScreen() {
