@@ -638,14 +638,19 @@ Essence registers a PlaceholderAPI expansion with the identifier `essence`, so
 every `%essence_*%` placeholder below resolves in scoreboards, holograms, tab
 lists, chat and any other PlaceholderAPI-compatible plugin once
 [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) is installed. A
-placeholder is left unanswered only where it resolves through a module's own
-gate: crates, enchants, market, the visible-warp listings (`%essence_warps%`
-and `%essence_warp_categories%`), quests and achievements, command statistics,
-tickets, stats, auction house, chest shops, punishments, events, death,
-holograms, NPCs, timed ranks, block log, voting, taxing and the
-status API. The rest — `%essence_balance%`,
-`%essence_kit_count%` and `%essence_reports_open%` among them — read their
-store directly and keep answering while their module is switched off.
+placeholder that belongs to a module stops there while the module is switched
+off: most are left unanswered, while a few answer a neutral value instead —
+`%essence_crate_count%`, `%essence_crate_keys_<crate>%`,
+`%essence_enchant_count%`, `%essence_enchant_level_<enchant>%`,
+`%essence_market_listings%`, `%essence_market_lots%`,
+`%essence_market_cooldown%`, `%essence_votes_total%`,
+`%essence_votes_streak%`, `%essence_tickets_open%` and
+`%essence_command_uses_<command>%` answer `0`, and
+`%essence_crate_list%`, `%essence_enchant_list%`, `%essence_warps%` and
+`%essence_warp_categories%` answer an empty string. The placeholders that read
+their store without checking the module switch — `%essence_balance%`,
+`%essence_kit_count%`, `%essence_reports_open%` and `%essence_blocklog_count%`
+among them — keep answering while their module is switched off.
 
 | Module | Placeholders |
 | --- | --- |
