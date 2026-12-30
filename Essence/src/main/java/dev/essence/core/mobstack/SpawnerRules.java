@@ -22,7 +22,11 @@ import dev.essence.core.Settings;
 import dev.essence.core.config.EssenceConfiguration;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.entity.EntityType;
 import org.spongepowered.configurate.CommentedConfigurationNode;
+
+import java.util.List;
+import java.util.Locale;
 
 /**
  * The {@code mobstack.spawner} rules one spawner cycle reads: how many mobs it spawns, how far out they land, the
@@ -141,6 +145,36 @@ public final class SpawnerRules {
     /** The dropped spawner item's owner lore line. */
     public String ownerLore() {
         return text("mobstack.spawner.owner-lore-format", DEFAULT_OWNER_LORE);
+    }
+
+    /**
+     * The loot table of one spawner mob: the entries read from {@code mobstack.spawner.drops.<type>} in the order
+     * they are written.
+     *
+     * @param type the mob's type
+     * @return the configured entries, empty when the mob has none
+     */
+    public List<String> dropLines(final EntityType type) {
+        return this.config().getList(this.typePath("mobstack.spawner.drops.", type), String.class);
+    }
+
+    /** Whether the loot table replaces the mob's vanilla drops rather than adding to them. */
+    public boolean dropsReplace() {
+        return "replace".equalsIgnoreCase(this.config().getString("mobstack.spawner.drops.mode", "replace"));
+    }
+
+    /** Whether a rolled drop lands on the ground; false sends it straight to the killer's inventory. */
+    public boolean keepOnGround() {
+        return this.config().getBoolean("mobstack.spawner.drops.keep-on-ground", true);
+    }
+
+    private String typePath(final String prefix, final EntityType type) {
+        final String upper = prefix + type.name();
+        if (this.config().hasProperty(upper)) {
+            return upper;
+        }
+        final String lower = prefix + type.name().toLowerCase(Locale.ENGLISH);
+        return this.config().hasProperty(lower) ? lower : upper;
     }
 
     private String text(final String path, final String fallback) {
