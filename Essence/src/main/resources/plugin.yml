@@ -876,11 +876,17 @@ permissions:
     description: Allows access to the /ah command
   essence.auctionhouse.use:
     description: Allows browsing, buying, cancelling and claiming auction-house listings
+    children:
+      essence.ah: true
   essence.auctionhouse.sell:
     description: Allows listing the item in hand in the auction house
+    children:
+      essence.ah: true
   essence.auctionhouse.admin:
     description: Allows reloading the auction house
     default: op
+    children:
+      essence.ah: true
   essence.antioch:
     description: Allows access to the /antioch command
   essence.back:
