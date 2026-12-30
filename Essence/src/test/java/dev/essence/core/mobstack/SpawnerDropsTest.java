@@ -274,9 +274,15 @@ public class SpawnerDropsTest {
         this.ess.reload();
         final Block against = this.world.getBlockAt(x, 63, 80);
         against.setType(Material.STONE);
+        placer.addAttachment(this.ess, SpawnerAccess.PLACE, true);
         final BlockPlaceEvent place = new BlockPlaceEvent(block, against.getState(), against,
                 spawnerItem(), placer, true, EquipmentSlot.HAND);
-        new SpawnerBlockListener(this.ess).onPlace(place);
+        Essence.TESTING = false;
+        try {
+            new SpawnerBlockListener(this.ess).onPlace(place);
+        } finally {
+            Essence.TESTING = true;
+        }
         this.ess.getSpawnerRunner().run(1000L);
         for (final Zombie zombie : this.world.getEntitiesByClass(Zombie.class)) {
             return zombie;
