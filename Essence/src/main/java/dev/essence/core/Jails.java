@@ -6,6 +6,7 @@ import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.entities.LazyLocation;
 import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
+import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.PrimaryThread;
 import dev.essence.legacy.api.IEssence;
 import dev.essence.legacy.api.IUser;
@@ -127,9 +128,13 @@ public class Jails implements dev.essence.legacy.api.IJails {
     }
 
     private void checkRegister() {
-        if (!enabled && getCount() > 0) {
-            registerListeners();
+        if (enabled || getCount() == 0) {
+            return;
         }
+        if (this.ess instanceof Essence && !((Essence) this.ess).getModules().isEnabled(CoreModule.JAILS)) {
+            return;
+        }
+        registerListeners();
     }
 
     @Override
