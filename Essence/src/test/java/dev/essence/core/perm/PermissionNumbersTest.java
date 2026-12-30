@@ -26,6 +26,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -126,7 +127,7 @@ public class PermissionNumbersTest {
     private static User userWith(final List<PermissionAttachmentInfo> infos) {
         final Player player = mock(Player.class);
         when(player.isOnline()).thenReturn(true);
-        when(player.getEffectivePermissions()).thenReturn(infos);
+        when(player.getEffectivePermissions()).thenReturn(new LinkedHashSet<>(infos));
         final User user = mock(User.class);
         when(user.getBase()).thenReturn(player);
         return user;
