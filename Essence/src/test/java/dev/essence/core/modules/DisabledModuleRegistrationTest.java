@@ -127,7 +127,21 @@ public class DisabledModuleRegistrationTest {
     }
 
     @Test
-    public void aDisabledModulesCommandsAndAliasesAreDisabled() throws IOException {
+    public void aDisabledModulesCommandsAreDisabled() throws IOException {
+        disableAllModules();
+
+        for (final CoreModule module : CoreModule.values()) {
+            for (final String command : module.commands()) {
+                assertTrue(this.ess.getSettings().isCommandDisabled(command),
+                        "command /" + command + " of disabled module " + module.id() + " is not disabled");
+                assertFalse(this.ess.getCommandMap().containsKey(command),
+                        "command class for /" + command + " of disabled module " + module.id() + " is still loaded");
+            }
+        }
+    }
+
+    @Test
+    public void aDisabledModulesCommandAliasesAreNotAvailable() throws IOException {
         assertFalse(this.ess.getSettings().isCommandDisabled("homes"),
                 "precondition: with the homes module on, its alias is not disabled");
 
@@ -136,10 +150,6 @@ public class DisabledModuleRegistrationTest {
         final Map<String, Map<String, Object>> declared = this.ess.getDescription().getCommands();
         for (final CoreModule module : CoreModule.values()) {
             for (final String command : module.commands()) {
-                assertTrue(this.ess.getSettings().isCommandDisabled(command),
-                        "command /" + command + " of disabled module " + module.id() + " is not disabled");
-                assertFalse(this.ess.getCommandMap().containsKey(command),
-                        "command class for /" + command + " of disabled module " + module.id() + " is still loaded");
                 final Map<String, Object> definition = declared.get(command);
                 if (definition == null) {
                     continue;
@@ -155,10 +165,21 @@ public class DisabledModuleRegistrationTest {
                     final String label = alias.toString().trim().toLowerCase(Locale.ENGLISH);
                     assertTrue(this.ess.getSettings().isCommandDisabled(label),
                             "alias /" + label + " of /" + command + " from disabled module " + module.id()
-                                    + " is still offered and table-completed");
+                                    + " is still offered and tab-completed");
                 }
             }
         }
+    }
+
+    @Test
+    public void aModuleTurnedBackOnRegistersItsListenerAgain() throws IOException {
+        disableOnly("npcs");
+        assertFalse(this.registeredListenerNames().contains("dev.essence.core.npcs.NpcListener"),
+                "the npcs listener stayed registered while the module was off");
+
+        enableAllModules();
+        assertTrue(this.registeredListenerNames().contains("dev.essence.core.npcs.NpcListener"),
+                "turning the npcs module back on did not register its listener again");
     }
 
     @Test
