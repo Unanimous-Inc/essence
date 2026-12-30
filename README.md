@@ -634,6 +634,12 @@ a grant of either family admits the command.
 | `essence.exempt` | `essence.invsee.preventmodify`, `essence.ban.exempt`, `essence.kick.exempt`, `essence.mute.exempt`, `essence.chat.ignoreexempt`, `essence.sudo.exempt`, `essence.tempban.exempt`, `essence.warn.exempt`, `essence.exempt.protect`, `essence.editsign.waxed.exempt` |
 | `essence.spawner.admin` | `essence.spawner.place`, `essence.spawner.break`, `essence.spawner.upgrade`, `essence.spawner.limit.bypass` |
 | `essence.exempt.protect` | `essence.protect.alerts.notrigger`, `essence.protect.exemptbreak`, `essence.protect.exemptplacement`, `essence.protect.exemptusage` |
+| `essence.auctionhouse.use` | `essence.ah` |
+| `essence.auctionhouse.sell` | `essence.ah` |
+| `essence.auctionhouse.admin` | `essence.ah` |
+| `essence.chestshops.use` | `essence.chestshop` |
+| `essence.chestshops.create` | `essence.chestshop` |
+| `essence.chestshops.admin` | `essence.chestshop` |
 
 Legacy alias nodes `essence.warp.otherplayers`, `essence.potion.<potion-name>` and
 `essence.give.item-<item-name>` are kept for existing grants and continue to be
