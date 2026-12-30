@@ -382,6 +382,22 @@ public class PlaceholderModuleTest {
     }
 
     @Test
+    public void theKitCooldownPlaceholderReflectsThePermissionOverride() {
+        final PlayerMock subject = this.player("ph_kit_override");
+        this.ess.getUser(subject).setKitTimestamp("tools", System.currentTimeMillis());
+        this.attachments.add(subject.addAttachment(this.ess, "essence.kits.cooldown.30", true));
+        Essence.TESTING = false;
+        try {
+            final String cooldown = this.placeholder(subject, "kit_cooldown_tools");
+            final long seconds = Long.parseLong(cooldown);
+            assertTrue(seconds > 10L && seconds <= 30L,
+                "the tools kit's ten-second cooldown was not replaced by the player's 30-second override: " + cooldown);
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void theChannelPlaceholderReportsTheSelectedChannel() {
         final PlayerMock subject = this.player("ph_channel");
         assertEquals("global", this.placeholder(subject, "channel"),

@@ -1431,6 +1431,10 @@ permissions:
   essence.kit.exemptdelay:
     default: false
     description: Exempts you from the kit delay feature, this affects signs as well as command.
+  essence.kits.cooldown.<seconds>:
+    description: Overrides every kit cooldown for the player with this many seconds; the smallest held value wins
+  essence.kits.cooldown.bypass:
+    description: Bypasses all kit cooldowns for the player
   essence.kit.others:
     description: Allows access to the /kit command for other players
   essence.kits.*:
@@ -1711,6 +1715,12 @@ permissions:
     description: Raises the limit of homes to a specific number defined in the config
   essence.sethome.multiple.unlimited:
     description: Allows access to set unlimited homes with the /sethome command
+  essence.homes.limit.<n>:
+    description: Sets the player's home limit directly to n, overriding the config limit and configured rank sets
+  essence.homes.limit.unlimited:
+    description: Allows the player to set unlimited homes, bypassing the home limit
+  essence.homes.limit.bypass:
+    description: Alias for essence.homes.limit.unlimited
   essence.sethome.others:
     description: Allows access to set other players homes with the /sethome command
   essence.delhome:

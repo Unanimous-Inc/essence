@@ -10,6 +10,7 @@ import dev.essence.core.config.ConfigurateUtil;
 import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
+import dev.essence.core.perm.PermissionNumbers;
 import dev.essence.core.signs.EssenceSign;
 import dev.essence.core.signs.Signs;
 import dev.essence.core.textreader.IText;
@@ -66,6 +67,10 @@ public class Settings implements dev.essence.legacy.api.ISettings {
     private static final BigDecimal DEFAULT_MIN_MONEY = new BigDecimal("-10000000000000");
     private static final String DEFAULT_PRIMARY_COLOR = NamedTextColor.GOLD.toString();
     private static final String DEFAULT_SECONDARY_COLOR = NamedTextColor.RED.toString();
+    private static final String HOME_LIMIT_NODE_PREFIX = "essence.homes.limit.";
+    private static final String HOME_LIMIT_UNLIMITED_NODE = HOME_LIMIT_NODE_PREFIX + "unlimited";
+    private static final String HOME_LIMIT_BYPASS_NODE = HOME_LIMIT_NODE_PREFIX + "bypass";
+    private static final String LEGACY_HOME_LIMIT_UNLIMITED_NODE = "essence.sethome.multiple.unlimited";
     /**
      * The keys this class reads with {@code getList}; a scalar there reads as an empty list and loses the setting.
      * {@code spawn-on-join} is deliberately absent: it is read as either a list of groups or a boolean, and the shipped
@@ -236,6 +241,11 @@ public class Settings implements dev.essence.legacy.api.ISettings {
 
     @Override
     public int getHomeLimit(final User user) {
+        final Integer override = PermissionNumbers.highestNonNegativeInt(user, HOME_LIMIT_NODE_PREFIX);
+        if (override != null) {
+            return override;
+        }
+
         int limit = 1;
         if (user.isAuthorized("essence.sethome.multiple")) {
             limit = getHomeLimit("default");
@@ -250,6 +260,13 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             }
         }
         return limit;
+    }
+
+    @Override
+    public boolean hasUnlimitedHomes(final User user) {
+        return user.isAuthorized(LEGACY_HOME_LIMIT_UNLIMITED_NODE)
+                || user.isAuthorized(HOME_LIMIT_UNLIMITED_NODE)
+                || user.isAuthorized(HOME_LIMIT_BYPASS_NODE);
     }
 
     @Override

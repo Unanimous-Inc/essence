@@ -604,6 +604,19 @@ Legacy alias nodes `essence.warp.otherplayers`, `essence.potion.<potion-name>` a
 `essence.give.item-<item-name>` are kept for existing grants and continue to be
 checked alongside their newer counterparts.
 
+Two per-player overrides let a permission grant replace a configured limit or
+cooldown without editing `config.yml` or `kits.yml`. The highest held
+`essence.homes.limit.<n>` sets that player's home limit directly, taking
+precedence over both `sethome-multiple` rank sets and the default of one;
+`essence.homes.limit.unlimited` (and its alias `essence.homes.limit.bypass`,
+plus the existing `essence.sethome.multiple.unlimited`) removes the cap. For
+kits, the smallest held `essence.kits.cooldown.<seconds>` replaces every kit's
+configured delay for that player (`0` makes kits immediately reusable), while
+`essence.kits.cooldown.bypass` (and the existing `essence.kit.exemptdelay`)
+skips cooldowns altogether. A one-time kit with a negative delay stays
+one-time under a cooldown override. Both overrides are reflected in the
+refusal the player reads and in `%essence_kit_cooldown_<kit>%`.
+
 ## Placeholders
 
 Essence registers a PlaceholderAPI expansion with the identifier `essence`, so

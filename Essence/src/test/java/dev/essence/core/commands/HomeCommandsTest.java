@@ -419,6 +419,77 @@ public class HomeCommandsTest {
     }
 
     @Test
+    public void aNumericLimitNodeOverridesTheConfiguredLimit() throws Exception {
+        final PlayerMock player = newPlayer("limitNode");
+
+        asPermitted(player, () -> assertEquals(7, ess.getSettings().getHomeLimit(ess.getUser(player)),
+            "Settings#getHomeLimit ignores essence.homes.limit.7, so the per-player permission override never "
+                + "changes the configured home limit"), "essence.homes.limit.7");
+    }
+
+    @Test
+    public void theHighestNumericLimitNodeWins() throws Exception {
+        final PlayerMock player = newPlayer("limitNodeBoth");
+
+        asPermitted(player, () -> assertEquals(7, ess.getSettings().getHomeLimit(ess.getUser(player)),
+            "Settings#getHomeLimit kept a smaller essence.homes.limit node instead of the highest one held"),
+            "essence.homes.limit.2", "essence.homes.limit.7");
+    }
+
+    @Test
+    public void aNonNumericLimitNodeIsIgnoredAndTheConfigStillApplies() throws Exception {
+        final PlayerMock player = newPlayer("limitNodeInvalid");
+        final int shipped = ess.getSettings().getHomeLimit("default");
+        assertTrue(shipped > 1, "config.yml ships sethome-multiple.default above 1, otherwise this case proves nothing");
+
+        asPermitted(player, () -> assertEquals(shipped, ess.getSettings().getHomeLimit(ess.getUser(player)),
+            "Settings#getHomeLimit let a non-numeric essence.homes.limit node replace the configured limit"),
+            "essence.sethome.multiple", "essence.homes.limit.soon");
+    }
+
+    @Test
+    public void aNumericLimitNodeCanLowerTheConfiguredSetLimit() throws Exception {
+        final PlayerMock player = newPlayer("limitNodeLower");
+
+        asPermitted(player, () -> assertEquals(2, ess.getSettings().getHomeLimit(ess.getUser(player)),
+            "Settings#getHomeLimit ignored a numeric override below the configured rank limit, so an administrator "
+                + "cannot cap one player below their rank"),
+            "essence.sethome.multiple.staff", "essence.homes.limit.2");
+    }
+
+    @Test
+    public void aNumericLimitNodeAdmitsThatManyHomes() throws Exception {
+        final PlayerMock player = newPlayer("limitNodeHomes");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            for (int i = 0; i < 4; i++) {
+                sethome(player, "home" + i);
+            }
+            assertEquals(4, user.getHomes().size(),
+                "Commandsethome#checkHomeLimit refused a home under essence.homes.limit.4 before four were stored");
+            final TranslatableException refusal = assertThrows(TranslatableException.class,
+                () -> sethome(player, "overflow"));
+            assertEquals(Integer.valueOf(4), refusal.getArgs()[0],
+                "the maxHomes refusal named a limit other than the numeric permission override the player holds");
+        }, "essence.homes.limit.4");
+    }
+
+    @Test
+    public void theNewUnlimitedNodeIgnoresTheCap() throws Exception {
+        final PlayerMock player = newPlayer("limitNodeUnlimited");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            for (int i = 0; i < 6; i++) {
+                sethome(player, "home" + i);
+            }
+            assertEquals(6, user.getHomes().size(),
+                "Commandsethome#checkHomeLimit refused a home under essence.homes.limit.unlimited");
+        }, "essence.homes.limit.unlimited");
+    }
+
+    @Test
     public void theMultipleNodeGrantsTheDefaultSetLimit() throws Exception {
         final PlayerMock player = newPlayer("limitDefault");
         final int shipped = ess.getSettings().getHomeLimit("default");

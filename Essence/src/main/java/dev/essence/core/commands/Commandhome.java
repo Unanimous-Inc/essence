@@ -146,7 +146,7 @@ public class Commandhome extends EssenceCommand {
         if (!player.getBase().isOnline()) {
             return "?";
         }
-        if (player.isAuthorized("essence.sethome.multiple.unlimited")) {
+        if (ess.getSettings().hasUnlimitedHomes(player)) {
             return "*";
         }
         return Integer.toString(ess.getSettings().getHomeLimit(player));
