@@ -1349,6 +1349,22 @@ mobstack:
     stack-name-format: '&e{type} Spawner &7x{stack}'
     stack-lore-format: '&7Stack: &e{stack}'
     owner-lore-format: '&7Owner: &e{owner}'
+    # What a mob a spawner block spawned drops. Each mob type is a list of 'MATERIAL:count' or
+    # 'MATERIAL:count:chance' entries, the chance a percent that defaults to 100; an entry naming an unknown
+    # material is refused with a logged warning and skipped. 'mode' decides whether the table replaces the mob's own
+    # drops or adds to them, and 'keep-on-ground: false' sends the rolled drops straight to the killer's inventory.
+    drops:
+      mode: replace
+      keep-on-ground: true
+      # ZOMBIE:
+      #   - 'DIAMOND:1:25'
+      #   - 'ROTTEN_FLESH:2'
+    # What one kill of a spawner mob pays and drops as experience, per mob type; zero pays and drops nothing extra.
+    economy:
+      money-per-kill:
+        # ZOMBIE: 5.0
+      xp:
+        # ZOMBIE: 10
     # Per-world switch: true lets spawners run in that world, false refuses them. An unlisted world is allowed.
     worlds: {}
     # The most placed spawner blocks one player may own, counted from the owner each block carries in spawners.yml.
