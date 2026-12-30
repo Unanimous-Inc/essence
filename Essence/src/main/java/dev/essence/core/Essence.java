@@ -1337,7 +1337,19 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         // The server swallows a listener's failure after logging it, so the reporting executor is the only place that
         // sees it. It re-registers the same listeners with the same settings and calls the original executor.
         SentryReporter.wrapListeners(this);
+        releaseDisabledCommands();
         applyModuleTasks();
+    }
+
+    /**
+     * Drops every command class whose module is switched off from the loaded-command map.
+     *
+     * <p>A command is loaded the first time it runs, so a module turned off after a player used one of its commands
+     * would otherwise keep that command registered until the next restart. The dispatcher already refuses it; this
+     * removes it from the map the help list and tab completion read too.</p>
+     */
+    private void releaseDisabledCommands() {
+        this.commandMap.keySet().removeIf(name -> !this.modules.isCommandEnabled(name));
     }
 
     /**
