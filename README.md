@@ -103,9 +103,9 @@ control — under an independent identity and adds features of its own.
   and `reload` manage it. Right-clicking a shop chest buys one item out of the
   chest: the buyer pays the owner the price minus `chest-shops.tax-percent`, and
   the chest loses one matching item; a buyer who cannot afford it is refused and
-  the chest keeps its stock. Shops live in `chest-shops.yml` through
-  `chest-shops:` config keys (`tax-percent`, `min-price`, `max-price`), re-read
-  by `/essence reload chest-shops.yml`. PlaceholderAPI exposes
+  the chest keeps its stock. Shops live in `chest-shops.yml`, re-read by
+  `/essence reload chest-shops.yml`; the `chest-shops:` section of `config.yml`
+  (`tax-percent`, `min-price`, `max-price`) tunes them. PlaceholderAPI exposes
   `%essence_chestshop_count%` and `%essence_chestshop_total%`. The whole
   feature sits behind the `chest-shops` module toggle and `essence.chestshops.use`/
   `essence.chestshops.create`/`essence.chestshops.admin`. `/chestshop list`
