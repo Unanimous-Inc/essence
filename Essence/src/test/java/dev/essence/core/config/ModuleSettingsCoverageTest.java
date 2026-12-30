@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,7 +49,8 @@ public class ModuleSettingsCoverageTest {
         final List<String> missing = new ArrayList<>();
         for (final String moduleId : MODULES) {
             for (final String key : leafPaths(shipped, moduleId)) {
-                if (!ModuleSettingChecks.lists(moduleId, key)) {
+                if (!ModuleSettingChecks.lists(moduleId, key)
+                        && ModuleSettingChecks.readOnlyReason(moduleId, key) == null) {
                     missing.add(key);
                 }
             }
@@ -72,6 +74,33 @@ public class ModuleSettingsCoverageTest {
         }
         assertTrue(absent.isEmpty(),
                 "these " + MODULES + " settings screen keys are not in the shipped config.yml: " + absent);
+    }
+
+    @Test
+    public void theDynamicMobstackTablesAreDocumentedReadOnlyWithAReason() {
+        final List<String> dynamic = Arrays.asList(
+                "mobstack.spawner.drops.ZOMBIE",
+                "mobstack.spawner.economy.money-per-kill.ZOMBIE",
+                "mobstack.spawner.economy.xp.ZOMBIE",
+                "mobstack.spawner.worlds.world",
+                "mobstack.spawner.regions.lobby.min-x",
+                "mobstack.spawner.obtaining.shop.per-type.ZOMBIE");
+        for (final String key : dynamic) {
+            assertTrue(ModuleSettingChecks.readOnlyReason("mobstack", key) != null,
+                    "'" + key + "' is a mobstack table the module reads, so it must carry a read-only reason");
+            assertTrue(!ModuleSettingChecks.lists("mobstack", key),
+                    "'" + key + "' is a dynamic table, not a single editable row");
+        }
+    }
+
+    @Test
+    public void everyReadOnlyEntryNamesAReasonUnderItsOwnModule() {
+        for (final Map.Entry<String, String> entry : ModuleSettingChecks.readOnly("mobstack").entrySet()) {
+            assertTrue(entry.getKey().startsWith("mobstack."),
+                    "a read-only pattern has to be a full path under its module: " + entry.getKey());
+            assertTrue(entry.getValue() != null && !entry.getValue().trim().isEmpty(),
+                    "'" + entry.getKey() + "' is listed read-only without a reason");
+        }
     }
 
     private static List<String> leafPaths(final YamlConfiguration shipped, final String section) {
