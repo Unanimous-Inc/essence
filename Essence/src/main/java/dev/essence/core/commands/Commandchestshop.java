@@ -108,6 +108,9 @@ public class Commandchestshop extends EssenceCommand {
             if (shop == null) {
                 throw new TranslatableException("chestshopMissing");
             }
+            if (!sender.isAuthorized(USE_NODE) && !shop.getOwner().equals(player.getUniqueId())) {
+                throw new TranslatableException("noPerm", USE_NODE);
+            }
             sender.sendTl("chestshopInfoItem", shop.getItem().getType().name());
             sender.sendTl("chestshopInfoPrice", NumberUtil.displayCurrency(shop.getPrice(), this.ess));
             sender.sendTl("chestshopInfoOwner", shop.getOwnerName());
