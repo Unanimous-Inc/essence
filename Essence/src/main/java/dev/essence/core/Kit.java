@@ -126,6 +126,9 @@ public class Kit {
         } else if (delay < 0d) {
             // If the kit has a negative kit time, it can only be used once.
             return -1;
+        } else if (delay == 0d) {
+            // A zero-second wait is ready even when the stamp and the clock land in the same millisecond.
+            return 0L;
         } else if (delayTime.before(time)) {
             // If the kit was used in the past, but outside the delay time, it can be used.
             return 0L;
