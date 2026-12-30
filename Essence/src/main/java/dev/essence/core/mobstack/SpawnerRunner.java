@@ -25,6 +25,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
@@ -157,6 +158,10 @@ public final class SpawnerRunner implements Runnable {
         }
         for (int index = 0; index < toSpawn; index++) {
             final Entity spawned = world.spawnEntity(this.spawnPoint(center, this.rules.radius()), entry.getType());
+            if (spawned != null && entry.getTier() > 0) {
+                spawned.getPersistentDataContainer().set(SpawnerBlockListener.TIER_KEY,
+                        PersistentDataType.INTEGER, entry.getTier());
+            }
             if (spawned != null && this.rules.contained()) {
                 this.held.computeIfAbsent(entry.getKey(), ignored -> new LinkedHashMap<>())
                         .put(spawned.getUniqueId(), center.clone());
