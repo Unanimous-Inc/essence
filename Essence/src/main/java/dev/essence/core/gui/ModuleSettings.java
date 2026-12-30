@@ -42,8 +42,8 @@ final class ModuleSettings {
     private static final Map<String, String> FILES = files();
 
     /** The modules whose settings are judged here before the store sees them. */
-    private static final Set<String> WALLET_MODULES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "rewards", "reports", "banks", "stats")));
+    private static final Set<String> CHECKED_MODULES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "rewards", "reports", "banks", "stats", "mobstack")));
 
     /** The leaf names of an event definition the screen offers, so the reward tables stay out of it. */
     private static final Set<String> EVENT_FIELDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -324,16 +324,6 @@ final class ModuleSettings {
      * @return the gui.yml message key of the refusal, or null when the answer is acceptable
      */
     static String refusal(final String key, final String text) {
-        final int dot = key == null ? -1 : key.indexOf('.');
-        if (dot > 0) {
-            final String moduleId = key.substring(0, dot);
-            if (WALLET_MODULES.contains(moduleId)) {
-                final String refused = ModuleSettingChecks.refusalKey(moduleId, key.substring(dot + 1), text);
-                if (refused != null) {
-                    return refused;
-                }
-            }
-        }
         final String value = text == null ? "" : text.trim();
         if ("sign-use-per-second".equals(key)) {
             try {
@@ -549,6 +539,13 @@ final class ModuleSettings {
                 return Long.parseLong(value) >= 0L ? null : "module-setting-count";
             } catch (final NumberFormatException notANumber) {
                 return "module-setting-count";
+            }
+        }
+        final int dot = key == null ? -1 : key.indexOf('.');
+        if (dot > 0) {
+            final String moduleId = key.substring(0, dot);
+            if (CHECKED_MODULES.contains(moduleId)) {
+                return ModuleSettingChecks.refusalKey(moduleId, key.substring(dot + 1), text);
             }
         }
         return null;
