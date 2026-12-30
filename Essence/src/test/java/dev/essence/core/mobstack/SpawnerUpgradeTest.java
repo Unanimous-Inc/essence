@@ -213,22 +213,24 @@ public class SpawnerUpgradeTest {
 
     @Test
     public void anUpgradedSpawnersMobDropsMore() {
+        writeConfig("mobstack.spawner.drops.ZOMBIE", Collections.singletonList("ROTTEN_FLESH:1"));
+        this.ess.reload();
         final Block block = this.spawnerBlock(240, 64, 240);
         this.register(block);
         this.ess.getSpawners().upgrade(block.getLocation(), 3);
         this.ess.getSpawnerRunner().run(1000L);
         final Collection<Zombie> spawned = this.world.getEntitiesByClass(Zombie.class);
         assertEquals(1, spawned.size(), "the upgraded spawner spawned " + spawned.size() + " mobs instead of one");
-        final List<ItemStack> drops = new ArrayList<>(
-                Collections.singletonList(new ItemStack(Material.ROTTEN_FLESH, 1)));
+        final List<ItemStack> drops = new ArrayList<>();
         final EntityDeathEvent death = Mockito.mock(EntityDeathEvent.class);
         Mockito.when(death.getEntity()).thenReturn(spawned.iterator().next());
         Mockito.when(death.getDrops()).thenReturn(drops);
 
         new SpawnerDropListener(this.ess).onDeath(death);
 
+        assertEquals(1, drops.size(), "the tier's mob dropped " + drops.size() + " stacks instead of one");
         assertEquals(2, drops.get(0).getAmount(),
-                "tier 3 (drop-multiplier 2.0) did not double the mob's single drop: " + drops.get(0).getAmount());
+                "tier 3 (drop-multiplier 2.0) did not double the table's single drop: " + drops.get(0).getAmount());
     }
 
     @Test
