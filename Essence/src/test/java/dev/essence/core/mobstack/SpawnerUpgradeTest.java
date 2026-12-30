@@ -28,6 +28,8 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.Zombie;
+import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.block.Action;
@@ -44,6 +46,7 @@ import org.junit.jupiter.api.TestInstance;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockito.Mockito;
 
 import java.io.File;
 import java.io.IOException;
@@ -51,6 +54,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -205,6 +209,26 @@ public class SpawnerUpgradeTest {
 
         assertEquals(16, rules.capacity(0), "the base alive cap is not max-mobs");
         assertEquals(32, rules.capacity(2), "tier 2 did not raise the alive cap to its capacity of 32");
+    }
+
+    @Test
+    public void anUpgradedSpawnersMobDropsMore() {
+        final Block block = this.spawnerBlock(240, 64, 240);
+        this.register(block);
+        this.ess.getSpawners().upgrade(block.getLocation(), 3);
+        this.ess.getSpawnerRunner().run(1000L);
+        final Collection<Zombie> spawned = this.world.getEntitiesByClass(Zombie.class);
+        assertEquals(1, spawned.size(), "the upgraded spawner spawned " + spawned.size() + " mobs instead of one");
+        final List<ItemStack> drops = new ArrayList<>(
+                Collections.singletonList(new ItemStack(Material.ROTTEN_FLESH, 1)));
+        final EntityDeathEvent death = Mockito.mock(EntityDeathEvent.class);
+        Mockito.when(death.getEntity()).thenReturn(spawned.iterator().next());
+        Mockito.when(death.getDrops()).thenReturn(drops);
+
+        new SpawnerDropListener(this.ess).onDeath(death);
+
+        assertEquals(2, drops.get(0).getAmount(),
+                "tier 3 (drop-multiplier 2.0) did not double the mob's single drop: " + drops.get(0).getAmount());
     }
 
     @Test
