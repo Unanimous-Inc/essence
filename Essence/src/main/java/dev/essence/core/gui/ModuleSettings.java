@@ -311,7 +311,7 @@ final class ModuleSettings {
     }
 
     /**
-     * The value to write for one typed answer after {@link #refusal(String, String)} accepted it.
+     * The value to write for one typed answer after {@link #refusal(String, String, String)} accepted it.
      *
      * @param key the setting entry shown on the screen
      * @param text the answer as typed

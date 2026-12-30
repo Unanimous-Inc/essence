@@ -193,13 +193,13 @@ final class ConfigBrowser {
             return this.ess.getBounties().getConfig().getRootNode();
         }
         if ("bossbars.yml".equals(id)) {
-            return this.ess.getBossBars() == null ? null : this.ess.getBossBars().getConfig();
+            return this.ess.getBossBars() == null ? null : this.ess.getBossBars().getConfig().getRootNode();
         }
         if ("geoip.yml".equals(id)) {
-            return this.ess.getGeoIP() == null ? null : this.ess.getGeoIP().getConfig();
+            return this.ess.getGeoIP() == null ? null : this.ess.getGeoIP().getConfig().getRootNode();
         }
         if ("gui.yml".equals(id)) {
-            return this.ess.getGuiConfig() == null ? null : this.ess.getGuiConfig().getConfig();
+            return this.ess.getGuiConfig() == null ? null : this.ess.getGuiConfig().getConfig().getRootNode();
         }
         return null;
     }
