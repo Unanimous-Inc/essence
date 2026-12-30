@@ -73,6 +73,13 @@ public final class ModuleSettingChecks {
         WHOLE_HOURS("a whole number of hours from 1", 1, Integer.MAX_VALUE, false),
         PAGE("a whole number from 1 to 100", 1, 100, false),
         SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false),
+        MODE("replace or add", 0, 0, false) {
+            @Override
+            public boolean accepts(final Object raw) {
+                final String text = String.valueOf(raw).trim();
+                return "replace".equalsIgnoreCase(text) || "add".equalsIgnoreCase(text);
+            }
+        },
         TEXT("a value from the list the config documents", 0, 0, false);
 
         private final String description;
@@ -153,7 +160,11 @@ public final class ModuleSettingChecks {
                 "spawner.stack-cap", "spawner.stack-speed-percent", "spawner.stack-min-interval",
                 "spawner.stack-hologram", "spawner.stack-hologram-format", "spawner.stack-name-format",
                 "spawner.stack-lore-format", "spawner.owner-lore-format",
-                "spawner.upgrades.tier-lore-format")));
+                "spawner.upgrades.enabled", "spawner.upgrades.tier-lore-format",
+                "spawner.drops.mode", "spawner.drops.keep-on-ground",
+                "spawner.limits.enabled", "spawner.limits.default",
+                "spawner.obtaining.recipe.enabled", "spawner.obtaining.recipe.type",
+                "spawner.obtaining.shop.price")));
         keys.put("rewards", Collections.unmodifiableList(Arrays.asList(
                 "daily.money-per-day", "daily.max-streak-days", "daily.cooldown-hours", "daily.grace-hours",
                 "vote.money", "vote.leaderboard-size")));
@@ -303,6 +314,19 @@ public final class ModuleSettingChecks {
             if ("spawner.stack-hologram".equals(key)) {
                 return Kind.FLAG;
             }
+            if ("spawner.drops.mode".equals(key)) {
+                return Kind.MODE;
+            }
+            if ("spawner.limits.default".equals(key)) {
+                return Kind.COUNT_FROM_ZERO;
+            }
+            if ("spawner.obtaining.recipe.type".equals(key)) {
+                return Kind.ENTITY;
+            }
+            if ("spawner.obtaining.shop.price".equals(key)) {
+                return Kind.PRICE;
+            }
+            return Kind.FLAG;
         }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
@@ -385,6 +409,12 @@ public final class ModuleSettingChecks {
             case HOURS:
             case HOURS_FROM_ZERO:
                 return "module-bad-hours";
+            case MODE:
+                return "module-bad-mode";
+            case TEXT:
+                return "module-bad-text";
+            case ENTITY:
+                return "module-bad-entity";
             default:
                 return "module-bad-number";
         }
