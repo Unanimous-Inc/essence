@@ -37,21 +37,27 @@ public class Commandspawner extends EssenceCommand {
     private static final String SPAWNER_ADMIN_NODE = "essence.spawner.admin";
     private static final int MIN_INTERVAL_TICKS = 20;
     private static final int MAX_INTERVAL_TICKS = 72000;
+    private static final List<String> SUBCOMMANDS = Collections.unmodifiableList(
+            Arrays.asList("set", "remove", "info", "give", "upgrade"));
 
     public Commandspawner() {
         super("spawner");
+    }
+
+    static List<String> subcommands() {
+        return SUBCOMMANDS;
     }
 
     @Override
     protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
         if (args.length >= 1) {
             final String sub = args[0].toLowerCase(Locale.ENGLISH);
-            if ("set".equals(sub) || "remove".equals(sub) || "info".equals(sub) || "give".equals(sub)) {
+            if (SUBCOMMANDS.contains(sub)) {
+                if ("upgrade".equals(sub)) {
+                    upgrade(user);
+                    return;
+                }
                 customSpawner(server, user, sub, args);
-                return;
-            }
-            if ("upgrade".equals(sub)) {
-                upgrade(user);
                 return;
             }
         }
