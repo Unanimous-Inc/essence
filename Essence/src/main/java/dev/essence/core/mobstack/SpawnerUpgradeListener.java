@@ -111,6 +111,11 @@ public final class SpawnerUpgradeListener implements Listener {
         if (slot != SpawnerUpgradeMenu.SLOT_NEXT) {
             return;
         }
+        final User shopper = this.ess.getUser(player);
+        if (!SpawnerAccess.allows(shopper, SpawnerAccess.UPGRADE)) {
+            shopper.sendTl("spawnerNoUpgrade");
+            return;
+        }
         final SpawnerEntry before = this.ess.getSpawners().at(menu.getBlock());
         final int next = before == null ? 0 : before.getTier() + 1;
         final SpawnerUpgrades.Result result = this.ess.getUpgrades().buy(player, menu.getBlock());

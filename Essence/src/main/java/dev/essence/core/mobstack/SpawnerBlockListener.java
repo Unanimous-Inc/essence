@@ -18,6 +18,7 @@
 package dev.essence.core.mobstack;
 
 import dev.essence.core.Essence;
+import dev.essence.core.User;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.utils.EnumUtil;
 import org.bukkit.Bukkit;
@@ -87,6 +88,22 @@ public final class SpawnerBlockListener implements Listener {
         if (block.getType() != SPAWNER_BLOCK || !this.ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
             return;
         }
+        final User user = this.ess.getUser(event.getPlayer());
+        final SpawnerEntry existing = this.ess.getSpawners().at(block.getLocation());
+        if (!SpawnerAccess.allows(user, SpawnerAccess.PLACE)) {
+            event.setCancelled(true);
+            user.sendTl("spawnerNoPlace");
+            return;
+        }
+        if (existing == null) {
+            final SpawnerLimits limits = new SpawnerLimits(this.ess);
+            final int cap = limits.capFor(user);
+            if (limits.enabled() && !limits.bypassed(user) && limits.ownedCount(user.getUUID()) >= cap) {
+                event.setCancelled(true);
+                user.sendTl("spawnerLimit", String.valueOf(cap));
+                return;
+            }
+        }
         final ItemStack item = event.getItemInHand();
         final ItemMeta meta = item == null ? null : item.getItemMeta();
         EntityType type = EntityType.PIG;
@@ -116,7 +133,6 @@ public final class SpawnerBlockListener implements Listener {
             }
         }
         final SpawnerRules rules = new SpawnerRules(this.ess);
-        final SpawnerEntry existing = this.ess.getSpawners().at(block.getLocation());
         final int amount = amountOf(meta);
         if (existing != null && existing.getType() == type && existing.getStack() + amount > rules.stackCap()) {
             event.setCancelled(true);
@@ -159,6 +175,12 @@ public final class SpawnerBlockListener implements Listener {
     public void onBreak(final BlockBreakEvent event) {
         final Block block = event.getBlock();
         if (block.getType() != SPAWNER_BLOCK || !this.ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
+            return;
+        }
+        final User user = this.ess.getUser(event.getPlayer());
+        if (!SpawnerAccess.allows(user, SpawnerAccess.BREAK)) {
+            event.setCancelled(true);
+            user.sendTl("spawnerNoBreak");
             return;
         }
         final SpawnerEntry entry = this.ess.getSpawners().at(block.getLocation());

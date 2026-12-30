@@ -51,6 +51,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -217,6 +218,7 @@ public class SpawnerCoreTest {
     @Test
     public void placingASpawnerItemRegistersItsTypeAndOwner() {
         final PlayerMock player = this.server.addPlayer("spawner_owner");
+        player.addAttachment(this.ess, SpawnerAccess.PLACE, true);
         final Block block = this.world.getBlockAt(480, 64, 480);
         final Block against = this.world.getBlockAt(480, 63, 480);
         against.setType(Material.STONE);
@@ -226,7 +228,9 @@ public class SpawnerCoreTest {
         final BlockPlaceEvent place = new BlockPlaceEvent(block, against.getState(), against,
                 this.spawnerItem(EntityType.SKELETON, player.getUniqueId().toString()), player, true,
                 EquipmentSlot.HAND);
-        this.listener.onPlace(place);
+        this.place(place);
+        assertFalse(place.isCancelled(),
+                "the spawner item was refused by a gate the owner held the node for");
 
         final YamlConfiguration written = YamlConfiguration.loadConfiguration(storeFile());
         final String key = SpawnerEntry.keyOf(block.getLocation());
@@ -239,6 +243,8 @@ public class SpawnerCoreTest {
     @Test
     public void miningTheSpawnerBlockDropsItWithItsTypeAndOwner() {
         final PlayerMock player = this.server.addPlayer("spawner_miner");
+        player.addAttachment(this.ess, SpawnerAccess.PLACE, true);
+        player.addAttachment(this.ess, SpawnerAccess.BREAK, true);
         final Block block = this.world.getBlockAt(540, 64, 540);
         final Block against = this.world.getBlockAt(540, 63, 540);
         against.setType(Material.STONE);
@@ -246,9 +252,9 @@ public class SpawnerCoreTest {
         this.world.loadChunk(540 >> 4, 540 >> 4);
         final String owner = player.getUniqueId().toString();
 
-        this.listener.onPlace(new BlockPlaceEvent(block, against.getState(), against,
+        this.place(new BlockPlaceEvent(block, against.getState(), against,
                 this.spawnerItem(EntityType.SKELETON, owner), player, true, EquipmentSlot.HAND));
-        this.listener.onBreak(new BlockBreakEvent(block, player));
+        this.mining(new BlockBreakEvent(block, player));
 
         assertNull(this.ess.getSpawners().at(block.getLocation()),
                 "the mined spawner is still registered in spawners.yml");
@@ -263,6 +269,24 @@ public class SpawnerCoreTest {
                 "the dropped spawner lost its owner");
         assertEquals(owner, meta.getPersistentDataContainer().get(OWNER_KEY, PersistentDataType.STRING),
                 "the dropped spawner carries the wrong owner");
+    }
+
+    private void place(final BlockPlaceEvent event) {
+        Essence.TESTING = false;
+        try {
+            this.listener.onPlace(event);
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    private void mining(final BlockBreakEvent event) {
+        Essence.TESTING = false;
+        try {
+            this.listener.onBreak(event);
+        } finally {
+            Essence.TESTING = true;
+        }
     }
 
     @Test
