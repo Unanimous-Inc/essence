@@ -31,6 +31,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -72,6 +73,7 @@ public final class SpawnerDropListener implements Listener {
         final SpawnerRules rules = new SpawnerRules(this.ess);
         final EntityType type = dead.getType();
         final List<ItemStack> rolled = SpawnerDrops.roll(this.ess, type, this.random);
+        scaleByTier(rules, dead, rolled);
         if (rules.dropsReplace()) {
             event.getDrops().clear();
         }
@@ -87,6 +89,21 @@ public final class SpawnerDropListener implements Listener {
         }
         if (killer != null) {
             this.pay(killer, type, rules.moneyPerKill(type));
+        }
+    }
+
+    private static void scaleByTier(final SpawnerRules rules, final LivingEntity dead, final List<ItemStack> rolled) {
+        final Integer tier = dead.getPersistentDataContainer()
+                .get(SpawnerBlockListener.TIER_KEY, PersistentDataType.INTEGER);
+        if (tier == null || tier <= 0) {
+            return;
+        }
+        final double multiplier = rules.tierDropMultiplier(tier);
+        if (multiplier <= 1.0D) {
+            return;
+        }
+        for (final ItemStack item : rolled) {
+            item.setAmount(Math.max(item.getAmount(), (int) Math.round(item.getAmount() * multiplier)));
         }
     }
 

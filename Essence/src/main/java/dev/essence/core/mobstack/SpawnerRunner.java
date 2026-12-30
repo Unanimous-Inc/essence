@@ -25,6 +25,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
@@ -142,11 +143,11 @@ public final class SpawnerRunner implements Runnable {
         }
         this.hold(entry, center);
         final Long last = this.lastSpawn.get(entry.getKey());
-        final int interval = this.rules.effectiveInterval(entry.getInterval(), entry.getStack());
+        final int interval = this.rules.effectiveInterval(entry.getInterval(), entry.getStack(), entry.getTier());
         if (last != null && now < last + interval * 50L) {
             return;
         }
-        final int limit = this.rules.maxMobs();
+        final int limit = this.rules.capacity(entry.getTier());
         final int alive = this.aliveAround(entry, center);
         if (limit > 0 && alive >= limit) {
             return;
@@ -159,6 +160,10 @@ public final class SpawnerRunner implements Runnable {
             final Entity spawned = world.spawnEntity(this.spawnPoint(center, this.rules.radius()), entry.getType());
             if (spawned != null) {
                 SpawnerDrops.tag(spawned);
+                if (entry.getTier() > 0) {
+                    spawned.getPersistentDataContainer().set(SpawnerBlockListener.TIER_KEY,
+                            PersistentDataType.INTEGER, entry.getTier());
+                }
             }
             if (spawned != null && this.rules.contained()) {
                 this.held.computeIfAbsent(entry.getKey(), ignored -> new LinkedHashMap<>())

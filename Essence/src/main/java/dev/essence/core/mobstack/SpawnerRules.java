@@ -54,6 +54,8 @@ public final class SpawnerRules {
     public static final String DEFAULT_STACK_LORE = "&7Stack: &e{stack}";
     /** The dropped spawner's owner lore line when {@code owner-lore-format} is unset. */
     public static final String DEFAULT_OWNER_LORE = "&7Owner: &e{owner}";
+    /** The dropped spawner's tier lore line when {@code tier-lore-format} is unset. */
+    public static final String DEFAULT_TIER_LORE = "&7Tier: &e{tier}";
 
     private final Essence ess;
 
@@ -115,11 +117,146 @@ public final class SpawnerRules {
      * @return the ticks to wait between two cycles
      */
     public int effectiveInterval(final int base, final int stack) {
+        return this.effectiveInterval(base, stack, 0);
+    }
+
+    /**
+     * The ticks between two spawn cycles for a stacked and upgraded spawner: the stack curve first, then the tier's
+     * own speed percent off what is left, never below {@link #minInterval()}.
+     *
+     * @param base the interval of a single spawner
+     * @param stack how many spawners the block holds
+     * @param tier the upgrade tier bought for the block, zero for none
+     * @return the ticks to wait between two cycles
+     */
+    public int effectiveInterval(final int base, final int stack, final int tier) {
+        final int stacked;
         if (stack <= 1) {
-            return Math.max(1, base);
+            stacked = Math.max(1, base);
+        } else {
+            final long cut = (long) base * this.speedPercent() * (stack - 1) / 100L;
+            stacked = (int) Math.max(this.minInterval(), base - cut);
         }
-        final long cut = (long) base * this.speedPercent() * (stack - 1) / 100L;
-        return (int) Math.max(this.minInterval(), base - cut);
+        final int tierCut = this.tierSpeedPercent(tier);
+        if (tierCut <= 0) {
+            return stacked;
+        }
+        return (int) Math.max(this.minInterval(), stacked - (long) stacked * tierCut / 100L);
+    }
+
+    /** Whether spawner tiers are sold through the upgrade screen. */
+    public boolean upgradesEnabled() {
+        return this.config().getBoolean("mobstack.spawner.upgrades.enabled", true);
+    }
+
+    /** The highest tier the config prices, zero when none is configured. */
+    public int maxTier() {
+        final CommentedConfigurationNode tiers = this.config().getSection("mobstack.spawner.upgrades.tiers");
+        if (tiers == null) {
+            return 0;
+        }
+        int highest = 0;
+        for (final Object key : tiers.childrenMap().keySet()) {
+            try {
+                highest = Math.max(highest, Integer.parseInt(String.valueOf(key)));
+            } catch (final NumberFormatException notATier) {
+                // A non-numeric key is not a tier.
+            }
+        }
+        return highest;
+    }
+
+    private CommentedConfigurationNode tierNode(final int tier) {
+        final CommentedConfigurationNode tiers = this.config().getSection("mobstack.spawner.upgrades.tiers");
+        if (tiers == null) {
+            return null;
+        }
+        for (final Object key : tiers.childrenMap().keySet()) {
+            if (String.valueOf(key).equals(String.valueOf(tier))) {
+                return tiers.node(key);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The money one tier costs.
+     *
+     * @param tier the tier bought, at least one
+     * @return the price, zero when the tier is free or unpriced
+     */
+    public double tierCost(final int tier) {
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        return node == null ? 0.0D : Math.max(0.0D, node.node("cost").getDouble(0.0D));
+    }
+
+    /**
+     * The item one tier is bought with, or an empty string when the tier is bought with money.
+     *
+     * @param tier the tier bought, at least one
+     * @return the material name, empty for a money price
+     */
+    public String tierItem(final int tier) {
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        final String raw = node == null ? "" : node.node("item").getString("");
+        return raw == null ? "" : raw.trim();
+    }
+
+    /**
+     * How many of {@link #tierItem(int)} one tier costs.
+     *
+     * @param tier the tier bought, at least one
+     * @return the count, at least one
+     */
+    public int tierItemAmount(final int tier) {
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        return Math.max(1, node == null ? 1 : node.node("item-amount").getInt(1));
+    }
+
+    /**
+     * The percent of the cycle the tier shaves off the interval.
+     *
+     * @param tier the upgrade tier, zero for none
+     * @return the percent, from 0 to 90
+     */
+    public int tierSpeedPercent(final int tier) {
+        if (tier <= 0) {
+            return 0;
+        }
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        return Math.min(90, Math.max(0, node == null ? 0 : node.node("speed-percent").getInt(0)));
+    }
+
+    /**
+     * How many drops one mob spawns for the tier.
+     *
+     * @param tier the upgrade tier, zero for none
+     * @return the multiplier, at least one
+     */
+    public double tierDropMultiplier(final int tier) {
+        if (tier <= 0) {
+            return 1.0D;
+        }
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        return Math.max(1.0D, node == null ? 1.0D : node.node("drop-multiplier").getDouble(1.0D));
+    }
+
+    /**
+     * The most mobs alive around the spawner at a tier: the tier's own capacity when it sets one, else
+     * {@link #maxMobs()}.
+     *
+     * @param tier the upgrade tier, zero for none
+     * @return the limit, zero for no limit
+     */
+    public int capacity(final int tier) {
+        final CommentedConfigurationNode node = tier <= 0 ? null : this.tierNode(tier);
+        final int own = node == null ? 0 : node.node("capacity").getInt(0);
+        return own > 0 ? own : this.maxMobs();
+    }
+
+    /** The dropped spawner item's tier lore line. */
+    public String tierLore() {
+        return text("mobstack.spawner.upgrades.tier-lore-format", DEFAULT_TIER_LORE);
     }
 
     /** Whether a stack of two or more floats a hologram above the block. */
