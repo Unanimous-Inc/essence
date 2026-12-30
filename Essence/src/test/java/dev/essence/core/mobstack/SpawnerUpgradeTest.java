@@ -20,7 +20,6 @@ package dev.essence.core.mobstack;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
@@ -232,7 +231,8 @@ public class SpawnerUpgradeTest {
         Essence.TESTING = false;
         try {
             this.rightClick(player, block);
-            assertFalse(player.getOpenInventory().getTopInventory().getHolder() instanceof SpawnerUpgradeMenu,
+            final Inventory locked = player.getOpenInventory().getTopInventory();
+            assertFalse(locked != null && locked.getHolder() instanceof SpawnerUpgradeMenu,
                     "a switched-off mobstack module still opened the upgrade screen");
         } finally {
             Essence.TESTING = true;
