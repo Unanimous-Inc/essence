@@ -710,9 +710,10 @@ among them — keep answering while their module is switched off.
 
 Every feature is a module that can be switched off in `config.yml` under
 `modules:`. A disabled module does not register its commands, listeners or
-scheduled tasks: its commands answer as disabled, stay out of tab completion
-and the help list, its listeners stop hearing events and its tasks stop
-running. Every module except `voting` ships enabled, so a default config behaves as before.
+scheduled tasks: its commands and every alias of them answer as disabled and
+stay out of tab completion and the help list, a command class already loaded
+before the switch is released on reload, its listeners stop hearing events and
+its tasks stop running. Every module except `voting` ships enabled, so a default config behaves as before.
 
 To turn a module off, set its `enabled` switch to `false` and run
 `/essence reload`, or open `/essence menu` and click **Modules**: the screen
