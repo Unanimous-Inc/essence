@@ -557,7 +557,7 @@ commands:
     usage: /<command> [player]
     aliases: [espawn]
   spawner:
-    description: Change the mob type of a spawner, or register, remove and read a custom spawner.
+    description: Change the mob type of a spawner, or register, remove, read, give or upgrade a custom spawner.
     usage: /<command> <mob> [delay]|set <mob> [ticks]|remove|info|give <player> <mob> [amount]|upgrade
     aliases: [changems,echangems,espawner,mobspawner,emobspawner]
   spawnmob:
