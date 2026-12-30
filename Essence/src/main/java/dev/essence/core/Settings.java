@@ -430,7 +430,28 @@ public class Settings implements dev.essence.legacy.api.ISettings {
             disCommands.add(c.toLowerCase(Locale.ENGLISH));
         }
         if (this.ess instanceof Essence) {
-            disCommands.addAll(((Essence) this.ess).getModules().disabledCommands());
+            final Essence plugin = (Essence) this.ess;
+            final Set<String> moduleDisabled = plugin.getModules().disabledCommands();
+            disCommands.addAll(moduleDisabled);
+            final Map<String, Map<String, Object>> declared = plugin.getDescription().getCommands();
+            for (final String command : moduleDisabled) {
+                final Map<String, Object> definition = declared.get(command);
+                if (definition == null) {
+                    continue;
+                }
+                final Object aliases = definition.get("aliases");
+                if (!(aliases instanceof Iterable)) {
+                    continue;
+                }
+                for (final Object alias : (Iterable<?>) aliases) {
+                    if (alias != null) {
+                        final String label = alias.toString().trim().toLowerCase(Locale.ENGLISH);
+                        if (!label.isEmpty()) {
+                            disCommands.add(label);
+                        }
+                    }
+                }
+            }
         }
         for (final String c : config.getKeys()) {
             if (c.startsWith("disable-")) {
