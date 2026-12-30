@@ -83,8 +83,7 @@ public class PluginYmlPermissionsTest {
      * command. The dispatcher authorizes {@code essence.<command>} before any command body runs, so a holder of only
      * a documented family node is refused unless that node carries the dispatch node as a child.
      */
-    private static final String[][] FAMILY_DISPATCH_CHILDREN = {
-        {"essence.auctionhouse.use", "essence.ah"},
+    private static final String[][] FAMILY_DISPATCH_CHILDREN = {{"essence.auctionhouse.use", "essence.ah"},
         {"essence.auctionhouse.sell", "essence.ah"},
         {"essence.auctionhouse.admin", "essence.ah"},
         {"essence.chestshops.use", "essence.chestshop"},
@@ -95,8 +94,7 @@ public class PluginYmlPermissionsTest {
      * Each dispatch node paired with the family sibling whose default it must match, so the declaration reads as op
      * like the rest of the family rather than handing the command to every player.
      */
-    private static final String[][] FAMILY_DISPATCH_DEFAULTS = {
-        {"essence.ah", "essence.auctionhouse.use"},
+    private static final String[][] FAMILY_DISPATCH_DEFAULTS = {{"essence.ah", "essence.auctionhouse.use"},
         {"essence.chestshop", "essence.chestshops.use"}};
 
     private static final Pattern CHECK = Pattern.compile(
