@@ -224,8 +224,8 @@ public class DisabledModuleRegistrationTest {
         table.put("market", new String[]{"dev.essence.core.market.MarketListener"});
         table.put("punishments", new String[]{"dev.essence.core.punishments.PunishmentMenuListener"});
         table.put("mobstack", new String[]{"dev.essence.core.mobstack.MobStackListener",
-                "dev.essence.core.mobstack.SpawnerBlockListener", "dev.essence.core.mobstack.SpawnerUpgradeListener",
-                "dev.essence.core.mobstack.SpawnerDropListener"});
+            "dev.essence.core.mobstack.SpawnerBlockListener", "dev.essence.core.mobstack.SpawnerUpgradeListener",
+            "dev.essence.core.mobstack.SpawnerDropListener"});
         table.put("warps", new String[]{"dev.essence.core.warps.WarpMenuListener"});
         table.put("stats", new String[]{"dev.essence.core.stats.StatsListener"});
         table.put("crates", new String[]{"dev.essence.core.crates.CrateListener"});
@@ -237,14 +237,14 @@ public class DisabledModuleRegistrationTest {
         table.put("channels", new String[]{"dev.essence.core.channels.ChannelChatListener"});
         table.put("quests", new String[]{"dev.essence.core.quests.QuestsListener"});
         table.put("anticheat", new String[]{"dev.essence.core.anticheat.AnticheatListener",
-                "dev.essence.core.anticheat.AnticheatStaffMenuListener"});
+            "dev.essence.core.anticheat.AnticheatStaffMenuListener"});
         table.put("chat", new String[]{"dev.essence.core.chat.processing."});
         table.put("antibuild", new String[]{"dev.essence.core.antibuild."});
         table.put("protect", new String[]{"dev.essence.core.protect."});
         table.put("geoip", new String[]{"dev.essence.core.geoip.GeoIPListener"});
         table.put("spawn", new String[]{"dev.essence.core.spawn.SpawnListener"});
         table.put("gui", new String[]{"dev.essence.core.gui.MenuListener", "dev.essence.core.gui.MenuInputListener",
-                "dev.essence.core.gui.GuiSignListener"});
+            "dev.essence.core.gui.GuiSignListener"});
         table.put("fun", new String[]{"dev.essence.core.TNTExplodeListener"});
         table.put("bounties", new String[]{"dev.essence.core.BountyListener"});
         table.put("trade", new String[]{"dev.essence.core.trade.TradeListener"});
