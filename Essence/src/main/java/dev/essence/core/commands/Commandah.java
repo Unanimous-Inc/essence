@@ -196,6 +196,11 @@ public class Commandah extends EssenceCommand {
                 throw new NotEnoughArgumentsException();
             }
             final AuctionEntry entry = requireListing(house, args[1]);
+            final Player viewer = sender.getSender() instanceof Player ? sender.getPlayer() : null;
+            if (!sender.isAuthorized(USE_NODE)
+                    && (viewer == null || !entry.getSeller().equals(viewer.getUniqueId()))) {
+                throw new TranslatableException("noPerm", USE_NODE);
+            }
             sender.sendTl("ahInfoItem", entry.getId(), describe(entry.getItem()));
             sender.sendTl("ahInfoPrice", format(entry.getPrice()));
             sender.sendTl("ahInfoSeller", entry.getSellerName());
