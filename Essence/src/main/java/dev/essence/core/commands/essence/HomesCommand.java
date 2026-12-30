@@ -20,6 +20,11 @@ import java.util.stream.Collectors;
 public class HomesCommand extends EssenceTreeNode {
 
     @Override
+    public String usageArguments() {
+        return "<fix|delete> [world]";
+    }
+
+    @Override
     protected List<String> permissions() {
         return Arrays.asList("essence.essence.homes.fix", "essence.essence.homes.delete");
     }

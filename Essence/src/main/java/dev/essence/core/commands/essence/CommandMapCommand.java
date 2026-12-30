@@ -15,7 +15,7 @@ public class CommandMapCommand extends EssenceTreeNode {
     }
 
     public CommandMapCommand() {
-        super("cmd", "commands");
+        super("commands", "cmd");
     }
 
     @Override

@@ -41,6 +41,11 @@ import static dev.essence.core.I18n.tlLiteral;
 public class DumpCommand extends EssenceTreeNode {
 
     @Override
+    public String usageArguments() {
+        return "[all] [config] [discord] [kits] [log]";
+    }
+
+    @Override
     protected List<String> permissions() {
         return Collections.singletonList("essence.essence.dump");
     }
