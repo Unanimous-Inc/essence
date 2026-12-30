@@ -793,8 +793,9 @@ intervals a whole number from 0, so a value outside them is refused before the
 file is written.
 
 The same key screen opens **worth**, **bounties**, **trade** and **mobstack**.
-**mobstack** lists `config.yml`'s `mobstack.max-stack`, `mobstack.radius`,
-`mobstack.name-format` and `mobstack.spawner-interval`; **trade** lists
+**mobstack** lists `config.yml`'s `mobstack.max-stack`, `mobstack.radius` and
+`mobstack.spawner-interval` (`mobstack.name-format` is edited in `config.yml`);
+**trade** lists
 `trade.request-timeout-seconds`, the seconds a `/trade` request stays pending
 before the target can no longer answer it. **worth** lists every price under
 `worth:` in `worth.yml` and **bounties** every player pool
