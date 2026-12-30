@@ -293,7 +293,7 @@ public class SpawnerPermissionsTest {
 
     @Test
     public void buyingAnUpgradeWithoutTheUpgradeNodeIsRefused() {
-        final PlayerMock shopper = this.player("perm_upgrade_denied");
+        final PlayerMock shopper = this.player("perm_upgrade_denied", "!essence.spawner.upgrade");
         final Block block = this.freeBlock();
         this.ess.getSpawners().set(block.getLocation(), EntityType.ZOMBIE, 100,
                 shopper.getUniqueId().toString());
@@ -319,7 +319,9 @@ public class SpawnerPermissionsTest {
     private PlayerMock player(final String name, final String... nodes) {
         final PlayerMock player = this.server.addPlayer(name + ++this.serial);
         for (final String node : nodes) {
-            this.attachments.add(player.addAttachment(this.ess, node, true));
+            final boolean granted = !node.startsWith("!");
+            this.attachments.add(player.addAttachment(this.ess,
+                    granted ? node : node.substring(1), granted));
         }
         return player;
     }

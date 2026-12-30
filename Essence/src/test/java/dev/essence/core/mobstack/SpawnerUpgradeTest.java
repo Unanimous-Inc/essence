@@ -181,7 +181,13 @@ public class SpawnerUpgradeTest {
         this.ess.getSpawners().upgrade(block.getLocation(), 1);
         final PlayerMock player = this.server.addPlayer("buyer_miner");
 
-        this.blocks.onBreak(new BlockBreakEvent(block, player));
+        player.addAttachment(this.ess, SpawnerAccess.BREAK, true);
+        Essence.TESTING = false;
+        try {
+            this.blocks.onBreak(new BlockBreakEvent(block, player));
+        } finally {
+            Essence.TESTING = true;
+        }
 
         final Collection<Item> drops = this.world.getEntitiesByClass(Item.class);
         assertEquals(1, drops.size(), "mining an upgraded spawner dropped " + drops.size() + " items");
