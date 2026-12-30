@@ -26,20 +26,35 @@ import org.bukkit.Location;
 import org.bukkit.Server;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Creates, edits, gives click commands and permission-gates the NPCs. */
 public class Commandnpc extends EssenceCommand {
 
     private static final String ADMIN_NODE = "essence.npc.admin";
-    private static final List<String> ACTIONS = Arrays.asList(
-            "create", "delete", "move", "rename", "command", "permission", "skin", "list", "info", "reload");
+    private static final Map<String, String> SUBCOMMANDS = subcommands(
+            "create", "<id> <name...>",
+            "delete", "<id>",
+            "move", "<id>",
+            "rename", "<id> <name...>",
+            "command", "<id> <command|none>",
+            "permission", "<id> <node|none>",
+            "skin", "<id> <player|none>",
+            "list", "",
+            "info", "<id>",
+            "reload", "");
+    private static final List<String> ACTIONS = new ArrayList<>(SUBCOMMANDS.keySet());
 
     public Commandnpc() {
         super("npc");
+    }
+
+    @Override
+    public Map<String, String> getSubcommands() {
+        return SUBCOMMANDS;
     }
 
     @Override
