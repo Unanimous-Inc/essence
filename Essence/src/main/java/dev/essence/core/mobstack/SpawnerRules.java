@@ -168,6 +168,27 @@ public final class SpawnerRules {
         return this.config().getBoolean("mobstack.spawner.drops.keep-on-ground", true);
     }
 
+    /**
+     * The money one kill of a spawner mob pays the killer.
+     *
+     * @param type the mob's type
+     * @return the payout, zero when the server pays none
+     */
+    public double moneyPerKill(final EntityType type) {
+        return Math.max(0.0D, this.config().getDouble(
+                this.typePath("mobstack.spawner.economy.money-per-kill.", type), 0.0D));
+    }
+
+    /**
+     * The experience one spawner mob's death drops.
+     *
+     * @param type the mob's type
+     * @return the experience, zero when the server sets none
+     */
+    public int xpPerKill(final EntityType type) {
+        return Math.max(0, this.config().getInt(this.typePath("mobstack.spawner.economy.xp.", type), 0));
+    }
+
     private String typePath(final String prefix, final EntityType type) {
         final String upper = prefix + type.name();
         if (this.config().hasProperty(upper)) {
