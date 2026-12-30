@@ -615,11 +615,12 @@ control — under an independent identity and adds features of its own.
 ## Permissions
 
 Every command is gated by its `essence.<command>` permission (the `/r` alias uses
-`essence.msg`). `plugin.yml` declares the fixed nodes; the table below records the
-broader nodes that also grant narrower nodes. `/ah` and `/chestshop` additionally
-check the `essence.auctionhouse.*` and `essence.chestshops.*` nodes named in their
-feature sections, and their dispatch nodes `essence.ah` and `essence.chestshop` are
-not declared in `plugin.yml` (they fall back to op).
+`essence.msg`). `plugin.yml` is the full list, including `essence.ah` for `/ah` and
+`essence.chestshop` for `/chestshop`; the table below records the broader nodes that
+also grant narrower nodes. `/ah` and `/chestshop` additionally check the
+`essence.auctionhouse.*` and `essence.chestshops.*` nodes named in their feature
+sections, and each of those family nodes also grants its command's dispatch node, so
+a grant of either family admits the command.
 
 | Broader node | Also grants |
 | --- | --- |
