@@ -176,6 +176,14 @@ Give yourself the kit to check it:
 `/kit` with no arguments lists the kits you may use. Permissions: `essence.createkit` and
 `essence.kit`.
 
+A player's home cap and kit waits can be overridden with permission nodes instead of
+editing the files. `essence.homes.limit.<n>` sets that player's home limit directly (the
+highest held value wins), and `essence.homes.limit.unlimited` removes the cap.
+`essence.kits.cooldown.<seconds>` replaces every kit's configured delay for that player
+(the smallest held value wins, and `0` allows immediate reuse), while
+`essence.kits.cooldown.bypass` skips cooldowns. The older
+`essence.sethome.multiple.unlimited` and `essence.kit.exemptdelay` nodes still work.
+
 ### 5. Give yourself an economy balance
 
 New players start with the `starting-balance` from `config.yml`, which is `0` by default,
