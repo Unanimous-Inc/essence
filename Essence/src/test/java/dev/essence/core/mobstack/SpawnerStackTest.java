@@ -243,6 +243,25 @@ public class SpawnerStackTest {
     }
 
     @Test
+    public void switchingTheHologramsModuleOffRemovesAnExistingStackHologram() {
+        final Block block = this.spawnerBlock(660, 64, 660);
+        final PlayerMock player = this.server.addPlayer("stack_holo_clear");
+        this.place(block, player, "owner-ten");
+        this.place(block, player, "owner-ten");
+        assertNotNull(this.hologramAbove(block),
+                "the fixture did not float a hologram above the stacked block: " + this.holograms());
+
+        writeConfig("modules.holograms.enabled", Boolean.FALSE);
+        this.ess.reload();
+        this.place(block, player, "owner-ten");
+
+        assertNull(this.hologramAbove(block),
+                "the stack kept its hologram after the holograms module was switched off: " + this.holograms());
+        assertEquals(3, this.storedStack(block),
+                "switching the holograms module off changed the stack count: " + this.storeText());
+    }
+
+    @Test
     public void aSwitchedOffModuleLeavesTheStackAndTheDropsAlone() {
         final Block block = this.spawnerBlock(420, 64, 420);
         final PlayerMock player = this.server.addPlayer("stack_off");
