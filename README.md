@@ -599,6 +599,13 @@ control — under an independent identity and adds features of its own.
   `/bank interest [currency]` shows the schedule and cap. The whole feature
   sits behind the `banks` module toggle and `essence.bank`, and
   `%essence_bank_<currency>%` exposes a player's balance to PlaceholderAPI.
+- **Boss bars** — `/bossbar set <id> <text> [-g <gradient>] [-c <colour>] [-s <style>]`
+  creates or updates a persistent boss bar shown to every player, with an
+  optional gradient preset or `rainbow`, a bar colour and a bar style;
+  `/bossbar remove <id>` removes one and `/bossbar list` prints the defined
+  bars. Definitions live in `bossbars.yml` and are re-read by
+  `/essence reload bossbars.yml`. The whole feature sits behind the `bossbar`
+  module toggle and `essence.bossbar`.
 
 ## Permissions
 
