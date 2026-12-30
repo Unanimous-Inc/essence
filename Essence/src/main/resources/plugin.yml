@@ -398,7 +398,7 @@ commands:
     aliases: [enear,nearby,enearby]
   npc:
     description: Creates and edits the NPCs.
-    usage: /<command> <create|delete|move|rename|command|permission|list|info|reload>
+    usage: /<command> <create|delete|move|rename|command|permission|skin|list|info|reload>
     aliases: [npcs, enpc]
   nick:
     description: Change your nickname or that of another player.
