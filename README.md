@@ -888,7 +888,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
 `events`, `blocklog`, `perworld`, `anticheat`, `hud`, `pvp`, `tickets`, `taxing`, `statusapi`, `gui`, `banks`,
-`selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
+`selectors`, `protect`, `antibuild`, `geoip` and `voting`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
 the update check, anonymous metrics and crash reporting already have their
