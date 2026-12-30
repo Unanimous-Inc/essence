@@ -169,7 +169,7 @@ public class SpawnerStackTest {
         this.place(block, player, "owner-four");
         this.place(block, player, "owner-four");
 
-        this.listener.onBreak(new BlockBreakEvent(block, player));
+        this.mining(block, player);
 
         final Collection<Item> drops = this.world.getEntitiesByClass(Item.class);
         assertEquals(3, drops.size(), "mining a stack of three dropped " + drops.size() + " spawner items");
@@ -216,7 +216,7 @@ public class SpawnerStackTest {
         this.ess.reload();
 
         this.place(block, player, "owner-six");
-        this.listener.onBreak(new BlockBreakEvent(block, player));
+        this.mining(block, player);
 
         assertTrue(this.world.getEntitiesByClass(Item.class).isEmpty(),
                 "a switched-off mobstack module dropped a spawner item when the block was mined");
@@ -243,10 +243,27 @@ public class SpawnerStackTest {
     private BlockPlaceEvent place(final Block block, final PlayerMock player, final String owner) {
         final Block against = this.world.getBlockAt(block.getX(), block.getY() - 1, block.getZ());
         against.setType(Material.STONE);
+        player.addAttachment(this.ess, SpawnerAccess.PLACE, true);
+        player.addAttachment(this.ess, SpawnerAccess.UPGRADE, true);
         final BlockPlaceEvent event = new BlockPlaceEvent(block, against.getState(), against,
                 this.spawnerItem(owner), player, true, EquipmentSlot.HAND);
-        this.listener.onPlace(event);
+        Essence.TESTING = false;
+        try {
+            this.listener.onPlace(event);
+        } finally {
+            Essence.TESTING = true;
+        }
         return event;
+    }
+
+    private void mining(final Block block, final PlayerMock player) {
+        player.addAttachment(this.ess, SpawnerAccess.BREAK, true);
+        Essence.TESTING = false;
+        try {
+            this.listener.onBreak(new BlockBreakEvent(block, player));
+        } finally {
+            Essence.TESTING = true;
+        }
     }
 
     private ItemStack spawnerItem(final String owner) {
