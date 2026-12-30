@@ -98,7 +98,8 @@ control — under an independent identity and adds features of its own.
   every listing to a player holding `essence.auctionhouse.use`; a player
   without that node sees only their own listings and is told which node
   reveals the rest, and `/ah info <id>` answers the same way for another
-  player's listing.
+  player's listing. Every `essence.auctionhouse.*` node also grants the
+  dispatch node `essence.ah`, so one family grant admits the command.
 - **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
   while holding the item to sell, registers it as a shop; `remove`, `info`, `list`
   and `reload` manage it. Right-clicking a shop chest buys one item out of the
