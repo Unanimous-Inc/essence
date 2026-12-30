@@ -1369,6 +1369,29 @@ mobstack:
     #     max-y: 255
     #     max-z: 50
     #     allow: false
+    # Obtaining a spawner item: a shaped recipe, a shop price and the admin '/spawner give' command. Both the recipe
+    # and the shop price are off unless configured; the recipe only registers while the mobstack module is enabled.
+    obtaining:
+      recipe:
+        # When true, the shaped recipe below produces a spawner item of 'type'.
+        enabled: false
+        # The mob the crafted spawner carries.
+        type: PIG
+        # Up to three rows of up to three ingredient keys; spaces leave a slot empty.
+        pattern:
+          - "SSS"
+          - "SNS"
+          - "SSS"
+        # Each key used in 'pattern' mapped to a Bukkit material name. An unknown material refuses the whole recipe
+        # and logs the bad key instead of registering an empty recipe.
+        items:
+          S: WITHER_SKELETON_SKULL
+          N: NETHER_STAR
+      shop:
+        # The price of one spawner when a shop sells it; 0 means free.
+        price: 0.0
+        # Optional per-mob overrides, keyed by entity type name, e.g. ZOMBIE: 250.0.
+        per-type: {}
 
 ############################################################
 # +------------------------------------------------------+ #
