@@ -124,12 +124,12 @@ control — under an independent identity and adds features of its own.
   with a `permission` is hidden from and unbuyable by players without that node,
   and the browse screen lists every listing a player with `essence.market` may
   see while a player without it sees only their own rows and is told which node
-  reveals the rest;
-  look for one that has expired in `/market claim`. Listings live in
-  `market.yml` through `market:` config keys (`max-lots-per-player`,
-  `listing-fee-percent`, `tax-percent`, `default-duration-hours`,
-  `expire-check-seconds`, `buy-cooldown-seconds`), re-read by
-  `/essence reload market.yml`. `%essence_market_listings%` (listings you may
+  reveals the rest. A listing that has expired is collected with
+  `/market claim`. Listings live in `market.yml`, re-read by
+  `/essence reload market.yml`; the `market:` section of `config.yml`
+  (`max-lots-per-player`, `listing-fee-percent`, `tax-percent`,
+  `default-duration-hours`, `expire-check-seconds`, `buy-cooldown-seconds`)
+  tunes them. `%essence_market_listings%` (listings you may
   see), `%essence_market_lots%` (your own listings) and
   `%essence_market_cooldown%` (seconds until you may buy again) expose the same
   state through PlaceholderAPI. The whole feature sits behind the `market`
