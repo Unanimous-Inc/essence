@@ -36,9 +36,9 @@ import org.bukkit.inventory.ItemStack;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Browses the player market, lists the item in hand, buys and cancels listings, and edits listing visibility. */
 public class Commandmarket extends EssenceCommand {
@@ -47,11 +47,24 @@ public class Commandmarket extends EssenceCommand {
     private static final String SELL_NODE = "essence.market.sell";
     private static final String BUY_NODE = "essence.market.use";
     private static final String ADMIN_NODE = "essence.market.admin";
-    private static final List<String> ACTIONS = Arrays.asList(
-            "browse", "sell", "buy", "cancel", "claim", "mine", "permission", "reload");
+    private static final Map<String, String> SUBCOMMANDS = subcommands(
+            "browse", "[page]",
+            "sell", "<price>",
+            "buy", "<id>",
+            "cancel", "<id>",
+            "claim", "",
+            "mine", "",
+            "permission", "<id> <node|none>",
+            "reload", "");
+    private static final List<String> ACTIONS = new ArrayList<>(SUBCOMMANDS.keySet());
 
     public Commandmarket() {
         super("market");
+    }
+
+    @Override
+    public Map<String, String> getSubcommands() {
+        return SUBCOMMANDS;
     }
 
     @Override
