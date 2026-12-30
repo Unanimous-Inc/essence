@@ -42,10 +42,10 @@ jobs:
   build:
     name: Build and upload
     runs-on: ubuntu-latest
-    # A normal run finishes in about three minutes. The cap still has to catch a hung build, and it has to cover a
-    # slow night on a shared runner: at 20 minutes a real build that ran long was cancelled and read as a failing
-    # head, with its JUnit report already written. 35 keeps the hung-build property and leaves room for the slow case.
-    timeout-minutes: 50
+    # The suite is the job: a build that runs every test takes around 45 minutes on a shared runner, and at the old
+    # 50-minute cap real builds were cancelled mid-run and read as failing heads, their JUnit report already
+    # written. 75 leaves room for a slow night and still catches a hung build.
+    timeout-minutes: 75
 
     steps:
     - name: Checkout Git repo
