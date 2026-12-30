@@ -2153,6 +2153,8 @@ permissions:
     description: Allows access to the /anvil command
   essence.cartographytable:
     description: Allows access to the /cartographytable command
+  essence.chestshop:
+    description: Allows access to the /chestshop command
   essence.chestshops.use:
     description: Allows buying from chest shops
   essence.chestshops.create:
