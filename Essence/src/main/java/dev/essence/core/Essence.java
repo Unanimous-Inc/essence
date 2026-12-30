@@ -1339,15 +1339,20 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         // method without breaking every plugin compiled against it.
         final Settings settingsStore = (Settings) this.settings;
         configReload.register("config.yml", settingsStore::readCandidate, candidate -> {
+            final java.util.Set<String> modulesBefore = this.modules.enabledIds();
             final dev.essence.core.config.reload.ChangeCounts counts = settingsStore.applyCandidate(candidate);
             // A '/essence reload config.yml' has to move the crash reporter too, or an admin who edits only this file
             // waits for a restart to start or stop it.
             this.applySentrySettings();
             this.applyConfigModuleSettings();
-            this.applyModuleState();
-            // The listener sweep above drops the adventure audience provider's join tracker, so rebuild the
-            // facet to restore it for players who join after this reload.
-            this.initAdventureFacet();
+            if (!modulesBefore.equals(this.modules.enabledIds())) {
+                this.applyModuleState();
+                // The listener sweep above drops the adventure audience provider's join tracker, so rebuild the
+                // facet to restore it for players who join after this reload.
+                this.initAdventureFacet();
+            } else {
+                this.applyModuleTasks();
+            }
             return counts;
         }, settingsStore::problemsIn);
         // The stores whose maps are published as one snapshot, in the order the swap slice converts them.
