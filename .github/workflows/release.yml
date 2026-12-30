@@ -33,9 +33,10 @@ jobs:
   build:
     name: Build and publish jars
     runs-on: ubuntu-latest
-    # Long enough for a cold Gradle build plus the asset upload, short enough that a
-    # hung job cannot hold the release concurrency group for the six-hour default.
-    timeout-minutes: 45
+    # The job builds every jar and runs the whole test suite before it uploads, and that suite now takes around
+    # 45 minutes on a shared runner: the v1.0.18 release run was cancelled at the old 45-minute cap while still
+    # building. 90 covers the build plus the asset upload and still catches a hung job inside the six-hour default.
+    timeout-minutes: 90
 
     steps:
       - name: Checkout Git repo
