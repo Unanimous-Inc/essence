@@ -3,6 +3,7 @@ package dev.essence.core;
 import dev.essence.core.Trade.OverflowType;
 import dev.essence.core.commands.NoChargeException;
 import dev.essence.core.craftbukkit.Inventories;
+import dev.essence.core.perm.PermissionNumbers;
 import dev.essence.core.textreader.IText;
 import dev.essence.core.textreader.KeywordReplacer;
 import dev.essence.core.textreader.SimpleTextInput;
@@ -31,6 +32,9 @@ import java.util.logging.Level;
 import static dev.essence.core.I18n.tlLiteral;
 
 public class Kit {
+    private static final String COOLDOWN_NODE_PREFIX = "essence.kits.cooldown.";
+    private static final String COOLDOWN_BYPASS_NODE = COOLDOWN_NODE_PREFIX + "bypass";
+
     final IEssence ess;
     final String kitName;
     final Map<String, Object> kit;
@@ -88,7 +92,7 @@ public class Kit {
     }
 
     public long getNextUse(final User user) throws Exception {
-        if (user.isAuthorized("essence.kit.exemptdelay")) {
+        if (user.isAuthorized("essence.kit.exemptdelay") || user.isAuthorized(COOLDOWN_BYPASS_NODE)) {
             return 0L;
         }
 
@@ -100,6 +104,11 @@ public class Kit {
             delay = kit.containsKey("delay") ? ((Number) kit.get("delay")).doubleValue() : 0.0d;
         } catch (final Exception e) {
             throw new TranslatableException("kitError2");
+        }
+
+        final Long cooldownOverride = PermissionNumbers.lowestNonNegativeLong(user, COOLDOWN_NODE_PREFIX);
+        if (cooldownOverride != null && delay >= 0d) {
+            delay = cooldownOverride;
         }
 
         // When was the last kit used?
@@ -117,6 +126,9 @@ public class Kit {
         } else if (delay < 0d) {
             // If the kit has a negative kit time, it can only be used once.
             return -1;
+        } else if (delay == 0d) {
+            // A zero-second wait is ready even when the stamp and the clock land in the same millisecond.
+            return 0L;
         } else if (delayTime.before(time)) {
             // If the kit was used in the past, but outside the delay time, it can be used.
             return 0L;

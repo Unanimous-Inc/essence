@@ -18,6 +18,7 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.Essence;
+import dev.essence.core.Kit;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
@@ -418,7 +419,105 @@ public class KitCommandsTest {
         assertEquals(32, count(player, Material.STONE),
                 "the claim after the delay elapsed handed out a partial kit: the second claim has to deliver the same items as the first");
         assertTrue(user.getKitTimestamp("starter") > longAgo,
-                "the allowed claim did not move the timestamp forward: if Kit#setTime wrote nothing, the cooldown restarts from the old value and the next claim is wrong");
+            "the allowed claim did not move the timestamp forward: if Kit#setTime wrote nothing, the cooldown restarts from the old value and the next claim is wrong");
+    }
+
+    @Test
+    public void aCooldownNodeOverridesTheConfiguredDelay() throws Exception {
+        final PlayerMock player = newPlayer("kitcooldownnode");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            claim(player, "starter");
+            final long nextUse = new Kit("starter", ess).getNextUse(user);
+            final long wait = nextUse - System.currentTimeMillis();
+            assertTrue(wait > 20000L && wait <= 32000L,
+                "essence.kits.cooldown.30 did not replace the kit's configured 3600-second delay with 30 seconds; "
+                    + "the computed wait was " + wait + " ms");
+        }, "essence.kits.starter", "essence.kits.cooldown.30");
+    }
+
+    @Test
+    public void theRefusalNamesTheOverriddenWait() throws Exception {
+        final PlayerMock player = newPlayer("kitcooldownmessage");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            claim(player, "starter");
+            drainMessages(player);
+            assertThrows(NoChargeException.class, () -> claim(player, "starter"),
+                "a second claim inside the overridden cooldown was allowed");
+            final String message = collectMessages(player);
+            assertTrue(message.contains("30s"),
+                "the cooldown refusal did not name the overridden 30s wait; it said: " + message);
+            assertFalse(message.contains("1h"),
+                "the cooldown refusal still named the configured hour instead of the override; it said: " + message);
+        }, "essence.kits.starter", "essence.kits.cooldown.30");
+    }
+
+    @Test
+    public void theLowestCooldownNodeWins() throws Exception {
+        final PlayerMock player = newPlayer("kitcooldownlowest");
+        final User user = ess.getUser(player);
+
+        asPermitted(player, () -> {
+            claim(player, "starter");
+            final long wait = new Kit("starter", ess).getNextUse(user) - System.currentTimeMillis();
+            assertTrue(wait > 10000L && wait <= 17000L,
+                "holding essence.kits.cooldown.60 and essence.kits.cooldown.15 waited longer than 15 seconds; the "
+                    + "computed wait was " + wait + " ms");
+        }, "essence.kits.starter", "essence.kits.cooldown.60", "essence.kits.cooldown.15");
+    }
+
+    @Test
+    public void aZeroCooldownNodeAllowsAnImmediateSecondClaim() throws Exception {
+        final PlayerMock player = newPlayer("kitcooldownzero");
+
+        asPermitted(player, () -> {
+            claim(player, "starter");
+            claim(player, "starter");
+        }, "essence.kits.starter", "essence.kits.cooldown.0");
+
+        assertEquals(2, count(player, Material.STONE_SWORD),
+            "essence.kits.cooldown.0 still refused the second claim, so a zero-second override does not clear the wait");
+    }
+
+    @Test
+    public void theNewCooldownBypassNodeIgnoresTheDelay() throws Exception {
+        final PlayerMock player = newPlayer("kitcooldownbypass");
+
+        asPermitted(player, () -> {
+            claim(player, "starter");
+            claim(player, "starter");
+        }, "essence.kits.starter", "essence.kits.cooldown.bypass");
+
+        assertEquals(2, count(player, Material.STONE_SWORD),
+            "essence.kits.cooldown.bypass still refused the second claim");
+    }
+
+    @Test
+    public void aNonNumericCooldownNodeIsIgnored() throws Exception {
+        final PlayerMock player = newPlayer("kitcooldowninvalid");
+
+        asPermitted(player, () -> {
+            claim(player, "starter");
+            assertThrows(NoChargeException.class, () -> claim(player, "starter"),
+                "essence.kits.cooldown.soon removed the configured cooldown even though it is not a number");
+        }, "essence.kits.starter", "essence.kits.cooldown.soon");
+    }
+
+    @Test
+    public void aCooldownNodeDoesNotTurnAOneTimeKitIntoARepeatableOne() throws Exception {
+        final PlayerMock player = newPlayer("kitcooldownoneshot");
+
+        asPermitted(player, () -> {
+            claim(player, "oneshot");
+            assertThrows(NoChargeException.class, () -> claim(player, "oneshot"),
+                "essence.kits.cooldown.0 turned a one-time kit into a repeatable kit");
+        }, "essence.kits.oneshot", "essence.kits.cooldown.0");
+
+        assertEquals(1, count(player, Material.APPLE),
+            "the second claim of a one-time kit still handed out an apple under a cooldown override");
     }
 
     @Test
