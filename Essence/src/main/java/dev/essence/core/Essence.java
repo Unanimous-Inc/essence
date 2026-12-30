@@ -648,6 +648,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             // reload listener so the reload() below also loads its config and database.
             geoIP = new dev.essence.core.geoip.GeoIPListener(this, getDataFolder());
             addReloadListener(geoIP);
+            configReload.register("geoip.yml", geoIP::readCandidate, geoIP::applyCandidate);
             reload();
 
             // The item spawn blacklist is loaded with all other settings, before the item
@@ -1382,7 +1383,6 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         configReload.register("bounties.yml", bounties::readCandidate, bounties::applyCandidate);
         configReload.register("bossbars.yml", bossBars::readCandidate, bossBars::applyCandidate);
         configReload.register("hud.yml", hud::readCandidate, hud::applyCandidate);
-        configReload.register("geoip.yml", geoIP::readCandidate, geoIP::applyCandidate);
         configReload.register("holograms.yml", holograms::readCandidate, holograms::applyCandidate);
         configReload.register("npcs.yml", npcs::readCandidate, npcs::applyCandidate);
         configReload.register("auction-house.yml", auctionHouse::readCandidate, auctionHouse::applyCandidate);
