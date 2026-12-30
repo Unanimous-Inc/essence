@@ -200,21 +200,20 @@ public class DisabledModuleRegistrationTest {
                 "precondition: no jail exists yet, so the jail listener must not be registered");
 
         disableOnly("jails");
-        final File jailFile = new File(this.ess.getDataFolder(), "jail.yml");
-        Files.write(jailFile.toPath(), ("jails:\n"
-                + "  cell:\n"
-                + "    world: moduleoff\n"
-                + "    world-name: moduleoff\n"
-                + "    x: 1.5\n"
-                + "    y: 64.0\n"
-                + "    z: 2.5\n"
-                + "    yaw: 0.0\n"
-                + "    pitch: 0.0\n").getBytes(StandardCharsets.UTF_8));
-        this.server.dispatchCommand(this.server.getConsoleSender(), "ess reload jail.yml");
-        this.server.getScheduler().performTicks(1L);
+        writeJailFile();
+        reloadJailFile();
 
         assertFalse(this.registeredListenerNames().contains(JAILS_LISTENER),
                 "the jails module is disabled, but reloading jail.yml registered the jail-block listener");
+    }
+
+    @Test
+    public void reloadingJailYmlRegistersTheListenerWhileTheJailsModuleIsOn() throws IOException {
+        writeJailFile();
+        reloadJailFile();
+
+        assertTrue(this.registeredListenerNames().contains(JAILS_LISTENER),
+                "with the jails module on, reloading jail.yml did not register the jail-block listener");
     }
 
     @Test
@@ -232,6 +231,24 @@ public class DisabledModuleRegistrationTest {
                         "disabled modules still run the repeating task " + taskClass);
             }
         }
+    }
+
+    private void writeJailFile() throws IOException {
+        final File jailFile = new File(this.ess.getDataFolder(), "jail.yml");
+        Files.write(jailFile.toPath(), ("jails:\n"
+                + "  cell:\n"
+                + "    world: moduleoff\n"
+                + "    world-name: moduleoff\n"
+                + "    x: 1.5\n"
+                + "    y: 64.0\n"
+                + "    z: 2.5\n"
+                + "    yaw: 0.0\n"
+                + "    pitch: 0.0\n").getBytes(StandardCharsets.UTF_8));
+    }
+
+    private void reloadJailFile() {
+        this.server.dispatchCommand(this.server.getConsoleSender(), "ess reload jail.yml");
+        this.server.getScheduler().performTicks(1L);
     }
 
     private static Map<String, String[]> listenerTable() {
