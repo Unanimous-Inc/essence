@@ -35,9 +35,9 @@ import org.bukkit.inventory.ItemStack;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Sells, browses, buys, cancels and claims listed items through the auction house. */
 public class Commandah extends EssenceCommand {
@@ -45,11 +45,23 @@ public class Commandah extends EssenceCommand {
     private static final String USE_NODE = "essence.auctionhouse.use";
     private static final String SELL_NODE = "essence.auctionhouse.sell";
     private static final String ADMIN_NODE = "essence.auctionhouse.admin";
-    private static final List<String> ACTIONS = Arrays.asList(
-            "sell", "browse", "buy", "cancel", "claim", "info", "reload");
+    private static final Map<String, String> SUBCOMMANDS = subcommands(
+            "sell", "<price>",
+            "browse", "",
+            "buy", "<id>",
+            "cancel", "<id>",
+            "claim", "",
+            "info", "<id>",
+            "reload", "");
+    private static final List<String> ACTIONS = new ArrayList<>(SUBCOMMANDS.keySet());
 
     public Commandah() {
         super("ah");
+    }
+
+    @Override
+    public Map<String, String> getSubcommands() {
+        return SUBCOMMANDS;
     }
 
     @Override
