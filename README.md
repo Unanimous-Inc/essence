@@ -248,11 +248,12 @@ control — under an independent identity and adds features of its own.
   the ground. `mobstack.spawner.economy.money-per-kill.<TYPE>` pays the killer
   through the economy on each kill and `mobstack.spawner.economy.xp.<TYPE>`
   sets the experience the death drops, both 0 by default.
-  Placing a spawner block takes `essence.spawner.place`, breaking one
-  `essence.spawner.break` and placing a spawner onto a block that already
-  carries a registered one `essence.spawner.upgrade`, with
-  `essence.spawner.admin` carrying all three; all three default to op, and a
-  missing node cancels the action and names the node. With
+  Placing a spawner block takes `essence.spawner.place` (including a
+  placement that stacks onto a registered one), breaking one takes
+  `essence.spawner.break` and buying an upgrade tier takes
+  `essence.spawner.upgrade`, with `essence.spawner.admin` carrying all three;
+  all three default to op, and a missing node cancels the action and names the
+  node. With
   `mobstack.spawner.limits.enabled: true` a player may own at most
   `mobstack.spawner.limits.default` placed spawner blocks (default 10), counted
   from the owner each block carries in `spawners.yml`; the highest
