@@ -344,8 +344,14 @@ public class ModuleSettingsScreensTest {
     }
 
     private void openModuleScreen(final PlayerMock player, final String moduleId) {
-        this.menus.open(player, MenuHolder.Type.MAIN, 0);
-        this.clickEntry(player, "modules");
+        this.menus.open(player, MenuHolder.Type.MODULES, 0, null, null, MenuHolder.Type.MAIN);
+        final List<String> entries = this.holder(player).getEntries();
+        final int index = entries.indexOf(moduleId);
+        assertTrue(index >= 0, "the modules screen does not offer " + moduleId + ": " + entries);
+        final int page = index / MenuHolder.PAGE_SIZE;
+        if (page > 0) {
+            this.menus.open(player, MenuHolder.Type.MODULES, page, null, null, MenuHolder.Type.MAIN);
+        }
         this.rightClickEntry(player, moduleId);
         assertEquals(MenuHolder.Type.MODULE_SETTINGS, this.holder(player).getType(),
                 "right-clicking " + moduleId + " did not open its settings screen");
