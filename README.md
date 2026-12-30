@@ -114,6 +114,8 @@ control — under an independent identity and adds features of its own.
   shows every shop to a player holding `essence.chestshops.use`; a player
   without that node sees only their own shops and is told which node reveals
   the rest, and `/chestshop info` refuses another player's shop the same way.
+  Every `essence.chestshops.*` node also grants the dispatch node
+  `essence.chestshop`, so one family grant admits the command.
 - **Player market** — `/market` opens a browse screen of every listing you may
   see; clicking one opens a confirmation screen that shows the item, its price
   and the seller before the purchase settles. `/market sell <price>` lists the
