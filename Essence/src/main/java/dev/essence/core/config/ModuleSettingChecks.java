@@ -139,6 +139,7 @@ public final class ModuleSettingChecks {
 
     private static final Map<String, List<String>> KEYS = buildKeys();
     private static final Map<String, Kind> KINDS = buildKinds();
+    private static final Map<String, Map<String, String>> READ_ONLY = buildReadOnly();
 
     private ModuleSettingChecks() {
     }
@@ -229,6 +230,31 @@ public final class ModuleSettingChecks {
         kinds.put("sleep-ignores-afk-players", Kind.FLAG);
         kinds.put("broadcast-afk-message", Kind.FLAG);
         return Collections.unmodifiableMap(kinds);
+    }
+
+    private static Map<String, Map<String, String>> buildReadOnly() {
+        final Map<String, Map<String, String>> readOnly = new LinkedHashMap<>();
+        final Map<String, String> mobstack = new LinkedHashMap<>();
+        mobstack.put("mobstack.spawner.upgrades.tiers.*",
+                "numbered upgrade tiers are a table edited in config.yml");
+        mobstack.put("mobstack.spawner.drops.*",
+                "per-mob loot table lists are edited in config.yml");
+        mobstack.put("mobstack.spawner.economy.money-per-kill.*",
+                "per-mob payouts are a map edited in config.yml");
+        mobstack.put("mobstack.spawner.economy.xp.*",
+                "per-mob experience is a map edited in config.yml");
+        mobstack.put("mobstack.spawner.worlds.*",
+                "per-world switches keyed by world name are edited in config.yml");
+        mobstack.put("mobstack.spawner.regions.*",
+                "spawner boxes are a per-region table edited in config.yml");
+        mobstack.put("mobstack.spawner.obtaining.recipe.pattern",
+                "the recipe pattern is a list edited in config.yml");
+        mobstack.put("mobstack.spawner.obtaining.recipe.items.*",
+                "the recipe ingredient map is edited in config.yml");
+        mobstack.put("mobstack.spawner.obtaining.shop.per-type.*",
+                "per-mob shop prices are a map edited in config.yml");
+        readOnly.put("mobstack", Collections.unmodifiableMap(mobstack));
+        return Collections.unmodifiableMap(readOnly);
     }
 
     private static Kind kindOf(final String moduleId, final String key) {
@@ -381,6 +407,49 @@ public final class ModuleSettingChecks {
             }
         }
         return false;
+    }
+
+    /**
+     * The keys a module's config carries that its screen cannot edit, keyed by config path with an optional
+     * trailing {@code .*} wildcard, and the reason each one stays read-only.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @return the documented reasons, empty for a module with none
+     */
+    public static Map<String, String> readOnly(final String moduleId) {
+        final Map<String, String> reasons = moduleId == null ? null : READ_ONLY.get(moduleId);
+        return reasons == null ? Collections.<String, String>emptyMap() : reasons;
+    }
+
+    /**
+     * Why one key a module reads stays read-only on its settings screen.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @param key the key under the module's own section, or its full config path
+     * @return the documented reason, or null when the screen edits the key or no reason exists
+     */
+    public static String readOnlyReason(final String moduleId, final String key) {
+        if (moduleId == null || key == null) {
+            return null;
+        }
+        final String full = key.startsWith(moduleId + ".") ? key : path(moduleId, key);
+        for (final String listed : keys(moduleId)) {
+            if (path(moduleId, listed).equals(full)) {
+                return null;
+            }
+        }
+        for (final Map.Entry<String, String> entry : readOnly(moduleId).entrySet()) {
+            final String pattern = entry.getKey();
+            if (pattern.endsWith(".*")) {
+                final String prefix = pattern.substring(0, pattern.length() - 2);
+                if (full.equals(prefix) || full.startsWith(prefix + ".")) {
+                    return entry.getValue();
+                }
+            } else if (full.equals(pattern)) {
+                return entry.getValue();
+            }
+        }
+        return null;
     }
 
     /**
