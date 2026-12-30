@@ -252,8 +252,8 @@ control — under an independent identity and adds features of its own.
   placement that stacks onto a registered one), breaking one takes
   `essence.spawner.break` and buying an upgrade tier takes
   `essence.spawner.upgrade`, with `essence.spawner.admin` carrying all three;
-  all three default to op, and a missing node cancels the action and names the
-  node. With
+  place and break default to op while `essence.spawner.upgrade` defaults to
+  true, and a missing node cancels the action and names the node. With
   `mobstack.spawner.limits.enabled: true` a player may own at most
   `mobstack.spawner.limits.default` placed spawner blocks (default 10), counted
   from the owner each block carries in `spawners.yml`; the highest
