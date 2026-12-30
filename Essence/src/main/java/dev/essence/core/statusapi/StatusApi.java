@@ -83,10 +83,13 @@ public final class StatusApi implements IConf {
         this.settings = new SettingsSnapshot(host, port, sampleSeconds, capacity, token == null ? "" : token.trim());
         this.sparkline.setCapacity(capacity);
         synchronized (this.lifecycle) {
-            if (this.server != null && this.active
-                    && (!previous.host().equals(host) || previous.port() != port)) {
-                stopListener();
-                startListener();
+            if (this.server != null && this.active) {
+                if (!previous.host().equals(host) || previous.port() != port) {
+                    stopListener();
+                    startListener();
+                } else if (previous.sampleSeconds() != sampleSeconds) {
+                    scheduleSampling();
+                }
             }
         }
     }

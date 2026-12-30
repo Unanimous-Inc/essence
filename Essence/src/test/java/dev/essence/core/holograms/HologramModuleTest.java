@@ -231,6 +231,54 @@ public class HologramModuleTest {
                 "turning the holograms module back on did not spawn the hologram");
     }
 
+    @Test
+    public void aConfigFileReloadAppliesHologramSpacingAndTheModuleSwitch() {
+        writeHolograms("holograms:\n"
+                + "  welcome:\n"
+                + "    world: hologramworld\n"
+                + "    x: 0.5\n"
+                + "    y: 64.0\n"
+                + "    z: 0.5\n"
+                + "    lines:\n"
+                + "      - '&6Welcome'\n"
+                + "      - '&7Second line'\n");
+        this.ess.reload();
+        assertEquals(2, stands().size(), "the fixture hologram did not render two lines");
+
+        writeConfigValue("holograms.line-spacing", 0.5D);
+        reloadConfigFile();
+        final List<ArmorStand> spaced = topDown(stands());
+        assertEquals(2, spaced.size(), "the hologram lost a line on a config.yml reload");
+        assertEquals(0.5D, spaced.get(0).getLocation().getY() - spaced.get(1).getLocation().getY(), 0.001D,
+                "a config.yml reload did not apply the new holograms.line-spacing");
+
+        writeModuleEnabled("holograms", false);
+        reloadConfigFile();
+        assertEquals(0, stands().size(),
+                "a config.yml reload did not remove the stands of a disabled holograms module");
+
+        writeModuleEnabled("holograms", true);
+        reloadConfigFile();
+        assertEquals(2, stands().size(),
+                "a config.yml reload did not respawn the holograms when the module was switched on");
+    }
+
+    private void reloadConfigFile() {
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(1L);
+    }
+
+    private void writeConfigValue(final String path, final Object value) {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set(path, value);
+        try {
+            config.save(file);
+        } catch (final IOException ex) {
+            throw new AssertionError("could not write " + path + " into config.yml", ex);
+        }
+    }
+
     private void dispatch(final PlayerMock player, final String command) {
         this.server.dispatchCommand(player, command);
     }

@@ -572,6 +572,32 @@ public class ReportsModuleTest {
         return (MenuHolder) view.getTopInventory().getHolder();
     }
 
+    @Test
+    public void aConfigFileReloadAppliesSettingsAndTheModuleSwitch() throws Exception {
+        writeConfigValue("reports.cooldown-seconds", 13);
+        writeConfigValue("reports.max-reason-length", 120);
+        writeConfigValue("modules.reports.enabled", false);
+        reloadConfigFile();
+        assertEquals(13, this.ess.getReports().cooldownSeconds(),
+                "a config.yml reload did not apply reports.cooldown-seconds");
+        assertEquals(120, this.ess.getReports().maxReasonLength(),
+                "a config.yml reload did not apply reports.max-reason-length");
+        assertFalse(this.ess.getModules().isEnabled("reports"),
+                "a config.yml reload did not switch the reports module off");
+    }
+
+    private void reloadConfigFile() {
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(1L);
+    }
+
+    private void writeConfigValue(final String path, final Object value) throws IOException {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set(path, value);
+        config.save(file);
+    }
+
     private void grant(final PlayerMock player, final String... nodes) {
         for (final String node : nodes) {
             this.attachments.add(player.addAttachment(this.ess, node, true));

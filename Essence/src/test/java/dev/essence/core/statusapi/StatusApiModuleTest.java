@@ -192,6 +192,20 @@ public class StatusApiModuleTest {
     }
 
     @Test
+    public void aConfigFileReloadRebindsTheListenerOnTheNewPort() throws Exception {
+        final int firstPort = this.freePort();
+        final int secondPort = this.freePort();
+        this.writeStatusConfig("127.0.0.1", firstPort, "", true);
+        this.ess.reload();
+        assertTrue(this.ess.getStatusApi().isRunning(), "the listener did not start on the first reload");
+
+        this.writeStatusConfig("127.0.0.1", secondPort, "", true);
+        this.reloadConfigFile();
+        assertEquals(secondPort, this.ess.getStatusApi().getBoundPort(),
+                "a config.yml reload did not rebind the status listener on the new port");
+    }
+
+    @Test
     public void unknownPathsAnswer404AndNonGetMethodsAnswer405() throws Exception {
         this.writeStatusConfig("127.0.0.1", this.freePort(), "", true);
         this.ess.reload();
@@ -273,6 +287,11 @@ public class StatusApiModuleTest {
         try (ServerSocket probe = new ServerSocket(0)) {
             return probe.getLocalPort();
         }
+    }
+
+    private void reloadConfigFile() {
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(1L);
     }
 
     private void writeStatusConfig(final String host, final int port, final String token, final boolean enabled)

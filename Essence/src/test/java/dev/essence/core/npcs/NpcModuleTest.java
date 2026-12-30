@@ -221,6 +221,35 @@ public class NpcModuleTest {
         assertEquals(1, npcs().size(), "turning the npcs module back on did not spawn the npc");
     }
 
+    @Test
+    public void aConfigFileReloadAppliesTheModuleSwitch() {
+        writeNpcs("npcs:\n"
+                + "  gated:\n"
+                + "    world: npcworld\n"
+                + "    x: 0.5\n"
+                + "    y: 70.0\n"
+                + "    z: 0.5\n"
+                + "    name: 'Gated'\n"
+                + "    type: VILLAGER\n");
+        this.ess.reload();
+        assertEquals(1, npcs().size(), "the fixture npc did not spawn");
+
+        writeModuleEnabled("npcs", false);
+        reloadConfigFile();
+        assertEquals(0, npcs().size(),
+                "a config.yml reload did not remove the npc of a disabled npcs module");
+
+        writeModuleEnabled("npcs", true);
+        reloadConfigFile();
+        assertEquals(1, npcs().size(),
+                "a config.yml reload did not respawn the npc when the module was switched on");
+    }
+
+    private void reloadConfigFile() {
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(1L);
+    }
+
     private void dispatch(final PlayerMock player, final String command) {
         this.server.dispatchCommand(player, command);
     }

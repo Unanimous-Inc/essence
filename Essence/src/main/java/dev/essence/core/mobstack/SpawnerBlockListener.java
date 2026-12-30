@@ -61,6 +61,9 @@ public final class SpawnerBlockListener implements Listener {
     /** The item key holding how many spawners the item stands for when it is placed. */
     public static final NamespacedKey STACK_KEY = new NamespacedKey("essence", "spawner-stack");
 
+    /** The item key holding the upgrade tier bought for the spawner the item carries. */
+    public static final NamespacedKey TIER_KEY = new NamespacedKey("essence", "spawner-tier");
+
     private static final Material SPAWNER_BLOCK = EnumUtil.getMaterial("SPAWNER", "MOB_SPAWNER");
 
     private final Essence ess;
@@ -87,18 +90,12 @@ public final class SpawnerBlockListener implements Listener {
         }
         final User user = this.ess.getUser(event.getPlayer());
         final SpawnerEntry existing = this.ess.getSpawners().at(block.getLocation());
-        if (existing != null) {
-            if (!SpawnerAccess.allows(user, SpawnerAccess.UPGRADE)) {
-                event.setCancelled(true);
-                user.sendTl("spawnerNoUpgrade");
-                return;
-            }
-        } else {
-            if (!SpawnerAccess.allows(user, SpawnerAccess.PLACE)) {
-                event.setCancelled(true);
-                user.sendTl("spawnerNoPlace");
-                return;
-            }
+        if (!SpawnerAccess.allows(user, SpawnerAccess.PLACE)) {
+            event.setCancelled(true);
+            user.sendTl("spawnerNoPlace");
+            return;
+        }
+        if (existing == null) {
             final SpawnerLimits limits = new SpawnerLimits(this.ess);
             final int cap = limits.capFor(user);
             if (limits.enabled() && !limits.bypassed(user) && limits.ownedCount(user.getUUID()) >= cap) {
@@ -143,13 +140,22 @@ public final class SpawnerBlockListener implements Listener {
         }
         final SpawnerEntry entry;
         try {
-            entry = this.ess.getSpawners().place(block.getLocation(), type, 0, owner, amount, rules.stackCap());
+            entry = this.ess.getSpawners().place(block.getLocation(), type, 0, owner, amount, rules.stackCap(),
+                    tierOf(meta));
         } catch (final IllegalStateException refused) {
             this.ess.getLogger().warning("spawners.yml refused the placed spawner: " + refused.getMessage());
             return;
         }
         SpawnerHologram.sync(this.ess, entry);
         silenceVanilla(block);
+    }
+
+    private static int tierOf(final ItemMeta meta) {
+        if (meta == null) {
+            return 0;
+        }
+        final Integer carried = meta.getPersistentDataContainer().get(TIER_KEY, PersistentDataType.INTEGER);
+        return carried == null || carried < 0 ? 0 : carried;
     }
 
     private static int amountOf(final ItemMeta meta) {
@@ -254,8 +260,14 @@ public final class SpawnerBlockListener implements Listener {
             return item;
         }
         meta.setDisplayName(colour(SpawnerHologram.format(rules.nameFormat(), entry)));
+        if (entry.getTier() > 0) {
+            meta.getPersistentDataContainer().set(TIER_KEY, PersistentDataType.INTEGER, entry.getTier());
+        }
         final List<String> lore = new ArrayList<>();
         lore.add(colour(SpawnerHologram.format(rules.stackLore(), entry)));
+        if (entry.getTier() > 0) {
+            lore.add(colour(rules.tierLore().replace("{tier}", String.valueOf(entry.getTier()))));
+        }
         if (!entry.getOwner().isEmpty()) {
             lore.add(colour(rules.ownerLore().replace("{owner}", entry.getOwner())
                     .replace("{stack}", String.valueOf(entry.getStack()))

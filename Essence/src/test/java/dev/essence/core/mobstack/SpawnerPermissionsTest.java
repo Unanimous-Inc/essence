@@ -27,6 +27,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -273,38 +277,44 @@ public class SpawnerPermissionsTest {
     }
 
     @Test
-    public void upgradingARegisteredSpawnerWithoutTheUpgradeNodeIsRefused() {
-        final PlayerMock owner = this.player("perm_upgrade_denied", "essence.spawner.place");
+    public void stackingOntoARegisteredSpawnerStillTakesThePlaceNode() {
+        final PlayerMock owner = this.player("perm_stack_denied");
         final Block block = this.freeBlock();
         this.ess.getSpawners().set(block.getLocation(), EntityType.ZOMBIE, 100,
                 owner.getUniqueId().toString());
 
         final BlockPlaceEvent place = this.place(block, owner);
 
-        assertTrue(place.isCancelled(), "a player without essence.spawner.upgrade upgraded a registered spawner");
+        assertTrue(place.isCancelled(),
+                "a player without essence.spawner.place stacked a spawner onto a registered block");
         final String told = this.drain(owner);
-        assertTrue(told.contains("essence.spawner.upgrade"),
-                "the upgrade refusal did not name essence.spawner.upgrade: " + told);
+        assertTrue(told.contains("essence.spawner.place"),
+                "the stacking refusal did not name essence.spawner.place: " + told);
     }
 
     @Test
-    public void upgradingWithTheUpgradeNodeLeavesOneOwnedSpawner() {
-        this.writeConfig("mobstack.spawner.limits.enabled", Boolean.TRUE);
-        this.writeConfig("mobstack.spawner.limits.default", 1);
-        this.ess.reload();
-        final PlayerMock owner = this.player("perm_upgrade_allowed", "essence.spawner.place",
-                "essence.spawner.upgrade");
+    public void buyingAnUpgradeWithoutTheUpgradeNodeIsRefused() {
+        final PlayerMock shopper = this.player("perm_upgrade_denied");
         final Block block = this.freeBlock();
         this.ess.getSpawners().set(block.getLocation(), EntityType.ZOMBIE, 100,
-                owner.getUniqueId().toString());
+                shopper.getUniqueId().toString());
+        final SpawnerUpgradeMenu menu = SpawnerUpgradeMenu.build(this.ess, shopper, block.getLocation());
+        assertNotNull(menu, "the fixture never built the upgrade screen");
+        shopper.openInventory(menu.getInventory());
+        final InventoryClickEvent click = new InventoryClickEvent(shopper.getOpenInventory(),
+                InventoryType.SlotType.CONTAINER, SpawnerUpgradeMenu.SLOT_NEXT, ClickType.LEFT,
+                InventoryAction.PICKUP_ALL);
 
-        final BlockPlaceEvent place = this.place(block, owner);
+        Essence.TESTING = false;
+        try {
+            new SpawnerUpgradeListener(this.ess).onInventoryClick(click);
+        } finally {
+            Essence.TESTING = true;
+        }
 
-        assertFalse(place.isCancelled(),
-                "the owner holding essence.spawner.upgrade could not upgrade their spawner: "
-                        + this.drain(owner));
-        assertEquals(1, this.ess.getSpawners().all().size(),
-                "upgrading a spawner added a second entry and spent a second slot");
+        final String told = this.drain(shopper);
+        assertTrue(told.contains("essence.spawner.upgrade"),
+                "the upgrade refusal did not name essence.spawner.upgrade: " + told);
     }
 
     private PlayerMock player(final String name, final String... nodes) {

@@ -2191,6 +2191,9 @@ permissions:
   essence.spawner.admin:
     description: Allows registering, removing and reading custom spawners with /spawner set|remove|info
     default: op
+  essence.spawner.upgrade:
+    description: Allows opening the spawner upgrade screen and buying the next tier
+    default: true
   essence.grindstone:
     description: Allows access to the /grindstone command
   essence.loom:

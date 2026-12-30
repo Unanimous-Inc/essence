@@ -64,6 +64,7 @@ public final class Taxing implements IConf {
     private volatile Run lastRun;
     private volatile long nextRunAt;
     private BukkitTask task;
+    private long scheduledSeconds;
     private final Object runLock = new Object();
 
     /**
@@ -133,12 +134,18 @@ public final class Taxing implements IConf {
      * @param active whether the taxing module is enabled
      */
     public void setTaskActive(final boolean active) {
+        final long seconds = intervalSeconds();
         if (active) {
-            if (this.task != null) {
+            if (this.task != null && this.scheduledSeconds == seconds) {
                 return;
             }
-            final long period = Math.max(1L, intervalSeconds()) * 20L;
-            this.nextRunAt = System.currentTimeMillis() + Math.max(1L, intervalSeconds()) * 1000L;
+            if (this.task != null) {
+                this.task.cancel();
+                this.task = null;
+            }
+            this.scheduledSeconds = seconds;
+            final long period = seconds * 20L;
+            this.nextRunAt = System.currentTimeMillis() + seconds * 1000L;
             this.task = Bukkit.getScheduler().runTaskTimer(this.ess, new Runnable() {
                 @Override
                 public void run() {
@@ -148,6 +155,7 @@ public final class Taxing implements IConf {
         } else if (this.task != null) {
             this.task.cancel();
             this.task = null;
+            this.scheduledSeconds = 0L;
             this.nextRunAt = 0L;
         }
     }

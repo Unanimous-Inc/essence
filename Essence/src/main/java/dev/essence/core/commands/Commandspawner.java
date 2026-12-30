@@ -8,6 +8,8 @@ import dev.essence.core.User;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.mobstack.SpawnerEntry;
 import dev.essence.core.mobstack.SpawnerObtaining;
+import dev.essence.core.mobstack.SpawnerRules;
+import dev.essence.core.mobstack.SpawnerUpgradeMenu;
 import dev.essence.core.mobstack.Spawners;
 import dev.essence.core.utils.EnumUtil;
 import dev.essence.core.utils.LocationUtil;
@@ -46,6 +48,10 @@ public class Commandspawner extends EssenceCommand {
             final String sub = args[0].toLowerCase(Locale.ENGLISH);
             if ("set".equals(sub) || "remove".equals(sub) || "info".equals(sub) || "give".equals(sub)) {
                 customSpawner(server, user, sub, args);
+                return;
+            }
+            if ("upgrade".equals(sub)) {
+                upgrade(user);
                 return;
             }
         }
@@ -97,6 +103,32 @@ public class Commandspawner extends EssenceCommand {
         charge.charge(user);
         user.sendTl("setSpawner", mob.name);
 
+    }
+
+    private void upgrade(final User user) throws Exception {
+        final Essence ess = (Essence) this.ess;
+        if (!ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
+            throw new TranslatableException("mobstackSpawnerOff");
+        }
+        if (!user.isAuthorized("essence.spawner.upgrade")) {
+            throw new TranslatableException("noPerm", "essence.spawner.upgrade");
+        }
+        final Location target = LocationUtil.getTarget(user.getBase());
+        if (target.getBlock().getType() != MOB_SPAWNER) {
+            throw new TranslatableException("mobstackSpawnerTarget");
+        }
+        final SpawnerEntry entry = ess.getSpawners().at(target);
+        if (entry == null) {
+            throw new TranslatableException("mobstackSpawnerNone");
+        }
+        if (!new SpawnerRules(ess).upgradesEnabled()) {
+            throw new TranslatableException("spawnerUpgradeOff");
+        }
+        final SpawnerUpgradeMenu menu = SpawnerUpgradeMenu.build(ess, user.getBase(), target);
+        if (menu == null) {
+            throw new TranslatableException("mobstackSpawnerNone");
+        }
+        user.getBase().openInventory(menu.getInventory());
     }
 
     private void customSpawner(final Server server, final User user, final String action, final String[] args)

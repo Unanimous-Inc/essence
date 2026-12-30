@@ -369,6 +369,32 @@ public class TicketsModuleTest {
         }
     }
 
+    @Test
+    public void aConfigFileReloadAppliesSettingsAndTheModuleSwitch() throws Exception {
+        writeConfigValue("tickets.cooldown-seconds", 7);
+        writeConfigValue("tickets.max-message-length", 140);
+        writeConfigValue("modules.tickets.enabled", false);
+        reloadConfigFile();
+        assertEquals(7, this.ess.getTickets().cooldownSeconds(),
+                "a config.yml reload did not apply tickets.cooldown-seconds");
+        assertEquals(140, this.ess.getTickets().maxMessageLength(),
+                "a config.yml reload did not apply tickets.max-message-length");
+        assertFalse(this.ess.getModules().isEnabled("tickets"),
+                "a config.yml reload did not switch the tickets module off");
+    }
+
+    private void reloadConfigFile() {
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(1L);
+    }
+
+    private void writeConfigValue(final String path, final Object value) throws IOException {
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+        config.set(path, value);
+        config.save(file);
+    }
+
     private void grant(final PlayerMock player, final String... nodes) {
         for (final String node : nodes) {
             this.attachments.add(player.addAttachment(this.ess, node, true));

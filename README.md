@@ -210,6 +210,20 @@ control — under an independent identity and adds features of its own.
   and `mobstack.spawner.owner-lore-format` lore and its type and owner on the
   item. An explosion that breaks the block drops the same spawners, and a
   switched-off `mobstack` module neither stacks, drops nor holograms.
+  A spawner can also be upgraded through tiers priced under
+  `mobstack.spawner.upgrades`: `/spawner upgrade` (behind
+  `essence.spawner.upgrade`) or right-clicking a registered spawner block opens
+  the upgrade screen, showing the current tier and the next one with its price
+  and what it changes. Tier `<n>` costs
+  `mobstack.spawner.upgrades.tiers.<n>.cost` in money, or `item` and
+  `item-amount` of a material instead; a player who cannot pay is refused with
+  nothing written and nothing charged. The tier is stored on the spawner's entry
+  in `spawners.yml` (`tier:`) and carried on the dropped item
+  (`essence:spawner-tier` and the
+  `mobstack.spawner.upgrades.tier-lore-format` line). `speed-percent` shaves the
+  cycle after the stack curve (never below `stack-min-interval`),
+  `drop-multiplier` scales that tier's drops and `capacity` replaces `max-mobs`
+  while it is above zero.
   A spawner item can also be obtained with
   `mobstack.spawner.obtaining.recipe.enabled: true`, which registers a shaped
   recipe from `mobstack.spawner.obtaining.recipe.pattern` rows and its `items`
@@ -556,9 +570,11 @@ control — under an independent identity and adds features of its own.
   `curl http://127.0.0.1:8099/status`. Setting `statusapi.token` requires
   `Authorization: Bearer <token>` on every request. The listener follows
   `modules.statusapi.enabled`: a reload that turns the module off closes the
-  port and one that turns it back on opens it, and shutdown closes it. `0` as
-  the port asks the operating system for a free one. `%essence_statusapi_running%`
-  and `%essence_statusapi_port%` expose the listener state and port to
+  port and one that turns it back on opens it; a reload that changes `host` or
+  `port` rebinds it and one that changes `sample-seconds` reschedules the
+  sampling task, and shutdown closes it. `0` as the port asks the operating
+  system for a free one. `%essence_statusapi_running%` and
+  `%essence_statusapi_port%` expose the listener state and port to
   PlaceholderAPI. The JSON documents, the refusal codes and the sample
   responses are in [docs/API.md](docs/API.md).
 - Compiled against Paper API `26.4.build.66-alpha` while keeping the 1.8 and

@@ -45,6 +45,8 @@ final class VoteHttpListener {
     private final Voting voting;
     private HttpServer server;
     private ExecutorService executor;
+    private String boundHost;
+    private int boundPort;
 
     VoteHttpListener(final Voting voting) {
         this.voting = voting;
@@ -56,11 +58,16 @@ final class VoteHttpListener {
      * @return whether the listener is bound
      */
     synchronized boolean start() {
+        final String host = this.voting.listenerHost();
+        final int port = this.voting.listenerPort();
         if (this.server != null) {
-            return true;
+            if (host != null && host.equals(this.boundHost) && port == this.boundPort) {
+                return true;
+            }
+            stop();
         }
         try {
-            final InetSocketAddress address = new InetSocketAddress(this.voting.listenerHost(), this.voting.listenerPort());
+            final InetSocketAddress address = new InetSocketAddress(host, port);
             final HttpServer created = HttpServer.create(address, 0);
             created.createContext(PATH, this::handle);
             this.executor = Executors.newSingleThreadExecutor(runnable -> {
@@ -71,10 +78,12 @@ final class VoteHttpListener {
             created.setExecutor(this.executor);
             created.start();
             this.server = created;
+            this.boundHost = host;
+            this.boundPort = port;
             return true;
         } catch (final IOException | RuntimeException failed) {
             Essence.getWrappedLogger().log(Level.WARNING, "the vote listener could not bind "
-                    + this.voting.listenerHost() + ":" + this.voting.listenerPort() + ": " + failed.getMessage(), failed);
+                    + host + ":" + port + ": " + failed.getMessage(), failed);
             this.stop();
             return false;
         }
@@ -90,6 +99,8 @@ final class VoteHttpListener {
             this.executor.shutdownNow();
             this.executor = null;
         }
+        this.boundHost = null;
+        this.boundPort = 0;
     }
 
     boolean isRunning() {

@@ -43,6 +43,7 @@ public final class Anticheat {
     private final AntiCheatHooks hooks;
     private volatile boolean active;
     private transient BukkitTask titleTask;
+    private transient int titleTaskSeconds;
 
     /**
      * Creates the service and detects the anti-cheat plugins once at enable.
@@ -126,6 +127,7 @@ public final class Anticheat {
         if (this.active == enabled) {
             if (enabled) {
                 this.hooks.refresh();
+                restartTaskIfIntervalChanged();
             }
             return;
         }
@@ -169,12 +171,24 @@ public final class Anticheat {
         return config().getBoolean("anticheat.vanish.show-in-staff-screen", true);
     }
 
+    private void restartTaskIfIntervalChanged() {
+        final int seconds = freezeRepeatSeconds();
+        if (this.titleTask != null && this.titleTaskSeconds == seconds) {
+            return;
+        }
+        stopTask();
+        if (seconds > 0) {
+            startTask();
+        }
+    }
+
     private void startTask() {
         final int seconds = freezeRepeatSeconds();
         if (seconds <= 0 || this.titleTask != null) {
             return;
         }
         final long ticks = seconds * 20L;
+        this.titleTaskSeconds = seconds;
         this.titleTask = this.ess.getServer().getScheduler().runTaskTimer(this.ess, new Runnable() {
             @Override
             public void run() {
@@ -195,6 +209,7 @@ public final class Anticheat {
             this.titleTask.cancel();
             this.titleTask = null;
         }
+        this.titleTaskSeconds = 0;
     }
 
     private void clearFreezes() {
