@@ -26,6 +26,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
@@ -242,6 +243,8 @@ public class SpawnerStackTest {
                 "the hologram above the stack does not carry the stack count: " + shown.getLines());
         assertEquals(2, this.storedStack(block),
                 "the on case did not stack two spawners: " + this.storeText());
+        assertEquals(1, this.world.getEntitiesByClass(ArmorStand.class).size(),
+                "with the holograms module switched on, the stack hologram was stored but not rendered");
     }
 
     @Test
