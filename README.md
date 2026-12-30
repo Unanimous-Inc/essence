@@ -86,10 +86,10 @@ control — under an independent identity and adds features of its own.
   browse`, `buy <id>`, `cancel <id>`, `claim`, `info <id>` and `reload` work the
   listings in game. A sale pays the seller through the user economy and hands
   the item over; a listing that runs out of time moves its item to the seller's
-  claim box. Listings live in `auction-house.yml` through `auction-house:`
-  config keys (`max-lots-per-player`, `listing-fee-percent`, `sale-tax-percent`,
-  `default-duration-hours`, `expire-check-seconds`), re-read by
-  `/essence reload auction-house.yml`. PlaceholderAPI exposes
+  claim box. Listings live in `auction-house.yml`, re-read by
+  `/essence reload auction-house.yml`; the `auction-house:` section of
+  `config.yml` (`max-lots-per-player`, `listing-fee-percent`, `sale-tax-percent`,
+  `default-duration-hours`, `expire-check-seconds`) tunes them. PlaceholderAPI exposes
   `%essence_auction_lots%`, `%essence_auction_claims%`,
   `%essence_auction_total%`, `%essence_auction_max_lots%` and
   `%essence_auction_expiring%`. The whole feature sits behind the
