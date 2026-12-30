@@ -173,6 +173,30 @@ public class AuctionBrowseVisibilityTest {
         }
     }
 
+    /**
+     * The documented grant is the sell node alone: the dispatcher checks {@code essence.ah} before the command body
+     * runs, so an auction-house grant reaches nothing unless the family node resolves that dispatch node.
+     */
+    @Test
+    public void aSellNodeGrantAloneAdmitsTheAuctionHouseCommand() throws Exception {
+        final PlayerMock seller = addPlayer("ah_vis_dispatch_seller");
+        seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(seller, "essence.auctionhouse.sell");
+
+        Essence.TESTING = false;
+        try {
+            assertTrue(seller.hasPermission("essence.ah"),
+                    "a grant of essence.auctionhouse.sell did not resolve the essence.ah dispatch node");
+            dispatch(seller, "ah sell 100");
+            final String listing = listedId();
+            final String said = drain(seller);
+            assertTrue(said.contains(listing),
+                    "the sell node holder was refused at /ah dispatch: " + said);
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
     private PlayerMock addPlayer(final String name) throws Exception {
         final PlayerMock player = this.server.addPlayer(name);
         final User user = this.ess.getUser(player);
