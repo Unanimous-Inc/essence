@@ -176,6 +176,9 @@ control — under an independent identity and adds features of its own.
   holds `mobstack.max-stack` mobs, and the stack shows its count on the mob's
   name in `mobstack.name-format` (`{type}`, `{count}`). A mob with a name of its
   own is left alone, and killing one mob of a stack leaves the rest standing.
+  The `/spawner` command is owned by the `mobs` module toggle, while the
+  spawner blocks, stacking, upgrades and drops below are owned by `mobstack`;
+  the `/spawner set|remove|info|give|upgrade` actions ask for both modules on.
   Custom spawners are spawner blocks registered with `/spawner set <mob>
   [ticks]`, removed with `/spawner remove` and read with `/spawner info` on the
   block you look at, behind `essence.spawner.admin`; they are kept in
