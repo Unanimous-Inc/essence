@@ -222,6 +222,8 @@ public class SpawnerStackTest {
                 "switching the holograms module off changed the stack count: " + this.storeText());
         assertNull(this.hologramAbove(block),
                 "with the holograms module switched off, the stack still wrote a hologram: " + this.holograms());
+        assertTrue(this.ess.getHolograms().all().isEmpty(),
+                "with the holograms module switched off, a spawner hologram was still kept: " + this.holograms());
     }
 
     @Test
