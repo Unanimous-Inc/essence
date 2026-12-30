@@ -18,7 +18,12 @@
 package dev.essence.core.mobstack;
 
 import dev.essence.core.Essence;
+import dev.essence.core.api.Economy;
+import dev.essence.core.api.NoLoanPermittedException;
+import dev.essence.core.api.UserDoesNotExistException;
 import dev.essence.core.modules.CoreModule;
+import dev.essence.legacy.api.MaxMoneyException;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -27,6 +32,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDeathEvent;
 import org.bukkit.inventory.ItemStack;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -75,6 +81,13 @@ public final class SpawnerDropListener implements Listener {
         } else {
             event.getDrops().addAll(rolled);
         }
+        final int xp = rules.xpPerKill(type);
+        if (xp > 0) {
+            event.setDroppedExp(xp);
+        }
+        if (killer != null) {
+            this.pay(killer, type, rules.moneyPerKill(type));
+        }
     }
 
     private void give(final Player killer, final LivingEntity dead, final List<ItemStack> rolled) {
@@ -83,6 +96,19 @@ public final class SpawnerDropListener implements Listener {
             for (final ItemStack leftover : left.values()) {
                 dead.getWorld().dropItemNaturally(dead.getLocation(), leftover);
             }
+        }
+    }
+
+    private void pay(final Player killer, final EntityType type, final double amount) {
+        if (amount <= 0.0D) {
+            return;
+        }
+        try {
+            Economy.add(killer.getUniqueId(), BigDecimal.valueOf(amount));
+        } catch (final UserDoesNotExistException | NoLoanPermittedException | MaxMoneyException
+                | ArithmeticException refused) {
+            this.ess.getLogger().warning("the spawner kill payout of " + amount + " for " + type.name()
+                    + " was refused: " + refused.getMessage());
         }
     }
 }
