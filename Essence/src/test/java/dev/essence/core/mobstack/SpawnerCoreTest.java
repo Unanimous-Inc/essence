@@ -265,6 +265,21 @@ public class SpawnerCoreTest {
                 "the dropped spawner carries the wrong owner");
     }
 
+    @Test
+    public void aConfigFileReloadRestartsTheSpawnerTaskWhenTheModuleIsSwitchedOn() {
+        final Location block = this.spawnerAt(900, 64, 900);
+        this.writeConfig("modules.mobstack.enabled", false);
+        this.ess.reload();
+
+        this.writeConfig("modules.mobstack.enabled", true);
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(1L);
+        this.server.getScheduler().performTicks(20L);
+
+        assertEquals(1, this.zombiesNear(block, 3.0D),
+                "a config.yml reload did not restart the spawner task for an enabled mobstack module");
+    }
+
     private ItemStack spawnerItem(final EntityType type, final String owner) {
         final ItemStack item = new ItemStack(Material.SPAWNER);
         final ItemMeta meta = item.getItemMeta();
