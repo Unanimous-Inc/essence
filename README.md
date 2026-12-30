@@ -693,7 +693,7 @@ Every feature is a module that can be switched off in `config.yml` under
 `modules:`. A disabled module does not register its commands, listeners or
 scheduled tasks: its commands answer as disabled, stay out of tab completion
 and the help list, its listeners stop hearing events and its tasks stop
-running. All modules ship enabled, so a default config behaves as before.
+running. Every module except `voting` ships enabled, so a default config behaves as before.
 
 To turn a module off, set its `enabled` switch to `false` and run
 `/essence reload`, or open `/essence menu` and click **Modules**: the screen
