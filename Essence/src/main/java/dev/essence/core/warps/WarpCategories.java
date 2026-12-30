@@ -81,15 +81,26 @@ public final class WarpCategories {
     }
 
     /**
-     * Whether a player may use a warp under the per-warp permission setting.
+     * Whether a player may use a warp under its stated permission or the per-warp permission setting.
+     *
+     * <p>A warp whose file names its own permission is governed by that node whether or not
+     * {@code per-warp-permission} is on, which is what {@code /warp <name>} has always checked. Listings and
+     * screens follow the same rule so they never offer a warp the teleport would refuse.</p>
      *
      * @param ess the plugin
      * @param viewer the player, or null for the console
      * @param warp the warp name as the store spells it
-     * @return true when per-warp permissions are off, or the viewer holds {@code essence.warps.<warp>}
+     * @return true when the viewer may use the warp
      */
     public static boolean canUse(final Essence ess, final IUser viewer, final String warp) {
-        if (!((Settings) ess.getSettings()).getPerWarpPermission() || viewer == null) {
+        if (viewer == null) {
+            return true;
+        }
+        final String stated = ((Warps) ess.getWarps()).getWarpPermission(warp);
+        if (!stated.isEmpty()) {
+            return viewer.isAuthorized(stated);
+        }
+        if (!((Settings) ess.getSettings()).getPerWarpPermission()) {
             return true;
         }
         return viewer.isAuthorized("essence.warps." + warp);
