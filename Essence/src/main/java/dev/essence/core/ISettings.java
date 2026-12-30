@@ -145,6 +145,8 @@ public interface ISettings extends IConf {
 
     int getHomeLimit(User user);
 
+    boolean hasUnlimitedHomes(User user);
+
     int getSpawnMobLimit();
 
     BigDecimal getStartingBalance();
