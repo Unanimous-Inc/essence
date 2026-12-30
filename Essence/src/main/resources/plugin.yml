@@ -1932,9 +1932,6 @@ permissions:
   essence.spawner.break:
     description: Allows breaking a spawner block
     default: op
-  essence.spawner.upgrade:
-    description: Allows placing a spawner onto a block that already carries a registered spawner
-    default: op
   essence.spawner.limit.bypass:
     description: Places spawner blocks without counting them against the per-player cap
     default: false
