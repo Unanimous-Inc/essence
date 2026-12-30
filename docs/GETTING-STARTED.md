@@ -150,8 +150,8 @@ That writes `plugins/Essence/warps/market.yml`. List and use it with:
 /warp market
 ```
 
-The permission is `essence.warp` for both listing and using, and `essence.setwarp` for
-creating. By default every player who can use `/warp` can use every warp. Set
+Listing the warps needs `essence.warp.list`, using one needs `essence.warp`, and
+creating one needs `essence.setwarp`. By default every player who can use `/warp` can use every warp. Set
 `per-warp-permission: true` in `config.yml` if you would rather grant warps one at a time
 through nodes such as `essence.warps.market`.
 
@@ -274,5 +274,5 @@ voting listener and the status API to a changed host or port, reschedules the st
 with a changed `line-spacing` or `refresh-seconds`; reports, tickets, spawner rules and NPC
 settings are read live from the reloaded file.
 
-There is no separate permission node for the reload: it is covered by `essence.essence`,
-the node for `/essence` itself, which defaults to op.
+`/essence reload` also checks its own `essence.essence.reload` node on top of
+`essence.essence`, the node for `/essence` itself; both default to op.

@@ -138,9 +138,9 @@ the seventh node of that kind, added with the import below:
 | `essence.essence.debug` | `/essence debug` |
 | `essence.essence.dump` | `/essence dump` |
 
-Operators keep all six. A group that was granted `essence.essence` still reaches
+Operators keep all seven. A group that was granted `essence.essence` still reaches
 `/essence version`, `/essence metrics`, `/essence usermap` and the rest of the tree,
-but loses these six until the specific node is granted. `essence.essence` is still
+but loses these seven until the specific node is granted. `essence.essence` is still
 checked on its own, so both nodes are needed; the grant below assumes the group
 already has `essence.essence`, which is why this section applies to it. For example,
 for a group that may clean dormant accounts and nothing else:

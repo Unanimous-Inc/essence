@@ -86,10 +86,10 @@ control — under an independent identity and adds features of its own.
   browse`, `buy <id>`, `cancel <id>`, `claim`, `info <id>` and `reload` work the
   listings in game. A sale pays the seller through the user economy and hands
   the item over; a listing that runs out of time moves its item to the seller's
-  claim box. Listings live in `auction-house.yml` through `auction-house:`
-  config keys (`max-lots-per-player`, `listing-fee-percent`, `sale-tax-percent`,
-  `default-duration-hours`, `expire-check-seconds`), re-read by
-  `/essence reload auction-house.yml`. PlaceholderAPI exposes
+  claim box. Listings live in `auction-house.yml`, re-read by
+  `/essence reload auction-house.yml`; the `auction-house:` section of
+  `config.yml` (`max-lots-per-player`, `listing-fee-percent`, `sale-tax-percent`,
+  `default-duration-hours`, `expire-check-seconds`) tunes them. PlaceholderAPI exposes
   `%essence_auction_lots%`, `%essence_auction_claims%`,
   `%essence_auction_total%`, `%essence_auction_max_lots%` and
   `%essence_auction_expiring%`. The whole feature sits behind the
@@ -103,9 +103,9 @@ control — under an independent identity and adds features of its own.
   and `reload` manage it. Right-clicking a shop chest buys one item out of the
   chest: the buyer pays the owner the price minus `chest-shops.tax-percent`, and
   the chest loses one matching item; a buyer who cannot afford it is refused and
-  the chest keeps its stock. Shops live in `chest-shops.yml` through
-  `chest-shops:` config keys (`tax-percent`, `min-price`, `max-price`), re-read
-  by `/essence reload chest-shops.yml`. PlaceholderAPI exposes
+  the chest keeps its stock. Shops live in `chest-shops.yml`, re-read by
+  `/essence reload chest-shops.yml`; the `chest-shops:` section of `config.yml`
+  (`tax-percent`, `min-price`, `max-price`) tunes them. PlaceholderAPI exposes
   `%essence_chestshop_count%` and `%essence_chestshop_total%`. The whole
   feature sits behind the `chest-shops` module toggle and `essence.chestshops.use`/
   `essence.chestshops.create`/`essence.chestshops.admin`. `/chestshop list`
@@ -124,12 +124,12 @@ control — under an independent identity and adds features of its own.
   with a `permission` is hidden from and unbuyable by players without that node,
   and the browse screen lists every listing a player with `essence.market` may
   see while a player without it sees only their own rows and is told which node
-  reveals the rest;
-  look for one that has expired in `/market claim`. Listings live in
-  `market.yml` through `market:` config keys (`max-lots-per-player`,
-  `listing-fee-percent`, `tax-percent`, `default-duration-hours`,
-  `expire-check-seconds`, `buy-cooldown-seconds`), re-read by
-  `/essence reload market.yml`. `%essence_market_listings%` (listings you may
+  reveals the rest. A listing that has expired is collected with
+  `/market claim`. Listings live in `market.yml`, re-read by
+  `/essence reload market.yml`; the `market:` section of `config.yml`
+  (`max-lots-per-player`, `listing-fee-percent`, `tax-percent`,
+  `default-duration-hours`, `expire-check-seconds`, `buy-cooldown-seconds`)
+  tunes them. `%essence_market_listings%` (listings you may
   see), `%essence_market_lots%` (your own listings) and
   `%essence_market_cooldown%` (seconds until you may buy again) expose the same
   state through PlaceholderAPI. The whole feature sits behind the `market`
@@ -176,6 +176,9 @@ control — under an independent identity and adds features of its own.
   holds `mobstack.max-stack` mobs, and the stack shows its count on the mob's
   name in `mobstack.name-format` (`{type}`, `{count}`). A mob with a name of its
   own is left alone, and killing one mob of a stack leaves the rest standing.
+  The `/spawner` command is owned by the `mobs` module toggle, while the
+  spawner blocks, stacking, upgrades and drops below are owned by `mobstack`;
+  the `/spawner set|remove|info|give|upgrade` actions ask for both modules on.
   Custom spawners are spawner blocks registered with `/spawner set <mob>
   [ticks]`, removed with `/spawner remove` and read with `/spawner info` on the
   block you look at, behind `essence.spawner.admin`; they are kept in
@@ -205,13 +208,14 @@ control — under an independent identity and adds features of its own.
   `n` runs every `max(min, base - base * percent * (n - 1) / 100)` ticks. A
   stack of two or more floats a hologram above the block in
   `mobstack.spawner.stack-hologram-format` when `mobstack.spawner.stack-hologram`
-  is true, and mining the block drops one spawner item per stack, each named in
+  is true (the `holograms` module must also be on for the hologram to render),
+  and mining the block drops one spawner item per stack, each named in
   `mobstack.spawner.stack-name-format` with `mobstack.spawner.stack-lore-format`
   and `mobstack.spawner.owner-lore-format` lore and its type and owner on the
   item. An explosion that breaks the block drops the same spawners, and a
   switched-off `mobstack` module neither stacks, drops nor holograms.
-  A spawner can also be upgraded through tiers priced under
-  `mobstack.spawner.upgrades`: `/spawner upgrade` (behind
+  A spawner can also be upgraded, when `mobstack.spawner.upgrades.enabled` is
+  true, through tiers priced under `mobstack.spawner.upgrades`: `/spawner upgrade` (behind
   `essence.spawner.upgrade`) or right-clicking a registered spawner block opens
   the upgrade screen, showing the current tier and the next one with its price
   and what it changes. Tier `<n>` costs
@@ -595,12 +599,22 @@ control — under an independent identity and adds features of its own.
   `/bank interest [currency]` shows the schedule and cap. The whole feature
   sits behind the `banks` module toggle and `essence.bank`, and
   `%essence_bank_<currency>%` exposes a player's balance to PlaceholderAPI.
+- **Boss bars** — `/bossbar set <id> <text> [-g <gradient>] [-c <colour>] [-s <style>]`
+  creates or updates a persistent boss bar shown to every player, with an
+  optional gradient preset or `rainbow`, a bar colour and a bar style;
+  `/bossbar remove <id>` removes one and `/bossbar list` prints the defined
+  bars. Definitions live in `bossbars.yml` and are re-read by
+  `/essence reload bossbars.yml`. The whole feature sits behind the `bossbar`
+  module toggle and `essence.bossbar`.
 
 ## Permissions
 
 Every command is gated by its `essence.<command>` permission (the `/r` alias uses
-`essence.msg`). `plugin.yml` is the full list; the table below records the broader
-nodes that also grant narrower nodes.
+`essence.msg`). `plugin.yml` declares the fixed nodes; the table below records the
+broader nodes that also grant narrower nodes. `/ah` and `/chestshop` additionally
+check the `essence.auctionhouse.*` and `essence.chestshops.*` nodes named in their
+feature sections, and their dispatch nodes `essence.ah` and `essence.chestshop` are
+not declared in `plugin.yml` (they fall back to op).
 
 | Broader node | Also grants |
 | --- | --- |
@@ -638,14 +652,19 @@ Essence registers a PlaceholderAPI expansion with the identifier `essence`, so
 every `%essence_*%` placeholder below resolves in scoreboards, holograms, tab
 lists, chat and any other PlaceholderAPI-compatible plugin once
 [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) is installed. A
-placeholder is left unanswered only where it resolves through a module's own
-gate: crates, enchants, market, the visible-warp listings (`%essence_warps%`
-and `%essence_warp_categories%`), quests and achievements, command statistics,
-tickets, stats, auction house, chest shops, punishments, events, death,
-holograms, NPCs, timed ranks, block log, voting, taxing and the
-status API. The rest — `%essence_balance%`,
-`%essence_kit_count%` and `%essence_reports_open%` among them — read their
-store directly and keep answering while their module is switched off.
+placeholder that belongs to a module stops there while the module is switched
+off: most are left unanswered, while a few answer a neutral value instead —
+`%essence_crate_count%`, `%essence_crate_keys_<crate>%`,
+`%essence_enchant_count%`, `%essence_enchant_level_<enchant>%`,
+`%essence_market_listings%`, `%essence_market_lots%`,
+`%essence_market_cooldown%`, `%essence_votes_total%`,
+`%essence_votes_streak%`, `%essence_tickets_open%` and
+`%essence_command_uses_<command>%` answer `0`, and
+`%essence_crate_list%`, `%essence_enchant_list%`, `%essence_warps%` and
+`%essence_warp_categories%` answer an empty string. The placeholders that read
+their store without checking the module switch — `%essence_balance%`,
+`%essence_kit_count%`, `%essence_reports_open%` and `%essence_blocklog_count%`
+among them — keep answering while their module is switched off.
 
 | Module | Placeholders |
 | --- | --- |
@@ -693,7 +712,7 @@ Every feature is a module that can be switched off in `config.yml` under
 `modules:`. A disabled module does not register its commands, listeners or
 scheduled tasks: its commands answer as disabled, stay out of tab completion
 and the help list, its listeners stop hearing events and its tasks stop
-running. All modules ship enabled, so a default config behaves as before.
+running. Every module except `voting` ships enabled, so a default config behaves as before.
 
 To turn a module off, set its `enabled` switch to `false` and run
 `/essence reload`, or open `/essence menu` and click **Modules**: the screen
@@ -788,8 +807,9 @@ intervals a whole number from 0, so a value outside them is refused before the
 file is written.
 
 The same key screen opens **worth**, **bounties**, **trade** and **mobstack**.
-**mobstack** lists `config.yml`'s `mobstack.max-stack`, `mobstack.radius`,
-`mobstack.name-format` and `mobstack.spawner-interval`; **trade** lists
+**mobstack** lists `config.yml`'s `mobstack.max-stack`, `mobstack.radius` and
+`mobstack.spawner-interval` (`mobstack.name-format` is edited in `config.yml`);
+**trade** lists
 `trade.request-timeout-seconds`, the seconds a `/trade` request stays pending
 before the target can no longer answer it. **worth** lists every price under
 `worth:` in `worth.yml` and **bounties** every player pool
@@ -888,7 +908,7 @@ The shipped `config.yml` lists each module with its id and what it owns:
 `chat`, `channels`, `mail`, `death`, `afk`, `backup`, `worlds`, `signs`, `items`, `mobs`,
 `utilities`, `fun`, `help`, `holograms`, `npcs`, `stats`, `cmdstats`, `rewards`, `claims`, `reports`, `crates`, `quests`, `enchants`, `timedranks`,
 `events`, `blocklog`, `perworld`, `anticheat`, `hud`, `pvp`, `tickets`, `taxing`, `statusapi`, `gui`, `banks`,
-`selectors`, `protect`, `antibuild` and `geoip`. A module that has no entry in the file stays enabled, and a value
+`selectors`, `protect`, `antibuild`, `geoip` and `voting`. A module that has no entry in the file stays enabled, and a value
 that is not `true` or `false` is reported on the console and ignored. Core
 plumbing (`/essence` itself, permissions, user storage) is not a module;
 the update check, anonymous metrics and crash reporting already have their

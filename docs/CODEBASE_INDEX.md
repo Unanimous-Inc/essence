@@ -143,7 +143,8 @@ Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
 ### Resources (`Essence/src/main/resources/`)
 
 - `plugin.yml` — `main: dev.essence.core.Essence`, `api-version: "1.13"`,
-  `softdepend: [Vault, LuckPerms, PlaceholderAPI]`, and the permission nodes its commands
+  `softdepend: [Vault, LuckPerms, PlaceholderAPI, NoCheatPlus, Matrix, Vulcan, Spartan, AAC,`
+  `GrimAC, Karhu, Verus, Reflex, AntiCheatReloaded]`, and the permission nodes its commands
   check.
 - `config.yml`, `gui.yml` (titles, per-menu materials with fallback, messages),
   `kits.yml`, `worth.yml`, `tpr.yml`, `custom_items.yml`. `worth.yml` is written in 1.13+
