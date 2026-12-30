@@ -1,11 +1,13 @@
 package dev.essence.core.commands;
 
+import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.Mob;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.core.modules.CoreModule;
 import dev.essence.core.mobstack.SpawnerEntry;
+import dev.essence.core.mobstack.SpawnerObtaining;
 import dev.essence.core.mobstack.Spawners;
 import dev.essence.core.utils.EnumUtil;
 import dev.essence.core.utils.LocationUtil;
@@ -18,8 +20,14 @@ import org.bukkit.Material;
 import org.bukkit.Server;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.CreatureSpawner;
+import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class Commandspawner extends EssenceCommand {
 
@@ -36,8 +44,8 @@ public class Commandspawner extends EssenceCommand {
     protected void run(final Server server, final User user, final String commandLabel, final String[] args) throws Exception {
         if (args.length >= 1) {
             final String sub = args[0].toLowerCase(Locale.ENGLISH);
-            if ("set".equals(sub) || "remove".equals(sub) || "info".equals(sub)) {
-                customSpawner(user, sub, args);
+            if ("set".equals(sub) || "remove".equals(sub) || "info".equals(sub) || "give".equals(sub)) {
+                customSpawner(server, user, sub, args);
                 return;
             }
         }
@@ -91,13 +99,18 @@ public class Commandspawner extends EssenceCommand {
 
     }
 
-    private void customSpawner(final User user, final String action, final String[] args) throws Exception {
+    private void customSpawner(final Server server, final User user, final String action, final String[] args)
+            throws Exception {
         if (!user.isAuthorized(SPAWNER_ADMIN_NODE)) {
             throw new TranslatableException("noPerm", SPAWNER_ADMIN_NODE);
         }
         final Essence ess = (Essence) this.ess;
         if (!ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
             throw new TranslatableException("mobstackSpawnerOff");
+        }
+        if ("give".equals(action)) {
+            giveSpawner(server, user, args);
+            return;
         }
         final Location target = LocationUtil.getTarget(user.getBase());
         if (target.getBlock().getType() != MOB_SPAWNER) {
@@ -150,6 +163,56 @@ public class Commandspawner extends EssenceCommand {
         }
         silenceVanilla(target);
         user.sendTl("mobstackSpawnerSet", entry.getType().name().toLowerCase(Locale.ENGLISH), entry.getInterval());
+    }
+
+    private void giveSpawner(final Server server, final User user, final String[] args) throws Exception {
+        if (args.length < 3) {
+            throw new NotEnoughArgumentsException();
+        }
+        final User target = getPlayer(server, user, args, 1);
+        final Mob mob = Mob.fromName(args[2]);
+        if (mob == null || mob.getType() == null || !mob.getType().isSpawnable() || !mob.getType().isAlive()) {
+            throw new TranslatableException("mobstackSpawnerInvalidType", args[2]);
+        }
+        int amount = 1;
+        if (args.length >= 4) {
+            if (!NumberUtil.isInt(args[3])) {
+                throw new TranslatableException("mobstackSpawnerGiveStack", args[3]);
+            }
+            amount = Integer.parseInt(args[3]);
+            if (amount < 1 || amount > 64) {
+                throw new TranslatableException("mobstackSpawnerGiveStack", args[3]);
+            }
+        }
+        final ItemStack item = SpawnerObtaining.item(mob.getType(), target.getUUID().toString());
+        item.setAmount(amount);
+        final Map<Integer, ItemStack> leftovers = target.getBase().getInventory().addItem(item);
+        for (final ItemStack left : leftovers.values()) {
+            target.getWorld().dropItemNaturally(target.getLocation(), left);
+        }
+        user.sendTl("mobstackSpawnerGiven", target.getDisplayName(), amount, mob.name);
+    }
+
+    @Override
+    protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender,
+                                                 final String commandLabel, final String[] args) {
+        if (args.length == 1) {
+            final List<String> options = new ArrayList<>(Mob.getMobList());
+            if (sender.isAuthorized(SPAWNER_ADMIN_NODE)) {
+                options.addAll(Arrays.asList("set", "remove", "info", "give"));
+            }
+            return options;
+        }
+        if (args.length == 2) {
+            return "give".equalsIgnoreCase(args[0]) ? getPlayers(sender) : new ArrayList<>(Mob.getMobList());
+        }
+        if (args.length == 3 && "give".equalsIgnoreCase(args[0])) {
+            return new ArrayList<>(Mob.getMobList());
+        }
+        if (args.length == 4 && "give".equalsIgnoreCase(args[0])) {
+            return Collections.singletonList("1");
+        }
+        return Collections.emptyList();
     }
 
     private static void silenceVanilla(final Location target) {
