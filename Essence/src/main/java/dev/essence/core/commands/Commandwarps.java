@@ -89,6 +89,10 @@ public class Commandwarps extends EssenceCommand {
                 throw new NotEnoughArgumentsException();
             }
             final String warp = requireWarp(ess, args[1]);
+            final User viewer = viewerOf(ess, sender);
+            if (viewer != null && !WarpCategories.canUse(ess, viewer, warp)) {
+                throw new TranslatableException("warpsMissing", warp);
+            }
             final String icon = ess.getWarps().getIcon(warp);
             final String title = ess.getWarps().getTitle(warp);
             sender.sendTl("warpsInfoCategory", ess.getWarps().getCategory(warp));
@@ -263,7 +267,23 @@ public class Commandwarps extends EssenceCommand {
         if (args.length == 2 && ("info".equals(action) || "category".equals(action) || "icon".equals(action)
                 || "title".equals(action) || "sign".equals(action))) {
             final Essence ess = (Essence) this.ess;
-            return ess.getWarps() == null ? new ArrayList<String>() : new ArrayList<>(ess.getWarps().getList());
+            if (ess.getWarps() == null) {
+                return new ArrayList<>();
+            }
+            if ("info".equals(action)) {
+                final User viewer = viewerOf(ess, sender);
+                final List<String> visible = new ArrayList<>();
+                for (final String warp : ess.getWarps().getList()) {
+                    if (viewer == null || WarpCategories.canUse(ess, viewer, warp)) {
+                        visible.add(warp);
+                    }
+                }
+                return visible;
+            }
+            if (!sender.isAuthorized(ADMIN_NODE)) {
+                return new ArrayList<>();
+            }
+            return new ArrayList<>(ess.getWarps().getList());
         }
         if (args.length == 2 && "list".equals(action)) {
             final Essence ess = (Essence) this.ess;

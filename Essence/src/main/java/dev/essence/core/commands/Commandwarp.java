@@ -1,10 +1,12 @@
 package dev.essence.core.commands;
 
 import dev.essence.core.CommandSource;
+import dev.essence.core.Essence;
 import dev.essence.core.Trade;
 import dev.essence.core.User;
 import dev.essence.core.Warps;
 import dev.essence.core.api.IWarps;
+import dev.essence.core.warps.WarpCategories;
 import dev.essence.core.metrics.MetricsAccess;
 import dev.essence.core.metrics.MetricsCatalog;
 import dev.essence.core.utils.NumberUtil;
@@ -141,12 +143,7 @@ public class Commandwarp extends EssenceCommand {
     }
 
     private boolean warpAllowed(final IUser user, final String warpName) {
-        final String stated = ((Warps) ess.getWarps()).getWarpPermission(warpName);
-        if (!stated.isEmpty()) {
-            return user != null && user.isAuthorized(stated);
-        }
-        return !ess.getSettings().getPerWarpPermission() || (user != null
-                && user.isAuthorized("essence.warps." + warpName));
+        return WarpCategories.canUse((Essence) this.ess, user, warpName);
     }
 
     private List<String> getAvailableWarpsFor(final IUser user) {

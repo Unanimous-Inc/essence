@@ -56,7 +56,8 @@ public class Commandspawner extends EssenceCommand {
             }
         }
         if (args.length < 1 || args[0].length() < 2) {
-            throw new NotEnoughArgumentsException(user.playerTl("mobsAvailable", StringUtil.joinList(Mob.getMobList())));
+            throw new NotEnoughArgumentsException(user.playerTl("mobsAvailable",
+                    StringUtil.joinList(permittedMobs(user.getSource()))));
         }
 
         final Location target = LocationUtil.getTarget(user.getBase());
@@ -225,21 +226,33 @@ public class Commandspawner extends EssenceCommand {
         user.sendTl("mobstackSpawnerGiven", target.getDisplayName(), amount, mob.name);
     }
 
+    /** The mobs the sender holds a per-mob node for, which are the only ones the spawner command accepts. */
+    private static List<String> permittedMobs(final CommandSource sender) {
+        final List<String> permitted = new ArrayList<>();
+        for (final String mob : Mob.getMobList()) {
+            if (sender.isAuthorized("essence.spawner." + mob)) {
+                permitted.add(mob);
+            }
+        }
+        return permitted;
+    }
+
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender,
                                                  final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            final List<String> options = new ArrayList<>(Mob.getMobList());
+            final List<String> options = new ArrayList<>(permittedMobs(sender));
             if (sender.isAuthorized(SPAWNER_ADMIN_NODE)) {
                 options.addAll(Arrays.asList("set", "remove", "info", "give"));
             }
             return options;
         }
         if (args.length == 2) {
-            return "give".equalsIgnoreCase(args[0]) ? getPlayers(sender) : new ArrayList<>(Mob.getMobList());
+            return "give".equalsIgnoreCase(args[0]) ? getPlayers(sender) : permittedMobs(sender);
         }
         if (args.length == 3 && "give".equalsIgnoreCase(args[0])) {
-            return new ArrayList<>(Mob.getMobList());
+            return sender.isAuthorized(SPAWNER_ADMIN_NODE)
+                    ? new ArrayList<>(Mob.getMobList()) : permittedMobs(sender);
         }
         if (args.length == 4 && "give".equalsIgnoreCase(args[0])) {
             return Collections.singletonList("1");
