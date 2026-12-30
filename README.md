@@ -610,8 +610,11 @@ control — under an independent identity and adds features of its own.
 ## Permissions
 
 Every command is gated by its `essence.<command>` permission (the `/r` alias uses
-`essence.msg`). `plugin.yml` is the full list; the table below records the broader
-nodes that also grant narrower nodes.
+`essence.msg`). `plugin.yml` declares the fixed nodes; the table below records the
+broader nodes that also grant narrower nodes. `/ah` and `/chestshop` additionally
+check the `essence.auctionhouse.*` and `essence.chestshops.*` nodes named in their
+feature sections, and their dispatch nodes `essence.ah` and `essence.chestshop` are
+not declared in `plugin.yml` (they fall back to op).
 
 | Broader node | Also grants |
 | --- | --- |
