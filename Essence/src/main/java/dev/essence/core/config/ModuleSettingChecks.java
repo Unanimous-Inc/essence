@@ -148,7 +148,8 @@ public final class ModuleSettingChecks {
                 "default-duration-hours", "expire-check-seconds", "buy-cooldown-seconds")));
         keys.put("trade", Collections.unmodifiableList(Arrays.asList("request-timeout-seconds")));
         keys.put("mobstack", Collections.unmodifiableList(Arrays.asList(
-                "max-stack", "radius", "name-format", "spawner-interval")));
+                "max-stack", "radius", "name-format", "spawner-interval",
+                "spawner.spawn-count", "spawner.radius", "spawner.max-mobs", "spawner.contained")));
         keys.put("rewards", Collections.unmodifiableList(Arrays.asList(
                 "daily.money-per-day", "daily.max-streak-days", "daily.cooldown-hours", "daily.grace-hours",
                 "vote.money", "vote.leaderboard-size")));
@@ -273,6 +274,18 @@ public final class ModuleSettingChecks {
         if ("mobstack".equals(moduleId)) {
             if ("name-format".equals(key)) {
                 return Kind.TEXT;
+            }
+            if ("spawner.spawn-count".equals(key)) {
+                return Kind.COUNT;
+            }
+            if ("spawner.radius".equals(key)) {
+                return Kind.DISTANCE;
+            }
+            if ("spawner.max-mobs".equals(key)) {
+                return Kind.COUNT_FROM_ZERO;
+            }
+            if ("spawner.contained".equals(key)) {
+                return Kind.FLAG;
             }
         }
         if (key.endsWith("-percent")) {
