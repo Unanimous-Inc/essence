@@ -42,6 +42,10 @@ public class Commandnpc extends EssenceCommand {
         super("npc");
     }
 
+    static List<String> subcommands() {
+        return Collections.unmodifiableList(ACTIONS);
+    }
+
     @Override
     protected void run(final Server server, final CommandSource sender, final String commandLabel, final String[] args) throws Exception {
         if (args.length < 1) {
