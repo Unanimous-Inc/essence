@@ -37,9 +37,20 @@ public class Commandspawner extends EssenceCommand {
     private static final String SPAWNER_ADMIN_NODE = "essence.spawner.admin";
     private static final int MIN_INTERVAL_TICKS = 20;
     private static final int MAX_INTERVAL_TICKS = 72000;
+    private static final Map<String, String> SUBCOMMANDS = subcommands(
+            "set", "<mob> [interval]",
+            "remove", "",
+            "info", "",
+            "give", "<player> <mob> [amount]",
+            "upgrade", "");
 
     public Commandspawner() {
         super("spawner");
+    }
+
+    @Override
+    public Map<String, String> getSubcommands() {
+        return SUBCOMMANDS;
     }
 
     @Override
@@ -243,7 +254,7 @@ public class Commandspawner extends EssenceCommand {
         if (args.length == 1) {
             final List<String> options = new ArrayList<>(permittedMobs(sender));
             if (sender.isAuthorized(SPAWNER_ADMIN_NODE)) {
-                options.addAll(Arrays.asList("set", "remove", "info", "give"));
+                options.addAll(Arrays.asList("set", "remove", "info", "give", "upgrade"));
             }
             return options;
         }
