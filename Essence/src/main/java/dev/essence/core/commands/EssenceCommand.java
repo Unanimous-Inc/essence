@@ -76,6 +76,26 @@ public abstract class EssenceCommand implements IEssenceCommand {
     }
 
     /**
+     * The subcommands this command dispatches on its first argument, each mapped to the argument
+     * placeholders that follow the subcommand name, in order. An empty map means the command takes
+     * no subcommands; the help block has to name every one of them.
+     */
+    public Map<String, String> getSubcommands() {
+        return Collections.emptyMap();
+    }
+
+    protected static Map<String, String> subcommands(final String... entries) {
+        if (entries.length % 2 != 0) {
+            throw new IllegalArgumentException("subcommands are declared as name/arguments pairs");
+        }
+        final Map<String, String> declared = new LinkedHashMap<>();
+        for (int index = 0; index < entries.length; index += 2) {
+            declared.put(entries[index], entries[index + 1]);
+        }
+        return Collections.unmodifiableMap(declared);
+    }
+
+    /**
      * The date argument of {@code /tempban}, {@code /tempbanip} and {@code /togglejail} carries the reason with it,
      * and a bare number of seconds cannot be told apart from prose ({@code 60 griefing} reads exactly like
      * {@code 5 apples}), so {@link dev.essence.core.utils.DateUtil#parseDateDiff} rejects both. Retrying on the first
