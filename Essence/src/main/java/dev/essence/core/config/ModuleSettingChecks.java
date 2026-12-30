@@ -148,7 +148,7 @@ public final class ModuleSettingChecks {
                 "default-duration-hours", "expire-check-seconds", "buy-cooldown-seconds")));
         keys.put("trade", Collections.unmodifiableList(Arrays.asList("request-timeout-seconds")));
         keys.put("mobstack", Collections.unmodifiableList(Arrays.asList(
-                "max-stack", "radius", "spawner-interval")));
+                "max-stack", "radius", "name-format", "spawner-interval")));
         keys.put("rewards", Collections.unmodifiableList(Arrays.asList(
                 "daily.money-per-day", "daily.max-streak-days", "daily.cooldown-hours", "daily.grace-hours",
                 "vote.money", "vote.leaderboard-size")));
@@ -269,6 +269,11 @@ public final class ModuleSettingChecks {
         }
         if ("jails".equals(moduleId)) {
             return "online-time".equals(key) ? Kind.FLAG : Kind.TEXT;
+        }
+        if ("mobstack".equals(moduleId)) {
+            if ("name-format".equals(key)) {
+                return Kind.TEXT;
+            }
         }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
