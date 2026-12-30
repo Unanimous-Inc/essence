@@ -872,6 +872,8 @@ permissions:
     description: Players with this permission will be set to afk after a period of inaction as defined in the config file
   essence.afk.kickexempt:
     description: Players with this permission will not be kicked for being AFK
+  essence.ah:
+    description: Allows access to the /ah command
   essence.auctionhouse.use:
     description: Allows browsing, buying, cancelling and claiming auction-house listings
   essence.auctionhouse.sell:
