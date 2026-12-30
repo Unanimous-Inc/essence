@@ -274,5 +274,5 @@ voting listener and the status API to a changed host or port, reschedules the st
 with a changed `line-spacing` or `refresh-seconds`; reports, tickets, spawner rules and NPC
 settings are read live from the reloaded file.
 
-There is no separate permission node for the reload: it is covered by `essence.essence`,
-the node for `/essence` itself, which defaults to op.
+`/essence reload` also checks its own `essence.essence.reload` node on top of
+`essence.essence`, the node for `/essence` itself; both default to op.
