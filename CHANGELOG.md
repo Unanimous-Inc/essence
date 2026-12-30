@@ -41,6 +41,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Turning a module off releases its already-loaded command class, disables its command aliases with it, and keeps the jails module's listener off when jail.yml reloads (#900).
 - A cancelled /tpaccept is not announced as accepted, and /tpaccept * counts only what happened (#632).
 - Refuse a shout toggle the sender's node cannot serve (#538).
 - Tell a local speaker that nobody was close enough to hear them (#536).
