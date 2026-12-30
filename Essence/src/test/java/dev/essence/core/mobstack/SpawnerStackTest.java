@@ -53,6 +53,7 @@ import java.util.Collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -206,6 +207,21 @@ public class SpawnerStackTest {
         this.place(offBlock, player, "owner-five");
         assertEquals(null, this.hologramAbove(offBlock),
                 "the stack-hologram switch being off still left a hologram above the block: " + this.holograms());
+    }
+
+    @Test
+    public void theHologramsModuleSwitchOffLeavesTheStackWithoutAHologram() {
+        writeConfig("modules.holograms.enabled", Boolean.FALSE);
+        this.ess.reload();
+        final Block block = this.spawnerBlock(540, 64, 540);
+        final PlayerMock player = this.server.addPlayer("stack_holo_off");
+        this.place(block, player, "owner-eight");
+        this.place(block, player, "owner-eight");
+
+        assertEquals(2, this.storedStack(block),
+                "switching the holograms module off changed the stack count: " + this.storeText());
+        assertNull(this.hologramAbove(block),
+                "with the holograms module switched off, the stack still wrote a hologram: " + this.holograms());
     }
 
     @Test
