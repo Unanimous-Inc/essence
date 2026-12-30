@@ -282,8 +282,12 @@ public class ModuleSettingsScreensTest {
         this.clickEntry(player, "statusapi.port");
         this.answer(player, "8100");
         this.server.getScheduler().performTicks(4L);
-        assertEquals(8100, this.ess.getStatusApi().getPort(),
+        assertTrue(this.readText(this.configFile()).contains("port: 8100"),
                 "the statusapi port did not reach config.yml: " + this.messages(player));
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(3L);
+        assertEquals(8100, this.ess.getStatusApi().getPort(),
+                "the reload did not serve the new statusapi port: " + this.messages(player));
 
         this.clickEntry(player, "statusapi.port");
         this.answer(player, "70000");
