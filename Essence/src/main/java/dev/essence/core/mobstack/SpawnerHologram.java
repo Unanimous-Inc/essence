@@ -26,8 +26,8 @@ import java.util.Locale;
 
 /**
  * Floats one hologram above a stacked spawner block, through the holograms module on main: created on the first stack,
- * rewritten when the stack moves, removed when the block's spawners are gone or the {@code stack-hologram} switch is
- * off.
+ * rewritten when the stack moves, removed when the block's spawners are gone, the {@code stack-hologram} switch is off
+ * or the holograms module is disabled.
  */
 final class SpawnerHologram {
 
@@ -47,7 +47,8 @@ final class SpawnerHologram {
     }
 
     /**
-     * Shows or rewrites the stack hologram of one spawner, or clears it when the switch is off or the stack is one.
+     * Shows or rewrites the stack hologram of one spawner, or clears it when the switch or the holograms module is off
+     * or the stack is one.
      *
      * @param ess the plugin
      * @param entry the spawner
