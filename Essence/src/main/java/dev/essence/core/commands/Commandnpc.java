@@ -36,7 +36,7 @@ public class Commandnpc extends EssenceCommand {
 
     private static final String ADMIN_NODE = "essence.npc.admin";
     private static final List<String> ACTIONS = Arrays.asList(
-            "create", "delete", "move", "rename", "command", "permission", "list", "info", "reload");
+            "create", "delete", "move", "rename", "command", "permission", "skin", "list", "info", "reload");
 
     public Commandnpc() {
         super("npc");
@@ -76,6 +76,10 @@ public class Commandnpc extends EssenceCommand {
                     entry.getCommand().isEmpty() ? sender.tl("npcInfoCommandNone") : entry.getCommand());
             sender.sendTl("npcInfoPermission",
                     entry.getPermission().isEmpty() ? sender.tl("npcInfoPermissionNone") : entry.getPermission());
+            final String skin = !entry.hasSkin()
+                    ? sender.tl("npcInfoSkinNone")
+                    : (entry.getSkin().isEmpty() ? sender.tl("npcInfoSkinTexture") : entry.getSkin());
+            sender.sendTl("npcInfoSkin", skin);
             return;
         }
 
@@ -172,6 +176,23 @@ public class Commandnpc extends EssenceCommand {
             } else {
                 npcs.setPermission(args[1], node);
                 sender.sendTl("npcPermissionSet", entry.getId(), node);
+            }
+            return;
+        }
+
+        if ("skin".equals(action)) {
+            requireAdmin(sender);
+            if (args.length < 3) {
+                throw new NotEnoughArgumentsException();
+            }
+            final Npc entry = requireNpc(npcs, args[1]);
+            final String target = args[2];
+            if ("none".equalsIgnoreCase(target) || "-".equals(target)) {
+                npcs.setSkin(args[1], "");
+                sender.sendTl("npcSkinCleared", entry.getId());
+            } else {
+                npcs.setSkin(args[1], target);
+                sender.sendTl("npcSkinSet", entry.getId(), target);
             }
             return;
         }

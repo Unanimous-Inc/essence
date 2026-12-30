@@ -37,6 +37,9 @@ public final class Npc {
     private final String command;
     private final String permission;
     private final int cooldownMs;
+    private final String skin;
+    private final String skinValue;
+    private final String skinSignature;
 
     /**
      * Builds one NPC definition.
@@ -73,6 +76,29 @@ public final class Npc {
     public Npc(final String id, final String world, final double x, final double y, final double z,
                final String name, final String type, final String command, final String permission,
                final int cooldownMs) {
+        this(id, world, x, y, z, name, type, command, permission, cooldownMs, "", "", "");
+    }
+
+    /**
+     * Builds one NPC definition with a skin.
+     *
+     * @param id            the lowercased id the NPC is stored under
+     * @param world         the world it stands in
+     * @param x             the x coordinate
+     * @param y             the y coordinate
+     * @param z             the z coordinate
+     * @param name          the display name, with its colour codes untranslated
+     * @param type          the Bukkit entity type it spawns as, or an empty string for the configured default
+     * @param command       the command run when it is clicked, or an empty string for none
+     * @param permission    the node a viewer needs, or an empty string when everyone may see it
+     * @param cooldownMs    the minimum milliseconds between clicks by one player, or -1 for the server default
+     * @param skin          the player whose skin the NPC wears, or an empty string for no skin
+     * @param skinValue     the texture value stored beside the name, or an empty string when it must be looked up
+     * @param skinSignature the texture signature stored beside the value, or an empty string
+     */
+    public Npc(final String id, final String world, final double x, final double y, final double z,
+               final String name, final String type, final String command, final String permission,
+               final int cooldownMs, final String skin, final String skinValue, final String skinSignature) {
         this.id = id;
         this.world = world;
         this.x = x;
@@ -83,6 +109,9 @@ public final class Npc {
         this.command = command == null ? "" : command.trim();
         this.permission = permission == null ? "" : permission.trim();
         this.cooldownMs = cooldownMs;
+        this.skin = skin == null ? "" : skin.trim();
+        this.skinValue = skinValue == null ? "" : skinValue.trim();
+        this.skinSignature = skinSignature == null ? "" : skinSignature.trim();
     }
 
     public String getId() {
@@ -128,6 +157,42 @@ public final class Npc {
      */
     public int getCooldownMs() {
         return this.cooldownMs;
+    }
+
+    /**
+     * The player whose skin the NPC wears.
+     *
+     * @return the player name, or an empty string when the NPC wears no skin
+     */
+    public String getSkin() {
+        return this.skin;
+    }
+
+    /**
+     * The signed texture stored with the definition, for a skin the profile lookup cannot answer.
+     *
+     * @return the texture value, or an empty string when the texture is looked up from {@link #getSkin()}
+     */
+    public String getSkinValue() {
+        return this.skinValue;
+    }
+
+    /**
+     * The signature of the stored texture.
+     *
+     * @return the texture signature, or an empty string
+     */
+    public String getSkinSignature() {
+        return this.skinSignature;
+    }
+
+    /**
+     * Whether this NPC asks for a skin of its own.
+     *
+     * @return true when it names a player or carries a texture
+     */
+    public boolean hasSkin() {
+        return !this.skin.isEmpty() || !this.skinValue.isEmpty();
     }
 
     /**
