@@ -2163,11 +2163,17 @@ permissions:
     description: Allows access to the /chestshop command
   essence.chestshops.use:
     description: Allows buying from chest shops
+    children:
+      essence.chestshop: true
   essence.chestshops.create:
     description: Allows registering a chest as a shop
+    children:
+      essence.chestshop: true
   essence.chestshops.admin:
     description: Allows removing any chest shop and reloading chest-shops.yml
     default: op
+    children:
+      essence.chestshop: true
   essence.market:
     description: Allows opening the /market browse menu and interface
   essence.market.sell:
