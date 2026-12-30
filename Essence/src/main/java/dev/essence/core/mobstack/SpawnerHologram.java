@@ -19,6 +19,7 @@ package dev.essence.core.mobstack;
 
 import dev.essence.core.Essence;
 import dev.essence.core.holograms.Hologram;
+import dev.essence.core.modules.CoreModule;
 import org.bukkit.Location;
 
 import java.util.Locale;
@@ -54,6 +55,10 @@ final class SpawnerHologram {
     static void sync(final Essence ess, final SpawnerEntry entry) {
         final Location center = entry.center();
         if (center == null) {
+            return;
+        }
+        if (!ess.getModules().isEnabled(CoreModule.HOLOGRAMS)) {
+            clear(ess, center);
             return;
         }
         final SpawnerRules rules = new SpawnerRules(ess);
