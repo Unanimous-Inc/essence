@@ -162,6 +162,19 @@ public final class SpawnerRules {
         return highest;
     }
 
+    private CommentedConfigurationNode tierNode(final int tier) {
+        final CommentedConfigurationNode tiers = this.config().getSection("mobstack.spawner.upgrades.tiers");
+        if (tiers == null) {
+            return null;
+        }
+        for (final Object key : tiers.childrenMap().keySet()) {
+            if (String.valueOf(key).equals(String.valueOf(tier))) {
+                return tiers.node(key);
+            }
+        }
+        return null;
+    }
+
     /**
      * The money one tier costs.
      *
@@ -169,7 +182,8 @@ public final class SpawnerRules {
      * @return the price, zero when the tier is free or unpriced
      */
     public double tierCost(final int tier) {
-        return Math.max(0.0D, this.config().getDouble("mobstack.spawner.upgrades.tiers." + tier + ".cost", 0.0D));
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        return node == null ? 0.0D : Math.max(0.0D, node.node("cost").getDouble(0.0D));
     }
 
     /**
@@ -179,7 +193,8 @@ public final class SpawnerRules {
      * @return the material name, empty for a money price
      */
     public String tierItem(final int tier) {
-        final String raw = this.config().getString("mobstack.spawner.upgrades.tiers." + tier + ".item", "");
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        final String raw = node == null ? "" : node.node("item").getString("");
         return raw == null ? "" : raw.trim();
     }
 
@@ -190,7 +205,8 @@ public final class SpawnerRules {
      * @return the count, at least one
      */
     public int tierItemAmount(final int tier) {
-        return Math.max(1, this.config().getInt("mobstack.spawner.upgrades.tiers." + tier + ".item-amount", 1));
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        return Math.max(1, node == null ? 1 : node.node("item-amount").getInt(1));
     }
 
     /**
@@ -203,8 +219,8 @@ public final class SpawnerRules {
         if (tier <= 0) {
             return 0;
         }
-        return Math.min(90, Math.max(0, this.config().getInt(
-                "mobstack.spawner.upgrades.tiers." + tier + ".speed-percent", 0)));
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        return Math.min(90, Math.max(0, node == null ? 0 : node.node("speed-percent").getInt(0)));
     }
 
     /**
@@ -217,8 +233,8 @@ public final class SpawnerRules {
         if (tier <= 0) {
             return 1.0D;
         }
-        return Math.max(1.0D, this.config().getDouble(
-                "mobstack.spawner.upgrades.tiers." + tier + ".drop-multiplier", 1.0D));
+        final CommentedConfigurationNode node = this.tierNode(tier);
+        return Math.max(1.0D, node == null ? 1.0D : node.node("drop-multiplier").getDouble(1.0D));
     }
 
     /**
@@ -229,8 +245,8 @@ public final class SpawnerRules {
      * @return the limit, zero for no limit
      */
     public int capacity(final int tier) {
-        final int own = tier <= 0 ? 0
-                : this.config().getInt("mobstack.spawner.upgrades.tiers." + tier + ".capacity", 0);
+        final CommentedConfigurationNode node = tier <= 0 ? null : this.tierNode(tier);
+        final int own = node == null ? 0 : node.node("capacity").getInt(0);
         return own > 0 ? own : this.maxMobs();
     }
 
