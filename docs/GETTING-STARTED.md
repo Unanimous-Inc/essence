@@ -150,8 +150,8 @@ That writes `plugins/Essence/warps/market.yml`. List and use it with:
 /warp market
 ```
 
-The permission is `essence.warp` for both listing and using, and `essence.setwarp` for
-creating. By default every player who can use `/warp` can use every warp. Set
+Listing the warps needs `essence.warp.list`, using one needs `essence.warp`, and
+creating one needs `essence.setwarp`. By default every player who can use `/warp` can use every warp. Set
 `per-warp-permission: true` in `config.yml` if you would rather grant warps one at a time
 through nodes such as `essence.warps.market`.
 
