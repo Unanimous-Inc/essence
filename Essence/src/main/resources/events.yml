@@ -16,7 +16,7 @@ events:
     radius: 200
     fall-seconds: 5
     despawn-seconds: 300
-    flare-message: '&eAn air drop is falling near &f{world} &e{ x}, {z}!'
+    flare-message: '&eAn air drop is falling near &f{world} &e{x}, {z}!'
     rewards:
       diamond:
         amount: 3-5
@@ -35,7 +35,7 @@ events:
     radius: 250
     fall-seconds: 0
     despawn-seconds: 240
-    flare-message: '&cA meteor strikes near &f{world} &c{ x}, {z}!'
+    flare-message: '&cA meteor strikes near &f{world} &c{x}, {z}!'
     rewards:
       netherite_scrap:
         amount: 1-2
