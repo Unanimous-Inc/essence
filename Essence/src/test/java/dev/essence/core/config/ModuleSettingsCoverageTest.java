@@ -219,6 +219,16 @@ public class ModuleSettingsCoverageTest {
                 "another file's key of the same name is not hidden");
     }
 
+    @Test
+    public void aSparklineLongerThanTheLimitIsRefused(@TempDir final Path dir) throws IOException {
+        final List<ConfigProblem> problems = ModuleSettingChecks.problemsIn(
+                nodeFrom("statusapi:\n  sparkline-capacity: 2147483647\n", dir.resolve("candidate")), null,
+                new File("config.yml"));
+        assertEquals(1, problems.size(),
+                "a capacity that would allocate a huge array must be refused: " + problems);
+        assertEquals("statusapi.sparkline-capacity", problems.get(0).key());
+    }
+
     private static CommentedConfigurationNode nodeFrom(final String yaml, final Path dir) throws IOException {
         Files.createDirectories(dir);
         final Path file = dir.resolve("config.yml");

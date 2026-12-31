@@ -86,7 +86,8 @@ public final class ModuleSettingChecks {
         },
         TEXT("a value from the list the config documents", 0, 0, false),
         PORT("a TCP port from 1 to 65535", 1, 65535, false),
-        HOST("a host name or address this machine can bind", 0, 0, false);
+        HOST("a host name or address this machine can bind", 0, 0, false),
+        CAPACITY("a series length from 1 to 1024", 1, 1024, false);
 
         private final String description;
         private final double min;
@@ -222,7 +223,7 @@ public final class ModuleSettingChecks {
         config.put("statusapi.host", Kind.HOST);
         config.put("statusapi.port", Kind.PORT);
         config.put("statusapi.sample-seconds", Kind.COUNT);
-        config.put("statusapi.sparkline-capacity", Kind.COUNT);
+        config.put("statusapi.sparkline-capacity", Kind.CAPACITY);
         files.put("config.yml", Collections.unmodifiableMap(config));
         final Map<String, Kind> geoip = new LinkedHashMap<>();
         geoip.put("database.show-cities", Kind.FLAG);
@@ -524,6 +525,8 @@ public final class ModuleSettingChecks {
                 return "module-bad-port";
             case HOST:
                 return "module-bad-host";
+            case CAPACITY:
+                return "module-bad-capacity";
             case AMOUNT:
                 return "module-bad-amount";
             case PRICE:
