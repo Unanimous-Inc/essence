@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -142,6 +143,19 @@ public class ShippedDiscordConfigKeyAuditTest {
             "show-displayname|legacy compatibility toggle read only when mc-to-discord-name-format is absent"
     );
 
+    private static final List<String> LINK_KEYS = Arrays.asList(
+            "link-policy",
+            "block-unlinked-chat",
+            "unlink-on-leave",
+            "relay-mail",
+            "role-sync.remove-roles",
+            "role-sync.remove-groups",
+            "role-sync.resync-delay",
+            "role-sync.primary-group-only",
+            "role-sync.groups",
+            "role-sync.roles"
+    );
+
     @Test
     public void everyKeyDiscordSettingsReadsIsShippedOrExcluded() {
         final Map<String, Object> shipped = shipped("EssenceDiscord", "config.yml");
@@ -166,6 +180,26 @@ public class ShippedDiscordConfigKeyAuditTest {
                     "'" + entry.getKey() + "' is now present in the shipped config.yml; remove it from the exclusion "
                             + "list so the test watches it again");
         }
+    }
+
+    @Test
+    public void everyKeyDiscordLinkSettingsReadsIsShipped() {
+        final Map<String, Object> shipped = shipped("EssenceDiscord", "discordlink.yml");
+        final List<String> missing = new ArrayList<>();
+        for (final String key : LINK_KEYS) {
+            if (!contains(shipped, key)) {
+                missing.add(key);
+            }
+        }
+        assertTrue(missing.isEmpty(),
+                "these discordlink.yml keys are read by the code but absent from the shipped file: " + missing);
+    }
+
+    @Test
+    public void theInvertedBlacklistSwitchShipsWithTheCodeDefault() {
+        final Map<String, Object> shipped = shipped("EssenceDiscord", "config.yml");
+        assertEquals(Boolean.FALSE, value(shipped, "invert-discord-role-blacklist"),
+                "invert-discord-role-blacklist must ship false so the shipped blacklist keeps its documented meaning");
     }
 
     private static Map<String, Object> shipped(final String module, final String name) {
