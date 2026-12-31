@@ -195,9 +195,21 @@ final class ModulePlaceholders {
                 return String.valueOf(store.maxLotsPerPlayer());
             case "auction_expiring":
                 return String.valueOf(soonestExpiry(store, player.getUniqueId()) / 1000L);
+            case "auction_value":
+                return auctionValue(store, player.getUniqueId());
             default:
                 return null;
         }
+    }
+
+    private static String auctionValue(final AuctionHouse store, final UUID seller) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (final AuctionEntry entry : store.all().values()) {
+            if (entry.getSeller().equals(seller)) {
+                total = total.add(entry.getPrice());
+            }
+        }
+        return total.stripTrailingZeros().toPlainString();
     }
 
     private static long soonestExpiry(final AuctionHouse store, final UUID seller) {
