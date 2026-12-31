@@ -56,7 +56,7 @@ public class Commandsudo extends EssenceLoopCommand {
     @Override
     protected void updatePlayer(final Server server, final CommandSource sender, final User user, final String[] args) {
         if (user.getName().equalsIgnoreCase(sender.getSender().getName())) {
-            sender.sendTl("sudoSelf", user.getName());
+            sender.sendTl("sudoSelf");
             this.refusedTarget = true;
             return;
         }
@@ -73,7 +73,7 @@ public class Commandsudo extends EssenceLoopCommand {
         if (!this.silent) {
             // The claim names a target this command is about to reach: sending it before the loop told the sender
             // "Forcing X to run" for a player the refusals above skip.
-            sender.sendTl("sudoRun", user.getName(), commands, "");
+            sender.sendTl("sudoRun", user.getName(), commands);
         }
         for (final String part : commands.split("\\|")) {
             final String command = part.trim();
