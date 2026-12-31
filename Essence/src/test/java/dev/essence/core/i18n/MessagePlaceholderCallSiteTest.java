@@ -52,20 +52,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * bundle uses, not only the English one, because a Bulgarian or Japanese sentence can ask for an argument the base
  * bundle does not mention.</p>
  *
- * <p>The scan resolves the key from a literal or a ternary of literals, matches parentheses over the whole call so
- * multi-line argument lists are read, flattens {@code new Object[] {}} and counts the arguments after the key. The
- * fixture cases are the red this guard can be shown to produce for each direction; the {@code itemType} calls are a
- * recorded false positive: the extra argument is the numeric item id supplied for packs that embed it, and the
- * argument-free read is the probe that decides whether to send the id line separately.</p>
+ * <p>The scan resolves the key from a literal or a ternary of literals (including a ternary whose condition calls a
+ * method), matches parentheses over the whole call so multi-line argument lists are read, flattens
+ * {@code new Object[] {}} and checks each ternary branch against the arguments after the key. The fixture cases are
+ * the red this guard can be shown to produce for each direction. Calls that deliberately pass extra values are listed
+ * in {@code OPTIONAL_EXTRA_ARGUMENTS}: a server may override a message with a format that uses them, so trimming the
+ * call would break that override. {@code itemType} is also an argument-free probe: it reads the raw message to decide
+ * whether the current bundle embeds the id as {@code {1}} before sending the separate id line.</p>
  */
 public class MessagePlaceholderCallSiteTest {
 
-    private static final List<String> TRANSLATION_CALLS = Collections.unmodifiableList(Arrays.asList(
-            "sendTl", "broadcastTl", "tlLiteral", "tlLocale", "tlComponent", "playerTl", "tlSender", "replyTl", "tl",
-            "TranslatableException", "ChargeException"));
-
     private static final Pattern TRANSLATION_CALL = Pattern.compile(
-            "(?:\\.|new\\s+)(" + String.join("|", TRANSLATION_CALLS) + ")\\s*\\(");
+            "(?<![\\w$])(?:new\\s+)?(sendTl|broadcastTl|tlLiteral|tlLocale|tlComponent|playerTl|tlSender|replyTl"
+                    + "|tl|TranslatableException|ChargeException)\\s*\\(");
+
+    private static final Pattern TERNARY_LITERAL_BRANCHES = Pattern.compile(
+            "\\?\\s*\"([^\"\\\\\\n]*)\"\\s*:\\s*\"([^\"\\\\\\n]*)\"");
 
     private static final String BASE_BUNDLE = "messages.properties";
 
@@ -73,7 +75,18 @@ public class MessagePlaceholderCallSiteTest {
 
     private static final String BRITISH_BUNDLE = "messages_en_GB.properties";
 
-    private static final Set<String> INTENTIONAL_MISMATCHES = Collections.unmodifiableSet(
+    private static final Set<String> OPTIONAL_EXTRA_ARGUMENTS = Collections.unmodifiableSet(
+            new LinkedHashSet<>(Arrays.asList(
+                    "banFormat", "bedSet", "broadcast", "backUsageMsg", "discordCommandAccountResponseNotLinked",
+                    "editsignPaste", "editsignPasteLine", "giveSpawnFailure", "hologramBadId", "homeSet", "homes",
+                    "invalidBanner", "itemSoldConsole", "itemType", "itemnameClear", "mailClearedAll", "mailSent",
+                    "mailSentTo", "mailSentToExpire", "nickNameBlacklist", "noIgnored", "noKits", "noMail",
+                    "noPlacePermission", "notEnoughMoney", "npcBadId", "sudoRun", "sudoSelf", "teleportAllRefused",
+                    "teleportBottom", "teleportTop", "teleporting", "unsafeTeleportDestination", "userIsAwaySelf",
+                    "userIsNotAwaySelf", "versionDevDivergedLatest", "versionErrorPlayer", "voiceSilenced",
+                    "voiceSilencedTime", "warpingTo")));
+
+    private static final Set<String> ARGUMENT_FREE_PROBES = Collections.unmodifiableSet(
             new LinkedHashSet<>(Collections.singletonList("itemType")));
 
     @Test
@@ -134,6 +147,54 @@ public class MessagePlaceholderCallSiteTest {
     }
 
     @Test
+    public void anUnqualifiedTranslationCallIsReported() {
+        final Map<String, Integer> needs = placeholdersOf("one={0}");
+        final List<Finding> findings = mismatches(needs, "class Fixture {\n"
+                + "    void run(final Object a, final Object b) {\n"
+                + "        tlLiteral(\"one\", a, b);\n"
+                + "    }\n"
+                + "}\n");
+        assertEquals(1, findings.size(), "the scan ignored an unqualified call such as a statically imported"
+                + " tlLiteral: " + findings);
+    }
+
+    @Test
+    public void eachTernaryBranchIsCheckedAgainstTheArgumentCount() {
+        final Map<String, Integer> needs = placeholdersOf("one={0}", "two={0} {1}");
+        final List<Finding> findings = mismatches(needs, "class Fixture {\n"
+                + "    void run(final Object a, final boolean flag) {\n"
+                + "        sender.sendTl(flag ? \"one\" : \"two\", a);\n"
+                + "    }\n"
+                + "}\n");
+        assertEquals(1, findings.size(), "checking only the maximum placeholder count hid the branch that"
+                + " received one argument for two placeholders: " + findings);
+        assertTrue(findings.get(0).toString().contains("two"),
+                "the finding did not name the short branch: " + findings);
+    }
+
+    @Test
+    public void aTernaryConditionMayCallAMethod() {
+        final Map<String, Integer> needs = placeholdersOf("one={0} {1}", "two={0}");
+        final List<Finding> findings = mismatches(needs, "class Fixture {\n"
+                + "    void run(final Object a) {\n"
+                + "        sender.sendTl(items.size() > 0 ? \"one\" : \"two\", a);\n"
+                + "    }\n"
+                + "}\n");
+        assertEquals(1, findings.size(), "a method call in the ternary condition hid both literal branches: "
+                + findings);
+        assertTrue(findings.get(0).toString().contains("one"),
+                "the finding did not name the short branch: " + findings);
+    }
+
+    @Test
+    public void quotedTextIsNotAPlaceholderButADoubledQuoteStillIs() {
+        assertEquals(0, placeholderCount("'{0}' is not a number."),
+                "quoted text was counted as a placeholder, but MessageFormat prints it literally");
+        assertEquals(1, placeholderCount("''{0}'' is not a number."),
+                "the escaped quotes hid the placeholder outside them");
+    }
+
+    @Test
     public void theThreeAuthoredPacksUseTheSamePlaceholders() throws IOException {
         final Map<String, Map<String, Integer>> indexed = new TreeMap<>();
         for (final Map.Entry<String, URL> entry : MessageBundleFixtures.findBundles().entrySet()) {
@@ -178,9 +239,7 @@ public class MessagePlaceholderCallSiteTest {
         for (final Path source : sources) {
             final String code = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
             for (final Finding finding : mismatches(needs, code)) {
-                if (!INTENTIONAL_MISMATCHES.contains(finding.key)) {
-                    findings.add(source.getFileName() + ": " + finding);
-                }
+                findings.add(source.getFileName() + ": " + finding);
             }
         }
         findings.sort(String::compareTo);
@@ -246,18 +305,30 @@ public class MessagePlaceholderCallSiteTest {
      */
     private static Set<Integer> placeholderIndexes(final String text) {
         final Set<Integer> indexes = new TreeSet<>();
-        final String withoutQuotes = text.replace("''", "'");
-        int index = withoutQuotes.indexOf('{');
-        while (index >= 0) {
-            int end = index + 1;
-            while (end < withoutQuotes.length() && Character.isDigit(withoutQuotes.charAt(end))) {
-                end++;
+        boolean quoted = false;
+        int index = 0;
+        while (index < text.length()) {
+            final char c = text.charAt(index);
+            if (c == '\'') {
+                if (index + 1 < text.length() && text.charAt(index + 1) == '\'') {
+                    index += 2;
+                } else {
+                    quoted = !quoted;
+                    index++;
+                }
+                continue;
             }
-            if (end > index + 1 && end < withoutQuotes.length()
-                    && (withoutQuotes.charAt(end) == '}' || withoutQuotes.charAt(end) == ',')) {
-                indexes.add(Integer.parseInt(withoutQuotes.substring(index + 1, end)));
+            if (!quoted && c == '{') {
+                int end = index + 1;
+                while (end < text.length() && Character.isDigit(text.charAt(end))) {
+                    end++;
+                }
+                if (end > index + 1 && end < text.length()
+                        && (text.charAt(end) == '}' || text.charAt(end) == ',')) {
+                    indexes.add(Integer.parseInt(text.substring(index + 1, end)));
+                }
             }
-            index = withoutQuotes.indexOf('{', index + 1);
+            index++;
         }
         return indexes;
     }
@@ -283,13 +354,18 @@ public class MessagePlaceholderCallSiteTest {
             for (final String argument : args.subList(keyIndex + 1, args.size())) {
                 passed += argumentCount(argument);
             }
-            int needed = 0;
             for (final String key : keys) {
-                needed = Math.max(needed, needs.get(key));
-            }
-            if (passed != needed) {
-                findings.add(new Finding(lineOf(source, matcher.start()), method, String.join("|", keys), passed,
-                        needed));
+                final int needed = needs.get(key);
+                if (passed == needed) {
+                    continue;
+                }
+                if (passed > needed && OPTIONAL_EXTRA_ARGUMENTS.contains(key)) {
+                    continue;
+                }
+                if (passed < needed && ARGUMENT_FREE_PROBES.contains(key)) {
+                    continue;
+                }
+                findings.add(new Finding(lineOf(source, matcher.start()), method, key, passed, needed));
             }
         }
         return findings;
@@ -312,6 +388,18 @@ public class MessagePlaceholderCallSiteTest {
 
     private static List<String> keysIn(final String expression, final Set<String> keys) {
         final String trimmed = expression.trim();
+        final Matcher ternary = TERNARY_LITERAL_BRANCHES.matcher(trimmed);
+        final List<String> branches = new ArrayList<>();
+        while (ternary.find()) {
+            for (int group = 1; group <= ternary.groupCount(); group++) {
+                if (keys.contains(ternary.group(group))) {
+                    branches.add(ternary.group(group));
+                }
+            }
+        }
+        if (!branches.isEmpty()) {
+            return branches;
+        }
         if (trimmed.indexOf('(') >= 0 || trimmed.indexOf("->") >= 0) {
             return Collections.emptyList();
         }
