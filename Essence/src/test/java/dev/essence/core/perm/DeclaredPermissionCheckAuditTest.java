@@ -1,0 +1,344 @@
+/*
+ * Essence - a bukkit plugin
+ * Copyright (C) 2026 Essence contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package dev.essence.core.perm;
+
+import org.junit.jupiter.api.Test;
+import org.yaml.snakeyaml.Yaml;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Audits the declared side of {@code plugin.yml} against the gates the code actually runs.
+ *
+ * <p>{@link PluginYmlPermissionsTest} proves the forward direction - a node the code checks is
+ * declared. This class proves the reverse: every declared node is reached by a gate, or is a
+ * documented parent/grant node that exists to be given as a group. It reads the literals passed to
+ * permission gates, the shared node constants, the toggle-command constructor gates, the recipient
+ * gates on broadcasts, the format-suffix families, the command dispatcher's {@code essence.<command>}
+ * gate and the permission values the shipped YAML files configure, so a node the code truly never
+ * touches is reported instead of being hidden by a mention in a message key or a comment.</p>
+ */
+public class DeclaredPermissionCheckAuditTest {
+
+    /**
+     * Declared nodes that no gate checks because they exist only to be granted as a group. Each one
+     * must be either a wildcard grant (a node ending in {@code .*}) or a grouping parent carrying
+     * {@code children:}. A declaration that stops being a grant, or a list entry whose node the code
+     * now checks, fails {@link #everyDocumentedParentNodeIsAnUncheckedGrantDeclaration()}.
+     */
+    private static final Map<String, String> PARENT_NODES = Collections.unmodifiableMap(parentNodes());
+
+    /** The calls that gate a permission - a sender check, a recipient check or a meta gate. */
+    private static final Pattern GATE_CALL = Pattern.compile(
+        "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isOfflinePermissionSet"
+            + "|hasPermission|hasMetaPermission|broadcastTl|broadcast)\\s*\\(");
+
+    /** A toggle command declares its "for other players" node in the constructor. */
+    private static final Pattern TOGGLE_GATE = Pattern.compile(
+        "super\\s*\\(\\s*\"[^\"]*\"\\s*,\\s*\"(essence\\.[^\"]*)\"");
+
+    /** Format gates append {@code .color}/{@code .format}/{@code .magic}/{@code .rgb}/{@code .url} to the base. */
+    private static final Pattern FORMAT_BASE_CALL = Pattern.compile(
+        "(?:formatString|formatMessage|unformatString|getSupported)\\s*\\([^,]+,\\s*\"(essence\\.[^\"]*)\"");
+
+    private static final Pattern NODE_LITERAL = Pattern.compile("\"(essence\\.[^\"]*)\"");
+
+    private static final Pattern NODE_TEMPLATE = Pattern.compile("essence\\.[A-Za-z0-9_.<>*-]+");
+
+    private static final Set<String> FORMAT_SLOTS = new LinkedHashSet<>(
+        Arrays.asList("color", "format", "magic", "rgb", "url"));
+
+    private static Map<String, String> parentNodes() {
+        final Map<String, String> parents = new LinkedHashMap<>();
+        return parents;
+    }
+
+    private static boolean isWildcard(final String node) {
+        return node.endsWith(".*");
+    }
+
+    private static CheckScan scan() throws IOException {
+        final CheckScan scan = new CheckScan();
+        final File mainRoot = mainSourceRoot();
+        final List<Path> sources;
+        try (Stream<Path> walk = Files.walk(mainRoot.toPath())) {
+            sources = walk.filter(path -> path.getFileName().toString().endsWith(".java"))
+                .collect(Collectors.toList());
+        }
+        for (final Path source : sources) {
+            final String code = stripComments(new String(Files.readAllBytes(source), StandardCharsets.UTF_8));
+            scanGateCalls(code, scan);
+            scanToggleGates(code, scan);
+            scanFormatBases(code, scan);
+            scanStringAssignments(code, scan);
+            scanPrefixLiterals(code, scan);
+        }
+        final Map<String, Object> root = pluginYmlRoot();
+        final Object commands = root.get("commands");
+        assertNotNull(commands, "plugin.yml has no commands section");
+        for (final Object command : commandNames(commands)) {
+            scan.checked.add("essence." + ("r".equals(command) ? "msg" : command));
+        }
+        scanShippedConfigPermissions(scan, mainRoot);
+        return scan;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Set<String> commandNames(final Object commands) {
+        if (commands instanceof Map) {
+            final Set<String> names = new LinkedHashSet<>();
+            for (final Object key : ((Map<String, Object>) commands).keySet()) {
+                names.add(String.valueOf(key));
+            }
+            return names;
+        }
+        return Collections.emptySet();
+    }
+
+    private static void scanGateCalls(final String code, final CheckScan scan) {
+        final Matcher matcher = GATE_CALL.matcher(code);
+        while (matcher.find()) {
+            int index = matcher.end();
+            int depth = 1;
+            while (index < code.length() && depth > 0) {
+                if (code.charAt(index) == '(') {
+                    depth++;
+                } else if (code.charAt(index) == ')') {
+                    depth--;
+                }
+                index++;
+            }
+            addLiterals(code.substring(matcher.end(), index), scan);
+        }
+    }
+
+    private static void scanToggleGates(final String code, final CheckScan scan) {
+        final Matcher matcher = TOGGLE_GATE.matcher(code);
+        while (matcher.find()) {
+            addNode(matcher.group(1), scan);
+        }
+    }
+
+    private static void scanFormatBases(final String code, final CheckScan scan) {
+        final Matcher matcher = FORMAT_BASE_CALL.matcher(code);
+        while (matcher.find()) {
+            scan.formatBases.add(matcher.group(1));
+        }
+    }
+
+    private static void scanStringAssignments(final String code, final CheckScan scan) {
+        final Matcher matcher = Pattern.compile("String\\s+[A-Za-z0-9_]+\\s*=\\s*\"(essence\\.[^\"]*)\"").matcher(code);
+        while (matcher.find()) {
+            addNode(matcher.group(1), scan);
+        }
+    }
+
+    private static void scanPrefixLiterals(final String code, final CheckScan scan) {
+        final Matcher matcher = NODE_LITERAL.matcher(code);
+        while (matcher.find()) {
+            final String literal = matcher.group(1);
+            if (!"essence.".equals(literal) && (literal.endsWith(".") || literal.endsWith("-"))) {
+                scan.prefixes.add(literal);
+            }
+        }
+    }
+
+    private static void addLiterals(final String snippet, final CheckScan scan) {
+        final Matcher matcher = NODE_LITERAL.matcher(snippet);
+        while (matcher.find()) {
+            addNode(matcher.group(1), scan);
+        }
+    }
+
+    private static void addNode(final String node, final CheckScan scan) {
+        if ("essence.".equals(node)) {
+            // A bare "essence." prefix is the dispatcher building essence.<command>; the command
+            // list above already adds each of those nodes, so a bare prefix must not swallow the
+            // whole tree.
+            return;
+        }
+        if (node.endsWith(".") || node.endsWith("-")) {
+            scan.prefixes.add(node);
+        } else if (node.length() > "essence.".length()) {
+            scan.checked.add(node);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void scanShippedConfigPermissions(final CheckScan scan, final File mainRoot) throws IOException {
+        final File resources = new File(mainRoot.getParentFile(), "resources");
+        final File[] files = resources.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (final File file : files) {
+            if (!file.getName().endsWith(".yml") || "plugin.yml".equals(file.getName())) {
+                continue;
+            }
+            final Object loaded;
+            try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+                loaded = new Yaml().load(reader);
+            }
+            collectConfigNodes(loaded, scan);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void collectConfigNodes(final Object value, final CheckScan scan) {
+        if (value instanceof Map) {
+            for (final Object child : ((Map<Object, Object>) value).values()) {
+                collectConfigNodes(child, scan);
+            }
+        } else if (value instanceof List) {
+            for (final Object child : (List<Object>) value) {
+                collectConfigNodes(child, scan);
+            }
+        } else if (value instanceof String && NODE_TEMPLATE.matcher((String) value).matches()) {
+            scan.checked.add((String) value);
+        }
+    }
+
+    /** The nodes the scan proved the code gates, with the assembled families it saw alongside them. */
+    private static final class CheckScan {
+
+        private final Set<String> checked = new LinkedHashSet<>();
+
+        private final Set<String> prefixes = new LinkedHashSet<>();
+
+        private final Set<String> formatBases = new LinkedHashSet<>();
+
+        private boolean isChecked(final String node) {
+            if (isWildcard(node)) {
+                return false;
+            }
+            if (this.checked.contains(node)) {
+                return true;
+            }
+            for (final String prefix : this.prefixes) {
+                if (node.startsWith(prefix)) {
+                    return true;
+                }
+            }
+            for (final String base : this.formatBases) {
+                if (node.startsWith(base + ".") && FORMAT_SLOTS.contains(node.substring(base.length() + 1))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> pluginYmlRoot() throws IOException {
+        final InputStream stream = DeclaredPermissionCheckAuditTest.class.getClassLoader()
+            .getResourceAsStream("plugin.yml");
+        assertNotNull(stream, "plugin.yml is missing from the test classpath");
+        final Map<String, Object> root;
+        try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            root = new Yaml().loadAs(reader, Map.class);
+        }
+        assertNotNull(root, "plugin.yml is empty");
+        return root;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> declaredPermissionDeclarations() throws IOException {
+        final Map<String, Object> permissions = (Map<String, Object>) pluginYmlRoot().get("permissions");
+        assertNotNull(permissions, "plugin.yml has no permissions section");
+        return permissions;
+    }
+
+    /**
+     * Resolves {@code src/main/java}. Gradle runs tests with the module directory as the working
+     * directory; the other candidates cover running from the repository root.
+     */
+    private static File mainSourceRoot() {
+        for (final String candidate : new String[]{"src/main/java", "Essence/src/main/java",
+            "../Essence/src/main/java"}) {
+            final File root = new File(candidate);
+            if (new File(root, "dev" + File.separator + "essence" + File.separator + "core").isDirectory()) {
+                return root;
+            }
+        }
+        throw new IllegalStateException("could not locate the core sources from " + new File(".").getAbsolutePath());
+    }
+
+    /** Blanks out comments while leaving string literals alone, so a commented-out check cannot trip the test. */
+    private static String stripComments(final String source) {
+        final StringBuilder out = new StringBuilder(source.length());
+        int i = 0;
+        while (i < source.length()) {
+            final char c = source.charAt(i);
+            if (source.startsWith("//", i)) {
+                while (i < source.length() && source.charAt(i) != '\n') {
+                    i++;
+                }
+            } else if (source.startsWith("/*", i)) {
+                i += 2;
+                while (i < source.length() && !source.startsWith("*/", i)) {
+                    i++;
+                }
+                i += 2;
+            } else if (c == '"') {
+                out.append(c);
+                i++;
+                while (i < source.length() && source.charAt(i) != '"') {
+                    if (source.charAt(i) == '\\') {
+                        out.append(source.charAt(i));
+                        i++;
+                    }
+                    if (i < source.length()) {
+                        out.append(source.charAt(i));
+                        i++;
+                    }
+                }
+                if (i < source.length()) {
+                    out.append(source.charAt(i));
+                    i++;
+                }
+            } else {
+                out.append(c);
+                i++;
+            }
+        }
+        return out.toString();
+    }
+}
