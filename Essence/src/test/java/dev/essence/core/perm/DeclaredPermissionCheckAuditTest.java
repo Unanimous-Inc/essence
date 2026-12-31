@@ -86,6 +86,28 @@ public class DeclaredPermissionCheckAuditTest {
     private static final Set<String> FORMAT_SLOTS = new LinkedHashSet<>(
         Arrays.asList("color", "format", "magic", "rgb", "url"));
 
+    @Test
+    public void everyDeclaredPermissionIsCheckedOrADocumentedParentNode() throws IOException {
+        final Map<String, Object> declarations = declaredPermissionDeclarations();
+        final CheckScan scan = scan();
+        final Set<String> unreferenced = new TreeSet<>(declarations.keySet());
+        unreferenced.removeAll(scan.checked);
+        for (final String node : new TreeSet<>(unreferenced)) {
+            if (scan.isChecked(node)) {
+                unreferenced.remove(node);
+            }
+        }
+        unreferenced.removeAll(PARENT_NODES.keySet());
+
+        assertTrue(scan.checked.size() > 500,
+            "the check scan found only " + scan.checked.size() + " permission nodes in src/main; expected every "
+                + "command gate, feature gate and shared node constant");
+        assertTrue(unreferenced.isEmpty(),
+            "plugin.yml declares these permissions, but no code gate, command dispatch, dynamic family, format base or "
+                + "shipped config permission reaches them, and they are not in the documented parent-node list: "
+                + unreferenced);
+    }
+
     private static Map<String, String> parentNodes() {
         final Map<String, String> parents = new LinkedHashMap<>();
         return parents;
