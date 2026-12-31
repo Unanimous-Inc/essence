@@ -44,6 +44,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -151,6 +152,7 @@ public class BrowseGateParityTest {
         final PlayerMock viewer = addPlayer("gate_market_viewer", "essence.market");
         final PlayerMock outsider = addPlayer("gate_market_outsider");
         final PlayerMock browser = addPlayer("gate_market_browser", "essence.market", "essence.market.use");
+        this.ess.getUser(browser).setMoney(new BigDecimal("1000"));
 
         Essence.TESTING = false;
         try {
@@ -188,8 +190,8 @@ public class BrowseGateParityTest {
             assertFalse(hiddenIds.contains(id),
                     "tab completion offered a listing the viewer holds no permission to see: " + hiddenIds);
             final String missing = dispatchForOutput(browser, "market buy " + id);
-            assertTrue(missing.contains(id) || missing.contains("no"),
-                    "the buy command did not refuse a listing the viewer may not see: " + missing);
+            assertTrue(missing.contains("There is no market listing") && missing.contains(id),
+                    "the buy command did not refuse the hidden listing as missing: " + missing);
 
             grant(browser, "gate.market.secret");
             final List<String> visibleIds = completions(browser, "market", "buy");
