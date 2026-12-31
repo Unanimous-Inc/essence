@@ -162,14 +162,26 @@ public class MessagePlaceholderCallSiteTest {
     public void eachTernaryBranchIsCheckedAgainstTheArgumentCount() {
         final Map<String, Integer> needs = placeholdersOf("one={0}", "two={0} {1}");
         final List<Finding> findings = mismatches(needs, "class Fixture {\n"
-                + "    void run(final Object a, final boolean flag) {\n"
-                + "        sender.sendTl(flag ? \"one\" : \"two\", a);\n"
+                + "    void run(final Object a, final Object b, final boolean flag) {\n"
+                + "        sender.sendTl(flag ? \"one\" : \"two\", a, b);\n"
                 + "    }\n"
                 + "}\n");
-        assertEquals(1, findings.size(), "checking only the maximum placeholder count hid the branch that"
-                + " received one argument for two placeholders: " + findings);
-        assertTrue(findings.get(0).toString().contains("two"),
-                "the finding did not name the short branch: " + findings);
+        assertEquals(1, findings.size(), "checking only the maximum placeholder count hid the surplus argument on"
+                + " the shorter ternary branch: " + findings);
+        assertTrue(findings.get(0).toString().contains("one"),
+                "the finding did not name the shorter branch: " + findings);
+    }
+
+    @Test
+    public void aCauseFirstTranslatableExceptionIsChecked() {
+        final Map<String, Integer> needs = placeholdersOf("one={0}");
+        final List<Finding> findings = mismatches(needs, "class Fixture {\n"
+                + "    void run(final Throwable cause) {\n"
+                + "        throw new TranslatableException(cause, \"one\");\n"
+                + "    }\n"
+                + "}\n");
+        assertEquals(1, findings.size(), "the scan did not check the key at index 1 of the cause-first"
+                + " TranslatableException constructor: " + findings);
     }
 
     @Test
@@ -373,6 +385,12 @@ public class MessagePlaceholderCallSiteTest {
 
     private static int keyIndex(final String method, final List<String> args, final Set<String> keys) {
         if ("tlLocale".equals(method)) {
+            return args.size() > 1 && !keysIn(args.get(1), keys).isEmpty() ? 1 : -1;
+        }
+        if ("TranslatableException".equals(method)) {
+            if (!keysIn(args.get(0), keys).isEmpty()) {
+                return 0;
+            }
             return args.size() > 1 && !keysIn(args.get(1), keys).isEmpty() ? 1 : -1;
         }
         if ("broadcastTl".equals(method)) {
