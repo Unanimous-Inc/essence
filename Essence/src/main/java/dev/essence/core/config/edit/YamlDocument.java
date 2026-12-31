@@ -20,6 +20,7 @@ package dev.essence.core.config.edit;
 import dev.essence.core.config.ConfigCandidateException;
 import dev.essence.core.config.ConfigNodes;
 import dev.essence.core.config.ConfigProblem;
+import dev.essence.core.config.ModuleSettingChecks;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.spongepowered.configurate.ConfigurateException;
 import org.spongepowered.configurate.loader.ParsingException;
@@ -96,6 +97,9 @@ public final class YamlDocument extends ConfigDocument {
         }
         for (final Map.Entry<Object, CommentedConfigurationNode> entry : children.entrySet()) {
             final String childPath = path.isEmpty() ? String.valueOf(entry.getKey()) : path + '.' + entry.getKey();
+            if (ModuleSettingChecks.hidden(this.id(), childPath)) {
+                continue;
+            }
             this.collect(entry.getValue(), childPath, paths);
         }
     }

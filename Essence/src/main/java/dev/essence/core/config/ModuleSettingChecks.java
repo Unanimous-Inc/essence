@@ -22,6 +22,9 @@ import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -128,7 +131,7 @@ public final class ModuleSettingChecks {
                 return raw != null && !String.valueOf(raw).trim().isEmpty();
             }
             if (this == HOST) {
-                return !text.isEmpty() && text.matches("[A-Za-z0-9.:_-]{1,253}");
+                return isBindableHost(text);
             }
             final BigDecimal number;
             try {
@@ -651,8 +654,14 @@ public final class ModuleSettingChecks {
         final Map<String, Kind> fileKinds = FILE_KINDS.get(file.getName());
         if (fileKinds != null) {
             for (final Map.Entry<String, Kind> entry : fileKinds.entrySet()) {
-                final CommentedConfigurationNode node = candidate.node(entry.getKey().split("\\."));
+                final String[] parts = entry.getKey().split("\\.");
+                final CommentedConfigurationNode node = candidate.node(parts);
                 if (node.virtual() || node.raw() == null || entry.getValue().accepts(node.raw())) {
+                    continue;
+                }
+                // A value the file already holds and the runtime clamps is not this save's to fix: a hand-edited one
+                // must not block every later save of an unrelated key.
+                if (current != null && unchanged(current.node(parts), node)) {
                     continue;
                 }
                 problems.add(ConfigProblem.of(file, entry.getKey(), entry.getValue().description(),
@@ -660,6 +669,56 @@ public final class ModuleSettingChecks {
             }
         }
         return problems;
+    }
+
+    /** Whether a value is an address or host name this machine can be asked to bind. */
+    private static boolean isBindableHost(final String text) {
+        if (text.isEmpty() || text.length() > 253) {
+            return false;
+        }
+        if (text.indexOf(':') >= 0) {
+            if (!text.matches("[0-9A-Fa-f:.]+")) {
+                return false;
+            }
+            try {
+                return InetAddress.getByName(text) instanceof Inet6Address;
+            } catch (final UnknownHostException notAnAddress) {
+                return false;
+            }
+        }
+        if (text.matches("[0-9.]+")) {
+            final String[] parts = text.split("\\.", -1);
+            if (parts.length != 4) {
+                return false;
+            }
+            for (final String part : parts) {
+                if (part.isEmpty() || part.length() > 3 || part.length() > 1 && part.charAt(0) == '0') {
+                    return false;
+                }
+                if (Integer.parseInt(part) > 255) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        // A host name: labels of letters, digits, hyphen and underscore, no label over 63 characters.
+        return text.matches("[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?"
+                + "(\\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*");
+    }
+
+    /** The keys of one file that hold a credential or a download link and never appear in a menu. */
+    private static final List<String> GEOIP_SECRETS = Collections.unmodifiableList(Arrays.asList(
+            "database.license-key", "database.download-url", "database.download-url-city"));
+
+    /**
+     * Whether one path of a file is a credential or link the menus keep out of their lists.
+     *
+     * @param file the file name
+     * @param path the key path inside it
+     * @return true when the path must not be shown in a menu
+     */
+    public static boolean hidden(final String file, final String path) {
+        return "geoip.yml".equals(file) && GEOIP_SECRETS.contains(path);
     }
 
     private static boolean unchanged(final CommentedConfigurationNode before, final CommentedConfigurationNode after) {
