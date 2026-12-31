@@ -5,7 +5,8 @@ default-location: '{world}'
 find-attempts: 10
 # Refill the cache when it holds fewer than this many spots; a refill attempts find-attempts candidates.
 cache-threshold: 10
-# Whether a named location under 'locations' requires the matching 'essence.tpr.location.<location>' permission.
+# Whether a named location passed to '/tpr <location>' requires the matching 'essence.tpr.location.<location>'
+# permission. '/tpr' with no argument still uses default-location without this check.
 per-location-permission: false
 # Per-location overrides. Each entry is one named location with its own center, min-range and max-range,
 # for example:
