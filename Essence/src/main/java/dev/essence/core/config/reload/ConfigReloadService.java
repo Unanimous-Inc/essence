@@ -56,7 +56,7 @@ public final class ConfigReloadService {
      */
     private final Map<String, CandidateCheck> checks = new LinkedHashMap<>();
     /** Runs after the accepted swaps of a reload, for work that must see every file in its new state. */
-    private Runnable afterApply = () -> { };
+    private Consumer<List<ReloadResult>> afterApply = results -> { };
 
     /**
      * One store's rules for a candidate tree, so an edit can be refused before the file it would change is touched.
@@ -176,10 +176,10 @@ public final class ConfigReloadService {
     /**
      * Registers the work run after a reload has swapped its accepted files.
      *
-     * @param action the action to run on the server thread after the swaps
+     * @param action the action to run on the server thread after the swaps, with the results of every file
      */
-    public void afterApply(final Runnable action) {
-        this.afterApply = action == null ? () -> { } : action;
+    public void afterApply(final Consumer<List<ReloadResult>> action) {
+        this.afterApply = action == null ? results -> { } : action;
     }
 
     /**
@@ -210,7 +210,7 @@ public final class ConfigReloadService {
             for (final PendingSwap<?> swap : swaps) {
                 this.swap(swap);
             }
-            this.afterApply.run();
+            this.afterApply.accept(results);
             then.accept(results);
         }, 1L);
     }
