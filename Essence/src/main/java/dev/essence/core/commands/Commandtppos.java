@@ -50,7 +50,7 @@ public class Commandtppos extends EssenceCommand {
         user.getAsyncTeleport().teleport(loc, charge, TeleportCause.COMMAND, future);
         future.thenAccept(success -> {
             if (success) {
-                this.sendOnPrimaryThread(() -> user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()));
+                this.sendOnPrimaryThread(() -> user.sendTl("teleporting"));
             }
         });
 
@@ -88,8 +88,8 @@ public class Commandtppos extends EssenceCommand {
         future.thenAccept(success -> {
             if (success) {
                 this.sendOnPrimaryThread(() -> {
-                    sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-                    user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+                    sender.sendTl("teleporting");
+                    user.sendTl("teleporting");
                 });
             }
         });

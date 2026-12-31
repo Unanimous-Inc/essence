@@ -149,7 +149,7 @@ public class Commandtpaccept extends EssenceCommand {
                 if (success) {
                     // This branch moves the acceptor to the requester, so the acceptor is who "Teleporting..." is
                     // about: the requester was told they were moving while they stood still.
-                    user.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+                    user.sendTl("teleporting");
                 }
             });
             teleport.teleportPlayer(user, loc, charge, TeleportCause.COMMAND, future);

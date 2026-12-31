@@ -34,7 +34,7 @@ public class Commandtpoffline extends EssenceCommand {
             final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), label);
             future.thenAccept(success -> {
                 if (success) {
-                    user.sendTl("teleporting", logout.getWorld().getName(), logout.getBlockX(), logout.getBlockY(), logout.getBlockZ());
+                    user.sendTl("teleporting");
                 }
             });
             user.getAsyncTeleport().now(logout, false, PlayerTeleportEvent.TeleportCause.COMMAND, future);

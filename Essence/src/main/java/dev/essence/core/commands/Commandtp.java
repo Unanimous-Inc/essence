@@ -69,7 +69,7 @@ public class Commandtp extends EssenceCommand {
                 user.getAsyncTeleport().now(locpos, true, TeleportCause.COMMAND, future);
                 future.thenAccept(success -> {
                     if (success) {
-                        this.sendOnPrimaryThread(() -> user.sendTl("teleporting", locpos.getWorld().getName(), locpos.getBlockX(), locpos.getBlockY(), locpos.getBlockZ()));
+                        this.sendOnPrimaryThread(() -> user.sendTl("teleporting"));
                     }
                 });
                 break;
@@ -102,8 +102,8 @@ public class Commandtp extends EssenceCommand {
                 future.thenAccept(success -> {
                     if (success) {
                         this.sendOnPrimaryThread(() -> {
-                            user.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
-                            target2.sendTl("teleporting", locposother.getWorld().getName(), locposother.getBlockX(), locposother.getBlockY(), locposother.getBlockZ());
+                            user.sendTl("teleporting");
+                            target2.sendTl("teleporting");
                         });
                     }
                 });
@@ -178,8 +178,8 @@ public class Commandtp extends EssenceCommand {
             future.thenAccept(success -> {
                 if (success) {
                     this.sendOnPrimaryThread(() -> {
-                        sender.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
-                        target.sendTl("teleporting", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
+                        sender.sendTl("teleporting");
+                        target.sendTl("teleporting");
                     });
                 } else {
                     // The moved player reads teleportRefused from the future; the operator who typed the command is
