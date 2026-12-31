@@ -175,6 +175,17 @@ public class DeclaredPermissionCheckAuditTest {
 
     private static Map<String, String> parentNodes() {
         final Map<String, String> parents = new LinkedHashMap<>();
+        parents.put("essence.exempt",
+            "grouping parent for the moderator exemptions; each child (essence.ban.exempt, essence.kick.exempt, "
+                + "essence.mute.exempt, ...) is the node the moderation listener checks, and no command reads the "
+                + "parent itself.");
+        parents.put("essence.exempt.protect",
+            "nested grouping parent for the build-protection exemptions; the protection listeners check the four "
+                + "children (essence.protect.exemptbreak, .exemptplacement, .exemptusage and .alerts.notrigger) "
+                + "individually.");
+        parents.put("essence.seen.extra",
+            "grouping parent for the /seen detail nodes; /seen checks essence.seen.ip, .location, .uuid, "
+                + ".firstlogin and .whitelist one at a time and never the parent.");
         return parents;
     }
 
