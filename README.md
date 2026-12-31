@@ -833,7 +833,10 @@ lists `auto-afk`, `auto-afk-timeout`, its cancel, freeze and sleep switches,
 Durations accept a whole number of seconds from 1 or `-1` for no limit, the
 chat radius and reply timeout accept zero or more whole seconds, and switches
 accept `true` or `false`. List settings such as `mute-commands` and `afk-timeout-commands`
-are shown read-only and say they are edited in `config.yml`.
+are shown read-only and say they are edited in `config.yml`. The
+`chat.format`, `chat.group-formats` and `chat.world-aliases` tables stay
+read-only and are edited in `config.yml`; the `chat.channels.*` keys are edited
+on the **channels** screen.
 
 The same key screen opens **auction-house**, **chest-shops** and **market**
 from `config.yml`: auction house lists `max-lots-per-player`,
@@ -884,7 +887,9 @@ and edited in `config.yml`; protect lists every `protect.prevent.*` and
 `protect.disable.*` switch except the AntiBuild ones, plus
 `protect.creeper.max-height` and `protect.enderdragon-fakeexplosions`;
 antibuild lists `protect.disable.build`, `protect.disable.use` and
-`protect.disable.warn-on-build-disallow`. The dispatch limit takes a whole
+`protect.disable.warn-on-build-disallow`. The `protect.alert.*` and
+`protect.blacklist.*` block lists stay read-only and are edited in
+`config.yml`. The dispatch limit takes a whole
 number of 1 or more and the creeper max height a whole number of -1 or more (a
 minus one lets creepers explode at any height); anything else is refused before
 `config.yml` is touched.
@@ -926,7 +931,9 @@ screen from `config.yml`: rewards lists `daily.money-per-day`,
 and `vote.leaderboard-size`; reports lists `cooldown-seconds` and
 `max-reason-length`; banks lists `interest-enabled` and
 `interest-interval-minutes`; stats lists the four `track.*` switches,
-`leaderboard-size` and `playtime-flush-seconds`. Payouts are whole amounts from
+`leaderboard-size` and `playtime-flush-seconds`. The
+`rewards.multipliers.<group>` map stays read-only and is edited in
+`config.yml`. Payouts are whole amounts from
 0, streak and reason-length counts a whole number from 1, hours a number from 0,
 the interval and flush keys whole numbers from 0, and the switches `true` or
 `false`; anything else is refused before the file is written.
@@ -967,6 +974,10 @@ or `HARD`, gamemode one of `SURVIVAL`, `CREATIVE`, `ADVENTURE` or `SPECTATOR`,
 and the `pvp`, `keep-spawn-loaded` and `enforce-gamemode` switches `true` or
 `false`. All four screens still open while their module is switched off, so a
 server can be configured before it is enabled.
+
+A coverage guard keeps those screens honest: every key in a named module
+section of the shipped `config.yml` is either shown by a module settings screen
+or documented read-only with its reason in `ModuleSettingChecks`.
 
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
