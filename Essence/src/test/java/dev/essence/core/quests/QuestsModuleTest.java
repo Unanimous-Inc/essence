@@ -506,6 +506,38 @@ public class QuestsModuleTest {
     }
 
     @Test
+    public void anAchievementIdStartingWithProgressKeepsItsCompletionPlaceholder() {
+        final PlayerMock player = this.server.addPlayer("quest_progress_id");
+        this.ess.getUser(player);
+        writeQuestsFile("quests:\n"
+                + "  mine-stone:\n"
+                + "    name: Stone Miner\n"
+                + "    objective: break-block\n"
+                + "    material: STONE\n"
+                + "    amount: 3\n"
+                + "achievements:\n"
+                + "  progress_miner:\n"
+                + "    name: Progress Miner\n"
+                + "    objective: break-block\n"
+                + "    material: DIRT\n"
+                + "    amount: 1\n");
+        grant(player, "essence.quests", "essence.build");
+
+        Essence.TESTING = false;
+        try {
+            breakBlock(player, "DIRT", 0);
+            drain(player);
+            final Quests quests = this.ess.getQuests();
+            assertEquals("true", quests.placeholder(player.getUniqueId(), "achievements_progress_miner"),
+                    "an achievement named progress_miner lost its completion placeholder to the progress prefix");
+            assertEquals("1", quests.placeholder(player.getUniqueId(), "achievements_progress_progress_miner"),
+                    "the progress placeholder for the progress_miner achievement did not report its progress");
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
+    @Test
     public void anAdminCanResetAPlayersProgress() {
         final PlayerMock player = this.server.addPlayer("quest_reset");
         this.ess.getUser(player);
