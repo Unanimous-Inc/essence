@@ -109,8 +109,9 @@ do **not** live here — they are in `providers/*`.
 `CoreModule` is the enum of every feature module the core plugin bakes in: the config id it is
 toggled by and the commands it owns. `ModuleRegistry` reads `modules.<id>.enabled` from
 `config.yml` on every load and is the single place a disabled module is recognised: its commands
-stop answering and the listeners and scheduled tasks gated on the same id stay quiet, and
-`/essence reload` applies the new state. A module with no entry in the file is enabled, so an
+and their aliases stop answering and are dropped from the loaded-command map on reload, the
+listeners and scheduled tasks gated on the same id stay quiet, and `/essence reload` applies the
+new state. A module with no entry in the file is enabled, so an
 older config that predates a module keeps the behaviour it had; a value that is not `true` or
 `false` is reported on the console and the module stays enabled. Plumbing (`/essence`, permissions,
 user storage) and the top-level switches (the update check, metrics, crash reporting) are not
