@@ -942,7 +942,12 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             this.backup.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.BACKUP));
         }
         if (this.holograms != null) {
-            this.holograms.setTaskActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.HOLOGRAMS));
+            final boolean hologramsEnabled = this.modules.isEnabled(dev.essence.core.modules.CoreModule.HOLOGRAMS);
+            final boolean wasActive = this.holograms.isTaskActive();
+            this.holograms.setTaskActive(hologramsEnabled);
+            if (hologramsEnabled && !wasActive && this.spawners != null) {
+                this.spawners.syncHolograms();
+            }
         }
         if (this.npcs != null) {
             this.npcs.setActive(this.modules.isEnabled(dev.essence.core.modules.CoreModule.NPCS));
