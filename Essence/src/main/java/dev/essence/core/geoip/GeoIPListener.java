@@ -56,6 +56,8 @@ public class GeoIPListener implements Listener, IConf {
     private static final List<String> READER_SETTINGS = Arrays.asList("database.show-cities", "enable-locale",
             "database.download-if-missing", "database.update.enable", "database.update.by-every-x-days");
     private volatile boolean reopening;
+    private final Object readerLock = new Object();
+    private volatile boolean disabled;
     private DatabaseReader mmreader = null; // initialize maxmind geoip2 reader
     private File databaseFile;
     // A missing database is one configuration state, not one event per join.
@@ -120,8 +122,8 @@ public class GeoIPListener implements Listener, IConf {
     }
 
     /**
-     * Rebuilds the database reader for the configuration now served, off the server thread because choosing a
-     * database may download one.
+     * Rebuilds the database reader for the configuration now served, off the server thread. It reads the tree the
+     * service accepted rather than the file again, so a later edit cannot slip under an earlier reload report.
      */
     private void reopenReader() {
         if (this.reopening) {
@@ -130,7 +132,15 @@ public class GeoIPListener implements Listener, IConf {
         this.reopening = true;
         this.ess.getServer().getScheduler().runTaskAsynchronously(this.ess, () -> {
             try {
-                reloadConfig();
+                if (this.disabled) {
+                    return;
+                }
+                this.databaseFile = new File(this.dataFolder, this.config.getBoolean("database.show-cities", false)
+                        ? "GeoIP2-City.mmdb" : "GeoIP2-Country.mmdb");
+                this.closeDatabaseReader();
+                if (this.databaseFile.exists()) {
+                    this.applyReader();
+                }
             } finally {
                 this.reopening = false;
             }
@@ -316,6 +326,14 @@ public class GeoIPListener implements Listener, IConf {
                 this.downloadDatabase();
             }
         }
+        this.applyReader();
+    }
+
+    /**
+     * Opens the reader for the database file and the options the configuration now serves.
+     */
+    private void applyReader() {
+        final DatabaseReader built;
         try {
             // locale setting
             if (this.config.getBoolean("enable-locale", false)) {
@@ -325,12 +343,33 @@ public class GeoIPListener implements Listener, IConf {
                 if ("zh".equalsIgnoreCase(locale)) {
                     locale = "zh-CN";
                 }
-                this.mmreader = new DatabaseReader.Builder(this.databaseFile).locales(Arrays.asList(locale, "en")).build();
+                built = new DatabaseReader.Builder(this.databaseFile).locales(Arrays.asList(locale, "en")).build();
             } else {
-                this.mmreader = new DatabaseReader.Builder(this.databaseFile).build();
+                built = new DatabaseReader.Builder(this.databaseFile).build();
             }
         } catch (final IOException ex) {
             ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantReadGeoIpDB")), ex);
+            return;
+        }
+        this.publish(built);
+    }
+
+    /**
+     * Makes a freshly built reader the one served, or closes it when the plugin is shutting down, so a rebuild that
+     * finishes after {@link #onDisable()} cannot leave a database handle open.
+     */
+    private void publish(final DatabaseReader built) {
+        final DatabaseReader previous;
+        synchronized (this.readerLock) {
+            if (this.disabled) {
+                this.closeQuietly(built);
+                return;
+            }
+            previous = this.mmreader;
+            this.mmreader = built;
+        }
+        if (previous != null) {
+            this.closeQuietly(previous);
         }
     }
 
@@ -339,23 +378,38 @@ public class GeoIPListener implements Listener, IConf {
      * closed reader: a failed reopen leaves it null, which {@link #delayedJoin(Player)} handles.
      */
     private void closeDatabaseReader() {
-        final DatabaseReader previous = this.mmreader;
-        this.mmreader = null;
-        if (previous == null) {
-            return;
+        final DatabaseReader previous;
+        synchronized (this.readerLock) {
+            previous = this.mmreader;
+            this.mmreader = null;
         }
+        if (previous != null) {
+            this.closeQuietly(previous);
+        }
+    }
+
+    private void closeQuietly(final DatabaseReader reader) {
         try {
-            previous.close();
+            reader.close();
         } catch (final IOException ex) {
             ess.getLogger().log(Level.WARNING, "Could not close the previous GeoIP database reader: " + ex.getMessage());
         }
     }
 
     /**
-     * Releases the database file handle when the plugin shuts down.
+     * Releases the database file handle when the plugin shuts down, and keeps a rebuild still in flight from
+     * publishing a reader afterwards.
      */
     public void onDisable() {
-        this.closeDatabaseReader();
+        final DatabaseReader previous;
+        synchronized (this.readerLock) {
+            this.disabled = true;
+            previous = this.mmreader;
+            this.mmreader = null;
+        }
+        if (previous != null) {
+            this.closeQuietly(previous);
+        }
     }
 
     private void downloadDatabase() {
