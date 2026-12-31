@@ -19,10 +19,15 @@ package dev.essence.core.mobstack;
 
 import dev.essence.core.Essence;
 import dev.essence.core.holograms.Hologram;
+import dev.essence.core.holograms.Holograms;
 import dev.essence.core.modules.CoreModule;
 import org.bukkit.Location;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Floats one hologram above a stacked spawner block, through the holograms module on main: created on the first stack,
@@ -76,6 +81,44 @@ final class SpawnerHologram {
             } else if (!existing.getLines().isEmpty() && !line.equals(existing.getLines().get(0))) {
                 ess.getHolograms().setLine(idOf(center), 0, line);
             }
+        } catch (final RuntimeException refused) {
+            ess.getLogger().warning("holograms.yml refused the spawner hologram: " + refused.getMessage());
+        }
+    }
+
+    /**
+     * Shows, rewrites or clears every registered spawner's stack hologram in one batch.
+     *
+     * @param ess the plugin
+     */
+    static void syncAll(final Essence ess) {
+        final Holograms holograms = ess.getHolograms();
+        if (holograms == null) {
+            return;
+        }
+        final SpawnerRules rules = new SpawnerRules(ess);
+        final Map<String, Holograms.Definition> definitions = new LinkedHashMap<>();
+        final List<String> removals = new ArrayList<>();
+        for (final SpawnerEntry entry : ess.getSpawners().all()) {
+            final Location center = entry.center();
+            if (center == null) {
+                continue;
+            }
+            final String id = idOf(center);
+            if (!rules.stackHologram() || entry.getStack() <= 1) {
+                if (holograms.exists(id)) {
+                    removals.add(id);
+                }
+                continue;
+            }
+            final String line = format(rules.hologramFormat(), entry);
+            final Hologram existing = holograms.get(id);
+            if (existing == null || existing.getLines().isEmpty() || !line.equals(existing.getLines().get(0))) {
+                definitions.put(id, new Holograms.Definition(id, center.clone().add(0.0D, HEIGHT, 0.0D), line));
+            }
+        }
+        try {
+            holograms.applyBatch(definitions, removals);
         } catch (final RuntimeException refused) {
             ess.getLogger().warning("holograms.yml refused the spawner hologram: " + refused.getMessage());
         }
