@@ -164,6 +164,44 @@ public class MessageKeyAuditTest {
     }
 
     @Test
+    public void anEnumHeldKeyIsStillRequiredInEveryPack() {
+        final String source = "class Fixture {\n"
+                + "    enum Kind {\n"
+                + "        A(\"enumHeldKey\");\n"
+                + "        private final String prefixKey;\n"
+                + "        Kind(final String prefixKey) { this.prefixKey = prefixKey; }\n"
+                + "    }\n"
+                + "    void run() {\n"
+                + "        use(Kind.A.prefixKey);\n"
+                + "    }\n"
+                + "}\n";
+        final Map<String, String> base = Collections.singletonMap("keyEveryPackCarries", "text");
+        final Set<String> referenced = referencedKeys(Collections.singletonList(source), base.keySet(),
+                Collections.<String>emptySet(), Collections.<String>emptySet(), Collections.<String>emptySet());
+        final List<String> missing = missingFromPacks(referenced, packMap(base));
+        assertTrue(missing.stream().anyMatch(finding -> finding.contains("enumHeldKey")),
+                "the audit did not read a key held in an enum constructor argument, so deleting it from every pack "
+                        + "would escape the missing-key check: " + missing);
+    }
+
+    @Test
+    public void aTernaryInsideTheSenderIsNotMistakenForTheKey() {
+        final String source = "class Fixture {\n"
+                + "    void run(boolean flag) {\n"
+                + "        ess.broadcastTl(ess.getUser(flag ? \"Alice\" : \"Bob\"), \"broadcastKey\");\n"
+                + "    }\n"
+                + "}\n";
+        final Map<String, String> base = Collections.singletonMap("broadcastKey", "text");
+        final Set<String> referenced = referencedKeys(Collections.singletonList(source), base.keySet(),
+                Collections.<String>emptySet(), Collections.<String>emptySet(), Collections.<String>emptySet());
+        assertTrue(referenced.contains("broadcastKey"), "the audit did not take the second argument of the sender "
+                + "overload as the key: " + referenced);
+        final List<String> missing = missingFromPacks(referenced, packMap(base));
+        assertTrue(missing.isEmpty(), "the audit read the sender's ternary branches as keys, so it would report "
+                + "false missing keys: " + missing);
+    }
+
+    @Test
     public void everyMessageKeyLookedUpInSourceResolvesInAllThreePacks() throws IOException {
         final Map<String, Map<String, String>> packs = readAuthoredPacks();
         final List<String> sources = sourceTexts();
@@ -289,9 +327,73 @@ public class MessageKeyAuditTest {
                 collectCallLiterals(source, callName, referenced);
             }
             collectHelperLiterals(source, referenced);
+            collectEnumKeyLiterals(source, referenced);
         }
         referenced.addAll(dynamicKeys(baseKeys, pluginCommands, commandNames, chatTypes));
         return referenced;
+    }
+
+    /**
+     * Collects the string literals passed to an enum whose constructor or fields name a key, since those values are
+     * reached through a member access rather than a literal at the call site.
+     *
+     * @param source the source text
+     * @param into the set to add to
+     */
+    private static void collectEnumKeyLiterals(final String source, final Set<String> into) {
+        final Matcher declaration = Pattern.compile("\\benum\\s+\\w+\\s*\\{").matcher(source);
+        while (declaration.find()) {
+            final int open = declaration.end() - 1;
+            final int close = matchingBrace(source, open);
+            if (close < 0) {
+                continue;
+            }
+            final String body = source.substring(open + 1, close);
+            if (!body.contains("Key")) {
+                continue;
+            }
+            final int semicolon = body.indexOf(';');
+            final String constants = semicolon >= 0 ? body.substring(0, semicolon) : body;
+            final Matcher literal = STRING_LITERAL.matcher(constants);
+            while (literal.find()) {
+                into.add(literal.group(1));
+            }
+        }
+    }
+
+    /**
+     * Finds the closing brace matching the one at {@code open}, skipping string literals.
+     *
+     * @param source the source text
+     * @param open the index of the opening brace
+     * @return the index of its matching brace, or -1 when the source ends first
+     */
+    private static int matchingBrace(final String source, final int open) {
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int index = open; index < source.length(); index++) {
+            final char c = source.charAt(index);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+            } else if (c == '"') {
+                inString = true;
+            } else if (c == '{') {
+                depth++;
+            } else if (c == '}') {
+                depth--;
+                if (depth == 0) {
+                    return index;
+                }
+            }
+        }
+        return -1;
     }
 
     /**
@@ -361,7 +463,7 @@ public class MessageKeyAuditTest {
      */
     private static int broadcastKeyIndex(final List<String> args) {
         final String first = args.get(0).trim();
-        if (!literalKeys(first).isEmpty()) {
+        if (isKeyExpression(first)) {
             return 0;
         }
         final String second = args.size() > 1 ? args.get(1).trim() : "";
@@ -376,6 +478,48 @@ public class MessageKeyAuditTest {
             return 2;
         }
         return 1;
+    }
+
+    /**
+     * Reports whether the whole expression is a string literal or a top-level ternary, so a ternary nested inside a
+     * sender call is not mistaken for the key argument.
+     *
+     * @param expression the first argument expression
+     * @return true when the expression itself is a key expression
+     */
+    private static boolean isKeyExpression(final String expression) {
+        final String trimmed = expression.trim();
+        if (ONLY_LITERAL.matcher(trimmed).matches()) {
+            return true;
+        }
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        boolean question = false;
+        boolean colon = false;
+        for (int index = 0; index < trimmed.length(); index++) {
+            final char c = trimmed.charAt(index);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+            } else if (c == '"') {
+                inString = true;
+            } else if (c == '(' || c == '[' || c == '{') {
+                depth++;
+            } else if (c == ')' || c == ']' || c == '}') {
+                depth--;
+            } else if (depth == 0 && c == '?') {
+                question = true;
+            } else if (depth == 0 && c == ':' && question) {
+                colon = true;
+            }
+        }
+        return question && colon;
     }
 
     /**
