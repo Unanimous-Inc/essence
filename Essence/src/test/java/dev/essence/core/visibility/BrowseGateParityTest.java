@@ -184,17 +184,17 @@ public class BrowseGateParityTest {
                     "tab completion hid the use actions from a holder of essence.market.use: " + permitted);
 
             dispatchForOutput(seller, "market permission " + id + " gate.market.secret");
-            final List<String> hidden = completions(browser, "market", "buy");
-            assertFalse(hidden.contains(id),
-                    "tab completion offered a listing the viewer holds no permission to see: " + hidden);
+            final List<String> hiddenIds = completions(browser, "market", "buy");
+            assertFalse(hiddenIds.contains(id),
+                    "tab completion offered a listing the viewer holds no permission to see: " + hiddenIds);
             final String missing = dispatchForOutput(browser, "market buy " + id);
             assertTrue(missing.contains(id) || missing.contains("no"),
                     "the buy command did not refuse a listing the viewer may not see: " + missing);
 
             grant(browser, "gate.market.secret");
-            final List<String> visible = completions(browser, "market", "buy");
-            assertTrue(visible.contains(id),
-                    "tab completion hid a listing after the viewer was granted its node: " + visible);
+            final List<String> visibleIds = completions(browser, "market", "buy");
+            assertTrue(visibleIds.contains(id),
+                    "tab completion hid a listing after the viewer was granted its node: " + visibleIds);
         } finally {
             Essence.TESTING = true;
         }
