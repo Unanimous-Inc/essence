@@ -237,6 +237,8 @@ final class ModulePlaceholders {
                 return String.valueOf(ownedShops(store, player.getUniqueId()));
             case "chestshop_total":
                 return String.valueOf(store.all().size());
+            case "chestshop_value":
+                return chestShopValue(store, player.getUniqueId());
             default:
                 return null;
         }
@@ -250,6 +252,16 @@ final class ModulePlaceholders {
             }
         }
         return count;
+    }
+
+    private static String chestShopValue(final ChestShops store, final UUID owner) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (final ShopRecord shop : store.all().values()) {
+            if (shop.getOwner().equals(owner)) {
+                total = total.add(shop.getPrice());
+            }
+        }
+        return total.stripTrailingZeros().toPlainString();
     }
 
     private static String punishments(final Essence plugin, final OfflinePlayer player, final String identifier) {
