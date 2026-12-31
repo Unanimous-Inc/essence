@@ -309,6 +309,8 @@ public class Commandmarket extends EssenceCommand {
             }
             if (sender.isAuthorized(BUY_NODE)) {
                 options.add("buy");
+            }
+            if (sender.isAuthorized(USE_NODE)) {
                 options.add("cancel");
                 options.add("claim");
                 options.add("mine");
@@ -322,7 +324,8 @@ public class Commandmarket extends EssenceCommand {
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2 && ("buy".equals(action) || "cancel".equals(action) || "permission".equals(action))) {
             final Market market = ((Essence) this.ess).getMarket();
-            if (market == null || !sender.isAuthorized(BUY_NODE)) {
+            final String required = "buy".equals(action) ? BUY_NODE : USE_NODE;
+            if (market == null || !sender.isAuthorized(required)) {
                 return new ArrayList<>();
             }
             final Player viewer = sender.isPlayer() ? sender.getPlayer() : null;
