@@ -91,8 +91,8 @@ control — under an independent identity and adds features of its own.
   `config.yml` (`max-lots-per-player`, `listing-fee-percent`, `sale-tax-percent`,
   `default-duration-hours`, `expire-check-seconds`) tunes them. PlaceholderAPI exposes
   `%essence_auction_lots%`, `%essence_auction_claims%`,
-  `%essence_auction_total%`, `%essence_auction_max_lots%` and
-  `%essence_auction_expiring%`. The whole feature sits behind the
+  `%essence_auction_total%`, `%essence_auction_max_lots%`,
+  `%essence_auction_expiring%` and `%essence_auction_value%`. The whole feature sits behind the
   `auction-house` module toggle and `essence.auctionhouse.use`/
   `essence.auctionhouse.sell`/`essence.auctionhouse.admin`. `/ah browse` lists
   every listing to a player holding `essence.auctionhouse.use`; a player
@@ -108,7 +108,8 @@ control — under an independent identity and adds features of its own.
   the chest keeps its stock. Shops live in `chest-shops.yml`, re-read by
   `/essence reload chest-shops.yml`; the `chest-shops:` section of `config.yml`
   (`tax-percent`, `min-price`, `max-price`) tunes them. PlaceholderAPI exposes
-  `%essence_chestshop_count%` and `%essence_chestshop_total%`. The whole
+  `%essence_chestshop_count%`, `%essence_chestshop_total%` and
+  `%essence_chestshop_value%`. The whole
   feature sits behind the `chest-shops` module toggle and `essence.chestshops.use`/
   `essence.chestshops.create`/`essence.chestshops.admin`. `/chestshop list`
   shows every shop to a player holding `essence.chestshops.use`; a player
@@ -134,9 +135,11 @@ control — under an independent identity and adds features of its own.
   (`max-lots-per-player`, `listing-fee-percent`, `tax-percent`,
   `default-duration-hours`, `expire-check-seconds`, `buy-cooldown-seconds`)
   tunes them. `%essence_market_listings%` (listings you may
-  see), `%essence_market_lots%` (your own listings) and
-  `%essence_market_cooldown%` (seconds until you may buy again) expose the same
-  state through PlaceholderAPI. The whole feature sits behind the `market`
+  see), `%essence_market_lots%` (your own listings),
+  `%essence_market_cooldown%` (seconds until you may buy again),
+  `%essence_market_total%` (all listings) and `%essence_market_value%` (the
+  total asking price of your own listings) expose the same state through
+  PlaceholderAPI. The whole feature sits behind the `market`
   module toggle and `essence.market`/`essence.market.sell`/`essence.market.use`/
   `essence.market.admin`.
 - **Warp menu** — `/warps` opens a paged menu whose first screen is the
@@ -194,7 +197,9 @@ control — under an independent identity and adds features of its own.
   spawns each one on its interval (the `mobstack.spawner-interval` default when
   none was given) while the `mobstack` module is on. `/essence reload
   spawners.yml` re-reads the file. `%essence_spawners_count%` counts the
-  configured spawners and `%essence_spawners_world%` those in the player's world.
+  configured spawners, `%essence_spawners_world%` those in the player's world,
+  `%essence_spawners_owned%` those the player placed and `%essence_spawners_stack%`
+  the total stack size of the player's own spawners.
   A placed spawner block cycles on its `mobstack.spawner-interval` ticks (an
   explicit `/spawner set` interval overrides it), spawning
   `mobstack.spawner.spawn-count` mobs up to `mobstack.spawner.radius` blocks
@@ -382,7 +387,9 @@ control — under an independent identity and adds features of its own.
   and `crates.max-give-amount` in `config.yml` tune openings. The whole feature
   sits behind the `crates` module toggle and
   `essence.crates`/`essence.crates.open`/`essence.crates.preview`/
-  `essence.crates.give`/`essence.crates.set`.
+  `essence.crates.give`/`essence.crates.set`. PlaceholderAPI exposes
+  `%essence_crate_count%`, `%essence_crate_list%`,
+  `%essence_crate_keys_<crate>%` and `%essence_crate_key_total%`.
 - **Enchantments** — custom enchantments defined in `enchants.yml` (trigger:
   `hit`, `block-break` or `bow-shot`; percent chance; level range; effects:
   `damage`, `ignite`, `slow`, `heal`, `exp`). `/customenchants` lists them,
@@ -546,7 +553,8 @@ control — under an independent identity and adds features of its own.
   `quests.announce-achievements` is false. PlaceholderAPI exposes
   `%essence_quests_completed%`, `%essence_quests_total%`,
   `%essence_quests_progress_<id>%`, `%essence_achievements_completed%`,
-  `%essence_achievements_total%` and `%essence_achievements_<id>%`. The whole
+  `%essence_achievements_total%`, `%essence_achievements_progress_<id>%` and
+  `%essence_achievements_<id>%`. The whole
   feature sits behind the `quests` module toggle and
   `essence.quests`/`essence.achievements`.
 
