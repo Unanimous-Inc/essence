@@ -943,9 +943,9 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
         if (this.holograms != null) {
             final boolean hologramsEnabled = this.modules.isEnabled(dev.essence.core.modules.CoreModule.HOLOGRAMS);
-            final boolean wasActive = this.holograms.isTaskActive();
             this.holograms.setTaskActive(hologramsEnabled);
-            if (hologramsEnabled && !wasActive && this.spawners != null) {
+            if (hologramsEnabled && this.spawners != null
+                    && this.modules.isEnabled(dev.essence.core.modules.CoreModule.MOBSTACK)) {
                 this.spawners.syncHolograms();
             }
         }
