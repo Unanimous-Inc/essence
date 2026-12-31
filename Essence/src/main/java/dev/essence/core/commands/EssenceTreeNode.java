@@ -45,6 +45,13 @@ public abstract class EssenceTreeNode {
     }
 
     /**
+     * The argument placeholders that follow this node's name in its usage line.
+     */
+    public String usageArguments() {
+        return "";
+    }
+
+    /**
      * Whether the feature behind this node is switched on, so {@code /essence} does not offer a node whose module is
      * disabled and the node refuses to run one.
      *

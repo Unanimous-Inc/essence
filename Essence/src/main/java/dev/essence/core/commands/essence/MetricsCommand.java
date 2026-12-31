@@ -40,6 +40,11 @@ import java.util.Map;
 public final class MetricsCommand extends EssenceTreeNode {
 
     @Override
+    public String usageArguments() {
+        return "[preview [--json]|status|enable|disable]";
+    }
+
+    @Override
     protected List<String> permissions() {
         return Collections.singletonList("essence.metrics");
     }

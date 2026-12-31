@@ -185,8 +185,8 @@ commands:
     usage: /<command> [player]
     aliases: [echest,eechest,eenderchest,endersee,eendersee,ec,eec]
   essence:
-    description: Reloads essence.
-    usage: /<command>
+    description: Reloads Essence or runs an administrative subcommand.
+    usage: /<command> <version|debug|commands|dump|doctor|reload|cleanup|resetdata|homes|menu|metrics|migrate|usermap>
     aliases: [eessence, ess, eess, essversion, menu]
   events:
     description: Lists the random events and starts one.
@@ -398,7 +398,7 @@ commands:
     aliases: [enear,nearby,enearby]
   npc:
     description: Creates and edits the NPCs.
-    usage: /<command> <create|delete|move|rename|command|permission|list|info|reload>
+    usage: /<command> <create|delete|move|rename|command|permission|skin|list|info|reload>
     aliases: [npcs, enpc]
   nick:
     description: Change your nickname or that of another player.
@@ -557,8 +557,8 @@ commands:
     usage: /<command> [player]
     aliases: [espawn]
   spawner:
-    description: Change the mob type of a spawner, or register, remove and read a custom spawner.
-    usage: /<command> <mob> [delay]|set <mob> [ticks]|remove|info
+    description: Change the mob type of a spawner, or register, remove, give, upgrade and read a custom spawner.
+    usage: /<command> <mob> [delay] | set <mob> [interval] | remove | info | give <player> <mob> [amount] | upgrade
     aliases: [changems,echangems,espawner,mobspawner,emobspawner]
   spawnmob:
     description: Spawns a mob.

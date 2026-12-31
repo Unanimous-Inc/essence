@@ -59,6 +59,11 @@ public final class MigrateCommand extends EssenceTreeNode {
     }
 
     @Override
+    public String usageArguments() {
+        return "essentials [--dry-run] [--from <folder>]";
+    }
+
+    @Override
     protected List<String> permissions() {
         return Collections.singletonList(NODE);
     }
