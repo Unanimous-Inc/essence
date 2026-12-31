@@ -415,6 +415,10 @@ public final class ModuleSettingChecks {
         protect.put("protect.alert.*", "block alert lists are edited in config.yml");
         protect.put("protect.blacklist.*", "block blacklist lists are edited in config.yml");
         readOnly.put("protect", Collections.unmodifiableMap(protect));
+        final Map<String, String> statusapi = new LinkedHashMap<>();
+        statusapi.put("statusapi.token",
+                "the bearer token stays file-only and is edited in config.yml");
+        readOnly.put("statusapi", Collections.unmodifiableMap(statusapi));
         return Collections.unmodifiableMap(readOnly);
     }
 

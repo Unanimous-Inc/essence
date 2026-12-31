@@ -89,6 +89,7 @@ public class ModuleSettingsCoverageTest {
         sections.put("protect", "protect");
         sections.put("items", "item-factory");
         sections.put("channels", "chat.channels");
+        sections.put("statusapi", "statusapi");
         return Collections.unmodifiableMap(sections);
     }
 
