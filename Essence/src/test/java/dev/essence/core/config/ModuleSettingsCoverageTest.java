@@ -33,6 +33,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,30 +53,78 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 public class ModuleSettingsCoverageTest {
 
-    private static final List<String> MODULES = Arrays.asList("mobstack", "npcs");
+    private static final Map<String, String> SECTIONS = sections();
+
+    private static Map<String, String> sections() {
+        final Map<String, String> sections = new LinkedHashMap<>();
+        sections.put("warps", "warps");
+        sections.put("auction-house", "auction-house");
+        sections.put("chest-shops", "chest-shops");
+        sections.put("market", "market");
+        sections.put("punishments", "punishments");
+        sections.put("mobstack", "mobstack");
+        sections.put("trade", "trade");
+        sections.put("warnings", "warnings");
+        sections.put("chat", "chat");
+        sections.put("mail", "mail");
+        sections.put("death", "death");
+        sections.put("backup", "backup");
+        sections.put("holograms", "holograms");
+        sections.put("npcs", "npcs");
+        sections.put("stats", "stats");
+        sections.put("cmdstats", "cmdstats");
+        sections.put("rewards", "rewards");
+        sections.put("claims", "claims");
+        sections.put("crates", "crates");
+        sections.put("enchants", "enchants");
+        sections.put("reports", "reports");
+        sections.put("timedranks", "timedranks");
+        sections.put("blocklog", "blocklog");
+        sections.put("quests", "quests");
+        sections.put("tickets", "tickets");
+        sections.put("taxing", "taxing");
+        sections.put("banks", "banks");
+        sections.put("anticheat", "anticheat");
+        sections.put("selectors", "selectors");
+        sections.put("protect", "protect");
+        sections.put("items", "item-factory");
+        sections.put("channels", "chat.channels");
+        return Collections.unmodifiableMap(sections);
+    }
 
     @Test
     public void everyShippedConfigKeyIsReachableFromAModuleSettingsScreen() {
         final YamlConfiguration shipped = shippedConfig();
         final List<String> missing = new ArrayList<>();
-        for (final String moduleId : MODULES) {
-            for (final String key : leafPaths(shipped, moduleId)) {
-                if (!ModuleSettingChecks.lists(moduleId, key)
-                        && ModuleSettingChecks.readOnlyReason(moduleId, key) == null) {
+        for (final Map.Entry<String, String> section : SECTIONS.entrySet()) {
+            for (final String key : leafPaths(shipped, section.getValue())) {
+                if (!covered(section.getKey(), key)) {
                     missing.add(key);
                 }
             }
         }
         assertTrue(missing.isEmpty(),
-                "these " + MODULES + " config keys are read by their module but no settings screen shows them and "
-                        + "no read-only reason documents them: " + missing);
+                "these " + SECTIONS.keySet() + " config keys are read by their module but no settings screen shows "
+                        + "them and no read-only reason documents them: " + missing);
+    }
+
+    private static boolean covered(final String moduleId, final String key) {
+        if (ModuleSettingChecks.readOnlyReason(moduleId, key) != null) {
+            return true;
+        }
+        for (final String screen : ModuleSettingChecks.modules()) {
+            if (ModuleSettingChecks.lists(screen, key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Test
     public void everyScreenKeyIsShippedInTheConfigFile() {
         final YamlConfiguration shipped = shippedConfig();
         final List<String> absent = new ArrayList<>();
-        for (final String moduleId : MODULES) {
+        for (final String moduleId : ModuleSettingChecks.modules()) {
             for (final String key : ModuleSettingChecks.keys(moduleId)) {
                 final String path = ModuleSettingChecks.path(moduleId, key);
                 if (!shipped.isSet(path)) {
@@ -83,7 +133,7 @@ public class ModuleSettingsCoverageTest {
             }
         }
         assertTrue(absent.isEmpty(),
-                "these " + MODULES + " settings screen keys are not in the shipped config.yml: " + absent);
+                "these settings screen keys are not in the shipped config.yml: " + absent);
     }
 
     @Test
@@ -105,11 +155,29 @@ public class ModuleSettingsCoverageTest {
 
     @Test
     public void everyReadOnlyEntryNamesAReasonUnderItsOwnModule() {
-        for (final Map.Entry<String, String> entry : ModuleSettingChecks.readOnly("mobstack").entrySet()) {
-            assertTrue(entry.getKey().startsWith("mobstack."),
-                    "a read-only pattern has to be a full path under its module: " + entry.getKey());
-            assertTrue(entry.getValue() != null && !entry.getValue().trim().isEmpty(),
-                    "'" + entry.getKey() + "' is listed read-only without a reason");
+        for (final String moduleId : ModuleSettingChecks.modules()) {
+            for (final Map.Entry<String, String> entry : ModuleSettingChecks.readOnly(moduleId).entrySet()) {
+                assertTrue(entry.getKey().startsWith(moduleId + "."),
+                        "a read-only pattern has to be a full path under its module: " + entry.getKey());
+                assertTrue(entry.getValue() != null && !entry.getValue().trim().isEmpty(),
+                        "'" + entry.getKey() + "' is listed read-only without a reason");
+            }
+        }
+    }
+
+    @Test
+    public void theWidenedModulesDocumentTheirTablesReadOnly() {
+        final List<String> tables = Arrays.asList(
+                "rewards.multipliers.default",
+                "chat.format",
+                "chat.group-formats",
+                "chat.world-aliases",
+                "protect.alert.on-placement",
+                "protect.blacklist.placement");
+        for (final String key : tables) {
+            final String moduleId = key.substring(0, key.indexOf('.'));
+            assertTrue(ModuleSettingChecks.readOnlyReason(moduleId, key) != null,
+                    "'" + key + "' is a table the module reads, so it must carry a read-only reason");
         }
     }
 
