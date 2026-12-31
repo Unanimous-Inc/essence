@@ -324,7 +324,8 @@ public class Commandah extends EssenceCommand {
             final List<String> options = new ArrayList<>();
             for (final AuctionEntry entry : house.all().values()) {
                 if ("buy".equals(action)) {
-                    if (sender.isAuthorized(USE_NODE)) {
+                    if (sender.isAuthorized(USE_NODE)
+                            && (viewer == null || !entry.getSeller().equals(viewer.getUniqueId()))) {
                         options.add(entry.getId());
                     }
                 } else if ("cancel".equals(action)) {
