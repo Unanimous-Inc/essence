@@ -94,6 +94,12 @@ public class PlaceholderModuleTest {
             attachment.remove();
         }
         this.attachments.clear();
+        for (final String id : new ArrayList<>(this.ess.getHolograms().all().keySet())) {
+            this.ess.getHolograms().delete(id);
+        }
+        for (final String id : new ArrayList<>(this.ess.getNpcs().all().keySet())) {
+            this.ess.getNpcs().delete(id);
+        }
         for (final PlayerMock player : new ArrayList<>(this.server.getOnlinePlayers())) {
             player.disconnect();
         }
