@@ -98,7 +98,7 @@ public class Commandgive extends EssenceLoopCommand {
                 // Anything that did not fit is not given at all, so the successful line is never sent: the
                 // sender used to read "Giving 64 of stone to Steve" and "64 stone were not given" together.
                 for (final ItemStack item : leftovers.values()) {
-                    sender.sendTl("giveSpawnFailure", item.getAmount(), itemName, player.getDisplayName());
+                    sender.sendTl("giveSpawnFailure", item.getAmount(), itemName);
                 }
             }
 
