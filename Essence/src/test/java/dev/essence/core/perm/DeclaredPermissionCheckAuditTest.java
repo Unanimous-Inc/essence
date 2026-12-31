@@ -201,6 +201,12 @@ public class DeclaredPermissionCheckAuditTest {
         parents.put("essence.spawnmob.*",
             "wildcard grant covering every essence.spawnmob.<mob-type> node /spawnmob checks; the mob list is the "
                 + "server's.");
+        parents.put("essence.*",
+            "root wildcard declared for operators (default: op) that grants the whole tree; the dispatcher checks "
+                + "each essence.<command> node instead, so no gate reads the wildcard.");
+        parents.put("essence.warp.overwrite.*",
+            "wildcard grant covering every essence.warp.overwrite.<warp-name> node /setwarp checks before "
+                + "replacing an existing warp; the warp names are data-driven.");
         return parents;
     }
 
