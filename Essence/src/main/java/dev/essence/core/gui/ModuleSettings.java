@@ -41,25 +41,9 @@ final class ModuleSettings {
 
     private static final Map<String, String> FILES = files();
 
-    /** The status API settings the screen offers, read from {@code config.yml}; the bearer token stays file-only. */
-    private static final Set<String> STATUSAPI_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "statusapi.host", "statusapi.port", "statusapi.sample-seconds", "statusapi.sparkline-capacity")));
-
-    /** The geoip.yml settings the screen offers; the licence key and download URLs stay file-only. */
-    private static final Set<String> GEOIP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "database.show-cities", "database.download-if-missing", "database.update.enable",
-            "database.update.by-every-x-days", "show-on-login", "show-on-whois", "enable-locale")));
-
     /** The modules whose settings are judged here before the store sees them. */
     private static final Set<String> CHECKED_MODULES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "rewards", "reports", "banks", "stats", "mobstack")));
-
-    /** The leaf names of an event definition the screen offers, so the reward tables stay out of it. */
-    private static final Set<String> EVENT_FIELDS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "radius", "fall-seconds", "despawn-seconds", "weight", "permission", "enabled")));
-
-    /** The channels module reads its channels from {@code config.yml}. */
-    private static final String CHANNEL_PREFIX = "chat.channels.";
 
     /** The keys {@link ModuleSettingChecks} validates, with the message each refusal names. */
     private static final Map<String, String> MODULE_REFUSALS = moduleRefusals();
@@ -86,51 +70,6 @@ final class ModuleSettings {
             "force-passenger-teleportation", "teleport-cooldown", "teleport-delay", "teleport-invulnerability",
             "teleport-to-center")));
 
-    /** The economy module's keys: the money format, the starting balance and what baltop shows. */
-    private static final Set<String> ECONOMY_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "currency-symbol", "currency-symbol-suffix", "starting-balance", "show-zero-baltop",
-            "baltop-entry-limit")));
-
-    /** The homes module's switches; its home limits are the {@code sethome-multiple.<rank>} leaves. */
-    private static final Set<String> HOMES_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite")));
-
-    /** The spawn module's join and respawn keys. */
-    private static final Set<String> SPAWN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "spawn-on-join", "respawn-at-home", "respawn-at-home-bed", "respawn-at-anchor",
-            "random-spawn-location", "random-respawn-location", "respawn-listener-priority",
-            "spawn-join-listener-priority")));
-
-    /** The kits module's keys. */
-    private static final Set<String> KITS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "kit-auto-equip", "skip-used-one-time-kits-from-kit-list", "pastebin-createkit",
-            "use-nbt-serialization-in-createkit")));
-
-    /** The signs module's keys; the two sign lists are listed but stay read-only on the screen. */
-    private static final Set<String> SIGNS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "sign-use-per-second", "allow-old-id-signs", "enabledSigns", "unprotected-sign-names")));
-
-    /** The mobs module's keys. */
-    private static final Set<String> MOBS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "spawnmob-limit")));
-
-    /** The utilities module's keys. */
-    private static final Set<String> UTILITIES_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "heal-cooldown", "remove-effects-on-heal", "near-radius", "send-fly-enable-on-join",
-            "world-time-permissions", "max-walk-speed", "max-fly-speed")));
-
-    /** The fun module's keys. */
-    private static final Set<String> FUN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "warn-on-smite", "max-projectile-speed", "tree-command-range-limit", "milk-bucket-easter-egg")));
-
-    /** The help module's keys. */
-    private static final Set<String> HELP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "non-ess-in-help", "hide-permissionless-help")));
-
-    /** The antibuild module's switches in the protect section. */
-    private static final Set<String> ANTIBUILD_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "protect.disable.build", "protect.disable.use", "protect.disable.warn-on-build-disallow")));
-
     /** Every switch this screen offers, which takes true or false and nothing else. */
     private static final Set<String> TOGGLE_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "world-home-permissions", "compass-towards-home-perm", "spawn-if-no-home", "confirm-home-overwrite",
@@ -143,27 +82,6 @@ final class ModuleSettings {
     /** The values the server reads for the two listener priorities. */
     private static final Set<String> PRIORITIES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "none", "lowest", "low", "normal", "high", "highest")));
-    /** The warnings module's settings in config.yml. */
-    private static final Set<String> WARNINGS_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "warnings.notify-staff")));
-
-    /** The moderation module's settings in config.yml. */
-    private static final Set<String> MODERATION_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "max-mute-time", "max-tempban-time", "mute-commands", "socialspy-commands",
-            "socialspy-listen-muted-players", "socialspy-messages", "socialspy-uses-displaynames")));
-
-    /** The chat module's settings in config.yml. */
-    private static final Set<String> CHAT_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "chat.radius", "chat.shout-default", "chat.persist-shout", "chat.question-enabled",
-            "chat.paper-chat-events", "last-message-reply-recipient", "last-message-reply-recipient-timeout",
-            "last-message-reply-vanished")));
-
-    /** The afk module's settings in config.yml. */
-    private static final Set<String> AFK_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "auto-afk", "auto-afk-timeout", "freeze-afk-players", "disable-item-pickup-while-afk",
-            "cancel-afk-on-interact", "cancel-afk-on-move", "cancel-afk-on-chat", "cancel-afk-on-fish",
-            "sleep-ignores-afk-players", "afk-list-name", "broadcast-afk-message", "afk-timeout-commands")));
-
     /** The settings whose answer has to read as true or false. */
     private static final Set<String> BOOLEAN_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "warnings.notify-staff", "socialspy-listen-muted-players", "socialspy-messages",
@@ -612,164 +530,8 @@ final class ModuleSettings {
     }
 
     private static boolean belongs(final String moduleId, final String key) {
-        if ("statusapi".equals(moduleId)) {
-            return STATUSAPI_KEYS.contains(key);
-        }
-        if ("geoip".equals(moduleId)) {
-            return GEOIP_KEYS.contains(key);
-        }
-        if ("gui".equals(moduleId)) {
-            return true;
-        }
-        if ("bossbar".equals(moduleId)) {
-            return key.startsWith("bars.");
-        }
-        if (ModuleSettingChecks.has(moduleId)) {
-            return ModuleSettingChecks.lists(moduleId, key);
-        }
-        if ("crates".equals(moduleId)) {
-            return key.startsWith("crates.");
-        }
-        if ("enchants".equals(moduleId)) {
-            return key.startsWith("enchants.");
-        }
-        if ("items".equals(moduleId)) {
-            return key.startsWith("item-factory.");
-        }
-        if ("death".equals(moduleId)) {
-            return key.startsWith("death.");
-        }
-        if ("cmdstats".equals(moduleId)) {
-            return key.startsWith("cmdstats.");
-        }
-        if ("channels".equals(moduleId)) {
-            return key.startsWith(CHANNEL_PREFIX);
-        }
-        if ("timedranks".equals(moduleId)) {
-            return key.startsWith("timedranks.");
-        }
-        if ("economy".equals(moduleId)) {
-            return ECONOMY_KEYS.contains(key);
-        }
-        if ("events".equals(moduleId)) {
-            if (key.startsWith("settings.")) {
-                return true;
-            }
-            if (!key.startsWith("events.")) {
-                return false;
-            }
-            return EVENT_FIELDS.contains(key.substring(key.lastIndexOf('.') + 1).toLowerCase(Locale.ENGLISH));
-        }
-        if ("perworld".equals(moduleId)) {
-            return "spawn-on-join".equals(key) || "spawn-on-respawn".equals(key);
-        }
-        if ("pvp".equals(moduleId)) {
-            return "default".equals(key) || key.startsWith("worlds.");
-        }
-        if ("auction-house".equals(moduleId) || "chest-shops".equals(moduleId) || "market".equals(moduleId)) {
-            return key.startsWith(moduleId + ".");
-        }
-        if ("claims".equals(moduleId)) {
-            return "claims.max-area".equals(key) || "claims.price-per-block".equals(key);
-        }
-        if ("hud".equals(moduleId)) {
-            return "update-ticks".equals(key) || "scoreboard-enabled".equals(key)
-                    || "bossbar.enabled".equals(key) || "tablist.enabled".equals(key);
-        }
-        if ("worth".equals(moduleId)) {
-            return key.startsWith("worth.");
-        }
-        if ("bounties".equals(moduleId)) {
-            return key.startsWith("bounties.");
-        }
-        if ("trade".equals(moduleId)) {
-            return key.startsWith("trade.");
-        }
-        if ("mobstack".equals(moduleId)) {
-            return key.startsWith("mobstack.");
-        }
-        if ("taxing".equals(moduleId)) {
-            return key.startsWith("taxing.");
-        }
-        if ("homes".equals(moduleId)) {
-            return HOMES_KEYS.contains(key) || key.startsWith("sethome-multiple.");
-        }
-        if ("warps".equals(moduleId)) {
-            return "per-warp-permission".equals(key) || key.startsWith("warps.categories.");
-        }
-        if ("spawn".equals(moduleId)) {
-            return SPAWN_KEYS.contains(key);
-        }
-        if ("kits".equals(moduleId)) {
-            return KITS_KEYS.contains(key);
-        }
-        if ("warnings".equals(moduleId)) {
-            return WARNINGS_KEYS.contains(key);
-        }
-        if ("moderation".equals(moduleId)) {
-            return MODERATION_KEYS.contains(key);
-        }
-        if ("chat".equals(moduleId)) {
-            return CHAT_KEYS.contains(key);
-        }
-        if ("afk".equals(moduleId)) {
-            return AFK_KEYS.contains(key);
-        }
-        if ("anticheat".equals(moduleId)) {
-            return key.startsWith("anticheat.");
-        }
-        if ("holograms".equals(moduleId)) {
-            return key.startsWith("holograms.");
-        }
-        if ("npcs".equals(moduleId)) {
-            return key.startsWith("npcs.");
-        }
-        if ("quests".equals(moduleId)) {
-            return key.startsWith("quests.");
-        }
-        if ("blocklog".equals(moduleId)) {
-            return key.startsWith("blocklog.");
-        }
-        if ("signs".equals(moduleId)) {
-            return SIGNS_KEYS.contains(key);
-        }
-        if ("mobs".equals(moduleId)) {
-            return MOBS_KEYS.contains(key);
-        }
-        if ("utilities".equals(moduleId)) {
-            return UTILITIES_KEYS.contains(key);
-        }
-        if ("fun".equals(moduleId)) {
-            return FUN_KEYS.contains(key);
-        }
-        if ("help".equals(moduleId)) {
-            return HELP_KEYS.contains(key);
-        }
-        if ("selectors".equals(moduleId)) {
-            return key.startsWith("selectors.");
-        }
-        if ("protect".equals(moduleId)) {
-            if (ANTIBUILD_KEYS.contains(key)) {
-                return false;
-            }
-            return "protect.creeper.max-height".equals(key) || "protect.enderdragon-fakeexplosions".equals(key)
-                    || key.startsWith("protect.prevent.") || key.startsWith("protect.disable.");
-        }
-        if ("antibuild".equals(moduleId)) {
-            return ANTIBUILD_KEYS.contains(key);
-        }
-        if ("teleport".equals(moduleId)) {
-            return TELEPORT_KEYS.contains(key);
-        }
-        if ("random-teleport".equals(moduleId)) {
-            return "default-location".equals(key) || "excluded-biomes".equals(key);
-        }
-        if ("backup".equals(moduleId)) {
-            return key.startsWith("backup.");
-        }
-        if ("worlds".equals(moduleId)) {
-            return "default-world".equals(key) || key.startsWith("worlds.");
-        }
-        return false;
+    private static boolean belongs(final String moduleId, final String key) {
+        return ModuleSettingChecks.lists(moduleId, key);
+    }
     }
 }
