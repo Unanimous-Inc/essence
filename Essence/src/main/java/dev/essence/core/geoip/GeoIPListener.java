@@ -135,10 +135,8 @@ public class GeoIPListener implements Listener, IConf {
                 if (this.disabled) {
                     return;
                 }
-                this.databaseFile = new File(this.dataFolder, this.config.getBoolean("database.show-cities", false)
-                        ? "GeoIP2-City.mmdb" : "GeoIP2-Country.mmdb");
                 this.closeDatabaseReader();
-                if (this.databaseFile.exists()) {
+                if (this.prepareDatabaseFile()) {
                     this.applyReader();
                 }
             } finally {
@@ -307,6 +305,18 @@ public class GeoIPListener implements Listener, IConf {
         // the old mmdb locked, so a download would overwrite a file that is still in use.
         this.closeDatabaseReader();
 
+        if (!this.prepareDatabaseFile()) {
+            return;
+        }
+        this.applyReader();
+    }
+
+    /**
+     * Picks the database file the configuration names and fetches it when it is missing or expired.
+     *
+     * @return true when the database file is on disk afterwards
+     */
+    private boolean prepareDatabaseFile() {
         if (this.config.getBoolean("database.show-cities", false)) {
             this.databaseFile = new File(this.dataFolder, "GeoIP2-City.mmdb");
         } else {
@@ -317,7 +327,7 @@ public class GeoIPListener implements Listener, IConf {
                 this.downloadDatabase();
             } else {
                 ess.getLogger().log(Level.SEVERE, ess.getAdventureFacet().miniToLegacy(tlLiteral("cantFindGeoIpDB")));
-                return;
+                return false;
             }
         } else if (this.config.getBoolean("database.update.enable", true)) {
             // try to update expired mmdb files
@@ -326,7 +336,7 @@ public class GeoIPListener implements Listener, IConf {
                 this.downloadDatabase();
             }
         }
-        this.applyReader();
+        return this.databaseFile.exists();
     }
 
     /**
