@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Test;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -129,6 +128,39 @@ public class MessageKeyAuditTest {
         assertTrue(missing.stream().anyMatch(finding -> finding.contains("demoCommandUsage1Description")),
                 "the audit did not derive the usage description EssenceCommand looks up beside a numbered usage "
                         + "line, so a command missing that key would pass: " + missing);
+    }
+
+    @Test
+    public void aKeyPassedThroughAnAlertWrapperIsReported() {
+        final String source = "class Fixture {\n"
+                + "    void run(Object user, Object item) {\n"
+                + "        build.alert(user, item, \"keyOnlyInAlertWrapper\");\n"
+                + "    }\n"
+                + "}\n";
+        final Map<String, String> base = Collections.singletonMap("keyEveryPackCarries", "text");
+        final Set<String> referenced = referencedKeys(Collections.singletonList(source), base.keySet(),
+                Collections.<String>emptySet(), Collections.<String>emptySet(), Collections.<String>emptySet());
+        final List<String> missing = missingFromPacks(referenced, packMap(base));
+        assertTrue(missing.stream().anyMatch(finding -> finding.contains("keyOnlyInAlertWrapper")),
+                "the audit did not read the key AntiBuild.alert forwards to tlLiteral/playerTl, so a missing alert "
+                        + "key would pass: " + missing);
+    }
+
+    @Test
+    public void aTernaryKeyInTheSenderFreeBroadcastIsReported() {
+        final String source = "class Fixture {\n"
+                + "    void run(boolean flag, Object value) {\n"
+                + "        ess.broadcastTl(flag ? \"broadcastLeftKey\" : \"broadcastRightKey\", value);\n"
+                + "    }\n"
+                + "}\n";
+        final Map<String, String> base = Collections.singletonMap("keyEveryPackCarries", "text");
+        final Set<String> referenced = referencedKeys(Collections.singletonList(source), base.keySet(),
+                Collections.<String>emptySet(), Collections.<String>emptySet(), Collections.<String>emptySet());
+        final List<String> missing = missingFromPacks(referenced, packMap(base));
+        assertTrue(missing.stream().anyMatch(finding -> finding.contains("broadcastLeftKey"))
+                        && missing.stream().anyMatch(finding -> finding.contains("broadcastRightKey")),
+                "the audit did not treat a ternary first argument as the sender-free broadcastTl key, so both "
+                        + "branches escaped: " + missing);
     }
 
     @Test
@@ -244,7 +276,7 @@ public class MessageKeyAuditTest {
      *
      * @param sources every main-source file's text
      * @param baseKeys the base pack's keys, used to stop a numbered usage chain where the code stops
-     * @param pluginCommands the command names in the core plugin.yml
+     * @param pluginCommands the command names in every module's plugin.yml
      * @param commandNames the command names passed to EssenceCommand's constructor
      * @param chatTypes the ChatType keys the chat handler formats
      * @return every key the source references
@@ -299,20 +331,21 @@ public class MessageKeyAuditTest {
      * @param into the set to add to
      */
     private static void collectHelperLiterals(final String source, final Set<String> into) {
-        final List<String> helpers = Arrays.asList("text", "tell", "say", "answerLater", "fallBackFromRandomSpawn",
-                "replyTl");
+        final List<String> helpers = Arrays.asList("text", "alert", "tell", "say", "answerLater",
+                "fallBackFromRandomSpawn", "replyTl");
         for (final String helper : helpers) {
             final Matcher matcher = Pattern.compile("\\b" + Pattern.quote(helper) + "\\s*\\(").matcher(source);
             while (matcher.find()) {
                 final List<String> args = arguments(source, matcher.end());
-                if ("text".equals(helper)) {
+                if ("text".equals(helper) || "alert".equals(helper)) {
                     if (args.size() < 3) {
                         continue;
                     }
                 } else if (!"replyTl".equals(helper) && args.size() < 2) {
                     continue;
                 }
-                final int keyIndex = "text".equals(helper) ? 2 : ("replyTl".equals(helper) ? 0 : 1);
+                final int keyIndex = "text".equals(helper) || "alert".equals(helper) ? 2
+                        : ("replyTl".equals(helper) ? 0 : 1);
                 if (keyIndex < args.size()) {
                     into.addAll(literalKeys(args.get(keyIndex)));
                 }
@@ -328,7 +361,7 @@ public class MessageKeyAuditTest {
      */
     private static int broadcastKeyIndex(final List<String> args) {
         final String first = args.get(0).trim();
-        if (literalKeys(first).size() == 1 && !first.contains("?") && !first.contains(":")) {
+        if (!literalKeys(first).isEmpty()) {
             return 0;
         }
         final String second = args.size() > 1 ? args.get(1).trim() : "";
@@ -372,7 +405,7 @@ public class MessageKeyAuditTest {
      * Builds the key families the code constructs at runtime.
      *
      * @param baseKeys the base pack's keys
-     * @param pluginCommands the core plugin.yml's command names
+     * @param pluginCommands every module plugin.yml's command names
      * @param commandNames the command names passed to EssenceCommand's constructor
      * @param chatTypes the ChatType keys
      * @return the dynamically referenced keys
@@ -399,44 +432,35 @@ public class MessageKeyAuditTest {
     }
 
     /**
-     * Reads the command names declared by the core plugin.yml.
+     * Reads the command names declared by every module's plugin.yml, since CommandDataTask harvests description and
+     * usage records for each of them from the base message bundle.
      *
      * @return the command names
-     * @throws IOException when the resource cannot be read
+     * @throws IOException when a plugin.yml cannot be read
      */
     private static Set<String> pluginCommandNames() throws IOException {
         final Set<String> names = new LinkedHashSet<>();
-        final InputStream stream = MessageKeyAuditTest.class.getResourceAsStream("/plugin.yml");
-        final String text;
-        if (stream != null) {
-            try (InputStream open = stream) {
-                final java.io.ByteArrayOutputStream buffer = new java.io.ByteArrayOutputStream();
-                final byte[] chunk = new byte[4096];
-                int read = open.read(chunk);
-                while (read >= 0) {
-                    buffer.write(chunk, 0, read);
-                    read = open.read(chunk);
-                }
-                text = new String(buffer.toByteArray(), StandardCharsets.UTF_8);
-            }
-        } else {
-            final File file = new File(repositoryRoot(), "Essence/src/main/resources/plugin.yml");
-            text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-        }
-        boolean inCommands = false;
-        for (final String line : text.split("\n")) {
-            if (line.matches("^commands:.*")) {
-                inCommands = true;
-                continue;
-            }
-            if (inCommands) {
-                if (!line.isEmpty() && !Character.isWhitespace(line.charAt(0))) {
-                    inCommands = false;
-                    continue;
-                }
-                final Matcher matcher = Pattern.compile("^  ([A-Za-z0-9_]+):").matcher(line);
-                if (matcher.find()) {
-                    names.add(matcher.group(1));
+        final Path root = repositoryRoot().toPath();
+        try (Stream<Path> walk = Files.walk(root)) {
+            for (final Path path : walk.filter(candidate -> candidate.toString().replace('\\', '/')
+                    .endsWith("/src/main/resources/plugin.yml")).collect(Collectors.toList())) {
+                final String text = new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+                boolean inCommands = false;
+                for (final String line : text.split("\n")) {
+                    if (line.matches("^commands:.*")) {
+                        inCommands = true;
+                        continue;
+                    }
+                    if (inCommands) {
+                        if (!line.isEmpty() && !Character.isWhitespace(line.charAt(0))) {
+                            inCommands = false;
+                            continue;
+                        }
+                        final Matcher matcher = Pattern.compile("^  ([A-Za-z0-9_]+):").matcher(line);
+                        if (matcher.find()) {
+                            names.add(matcher.group(1));
+                        }
+                    }
                 }
             }
         }
