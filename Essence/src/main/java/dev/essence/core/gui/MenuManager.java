@@ -3306,6 +3306,13 @@ public final class MenuManager {
             if (!user.isAuthorized(stated)) {
                 return false;
             }
+            // The dispatcher still checks the command's own node before the narrowed one, so a row that names
+            // a narrower node must not be offered to a viewer who holds it without the dispatch node.
+            final String dispatchNode = commandNode(user, command);
+            if (!dispatchNode.equals(stated) && this.definedPermissions.contains(dispatchNode)
+                    && !user.isAuthorized(dispatchNode)) {
+                return false;
+            }
             // A player-page row states the sub-command's own node, and that command reads a second "others"
             // node for the player the page names: a holder of essence.exp.others alone was offered the exp
             // row and the click answered with the command's refusal. Only the player page names an account.
