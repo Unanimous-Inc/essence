@@ -149,6 +149,7 @@ public class BrowseGateParityTest {
                 "essence.market.use");
         seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
         final PlayerMock viewer = addPlayer("gate_market_viewer", "essence.market");
+        final PlayerMock outsider = addPlayer("gate_market_outsider");
         final PlayerMock browser = addPlayer("gate_market_browser", "essence.market", "essence.market.use");
 
         Essence.TESTING = false;
@@ -169,18 +170,18 @@ public class BrowseGateParityTest {
             assertFalse(denied.contains("reload"),
                     "tab completion offered /market reload without essence.market.admin: " + denied);
 
-            final Inventory own = MarketMenu.browse(this.ess, viewer, 0).getInventory();
-            assertFalse(own.contains(Material.DIAMOND),
-                    "the market screen showed another player's listing to a viewer without essence.market.use");
+            final Inventory hidden = MarketMenu.browse(this.ess, outsider, 0).getInventory();
+            assertFalse(hidden.contains(Material.DIAMOND),
+                    "the market screen showed another player's listing to a viewer without essence.market");
             assertTrue(menuRows(viewer, "market").contains("market"),
                     "the command menu hid the /market browse row from a holder of essence.market");
 
+            final Inventory visible = MarketMenu.browse(this.ess, viewer, 0).getInventory();
+            assertTrue(visible.contains(Material.DIAMOND),
+                    "the market screen hid the listing from a holder of essence.market");
             final List<String> permitted = completions(browser, "market");
             assertTrue(permitted.contains("buy") && permitted.contains("claim"),
                     "tab completion hid the use actions from a holder of essence.market.use: " + permitted);
-            final Inventory shown = MarketMenu.browse(this.ess, browser, 0).getInventory();
-            assertTrue(shown.contains(Material.DIAMOND),
-                    "the market screen hid the listing from a holder of essence.market.use");
 
             dispatchForOutput(seller, "market permission " + id + " gate.market.secret");
             final List<String> hidden = completions(browser, "market", "buy");
@@ -228,9 +229,11 @@ public class BrowseGateParityTest {
                     "tab completion offered /ah claim without essence.auctionhouse.use: " + denied);
             assertFalse(denied.contains("reload"),
                     "tab completion offered /ah reload without essence.auctionhouse.admin: " + denied);
-            final List<String> deniedIds = completions(seller, "ah", "cancel");
+            final List<String> deniedIds = completions(seller, "ah", "buy");
             assertFalse(deniedIds.contains(id),
                     "tab completion offered a listing id for a subcommand the viewer may not run: " + deniedIds);
+            assertTrue(completions(seller, "ah", "info").contains(id),
+                    "tab completion hid the viewer's own listing from /ah info");
 
             assertFalse(menuRows(seller, "ah browse").contains("ah browse"),
                     "the command menu offered the /ah browse row to a viewer without essence.auctionhouse.use");
@@ -242,7 +245,7 @@ public class BrowseGateParityTest {
                     "tab completion hid the use actions from a holder of essence.auctionhouse.use: " + permitted);
             assertFalse(permitted.contains("sell"),
                     "tab completion offered /ah sell without essence.auctionhouse.sell: " + permitted);
-            final List<String> visibleIds = completions(browser, "ah", "cancel");
+            final List<String> visibleIds = completions(browser, "ah", "buy");
             assertTrue(visibleIds.contains(id),
                     "tab completion hid a listing id from a holder of essence.auctionhouse.use: " + visibleIds);
         } finally {
