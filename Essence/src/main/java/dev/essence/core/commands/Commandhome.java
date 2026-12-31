@@ -132,6 +132,7 @@ public class Commandhome extends EssenceCommand {
                                 firstHiddenWorldNode(user, finalPlayer, homes)), commandLabel);
                         return;
                     }
+                    final int count = shown.size();
                     if (user.isAuthorized("essence.home.bed")) {
                         if (bed != null) {
                             shown.add(user.playerTl("bed"));
@@ -139,7 +140,7 @@ public class Commandhome extends EssenceCommand {
                             shown.add(user.playerTl("bedNull"));
                         }
                     }
-                    user.sendTl("homes", AdventureUtil.parsed(StringUtil.joinList(shown)));
+                    user.sendTl("homes", AdventureUtil.parsed(StringUtil.joinList(shown)), count, getHomeLimit(finalPlayer));
                 }
             });
             if (!player.getBase().isOnline() || player.getBase() instanceof OfflinePlayerStub) {

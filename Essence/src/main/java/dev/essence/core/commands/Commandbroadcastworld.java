@@ -38,7 +38,7 @@ public class Commandbroadcastworld extends EssenceCommand {
             message = getFinalArg(args, 1);
         }
 
-        sendBroadcast(world, message);
+        sendBroadcast(world, user.getDisplayName(), message);
     }
 
     @Override
@@ -51,17 +51,18 @@ public class Commandbroadcastworld extends EssenceCommand {
         if (world == null) {
             throw new TranslatableException("invalidWorld");
         }
-        sendBroadcast(world, getFinalArg(args, 1));
+        sendBroadcast(world, sender.getSender().getName(), getFinalArg(args, 1));
     }
 
-    private void sendBroadcast(final World world, final String message) throws Exception {
+    private void sendBroadcast(final World world, final String name, final String message) throws Exception {
         if (message.isEmpty()) {
             throw new NotEnoughArgumentsException();
         }
         final String formatted = FormatUtil.replaceFormat(message).replace("\\n", "\n");
         ess.broadcastTl(null, u -> !u.getBase().getWorld().equals(world), true, "broadcast",
                 AdventureUtil.parsed(
-                        ess.getAdventureFacet().legacyToMiniWithUrls(ess.getAdventureFacet().escapeTags(formatted))));
+                        ess.getAdventureFacet().legacyToMiniWithUrls(ess.getAdventureFacet().escapeTags(formatted))),
+                AdventureUtil.parsed(ess.getAdventureFacet().legacyToMini(name)));
     }
 
     @Override

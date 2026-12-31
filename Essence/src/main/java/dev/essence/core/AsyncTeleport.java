@@ -165,7 +165,7 @@ public class AsyncTeleport implements IAsyncTeleport {
         this.nowAsync(this.teleportOwner, target, cause, future);
         future.thenAccept(success -> {
             if (success) {
-                this.teleportOwner.sendTl("teleporting");
+                this.teleportOwner.sendTl("teleporting", destination.getWorld().getName(), destination.getBlockX(), destination.getBlockY(), destination.getBlockZ());
             }
         });
     }
@@ -314,7 +314,7 @@ public class AsyncTeleport implements IAsyncTeleport {
         final CompletableFuture<Boolean> teleport;
         if (LocationUtil.isBlockUnsafeForUser(ess, teleportee, chunk.getWorld(), destination.getBlockX(), destination.getBlockY(), destination.getBlockZ())) {
             if (!ess.getSettings().isTeleportSafetyEnabled()) {
-                failTeleport(teleportee, future, new TranslatableException("unsafeTeleportDestination"));
+                failTeleport(teleportee, future, new TranslatableException("unsafeTeleportDestination", destination.getWorld().getName(), destination.getBlockX(), destination.getBlockY(), destination.getBlockZ()));
                 return;
             }
             if (ess.getSettings().isForceDisableTeleportSafety()) {
@@ -489,8 +489,8 @@ public class AsyncTeleport implements IAsyncTeleport {
         teleport(otherUser, target, chargeFor, cause, future);
         future.thenAccept(success -> {
             if (success) {
-                otherUser.sendTl("teleporting");
-                teleportOwner.sendTl("teleporting");
+                otherUser.sendTl("teleporting", target.getLocation().getWorld().getName(), target.getLocation().getBlockX(), target.getLocation().getBlockY(), target.getLocation().getBlockZ());
+                teleportOwner.sendTl("teleporting", target.getLocation().getWorld().getName(), target.getLocation().getBlockX(), target.getLocation().getBlockY(), target.getLocation().getBlockZ());
             }
         });
     }
@@ -661,9 +661,9 @@ public class AsyncTeleport implements IAsyncTeleport {
         final String finalWarp = warp;
         future.thenAccept(success -> {
             if (success) {
-                otherUser.sendTl("warpingTo", finalWarp);
+                otherUser.sendTl("warpingTo", finalWarp, loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
                 if (!otherUser.equals(teleportOwner)) {
-                    teleportOwner.sendTl("warpingTo", finalWarp);
+                    teleportOwner.sendTl("warpingTo", finalWarp, loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
                 }
             }
         });
@@ -679,7 +679,7 @@ public class AsyncTeleport implements IAsyncTeleport {
     public void back(final IUser teleporter, final Trade chargeFor, final CompletableFuture<Boolean> future) {
         tpType = TeleportType.BACK;
         final Location loc = teleportOwner.getLastLocation();
-        teleportOwner.sendTl("backUsageMsg");
+        teleportOwner.sendTl("backUsageMsg", loc.getWorld().getName(), loc.getBlockX(), loc.getBlockY(), loc.getBlockZ());
         teleportOther(teleporter, teleportOwner, new LocationTarget(loc), chargeFor, TeleportCause.COMMAND, future);
     }
 

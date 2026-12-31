@@ -26,7 +26,7 @@ public class Commandtop extends EssenceCommand {
         final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
         future.thenAccept(success -> {
             if (success) {
-                user.sendTl("teleportTop");
+                user.sendTl("teleportTop", safe.getWorld().getName(), safe.getBlockX(), safe.getBlockY(), safe.getBlockZ());
             }
         });
         user.getAsyncTeleport().teleport(safe, new Trade(this.getName(), ess), TeleportCause.COMMAND, future);

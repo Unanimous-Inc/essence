@@ -113,7 +113,7 @@ public class Commandnpc extends EssenceCommand {
             final Location location = requirePlayer(sender, commandLabel);
             final String id = args[1].toLowerCase(Locale.ENGLISH);
             if (!Npcs.isValidId(id)) {
-                throw new TranslatableException("npcBadId");
+                throw new TranslatableException("npcBadId", args[1]);
             }
             if (npcs.exists(id)) {
                 throw new TranslatableException("npcExists", id);

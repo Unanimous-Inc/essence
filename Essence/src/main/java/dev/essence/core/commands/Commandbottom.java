@@ -27,7 +27,7 @@ public class Commandbottom extends EssenceCommand {
         final CompletableFuture<Boolean> future = getNewTeleportFuture(user, user.getSource(), commandLabel);
         future.thenAccept(success -> {
             if (success) {
-                user.sendTl("teleportBottom");
+                user.sendTl("teleportBottom", safe.getWorld().getName(), safe.getBlockX(), safe.getBlockY(), safe.getBlockZ());
             }
         });
         user.getAsyncTeleport().teleport(safe, new Trade(this.getName(), ess), PlayerTeleportEvent.TeleportCause.COMMAND, future);

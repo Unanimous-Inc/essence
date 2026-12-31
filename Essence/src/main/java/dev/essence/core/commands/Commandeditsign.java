@@ -102,13 +102,13 @@ public class Commandeditsign extends EssenceCommand {
                     if (callSignEvent(sign, user, existingLines)) {
                         return;
                     }
-                    user.sendTl("editsignPaste");
+                    user.sendTl("editsignPaste", commandLabel);
                 } else {
                     existingLines[line] = FormatUtil.formatString(user, "essence.editsign", user.getSignCopy().get(line));
                     if (callSignEvent(sign, user, existingLines)) {
                         return;
                     }
-                    user.sendTl("editsignPasteLine", line + 1);
+                    user.sendTl("editsignPasteLine", line + 1, commandLabel);
                 }
             } else {
                 throw new NotEnoughArgumentsException();

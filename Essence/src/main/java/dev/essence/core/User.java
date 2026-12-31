@@ -350,7 +350,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
                 // PreTransactionEvent#setAmount documents that it does not check affordability, and this method checked
                 // the figure the caller passed before the event fired: the $value both halves below share has to be the
                 // one that was checked, or a listener mints the difference.
-                throw new ChargeException("notEnoughMoney");
+                throw new ChargeException("notEnoughMoney", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)));
             }
 
             setMoney(getMoney().subtract(value), cause);
@@ -380,7 +380,7 @@ public class User extends UserData implements Comparable<User>, IMessageRecipien
             final TransactionEvent transactionEvent = new TransactionEvent(this.getSource(), reciever, value);
             ess.getServer().getPluginManager().callEvent(transactionEvent);
         } else {
-            throw new ChargeException("notEnoughMoney");
+            throw new ChargeException("notEnoughMoney", AdventureUtil.parsed(NumberUtil.displayCurrency(value, ess)));
         }
     }
 

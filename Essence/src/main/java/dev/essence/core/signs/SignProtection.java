@@ -199,7 +199,7 @@ public class SignProtection extends EssenceSign {
             final SignProtectionState state = isBlockProtected(adjBlock, player, username, true);
 
             if ((state == SignProtectionState.ALLOWED || state == SignProtectionState.NOT_ALLOWED) && !player.isAuthorized("essence.signs.protection.override")) {
-                player.sendTl("noPlacePermission");
+                player.sendTl("noPlacePermission", block.getType().toString().toLowerCase(Locale.ENGLISH));
                 return false;
             }
         }

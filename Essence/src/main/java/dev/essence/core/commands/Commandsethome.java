@@ -58,7 +58,7 @@ public class Commandsethome extends EssenceCommand {
 
         final Location location = user.getLocation();
         if ((!ess.getSettings().isTeleportSafetyEnabled() || !ess.getSettings().isForceDisableTeleportSafety()) && LocationUtil.isBlockUnsafeForUser(ess, usersHome, location.getWorld(), location.getBlockX(), location.getBlockY(), location.getBlockZ())) {
-            throw new TranslatableException("unsafeTeleportDestination");
+            throw new TranslatableException("unsafeTeleportDestination", location.getWorld().getName(), location.getBlockX(), location.getBlockY(), location.getBlockZ());
         }
 
         if (ess.getSettings().isConfirmHomeOverwrite() && usersHome.hasHome(name) && (!name.equals(usersHome.getLastHomeConfirmation()) || name.equals(usersHome.getLastHomeConfirmation()) && System.currentTimeMillis() - usersHome.getLastHomeConfirmationTimestamp() > TimeUnit.MINUTES.toMillis(2))) {
@@ -92,7 +92,7 @@ public class Commandsethome extends EssenceCommand {
 
         usersHome.setHome(name, location);
         MetricsAccess.increment(ess, MetricsCatalog.KEY_HOMES_SET);
-        user.sendTl("homeSet");
+        user.sendTl("homeSet", location.getWorld().getName(), location.getBlockX(), location.getBlockY(), location.getBlockZ(), name);
         usersHome.setLastHomeConfirmation(null);
 
     }

@@ -212,7 +212,7 @@ public class Commandmail extends EssenceCommand {
                 user.takeMoney(deliverMoney);
             }
 
-            user.sendTl("mailSentTo", u.getDisplayName());
+            user.sendTl("mailSentTo", u.getDisplayName(), u.getName());
             user.sendMessage(msg);
             return;
         }
@@ -241,7 +241,7 @@ public class Commandmail extends EssenceCommand {
             deliver(user.getUUID(), () -> u.sendMail(user, msg, dateDiff));
             MetricsAccess.increment(ess, MetricsCatalog.KEY_MAIL_SENT);
 
-            user.sendTl("mailSentToExpire", u.getDisplayName(), DateUtil.formatDateDiff(dateDiff));
+            user.sendTl("mailSentToExpire", u.getDisplayName(), DateUtil.formatDateDiff(dateDiff), u.getName());
             user.sendMessage(msg);
             return;
         }

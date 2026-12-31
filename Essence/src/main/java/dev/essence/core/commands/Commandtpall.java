@@ -80,7 +80,7 @@ public class Commandtpall extends EssenceCommand {
                 sender.sendTl("teleportAllSkipped", teleported, selected, String.join(", ", skipped));
             }
             if (!refused.isEmpty()) {
-                sender.sendTl("teleportAllRefused", refused.size(), moves.size());
+                sender.sendTl("teleportAllRefused", refused.size(), moves.size(), String.join(", ", refused));
             }
         }));
     }
