@@ -108,6 +108,14 @@ public class ModuleSettingsCoverageTest {
                         + "them and no read-only reason documents them: " + missing);
     }
 
+    @Test
+    public void everyConfigSectionModuleHasASettingsScreen() {
+        for (final String moduleId : SECTIONS.keySet()) {
+            assertTrue(ModuleSettingChecks.modules().contains(moduleId),
+                    moduleId + " reads a config section but is not a known settings screen module");
+        }
+    }
+
     private static boolean covered(final String moduleId, final String key) {
         if (ModuleSettingChecks.readOnlyReason(moduleId, key) != null) {
             return true;
