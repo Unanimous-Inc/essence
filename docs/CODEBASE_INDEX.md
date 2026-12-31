@@ -438,8 +438,12 @@ What is durable is the shape of the coverage: which area each subpackage tests.
 | `trade/` | `TradeManagerTest` | request / accept / deny / cancel, row ownership, two confirmations, item swap on both, abort returning items |
 | `perm/` | `PluginYmlPermissionsTest` | every permission the code checks is declared in `plugin.yml`, selector nodes defaulting to op |
 | `spawn/` | `SpawnLocationsTest`, `SpawnListenerTest` | group warp winning over the spawn warp, fallback to the world spawn, respawn resolution, a failed random-spawn lookup logged and reported to the player |
-| `config/` | `UnparseableConfigTest`, `WarpDeleteRaceTest` | an unparseable config set aside with defaults loaded, a delete racing a queued warp write without resurrecting it |
+| `config/` | `UnparseableConfigTest`, `WarpDeleteRaceTest`, `ShippedConfigKeyAuditTest` | an unparseable config set aside with defaults loaded, a delete racing a queued warp write without resurrecting it, every key the code reads present in the shipped `config.yml` and core module templates, with the deliberate exceptions named and reasoned |
 | `updatecheck/` | `UpdateCheckerDevFetchTest`, `UpdateCheckerReleaseFetchTest` | a failed release or dev fetch still completing the future without poisoning the next call |
+
+The addon config templates (`EssenceDiscord/config.yml`, `discordlink.yml`, `EssenceXMPP/config.yml`) are
+audited by `ShippedDiscordConfigKeyAuditTest` and `ShippedXmppConfigKeyAuditTest`, which fail when a key the
+addon reads is absent from the template or appears only in the documented exclusion list without a reason.
 
 **Uncovered:** both addon modules (`EssenceDiscord`, `EssenceXMPP`) and all 5 `providers/`
 modules; all but a handful of the commands in `plugin.yml`; signs, items/crafting,
