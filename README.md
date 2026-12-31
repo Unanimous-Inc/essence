@@ -828,7 +828,7 @@ before the target can no longer answer it. **worth** lists every price under
 from `-1` (not sellable) up, a bounty pool any number from zero, the trade
 timeout a whole number of seconds from 1 to 3600, the stack limit, spawner
 count and stack cap a whole number from 1, max-mobs and the limits default a
-whole number from zero, the stack speed percent from 0 to 100, the stack
+whole number from zero, the stack speed percent a whole percent from 0 to 100, the stack
 minimum interval and spawner interval a whole number of ticks from 1 to 72000,
 the drops mode `replace` or `add`, the recipe type a spawnable entity type, the
 shop price a number from zero, the radius any number from zero and the formats

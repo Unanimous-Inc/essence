@@ -42,6 +42,7 @@ public final class ModuleSettingChecks {
     /** What a setting accepts, and the words a refusal names it with. */
     public enum Kind {
         PERCENT("a percent from 0 to 100", 0, 100, true),
+        WHOLE_PERCENT("a whole percent from 0 to 100", 0, 100, false),
         LOTS("a whole number of lots from 1", 1, Integer.MAX_VALUE, false),
         PRICE("a price from 0", 0, Double.MAX_VALUE, true),
         HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
@@ -332,7 +333,7 @@ public final class ModuleSettingChecks {
                 return Kind.COUNT;
             }
             if ("spawner.stack-speed-percent".equals(key)) {
-                return Kind.PERCENT;
+                return Kind.WHOLE_PERCENT;
             }
             if ("spawner.stack-min-interval".equals(key)) {
                 return Kind.TICKS;
@@ -469,15 +470,46 @@ public final class ModuleSettingChecks {
             case FLAG:
                 return "module-bad-flag";
             case COUNT:
-            case COUNT_FROM_ZERO:
             case LOTS:
                 return "module-bad-count";
+            case COUNT_FROM_ZERO:
+                return "module-bad-count-zero";
             case AMOUNT:
-            case PRICE:
                 return "module-bad-amount";
+            case PRICE:
+                return "module-bad-price";
             case HOURS:
+                return "module-bad-hours-one";
             case HOURS_FROM_ZERO:
                 return "module-bad-hours";
+            case PERCENT:
+                return "module-bad-percent";
+            case WHOLE_PERCENT:
+                return "module-bad-whole-percent";
+            case SECONDS:
+                return "module-bad-seconds";
+            case SECONDS_FROM_ONE:
+                return "module-bad-seconds-one";
+            case TIMEOUT:
+                return "module-bad-timeout";
+            case DISTANCE:
+                return "module-bad-distance";
+            case TICKS:
+                return "module-bad-ticks";
+            case COOLDOWN:
+                return "module-bad-cooldown";
+            case MINUTES:
+                return "module-bad-minutes";
+            case SPACING:
+                return "module-bad-spacing";
+            case REFRESH:
+                return "module-bad-refresh";
+            case MILLIS:
+                return "module-bad-millis";
+            case WHOLE_HOURS:
+                return "module-bad-whole-hours";
+            case PAGE:
+                return "module-bad-page";
             case MODE:
                 return "module-bad-mode";
             case TEXT:
@@ -523,10 +555,28 @@ public final class ModuleSettingChecks {
      * @return one problem per key whose value is not what the key accepts
      */
     public static List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate, final File file) {
+        return problemsIn(candidate, null, file);
+    }
+
+    /**
+     * The values a candidate config holds that a module settings key cannot take, leaving untouched values alone so
+     * a hand-edited value the runtime accepts never blocks an unrelated save.
+     *
+     * @param candidate the config read from the draft
+     * @param current the config the plugin is serving now, or null to check every value
+     * @param file the file the draft will be written to
+     * @return one problem per changed key whose value is not what the key accepts
+     */
+    public static List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate,
+                                                 final CommentedConfigurationNode current, final File file) {
         final List<ConfigProblem> problems = new ArrayList<>();
         for (final Map.Entry<String, Kind> entry : KINDS.entrySet()) {
-            final CommentedConfigurationNode node = candidate.node(entry.getKey().split("\\."));
+            final String[] parts = entry.getKey().split("\\.");
+            final CommentedConfigurationNode node = candidate.node(parts);
             if (node.virtual() || node.raw() == null) {
+                continue;
+            }
+            if (current != null && unchanged(current.node(parts), node)) {
                 continue;
             }
             if (!entry.getValue().accepts(node.raw())) {
@@ -535,5 +585,10 @@ public final class ModuleSettingChecks {
             }
         }
         return problems;
+    }
+
+    private static boolean unchanged(final CommentedConfigurationNode before, final CommentedConfigurationNode after) {
+        return !before.virtual() && before.raw() != null
+                && String.valueOf(before.raw()).equals(String.valueOf(after.raw()));
     }
 }
