@@ -22,7 +22,10 @@ import dev.essence.core.Settings;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
+import dev.essence.core.mobstack.SpawnerLimits;
+import dev.essence.core.mobstack.SpawnerRules;
 import org.bukkit.Material;
+import org.bukkit.entity.EntityType;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
@@ -124,6 +127,88 @@ public class ModuleStoreKeyScreensTest {
         assertEquals(120, this.ess.getSpawners().defaultInterval(),
                 "the spawner interval typed into the mobstack screen did not reach the store: "
                         + this.messages(player));
+    }
+
+    @Test
+    public void theMobstackScreenCoversTheFormatAndSpawnerRules() {
+        final PlayerMock player = this.editor("MobStackRules");
+        this.openModuleScreen(player, "mobstack", "mobstack.name-format");
+        final List<String> expected = Arrays.asList(
+                "mobstack.name-format", "mobstack.spawner.spawn-count", "mobstack.spawner.radius",
+                "mobstack.spawner.max-mobs", "mobstack.spawner.contained", "mobstack.spawner.stack-cap",
+                "mobstack.spawner.stack-speed-percent", "mobstack.spawner.stack-min-interval",
+                "mobstack.spawner.stack-hologram", "mobstack.spawner.stack-hologram-format",
+                "mobstack.spawner.stack-name-format", "mobstack.spawner.stack-lore-format",
+                "mobstack.spawner.owner-lore-format", "mobstack.spawner.upgrades.enabled",
+                "mobstack.spawner.upgrades.tier-lore-format", "mobstack.spawner.drops.mode",
+                "mobstack.spawner.drops.keep-on-ground", "mobstack.spawner.limits.enabled",
+                "mobstack.spawner.limits.default", "mobstack.spawner.obtaining.recipe.enabled",
+                "mobstack.spawner.obtaining.recipe.type", "mobstack.spawner.obtaining.shop.price");
+        final List<String> entries = this.holder(player).getEntries();
+        for (final String key : expected) {
+            assertTrue(entries.contains(key), "the mobstack screen does not list " + key + ": " + entries);
+        }
+
+        this.clickEntry(player, "mobstack.name-format");
+        this.answer(player, "&a{type} x{count} stack");
+        assertEquals("&a{type} x{count} stack", this.ess.getMobStacker().nameFormat(),
+                "the stack format typed into the mobstack screen did not reach the store: "
+                        + this.messages(player));
+
+        this.clickEntry(player, "mobstack.spawner.spawn-count");
+        this.answer(player, "3");
+        assertEquals(3, new SpawnerRules(this.ess).count(),
+                "the spawn count typed into the mobstack screen did not reach the rules: "
+                        + this.messages(player));
+
+        this.clickEntry(player, "mobstack.spawner.contained");
+        this.answer(player, "true");
+        assertTrue(new SpawnerRules(this.ess).contained(),
+                "the contained switch typed into the mobstack screen did not reach the rules: "
+                        + this.messages(player));
+
+        this.clickEntry(player, "mobstack.spawner.stack-min-interval");
+        this.answer(player, "40");
+        assertEquals(40, new SpawnerRules(this.ess).minInterval(),
+                "the stacked min interval typed into the mobstack screen did not reach the rules: "
+                        + this.messages(player));
+
+        this.clickEntry(player, "mobstack.spawner.drops.mode");
+        this.answer(player, "add");
+        assertFalse(new SpawnerRules(this.ess).dropsReplace(),
+                "the drops mode typed into the mobstack screen did not reach the rules: "
+                        + this.messages(player));
+
+        this.clickEntry(player, "mobstack.spawner.limits.default");
+        this.answer(player, "7");
+        assertEquals(7, new SpawnerLimits(this.ess).defaultCap(),
+                "the spawner limit typed into the mobstack screen did not reach the rules: "
+                        + this.messages(player));
+
+        this.clickEntry(player, "mobstack.spawner.obtaining.shop.price");
+        this.answer(player, "250");
+        assertEquals(0, new BigDecimal("250").compareTo(
+                        this.ess.getSpawnerObtaining().shopPrice(EntityType.PIG)),
+                "the spawner shop price typed into the mobstack screen did not reach the store: "
+                        + this.messages(player));
+    }
+
+    @Test
+    public void theMobstackScreenRefusesAModeThatIsNotReplaceOrAdd() throws Exception {
+        final PlayerMock player = this.editor("MobStackModeRefusal");
+        this.openModuleScreen(player, "mobstack", "mobstack.spawner.drops.mode");
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final byte[] before = Files.readAllBytes(file.toPath());
+
+        this.clickEntry(player, "mobstack.spawner.drops.mode");
+        this.answer(player, "both");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed") && said.contains("replace or add"),
+                "a drops mode that is not replace or add has to be refused with its two choices: " + said);
+        assertTrue(Arrays.equals(before, Files.readAllBytes(file.toPath())),
+                "a refused drops mode still drafted config.yml");
+        assertTrue(new SpawnerRules(this.ess).dropsReplace(),
+                "a refused drops mode still changed the mode the rules serve");
     }
 
     @Test

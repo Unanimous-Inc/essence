@@ -42,6 +42,7 @@ public final class ModuleSettingChecks {
     /** What a setting accepts, and the words a refusal names it with. */
     public enum Kind {
         PERCENT("a percent from 0 to 100", 0, 100, true),
+        WHOLE_PERCENT("a whole percent from 0 to 100", 0, 100, false),
         LOTS("a whole number of lots from 1", 1, Integer.MAX_VALUE, false),
         PRICE("a price from 0", 0, Double.MAX_VALUE, true),
         HOURS("a number of hours from 1", 1, Integer.MAX_VALUE, true),
@@ -73,6 +74,13 @@ public final class ModuleSettingChecks {
         WHOLE_HOURS("a whole number of hours from 1", 1, Integer.MAX_VALUE, false),
         PAGE("a whole number from 1 to 100", 1, 100, false),
         SECONDS_FROM_ONE("a number of seconds from 1", 1, Integer.MAX_VALUE, false),
+        MODE("replace or add", 0, 0, false) {
+            @Override
+            public boolean accepts(final Object raw) {
+                final String text = String.valueOf(raw).trim();
+                return "replace".equalsIgnoreCase(text) || "add".equalsIgnoreCase(text);
+            }
+        },
         TEXT("a value from the list the config documents", 0, 0, false);
 
         private final String description;
@@ -123,15 +131,26 @@ public final class ModuleSettingChecks {
             } catch (final NumberFormatException notANumber) {
                 return false;
             }
-            if (!this.fraction && number.stripTrailingZeros().scale() > 0) {
+            if (number.compareTo(BigDecimal.valueOf(this.min)) < 0
+                    || number.compareTo(BigDecimal.valueOf(this.max)) > 0) {
                 return false;
             }
-            return number.doubleValue() >= this.min && number.doubleValue() <= this.max;
+            if (!this.fraction) {
+                try {
+                    if (number.stripTrailingZeros().scale() > 0) {
+                        return false;
+                    }
+                } catch (final ArithmeticException overflow) {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 
     private static final Map<String, List<String>> KEYS = buildKeys();
     private static final Map<String, Kind> KINDS = buildKinds();
+    private static final Map<String, Map<String, String>> READ_ONLY = buildReadOnly();
 
     private ModuleSettingChecks() {
     }
@@ -148,7 +167,16 @@ public final class ModuleSettingChecks {
                 "default-duration-hours", "expire-check-seconds", "buy-cooldown-seconds")));
         keys.put("trade", Collections.unmodifiableList(Arrays.asList("request-timeout-seconds")));
         keys.put("mobstack", Collections.unmodifiableList(Arrays.asList(
-                "max-stack", "radius", "spawner-interval")));
+                "max-stack", "radius", "name-format", "spawner-interval",
+                "spawner.spawn-count", "spawner.radius", "spawner.max-mobs", "spawner.contained",
+                "spawner.stack-cap", "spawner.stack-speed-percent", "spawner.stack-min-interval",
+                "spawner.stack-hologram", "spawner.stack-hologram-format", "spawner.stack-name-format",
+                "spawner.stack-lore-format", "spawner.owner-lore-format",
+                "spawner.upgrades.enabled", "spawner.upgrades.tier-lore-format",
+                "spawner.drops.mode", "spawner.drops.keep-on-ground",
+                "spawner.limits.enabled", "spawner.limits.default",
+                "spawner.obtaining.recipe.enabled", "spawner.obtaining.recipe.type",
+                "spawner.obtaining.shop.price")));
         keys.put("rewards", Collections.unmodifiableList(Arrays.asList(
                 "daily.money-per-day", "daily.max-streak-days", "daily.cooldown-hours", "daily.grace-hours",
                 "vote.money", "vote.leaderboard-size")));
@@ -215,6 +243,31 @@ public final class ModuleSettingChecks {
         return Collections.unmodifiableMap(kinds);
     }
 
+    private static Map<String, Map<String, String>> buildReadOnly() {
+        final Map<String, Map<String, String>> readOnly = new LinkedHashMap<>();
+        final Map<String, String> mobstack = new LinkedHashMap<>();
+        mobstack.put("mobstack.spawner.upgrades.tiers.*",
+                "numbered upgrade tiers are a table edited in config.yml");
+        mobstack.put("mobstack.spawner.drops.*",
+                "per-mob loot table lists are edited in config.yml");
+        mobstack.put("mobstack.spawner.economy.money-per-kill.*",
+                "per-mob payouts are a map edited in config.yml");
+        mobstack.put("mobstack.spawner.economy.xp.*",
+                "per-mob experience is a map edited in config.yml");
+        mobstack.put("mobstack.spawner.worlds.*",
+                "per-world switches keyed by world name are edited in config.yml");
+        mobstack.put("mobstack.spawner.regions.*",
+                "spawner boxes are a per-region table edited in config.yml");
+        mobstack.put("mobstack.spawner.obtaining.recipe.pattern",
+                "the recipe pattern is a list edited in config.yml");
+        mobstack.put("mobstack.spawner.obtaining.recipe.items.*",
+                "the recipe ingredient map is edited in config.yml");
+        mobstack.put("mobstack.spawner.obtaining.shop.per-type.*",
+                "per-mob shop prices are a map edited in config.yml");
+        readOnly.put("mobstack", Collections.unmodifiableMap(mobstack));
+        return Collections.unmodifiableMap(readOnly);
+    }
+
     private static Kind kindOf(final String moduleId, final String key) {
         if ("rewards".equals(moduleId)) {
             if (key.endsWith("-hours")) {
@@ -269,6 +322,48 @@ public final class ModuleSettingChecks {
         }
         if ("jails".equals(moduleId)) {
             return "online-time".equals(key) ? Kind.FLAG : Kind.TEXT;
+        }
+        if ("mobstack".equals(moduleId)) {
+            if (key.endsWith("-format")) {
+                return Kind.TEXT;
+            }
+            if ("spawner.spawn-count".equals(key)) {
+                return Kind.COUNT;
+            }
+            if ("spawner.radius".equals(key)) {
+                return Kind.DISTANCE;
+            }
+            if ("spawner.max-mobs".equals(key)) {
+                return Kind.COUNT_FROM_ZERO;
+            }
+            if ("spawner.contained".equals(key)) {
+                return Kind.FLAG;
+            }
+            if ("spawner.stack-cap".equals(key)) {
+                return Kind.COUNT;
+            }
+            if ("spawner.stack-speed-percent".equals(key)) {
+                return Kind.WHOLE_PERCENT;
+            }
+            if ("spawner.stack-min-interval".equals(key)) {
+                return Kind.TICKS;
+            }
+            if ("spawner.stack-hologram".equals(key)) {
+                return Kind.FLAG;
+            }
+            if ("spawner.drops.mode".equals(key)) {
+                return Kind.MODE;
+            }
+            if ("spawner.limits.default".equals(key)) {
+                return Kind.COUNT_FROM_ZERO;
+            }
+            if ("spawner.obtaining.recipe.type".equals(key)) {
+                return Kind.ENTITY;
+            }
+            if ("spawner.obtaining.shop.price".equals(key)) {
+                return Kind.PRICE;
+            }
+            return Kind.FLAG;
         }
         if (key.endsWith("-percent")) {
             return Kind.PERCENT;
@@ -326,6 +421,49 @@ public final class ModuleSettingChecks {
     }
 
     /**
+     * The keys a module's config carries that its screen cannot edit, keyed by config path with an optional
+     * trailing {@code .*} wildcard, and the reason each one stays read-only.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @return the documented reasons, empty for a module with none
+     */
+    public static Map<String, String> readOnly(final String moduleId) {
+        final Map<String, String> reasons = moduleId == null ? null : READ_ONLY.get(moduleId);
+        return reasons == null ? Collections.<String, String>emptyMap() : reasons;
+    }
+
+    /**
+     * Why one key a module reads stays read-only on its settings screen.
+     *
+     * @param moduleId the module id under {@code modules:}
+     * @param key the key under the module's own section, or its full config path
+     * @return the documented reason, or null when the screen edits the key or no reason exists
+     */
+    public static String readOnlyReason(final String moduleId, final String key) {
+        if (moduleId == null || key == null) {
+            return null;
+        }
+        final String full = key.startsWith(moduleId + ".") ? key : path(moduleId, key);
+        for (final String listed : keys(moduleId)) {
+            if (path(moduleId, listed).equals(full)) {
+                return null;
+            }
+        }
+        for (final Map.Entry<String, String> entry : readOnly(moduleId).entrySet()) {
+            final String pattern = entry.getKey();
+            if (pattern.endsWith(".*")) {
+                final String prefix = pattern.substring(0, pattern.length() - 2);
+                if (full.equals(prefix) || full.startsWith(prefix + ".")) {
+                    return entry.getValue();
+                }
+            } else if (full.equals(pattern)) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /**
      * The gui.yml message key for a value one setting key refuses, or null when it accepts the value.
      *
      * @param moduleId the module id under {@code modules:}
@@ -342,15 +480,52 @@ public final class ModuleSettingChecks {
             case FLAG:
                 return "module-bad-flag";
             case COUNT:
-            case COUNT_FROM_ZERO:
             case LOTS:
                 return "module-bad-count";
+            case COUNT_FROM_ZERO:
+                return "module-bad-count-zero";
             case AMOUNT:
-            case PRICE:
                 return "module-bad-amount";
+            case PRICE:
+                return "module-bad-price";
             case HOURS:
+                return "module-bad-hours-one";
             case HOURS_FROM_ZERO:
                 return "module-bad-hours";
+            case PERCENT:
+                return "module-bad-percent";
+            case WHOLE_PERCENT:
+                return "module-bad-whole-percent";
+            case SECONDS:
+                return "module-bad-seconds";
+            case SECONDS_FROM_ONE:
+                return "module-bad-seconds-one";
+            case TIMEOUT:
+                return "module-bad-timeout";
+            case DISTANCE:
+                return "module-bad-distance";
+            case TICKS:
+                return "module-bad-ticks";
+            case COOLDOWN:
+                return "module-bad-cooldown";
+            case MINUTES:
+                return "module-bad-minutes";
+            case SPACING:
+                return "module-bad-spacing";
+            case REFRESH:
+                return "module-bad-refresh";
+            case MILLIS:
+                return "module-bad-millis";
+            case WHOLE_HOURS:
+                return "module-bad-whole-hours";
+            case PAGE:
+                return "module-bad-page";
+            case MODE:
+                return "module-bad-mode";
+            case TEXT:
+                return "module-bad-text";
+            case ENTITY:
+                return "module-bad-entity";
             default:
                 return "module-bad-number";
         }
@@ -390,10 +565,28 @@ public final class ModuleSettingChecks {
      * @return one problem per key whose value is not what the key accepts
      */
     public static List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate, final File file) {
+        return problemsIn(candidate, null, file);
+    }
+
+    /**
+     * The values a candidate config holds that a module settings key cannot take, leaving untouched values alone so
+     * a hand-edited value the runtime accepts never blocks an unrelated save.
+     *
+     * @param candidate the config read from the draft
+     * @param current the config the plugin is serving now, or null to check every value
+     * @param file the file the draft will be written to
+     * @return one problem per changed key whose value is not what the key accepts
+     */
+    public static List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate,
+                                                 final CommentedConfigurationNode current, final File file) {
         final List<ConfigProblem> problems = new ArrayList<>();
         for (final Map.Entry<String, Kind> entry : KINDS.entrySet()) {
-            final CommentedConfigurationNode node = candidate.node(entry.getKey().split("\\."));
+            final String[] parts = entry.getKey().split("\\.");
+            final CommentedConfigurationNode node = candidate.node(parts);
             if (node.virtual() || node.raw() == null) {
+                continue;
+            }
+            if (current != null && unchanged(current.node(parts), node)) {
                 continue;
             }
             if (!entry.getValue().accepts(node.raw())) {
@@ -402,5 +595,10 @@ public final class ModuleSettingChecks {
             }
         }
         return problems;
+    }
+
+    private static boolean unchanged(final CommentedConfigurationNode before, final CommentedConfigurationNode after) {
+        return !before.virtual() && before.raw() != null
+                && String.valueOf(before.raw()).equals(String.valueOf(after.raw()));
     }
 }
