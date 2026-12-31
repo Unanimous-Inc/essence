@@ -411,6 +411,10 @@ public final class ModuleSettingChecks {
         chat.put("chat.group-formats", "per-group chat formats are a map edited in config.yml");
         chat.put("chat.world-aliases", "per-world chat aliases are a map edited in config.yml");
         readOnly.put("chat", Collections.unmodifiableMap(chat));
+        final Map<String, String> protect = new LinkedHashMap<>();
+        protect.put("protect.alert.*", "block alert lists are edited in config.yml");
+        protect.put("protect.blacklist.*", "block blacklist lists are edited in config.yml");
+        readOnly.put("protect", Collections.unmodifiableMap(protect));
         return Collections.unmodifiableMap(readOnly);
     }
 
