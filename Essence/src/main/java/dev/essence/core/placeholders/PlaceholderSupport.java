@@ -38,6 +38,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 
 import java.lang.reflect.Method;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -172,6 +173,8 @@ public final class PlaceholderSupport {
                 return crates(plugin) == null ? "0" : String.valueOf(crates(plugin).all().size());
             case "crate_list":
                 return crates(plugin) == null ? "" : String.join(", ", crates(plugin).all().keySet());
+            case "crate_key_total":
+                return crateKeyTotal(plugin, player.getPlayer());
             case "enchant_count":
                 return enchants(plugin) == null ? "0" : String.valueOf(enchants(plugin).all().size());
             case "enchant_list":
@@ -196,6 +199,10 @@ public final class PlaceholderSupport {
                 return market(plugin) == null ? "0" : String.valueOf(market(plugin).lotsOf(player.getUniqueId()));
             case "market_cooldown":
                 return market(plugin) == null ? "0" : String.valueOf(market(plugin).cooldownRemaining(player.getUniqueId()));
+            case "market_total":
+                return market(plugin) == null ? "0" : String.valueOf(market(plugin).all().size());
+            case "market_value":
+                return marketValue(plugin, player);
             case "reports_open":
             case "reports_mine":
             case "reports_cooldown":
@@ -451,6 +458,20 @@ public final class PlaceholderSupport {
         return plugin.getMarket();
     }
 
+    private static String marketValue(final Essence plugin, final OfflinePlayer player) {
+        final Market store = market(plugin);
+        if (store == null) {
+            return "0";
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (final MarketEntry entry : store.all().values()) {
+            if (entry.getSeller().equals(player.getUniqueId())) {
+                total = total.add(entry.getPrice());
+            }
+        }
+        return total.stripTrailingZeros().toPlainString();
+    }
+
     private static String marketListings(final Essence plugin, final OfflinePlayer player) {
         final Market store = market(plugin);
         if (store == null) {
@@ -490,6 +511,20 @@ public final class PlaceholderSupport {
         int count = 0;
         for (final ItemStack item : online.getInventory().getContents()) {
             if (crateId.equals(CrateKey.crateIdOf(plugin, item))) {
+                count += item.getAmount();
+            }
+        }
+        return String.valueOf(count);
+    }
+
+    private static String crateKeyTotal(final Essence plugin, final Player online) {
+        if (online == null || crates(plugin) == null) {
+            return "0";
+        }
+        int count = 0;
+        for (final ItemStack item : online.getInventory().getContents()) {
+            final String crateId = CrateKey.crateIdOf(plugin, item);
+            if (crateId != null && crates(plugin).get(crateId) != null) {
                 count += item.getAmount();
             }
         }

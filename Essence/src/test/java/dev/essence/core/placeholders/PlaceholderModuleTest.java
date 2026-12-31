@@ -21,6 +21,8 @@ import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.blocklog.BlockEntry;
+import dev.essence.core.crates.CrateDefinition;
+import dev.essence.core.crates.CrateKey;
 import dev.essence.core.punishments.PunishmentType;
 import dev.essence.core.taxing.Taxing;
 import org.bukkit.Location;
@@ -47,7 +49,9 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -554,6 +558,128 @@ public class PlaceholderModuleTest {
                 assertNull(this.placeholder(subject, ids[i]),
                         "module " + modules[i] + " is off but " + ids[i] + " still answered");
             }
+        } finally {
+            Files.write(file.toPath(), shipped);
+            this.ess.reload();
+        }
+    }
+
+    @Test
+    public void theNewestModulesExposeACompletePlaceholderSet() {
+        final PlayerMock subject = this.player("ph_coverage");
+        this.ess.getSpawners().place(this.world.getBlockAt(6, 64, 6).getLocation(), EntityType.ZOMBIE, 200,
+                subject.getUniqueId().toString(), 3, 0);
+        final CrateDefinition crate = this.ess.getCrates().all().values().iterator().next();
+        subject.getInventory().addItem(CrateKey.create(this.ess, crate));
+        this.ess.getMarket().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(15), System.currentTimeMillis());
+        this.ess.getAuctionHouse().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(20), System.currentTimeMillis());
+        final Block chest = this.world.getBlockAt(12, 64, 12);
+        chest.setType(Material.CHEST);
+        this.ess.getChestShops().create(subject.getUniqueId(), subject.getName(), chest,
+                new ItemStack(Material.STONE), BigDecimal.valueOf(4));
+
+        final Map<String, List<String>> required = new LinkedHashMap<>();
+        required.put("mobstack", Arrays.asList("spawners_count", "spawners_world", "spawners_owned",
+                "spawners_stack"));
+        required.put("npcs", Arrays.asList("npcs_visible", "npcs_count"));
+        required.put("crates", Arrays.asList("crate_count", "crate_list", "crate_keys_" + crate.getId(),
+                "crate_key_total"));
+        required.put("quests", Arrays.asList("quests_completed", "quests_total", "quests_progress_mine-stone",
+                "achievements_completed", "achievements_total", "achievements_first-steps",
+                "achievements_progress_first-steps"));
+        required.put("market", Arrays.asList("market_listings", "market_lots", "market_cooldown", "market_total",
+                "market_value"));
+        required.put("auction-house", Arrays.asList("auction_lots", "auction_claims", "auction_total",
+                "auction_max_lots", "auction_expiring", "auction_value"));
+        required.put("chest-shops", Arrays.asList("chestshop_count", "chestshop_total", "chestshop_value"));
+
+        final List<String> unanswered = new ArrayList<>();
+        for (final Map.Entry<String, List<String>> entry : required.entrySet()) {
+            for (final String identifier : entry.getValue()) {
+                if (this.placeholder(subject, identifier) == null) {
+                    unanswered.add(entry.getKey() + ":" + identifier);
+                }
+            }
+        }
+        assertTrue(unanswered.isEmpty(),
+                "these module placeholders are not registered: " + unanswered);
+    }
+
+    @Test
+    public void theNewestModulePlaceholdersReportTheValuesTheyName() {
+        final PlayerMock subject = this.player("ph_coverage_values");
+        this.ess.getSpawners().place(this.world.getBlockAt(7, 64, 7).getLocation(), EntityType.ZOMBIE, 200,
+                subject.getUniqueId().toString(), 3, 0);
+        final CrateDefinition crate = this.ess.getCrates().all().values().iterator().next();
+        subject.getInventory().addItem(CrateKey.create(this.ess, crate));
+        this.ess.getMarket().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(15), System.currentTimeMillis());
+        this.ess.getAuctionHouse().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(20), System.currentTimeMillis());
+        final Block chest = this.world.getBlockAt(13, 64, 13);
+        chest.setType(Material.CHEST);
+        this.ess.getChestShops().create(subject.getUniqueId(), subject.getName(), chest,
+                new ItemStack(Material.STONE), BigDecimal.valueOf(4));
+
+        assertEquals("1", this.placeholder(subject, "spawners_owned"),
+                "the spawner ownership placeholder did not count the spawner the player placed");
+        assertEquals("3", this.placeholder(subject, "spawners_stack"),
+                "the spawner stack placeholder did not sum the three spawners in the owned stack");
+        assertEquals("1", this.placeholder(subject, "crate_key_total"),
+                "the crate key total did not count the key the player holds");
+        assertEquals("0", this.placeholder(subject, "achievements_progress_first-steps"),
+                "a player who has not broken a block should have no achievement progress");
+        this.ess.getQuests().handleBreak(subject, Material.STONE);
+        assertEquals("1", this.placeholder(subject, "achievements_progress_first-steps"),
+                "the achievement progress placeholder did not report the broken stone block");
+        assertEquals(String.valueOf(this.ess.getMarket().all().size()), this.placeholder(subject, "market_total"),
+                "the market total did not count every listing");
+        assertEquals("15", this.placeholder(subject, "market_value"),
+                "the market value did not sum the asking price of the player's own listing");
+        assertEquals("20", this.placeholder(subject, "auction_value"),
+                "the auction value did not sum the asking price of the player's own lot");
+        assertEquals("4", this.placeholder(subject, "chestshop_value"),
+                "the chest shop value did not sum the price of the player's own shop");
+    }
+
+    @Test
+    public void theNewestModulePlaceholdersRespectTheirModuleSwitches() throws IOException {
+        final PlayerMock subject = this.player("ph_coverage_off");
+        this.ess.getSpawners().place(this.world.getBlockAt(8, 64, 8).getLocation(), EntityType.ZOMBIE, 200,
+                subject.getUniqueId().toString(), 2, 0);
+        this.ess.getMarket().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(5), System.currentTimeMillis());
+        final Block chest = this.world.getBlockAt(14, 64, 14);
+        chest.setType(Material.CHEST);
+        this.ess.getChestShops().create(subject.getUniqueId(), subject.getName(), chest,
+                new ItemStack(Material.STONE), BigDecimal.valueOf(2));
+
+        final String[] modules = {"mobstack", "crates", "quests", "market", "auction-house", "chest-shops"};
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final byte[] shipped = Files.readAllBytes(file.toPath());
+        try {
+            for (final String module : modules) {
+                this.writeModuleEnabled(file, module, false);
+            }
+            this.ess.reload();
+            assertNull(this.placeholder(subject, "spawners_owned"),
+                    "a disabled mobstack module still answered spawners_owned");
+            assertNull(this.placeholder(subject, "spawners_stack"),
+                    "a disabled mobstack module still answered spawners_stack");
+            assertNull(this.placeholder(subject, "achievements_progress_first-steps"),
+                    "a disabled quests module still answered the achievement progress");
+            assertNull(this.placeholder(subject, "auction_value"),
+                    "a disabled auction-house module still answered auction_value");
+            assertNull(this.placeholder(subject, "chestshop_value"),
+                    "a disabled chest-shops module still answered chestshop_value");
+            assertEquals("0", this.placeholder(subject, "crate_key_total"),
+                    "a disabled crates module did not answer zero crate keys");
+            assertEquals("0", this.placeholder(subject, "market_total"),
+                    "a disabled market module did not answer zero listings");
+            assertEquals("0", this.placeholder(subject, "market_value"),
+                    "a disabled market module did not answer zero value");
         } finally {
             Files.write(file.toPath(), shipped);
             this.ess.reload();

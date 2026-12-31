@@ -575,8 +575,8 @@ public final class Quests implements IConf {
 
     /**
      * Resolves the quest placeholders PlaceholderAPI asks for: {@code quests_completed}, {@code quests_total},
-     * {@code quests_progress_<id>}, {@code achievements_completed}, {@code achievements_total} and
-     * {@code achievements_<id>}.
+     * {@code quests_progress_<id>}, {@code achievements_completed}, {@code achievements_total},
+     * {@code achievements_progress_<id>} and {@code achievements_<id>}.
      *
      * @param id the player's UUID
      * @param identifier the identifier after {@code %essence_}
@@ -605,6 +605,15 @@ public final class Quests implements IConf {
         if (key.startsWith("quests_progress_")) {
             final Quest quest = this.get(key.substring("quests_progress_".length()));
             return quest == null || quest.getKind() != Quest.Kind.QUEST ? "0" : String.valueOf(this.progress(id, quest));
+        }
+        if (key.startsWith("achievements_progress_")) {
+            final Quest exact = this.get(key.substring("achievements_".length()));
+            if (exact != null && exact.getKind() == Quest.Kind.ACHIEVEMENT) {
+                return this.isCompleted(id, exact.getId()) ? "true" : "false";
+            }
+            final Quest quest = this.get(key.substring("achievements_progress_".length()));
+            return quest == null || quest.getKind() != Quest.Kind.ACHIEVEMENT
+                    ? "0" : String.valueOf(this.progress(id, quest));
         }
         if (key.startsWith("achievements_")) {
             final Quest quest = this.get(key.substring("achievements_".length()));

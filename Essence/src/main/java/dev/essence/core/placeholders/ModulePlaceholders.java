@@ -195,9 +195,21 @@ final class ModulePlaceholders {
                 return String.valueOf(store.maxLotsPerPlayer());
             case "auction_expiring":
                 return String.valueOf(soonestExpiry(store, player.getUniqueId()) / 1000L);
+            case "auction_value":
+                return auctionValue(store, player.getUniqueId());
             default:
                 return null;
         }
+    }
+
+    private static String auctionValue(final AuctionHouse store, final UUID seller) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (final AuctionEntry entry : store.all().values()) {
+            if (entry.getSeller().equals(seller)) {
+                total = total.add(entry.getPrice());
+            }
+        }
+        return total.stripTrailingZeros().toPlainString();
     }
 
     private static long soonestExpiry(final AuctionHouse store, final UUID seller) {
@@ -225,6 +237,8 @@ final class ModulePlaceholders {
                 return String.valueOf(ownedShops(store, player.getUniqueId()));
             case "chestshop_total":
                 return String.valueOf(store.all().size());
+            case "chestshop_value":
+                return chestShopValue(store, player.getUniqueId());
             default:
                 return null;
         }
@@ -238,6 +252,16 @@ final class ModulePlaceholders {
             }
         }
         return count;
+    }
+
+    private static String chestShopValue(final ChestShops store, final UUID owner) {
+        BigDecimal total = BigDecimal.ZERO;
+        for (final ShopRecord shop : store.all().values()) {
+            if (shop.getOwner().equals(owner)) {
+                total = total.add(shop.getPrice());
+            }
+        }
+        return total.stripTrailingZeros().toPlainString();
     }
 
     private static String punishments(final Essence plugin, final OfflinePlayer player, final String identifier) {
@@ -559,9 +583,33 @@ final class ModulePlaceholders {
                 }
                 return String.valueOf(count);
             }
+            case "spawners_owned":
+                return String.valueOf(ownedSpawners(spawners, player.getUniqueId()));
+            case "spawners_stack":
+                return String.valueOf(ownedStack(spawners, player.getUniqueId()));
             default:
                 return null;
         }
+    }
+
+    private static int ownedSpawners(final Collection<SpawnerEntry> spawners, final UUID owner) {
+        int count = 0;
+        for (final SpawnerEntry entry : spawners) {
+            if (entry.getOwner().equals(owner.toString())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int ownedStack(final Collection<SpawnerEntry> spawners, final UUID owner) {
+        int stack = 0;
+        for (final SpawnerEntry entry : spawners) {
+            if (entry.getOwner().equals(owner.toString())) {
+                stack += entry.getStack();
+            }
+        }
+        return stack;
     }
 
     private static String voting(final Essence plugin, final OfflinePlayer player, final String identifier) {
