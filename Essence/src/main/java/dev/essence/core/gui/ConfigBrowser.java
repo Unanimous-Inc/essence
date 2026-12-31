@@ -19,6 +19,7 @@ package dev.essence.core.gui;
 
 import dev.essence.core.Essence;
 import dev.essence.core.config.ConfigProblem;
+import dev.essence.core.config.ModuleSettingChecks;
 import dev.essence.core.config.reload.ReloadResult;
 import dev.essence.core.commands.WarpNotFoundException;
 import org.bukkit.Location;
@@ -151,7 +152,7 @@ final class ConfigBrowser {
         snapshot = new Snapshot(stamp);
         final CommentedConfigurationNode tree = this.treeOf(id);
         if (tree != null) {
-            this.walk("", tree, snapshot, 0);
+            this.walk(id, "", tree, snapshot, 0);
         } else {
             this.summarize(id, snapshot);
         }
@@ -192,11 +193,21 @@ final class ConfigBrowser {
         if ("bounties.yml".equals(id)) {
             return this.ess.getBounties().getConfig().getRootNode();
         }
+        if ("bossbars.yml".equals(id)) {
+            return this.ess.getBossBars() == null ? null : this.ess.getBossBars().getConfig().getRootNode();
+        }
+        if ("geoip.yml".equals(id)) {
+            return this.ess.getGeoIP() == null ? null : this.ess.getGeoIP().getConfig().getRootNode();
+        }
+        if ("gui.yml".equals(id)) {
+            return this.ess.getGuiConfig() == null ? null : this.ess.getGuiConfig().getConfig().getRootNode();
+        }
         return null;
     }
 
     /** The leaves of one live tree, as {@code path -> value} with the type each value has. */
-    private void walk(final String path, final CommentedConfigurationNode node, final Snapshot snapshot, final int depth) {
+    private void walk(final String file, final String path, final CommentedConfigurationNode node,
+                      final Snapshot snapshot, final int depth) {
         if (node.isMap()) {
             if (depth >= MAX_DEPTH) {
                 snapshot.put(path, "<nested section>", "SECTION");
@@ -205,7 +216,10 @@ final class ConfigBrowser {
             for (final Map.Entry<Object, ? extends CommentedConfigurationNode> entry : node.childrenMap().entrySet()) {
                 final String child = path.isEmpty() ? String.valueOf(entry.getKey())
                         : path + "." + entry.getKey();
-                this.walk(child, entry.getValue(), snapshot, depth + 1);
+                if (ModuleSettingChecks.hidden(file, child)) {
+                    continue;
+                }
+                this.walk(file, child, entry.getValue(), snapshot, depth + 1);
             }
             return;
         }

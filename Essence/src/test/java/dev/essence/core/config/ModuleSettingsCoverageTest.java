@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -162,6 +163,70 @@ public class ModuleSettingsCoverageTest {
                 new File("config.yml"));
         assertEquals(1, problems.size(), "the changed value must be reported: " + problems);
         assertEquals("mobstack.spawner.stack-min-interval", problems.get(0).key());
+    }
+
+    @Test
+    public void anUntouchedInvalidGeoipValueDoesNotBlockAnUnrelatedSave(@TempDir final Path dir) throws IOException {
+        final String geoip = "database:\n"
+                + "  update:\n"
+                + "    by-every-x-days: -1\n"
+                + "show-on-login: true\n";
+        final String edited = "database:\n"
+                + "  update:\n"
+                + "    by-every-x-days: -1\n"
+                + "show-on-login: false\n";
+        final List<ConfigProblem> untouched = ModuleSettingChecks.problemsIn(
+                nodeFrom(edited, dir.resolve("candidate")), nodeFrom(geoip, dir.resolve("current")),
+                new File("geoip.yml"));
+        assertTrue(untouched.isEmpty(), "an untouched hand-edited geoip value blocked a save: " + untouched);
+
+        final String changed = "database:\n"
+                + "  update:\n"
+                + "    by-every-x-days: -1\n"
+                + "show-on-login: true\n";
+        final List<ConfigProblem> reported = ModuleSettingChecks.problemsIn(
+                nodeFrom(changed, dir.resolve("changed")), nodeFrom("show-on-login: true\n", dir.resolve("other")),
+                new File("geoip.yml"));
+        assertEquals(1, reported.size(), "a changed out-of-range geoip interval must be reported: " + reported);
+        assertEquals("database.update.by-every-x-days", reported.get(0).key());
+    }
+
+    @Test
+    public void aHostThatIsNotAnAddressIsRefused(@TempDir final Path dir) throws IOException {
+        final List<ConfigProblem> impossible = ModuleSettingChecks.problemsIn(
+                nodeFrom("statusapi:\n  host: 999.999.999.999\n", dir.resolve("candidate")), null,
+                new File("config.yml"));
+        assertEquals(1, impossible.size(), "an impossible address must be refused: " + impossible);
+        assertEquals("statusapi.host", impossible.get(0).key());
+        for (final String host : new String[] {"127.0.0.1", "localhost", "0.0.0.0", "::1", "play.example.org"}) {
+            assertTrue(ModuleSettingChecks.problemsIn(
+                    nodeFrom("statusapi:\n  host: " + host + "\n", dir.resolve("ok")), null,
+                    new File("config.yml")).isEmpty(), "a bindable host must be accepted: " + host);
+        }
+    }
+
+    @Test
+    public void theGeoipLicenceKeyAndDownloadLinksStayOutOfTheMenus() {
+        assertTrue(ModuleSettingChecks.hidden("geoip.yml", "database.license-key"),
+                "the licence key must not be listed in a menu");
+        assertTrue(ModuleSettingChecks.hidden("geoip.yml", "database.download-url"),
+                "a download link must not be listed in a menu");
+        assertTrue(ModuleSettingChecks.hidden("geoip.yml", "database.download-url-city"),
+                "the city download link must not be listed in a menu");
+        assertFalse(ModuleSettingChecks.hidden("geoip.yml", "show-on-login"),
+                "a setting the geoip screen edits must stay listed");
+        assertFalse(ModuleSettingChecks.hidden("config.yml", "database.license-key"),
+                "another file's key of the same name is not hidden");
+    }
+
+    @Test
+    public void aSparklineLongerThanTheLimitIsRefused(@TempDir final Path dir) throws IOException {
+        final List<ConfigProblem> problems = ModuleSettingChecks.problemsIn(
+                nodeFrom("statusapi:\n  sparkline-capacity: 2147483647\n", dir.resolve("candidate")), null,
+                new File("config.yml"));
+        assertEquals(1, problems.size(),
+                "a capacity that would allocate a huge array must be refused: " + problems);
+        assertEquals("statusapi.sparkline-capacity", problems.get(0).key());
     }
 
     private static CommentedConfigurationNode nodeFrom(final String yaml, final Path dir) throws IOException {

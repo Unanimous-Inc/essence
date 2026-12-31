@@ -41,6 +41,15 @@ final class ModuleSettings {
 
     private static final Map<String, String> FILES = files();
 
+    /** The status API settings the screen offers, read from {@code config.yml}; the bearer token stays file-only. */
+    private static final Set<String> STATUSAPI_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "statusapi.host", "statusapi.port", "statusapi.sample-seconds", "statusapi.sparkline-capacity")));
+
+    /** The geoip.yml settings the screen offers; the licence key and download URLs stay file-only. */
+    private static final Set<String> GEOIP_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+            "database.show-cities", "database.download-if-missing", "database.update.enable",
+            "database.update.by-every-x-days", "show-on-login", "show-on-whois", "enable-locale")));
+
     /** The modules whose settings are judged here before the store sees them. */
     private static final Set<String> CHECKED_MODULES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
             "rewards", "reports", "banks", "stats", "mobstack")));
@@ -222,6 +231,10 @@ final class ModuleSettings {
         files.put("mail", "config.yml");
         files.put("tickets", "config.yml");
         files.put("jails", "config.yml");
+        files.put("statusapi", "config.yml");
+        files.put("geoip", "geoip.yml");
+        files.put("gui", "gui.yml");
+        files.put("bossbar", "bossbars.yml");
         return Collections.unmodifiableMap(files);
     }
 
@@ -298,7 +311,7 @@ final class ModuleSettings {
     }
 
     /**
-     * The value to write for one typed answer after {@link #refusal(String, String)} accepted it.
+     * The value to write for one typed answer after {@link #refusal(String, String, String)} accepted it.
      *
      * @param key the setting entry shown on the screen
      * @param text the answer as typed
@@ -323,7 +336,14 @@ final class ModuleSettings {
      * @param text the answer as typed
      * @return the gui.yml message key of the refusal, or null when the answer is acceptable
      */
-    static String refusal(final String key, final String text) {
+    static String refusal(final String module, final String key, final String text) {
+        final String file = file(module);
+        if (file != null) {
+            final String refused = ModuleSettingChecks.fileRefusalKey(file, key, text);
+            if (refused != null) {
+                return refused;
+            }
+        }
         final String value = text == null ? "" : text.trim();
         if ("sign-use-per-second".equals(key)) {
             try {
@@ -592,6 +612,18 @@ final class ModuleSettings {
     }
 
     private static boolean belongs(final String moduleId, final String key) {
+        if ("statusapi".equals(moduleId)) {
+            return STATUSAPI_KEYS.contains(key);
+        }
+        if ("geoip".equals(moduleId)) {
+            return GEOIP_KEYS.contains(key);
+        }
+        if ("gui".equals(moduleId)) {
+            return true;
+        }
+        if ("bossbar".equals(moduleId)) {
+            return key.startsWith("bars.");
+        }
         if (ModuleSettingChecks.has(moduleId)) {
             return ModuleSettingChecks.lists(moduleId, key);
         }

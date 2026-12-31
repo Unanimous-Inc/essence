@@ -22,6 +22,9 @@ import org.spongepowered.configurate.CommentedConfigurationNode;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -81,7 +84,10 @@ public final class ModuleSettingChecks {
                 return "replace".equalsIgnoreCase(text) || "add".equalsIgnoreCase(text);
             }
         },
-        TEXT("a value from the list the config documents", 0, 0, false);
+        TEXT("a value from the list the config documents", 0, 0, false),
+        PORT("a TCP port from 1 to 65535", 1, 65535, false),
+        HOST("a host name or address this machine can bind", 0, 0, false),
+        CAPACITY("a series length from 1 to 1024", 1, 1024, false);
 
         private final String description;
         private final double min;
@@ -125,6 +131,9 @@ public final class ModuleSettingChecks {
             if (this == TEXT) {
                 return raw != null && !String.valueOf(raw).trim().isEmpty();
             }
+            if (this == HOST) {
+                return isBindableHost(text);
+            }
             final BigDecimal number;
             try {
                 number = new BigDecimal(text);
@@ -147,6 +156,9 @@ public final class ModuleSettingChecks {
             return true;
         }
     }
+
+    /** Full paths inside files that have no module-named section, keyed by the file id. */
+    private static final Map<String, Map<String, Kind>> FILE_KINDS = buildFileKinds();
 
     private static final Map<String, List<String>> KEYS = buildKeys();
     private static final Map<String, Kind> KINDS = buildKinds();
@@ -203,6 +215,26 @@ public final class ModuleSettingChecks {
         keys.put("jails", Collections.unmodifiableList(Arrays.asList(
                 "online-time", "teleport-when-freed")));
         return Collections.unmodifiableMap(keys);
+    }
+
+    private static Map<String, Map<String, Kind>> buildFileKinds() {
+        final Map<String, Map<String, Kind>> files = new LinkedHashMap<>();
+        final Map<String, Kind> config = new LinkedHashMap<>();
+        config.put("statusapi.host", Kind.HOST);
+        config.put("statusapi.port", Kind.PORT);
+        config.put("statusapi.sample-seconds", Kind.COUNT);
+        config.put("statusapi.sparkline-capacity", Kind.CAPACITY);
+        files.put("config.yml", Collections.unmodifiableMap(config));
+        final Map<String, Kind> geoip = new LinkedHashMap<>();
+        geoip.put("database.show-cities", Kind.FLAG);
+        geoip.put("database.download-if-missing", Kind.FLAG);
+        geoip.put("database.update.enable", Kind.FLAG);
+        geoip.put("database.update.by-every-x-days", Kind.COUNT);
+        geoip.put("show-on-login", Kind.FLAG);
+        geoip.put("show-on-whois", Kind.FLAG);
+        geoip.put("enable-locale", Kind.FLAG);
+        files.put("geoip.yml", Collections.unmodifiableMap(geoip));
+        return Collections.unmodifiableMap(files);
     }
 
     private static Map<String, Kind> buildKinds() {
@@ -476,6 +508,11 @@ public final class ModuleSettingChecks {
         if (kind == null || kind.accepts(text == null ? "" : text.trim())) {
             return null;
         }
+        return messageKeyFor(kind);
+    }
+
+    /** The gui.yml refusal line one kind's failed value shows. */
+    private static String messageKeyFor(final Kind kind) {
         switch (kind) {
             case FLAG:
                 return "module-bad-flag";
@@ -484,6 +521,12 @@ public final class ModuleSettingChecks {
                 return "module-bad-count";
             case COUNT_FROM_ZERO:
                 return "module-bad-count-zero";
+            case PORT:
+                return "module-bad-port";
+            case HOST:
+                return "module-bad-host";
+            case CAPACITY:
+                return "module-bad-capacity";
             case AMOUNT:
                 return "module-bad-amount";
             case PRICE:
@@ -529,6 +572,23 @@ public final class ModuleSettingChecks {
             default:
                 return "module-bad-number";
         }
+    }
+
+    /**
+     * The gui.yml message key for a value one file-keyed setting refuses, or null when it accepts the value.
+     *
+     * @param fileId the reload file id the setting lives in
+     * @param path the path inside that file
+     * @param text the answer as typed
+     * @return the gui.yml message key of the refusal, or null when the value is accepted
+     */
+    public static String fileRefusalKey(final String fileId, final String path, final String text) {
+        final Map<String, Kind> kinds = FILE_KINDS.get(fileId);
+        final Kind kind = kinds == null ? null : kinds.get(path);
+        if (kind == null || kind.accepts(text == null ? "" : text.trim())) {
+            return null;
+        }
+        return messageKeyFor(kind);
     }
 
     /**
@@ -594,7 +654,74 @@ public final class ModuleSettingChecks {
                         ConfigNodes.describe(node)));
             }
         }
+        final Map<String, Kind> fileKinds = FILE_KINDS.get(file.getName());
+        if (fileKinds != null) {
+            for (final Map.Entry<String, Kind> entry : fileKinds.entrySet()) {
+                final String[] parts = entry.getKey().split("\\.");
+                final CommentedConfigurationNode node = candidate.node(parts);
+                if (node.virtual() || node.raw() == null || entry.getValue().accepts(node.raw())) {
+                    continue;
+                }
+                // A value the file already holds and the runtime clamps is not this save's to fix: a hand-edited one
+                // must not block every later save of an unrelated key.
+                if (current != null && unchanged(current.node(parts), node)) {
+                    continue;
+                }
+                problems.add(ConfigProblem.of(file, entry.getKey(), entry.getValue().description(),
+                        ConfigNodes.describe(node)));
+            }
+        }
         return problems;
+    }
+
+    /** Whether a value is an address or host name this machine can be asked to bind. */
+    private static boolean isBindableHost(final String text) {
+        if (text.isEmpty() || text.length() > 253) {
+            return false;
+        }
+        if (text.indexOf(':') >= 0) {
+            if (!text.matches("[0-9A-Fa-f:.]+")) {
+                return false;
+            }
+            try {
+                return InetAddress.getByName(text) instanceof Inet6Address;
+            } catch (final UnknownHostException notAnAddress) {
+                return false;
+            }
+        }
+        if (text.matches("[0-9.]+")) {
+            final String[] parts = text.split("\\.", -1);
+            if (parts.length != 4) {
+                return false;
+            }
+            for (final String part : parts) {
+                if (part.isEmpty() || part.length() > 3 || part.length() > 1 && part.charAt(0) == '0') {
+                    return false;
+                }
+                if (Integer.parseInt(part) > 255) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        // A host name: labels of letters, digits, hyphen and underscore, no label over 63 characters.
+        return text.matches("[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?"
+                + "(\\.[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?)*");
+    }
+
+    /** The keys of one file that hold a credential or a download link and never appear in a menu. */
+    private static final List<String> GEOIP_SECRETS = Collections.unmodifiableList(Arrays.asList(
+            "database.license-key", "database.download-url", "database.download-url-city"));
+
+    /**
+     * Whether one path of a file is a credential or link the menus keep out of their lists.
+     *
+     * @param file the file name
+     * @param path the key path inside it
+     * @return true when the path must not be shown in a menu
+     */
+    public static boolean hidden(final String file, final String path) {
+        return "geoip.yml".equals(file) && GEOIP_SECRETS.contains(path);
     }
 
     private static boolean unchanged(final CommentedConfigurationNode before, final CommentedConfigurationNode after) {

@@ -1061,7 +1061,8 @@ public final class MenuManager {
             return;
         }
         final String type = this.configBrowser.type(file, key);
-        if ("LIST".equals(type) || "SECTION".equals(type)) {
+        if ("LIST".equals(type) || "SECTION".equals(type) || !ess.getConfigReload().ids().contains(file)
+                || !ess.getConfigEditor().knows(file)) {
             this.sayGui(player, "module-setting-read-only-click", "path", key);
             return;
         }
@@ -1075,7 +1076,7 @@ public final class MenuManager {
      */
     private void writeModuleSetting(final Player player, final String moduleId, final String file,
                                     final String key, final String text) {
-        final String refusal = ModuleSettings.refusal(key, text);
+        final String refusal = ModuleSettings.refusal(moduleId, key, text);
         if (refusal != null) {
             this.sayGui(player, refusal, "value", text == null ? "" : text.trim());
             this.openModuleSettingKeys(player, moduleId);

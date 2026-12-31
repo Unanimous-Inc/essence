@@ -19,6 +19,7 @@ package dev.essence.core.gui;
 
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
 import dev.essence.core.modules.CoreModule;
@@ -36,6 +37,8 @@ import org.mockito.Mockito;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
 import java.io.File;
 import java.io.IOException;
@@ -270,6 +273,78 @@ public class ModuleSettingsScreensTest {
                 "a non-boolean switch reached the served banks store");
     }
 
+    @Test
+    public void statusapiSettingsEditThePortAndRefuseAnOutOfRangeOne() throws Exception {
+        final PlayerMock player = this.editor("StatusEditor");
+        this.setModuleOff("statusapi");
+        this.openModuleScreen(player, "statusapi");
+        assertTrue(this.holder(player).getEntries().contains("statusapi.port"),
+                "the statusapi screen does not list its port while the module is off: "
+                        + this.holder(player).getEntries());
+
+        this.clickEntry(player, "statusapi.port");
+        this.answer(player, "8100");
+        this.server.getScheduler().performTicks(4L);
+        assertTrue(this.readText(this.configFile()).contains("port: 8100"),
+                "the statusapi port did not reach config.yml: " + this.messages(player));
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(3L);
+        assertEquals(8100, this.ess.getStatusApi().getPort(),
+                "the reload did not serve the new statusapi port: " + this.messages(player));
+
+        this.clickEntry(player, "statusapi.port");
+        this.answer(player, "70000");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"), "a port above 65535 must say nothing changed: " + said);
+        assertEquals(8100, this.ess.getStatusApi().getPort(), "an out-of-range port reached the served status api");
+    }
+
+    @Test
+    public void geoipSettingsToggleFromTheScreenAndGuiRowsStayReadOnly() throws Exception {
+        final PlayerMock player = this.editor("GeoEditor");
+        this.openModuleScreen(player, "geoip");
+        assertTrue(this.holder(player).getEntries().contains("show-on-login"),
+                "the geoip screen does not list show-on-login: " + this.holder(player).getEntries());
+        this.clickEntry(player, "show-on-login");
+        this.answer(player, "false");
+        this.server.getScheduler().performTicks(4L);
+        assertFalse(this.ess.getGeoIP().getConfig().getBoolean("show-on-login", true),
+                "the geoip switch did not reach geoip.yml: " + this.messages(player));
+
+        this.openModuleScreen(player, "gui");
+        this.clickEntry(player, "titles.main");
+        final String said = this.messages(player);
+        assertTrue(said.contains("read only"), "a gui.yml row must say it is read only here: " + said);
+    }
+
+    @Test
+    public void statusapiRefusesAHostThatIsNotAnAddress() throws Exception {
+        final PlayerMock player = this.editor("HostEditor");
+        this.setModuleOff("statusapi");
+        this.openModuleScreen(player, "statusapi");
+        this.clickEntry(player, "statusapi.host");
+        this.answer(player, "999.999.999.999");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"), "an impossible address must say nothing changed: " + said);
+        assertFalse(this.readText(this.configFile()).contains("999.999.999.999"),
+                "the impossible host reached config.yml");
+    }
+
+    @Test
+    public void theGeoipCandidateCheckRefusesAnOutOfRangeInterval() throws Exception {
+        assertTrue(this.ess.getConfigReload().canInspect("geoip.yml"),
+                "geoip.yml is offered in the menus without a candidate check");
+        final File candidate = Files.createTempFile("geoip-candidate", ".yml").toFile();
+        Files.write(candidate.toPath(), ("database:\n  update:\n    by-every-x-days: -1\n"
+                + "show-on-login: true\n").getBytes(StandardCharsets.UTF_8));
+        final CommentedConfigurationNode node =
+                YamlConfigurationLoader.builder().file(candidate).build().load();
+        final List<ConfigProblem> problems = this.ess.getConfigReload().inspect("geoip.yml", node);
+        assertEquals(1, problems.size(),
+                "an out-of-range geoip interval must be refused before the write: " + problems);
+        assertEquals("database.update.by-every-x-days", problems.get(0).key());
+    }
+
     private void stubMetrics() {
         final MetricsWrapper metrics = Mockito.mock(MetricsWrapper.class);
         Mockito.when(metrics.getRegistry()).thenReturn(new MetricsRegistry());
@@ -289,12 +364,29 @@ public class ModuleSettingsScreensTest {
         attachment.setPermission("essence.gui.use", true);
         attachment.setPermission("essence.config.config.yml", true);
         attachment.setPermission("essence.config.hud.yml", true);
+        attachment.setPermission("essence.config.geoip.yml", true);
+        attachment.setPermission("essence.config.gui.yml", true);
+        attachment.setPermission("essence.config.bossbars.yml", true);
         return player;
     }
 
+    private void setModuleOff(final String moduleId) throws Exception {
+        final YamlConfiguration config = YamlConfiguration.loadConfiguration(this.configFile());
+        config.set("modules." + moduleId + ".enabled", Boolean.FALSE);
+        config.save(this.configFile());
+        this.ess.getConfigReload().reload(java.util.Collections.singletonList("config.yml"), results -> { });
+        this.server.getScheduler().performTicks(3L);
+    }
+
     private void openModuleScreen(final PlayerMock player, final String moduleId) {
-        this.menus.open(player, MenuHolder.Type.MAIN, 0);
-        this.clickEntry(player, "modules");
+        this.menus.open(player, MenuHolder.Type.MODULES, 0, null, null, MenuHolder.Type.MAIN);
+        final List<String> entries = this.holder(player).getEntries();
+        final int index = entries.indexOf(moduleId);
+        assertTrue(index >= 0, "the modules screen does not offer " + moduleId + ": " + entries);
+        final int page = index / MenuHolder.PAGE_SIZE;
+        if (page > 0) {
+            this.menus.open(player, MenuHolder.Type.MODULES, page, null, null, MenuHolder.Type.MAIN);
+        }
         this.rightClickEntry(player, moduleId);
         assertEquals(MenuHolder.Type.MODULE_SETTINGS, this.holder(player).getType(),
                 "right-clicking " + moduleId + " did not open its settings screen");

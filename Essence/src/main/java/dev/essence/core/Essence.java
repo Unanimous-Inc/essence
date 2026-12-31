@@ -649,6 +649,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             // reload listener so the reload() below also loads its config and database.
             geoIP = new dev.essence.core.geoip.GeoIPListener(this, getDataFolder());
             addReloadListener(geoIP);
+            configReload.register("geoip.yml", geoIP::readCandidate, geoIP::applyCandidate, geoIP::problemsIn);
             reload();
 
             // The item spawn blacklist is loaded with all other settings, before the item
