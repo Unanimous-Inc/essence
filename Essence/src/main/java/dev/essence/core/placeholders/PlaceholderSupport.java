@@ -199,6 +199,10 @@ public final class PlaceholderSupport {
                 return market(plugin) == null ? "0" : String.valueOf(market(plugin).lotsOf(player.getUniqueId()));
             case "market_cooldown":
                 return market(plugin) == null ? "0" : String.valueOf(market(plugin).cooldownRemaining(player.getUniqueId()));
+            case "market_total":
+                return market(plugin) == null ? "0" : String.valueOf(market(plugin).all().size());
+            case "market_value":
+                return marketValue(plugin, player);
             case "reports_open":
             case "reports_mine":
             case "reports_cooldown":
@@ -452,6 +456,20 @@ public final class PlaceholderSupport {
             return null;
         }
         return plugin.getMarket();
+    }
+
+    private static String marketValue(final Essence plugin, final OfflinePlayer player) {
+        final Market store = market(plugin);
+        if (store == null) {
+            return "0";
+        }
+        BigDecimal total = BigDecimal.ZERO;
+        for (final MarketEntry entry : store.all().values()) {
+            if (entry.getSeller().equals(player.getUniqueId())) {
+                total = total.add(entry.getPrice());
+            }
+        }
+        return total.stripTrailingZeros().toPlainString();
     }
 
     private static String marketListings(final Essence plugin, final OfflinePlayer player) {
