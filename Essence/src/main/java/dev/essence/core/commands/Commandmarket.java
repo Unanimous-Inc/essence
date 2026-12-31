@@ -56,7 +56,6 @@ public class Commandmarket extends EssenceCommand {
             "mine", "",
             "permission", "<id> <node|none>",
             "reload", "");
-    private static final List<String> ACTIONS = new ArrayList<>(SUBCOMMANDS.keySet());
 
     public Commandmarket() {
         super("market");
@@ -303,7 +302,22 @@ public class Commandmarket extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender,
                                                  final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return ACTIONS;
+            final List<String> options = new ArrayList<>();
+            options.add("browse");
+            if (sender.isAuthorized(SELL_NODE)) {
+                options.add("sell");
+            }
+            if (sender.isAuthorized(BUY_NODE)) {
+                options.add("buy");
+                options.add("cancel");
+                options.add("claim");
+                options.add("mine");
+                options.add("permission");
+            }
+            if (sender.isAuthorized(ADMIN_NODE)) {
+                options.add("reload");
+            }
+            return options;
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2 && ("buy".equals(action) || "cancel".equals(action) || "permission".equals(action))) {
