@@ -918,8 +918,8 @@ file-only); geoip lists `database.show-cities`, `database.download-if-missing`,
 `database.update.enable`, `database.update.by-every-x-days`, `show-on-login`,
 `show-on-whois` and `enable-locale` from `geoip.yml`, which now reloads through
 the same service as the other module files; gui and bossbar list their
-`gui.yml` and `bossbars.yml` rows read-only, since neither file is swapped by a
-reload. Every module registered in the plugin now has a right-click settings
+`gui.yml` and `bossbars.yml` rows read-only: `gui.yml` is not a reload target
+and the config editor does not edit either file. Every module registered in the plugin now has a right-click settings
 screen.
 
 Right-clicking **claims** opens its settings screen for `claims.max-area` and
