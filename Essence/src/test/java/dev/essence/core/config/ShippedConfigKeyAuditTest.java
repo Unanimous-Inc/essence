@@ -419,6 +419,7 @@ public class ShippedConfigKeyAuditTest {
             "chat-radius|legacy alias of chat.radius",
             "currency-format|optional decimal pattern shipped commented so the built-in pattern stays unless set",
             "currency-symbol-format-locale|optional currency locale shipped commented so the server locale stays",
+            "disable-eco|shipping any top-level disable-<name> key makes Settings#_getDisabledCommands treat <name> as a disabled command regardless of its value, so the key would turn /eco off on every server; fix that scan before shipping it",
             "disablePrefix|undocumented easter-egg toggle for permission prefixes",
             "disableSuffix|undocumented easter-egg toggle for permission suffixes",
             "kits|legacy section read only by the upgrade migration that moves kits into kits.yml",
@@ -485,8 +486,6 @@ public class ShippedConfigKeyAuditTest {
                 "chat.shout must ship as the '!' the code falls back to");
         assertEquals("?", value(config, "chat.question"),
                 "chat.question must ship as the '?' the code falls back to");
-        assertEquals(Boolean.FALSE, value(config, "disable-eco"),
-                "disable-eco must ship false so a fresh server keeps its economy running");
         final Map<String, Object> tpr = shipped("/tpr.yml");
         assertEquals(Integer.valueOf(10), Integer.valueOf(((Number) value(tpr, "find-attempts")).intValue()),
                 "find-attempts must ship as the code's fallback of 10");

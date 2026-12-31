@@ -1126,10 +1126,6 @@ confirm-home-overwrite: false
 # Defines the balance new players start with.
 starting-balance: 0
 
-# Set this to true to freeze the economy: every command, sign, trade or sale that would change a balance is refused
-# with the reason 'ecoMoneyDisabled' and nothing moves. Reading balances and the balance top still work.
-disable-eco: false
-
 # Defines the cost to use the given commands PER USE.
 # Some commands like /repair have sub-costs. Check the wiki for more information.
 command-costs:
