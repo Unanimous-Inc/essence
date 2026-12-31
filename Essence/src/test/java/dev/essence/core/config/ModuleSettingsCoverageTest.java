@@ -121,12 +121,20 @@ public class ModuleSettingsCoverageTest {
         if (ModuleSettingChecks.readOnlyReason(moduleId, key) != null) {
             return true;
         }
-        for (final String screen : ModuleSettingChecks.modules()) {
+        for (final String screen : SECTIONS.keySet()) {
             if (ModuleSettingChecks.lists(screen, key)) {
                 return true;
             }
         }
-        return false;
+        return ModuleSettingChecks.lists("antibuild", key);
+    }
+
+    @Test
+    public void anInventedKeyIsNotCoveredByACatchAllScreen() {
+        assertFalse(covered("mobstack", "mobstack.spawner.not-a-setting"),
+                "an invented mobstack key must not be reported as covered by a catch-all screen");
+        assertFalse(covered("chat", "chat.not-a-setting"),
+                "an invented chat key must not be reported as covered by a catch-all screen");
     }
 
     @Test
