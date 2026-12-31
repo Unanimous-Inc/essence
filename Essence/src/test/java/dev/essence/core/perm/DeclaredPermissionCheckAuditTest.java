@@ -192,6 +192,15 @@ public class DeclaredPermissionCheckAuditTest {
         parents.put("essence.kits.*",
             "wildcard grant covering every essence.kits.<kit-name> node /kit checks; the kit list is data-driven, "
                 + "so the wildcard cannot be enumerated as children.");
+        parents.put("essence.spawner.*",
+            "wildcard grant covering every essence.spawner.<mob-type> node /spawner checks when changing a "
+                + "spawner's type; the mob list is the server's.");
+        parents.put("essence.spawnerconvert.*",
+            "wildcard grant covering every essence.spawnerconvert.<mob-type> node the block listener checks when a "
+                + "spawner of another type is placed.");
+        parents.put("essence.spawnmob.*",
+            "wildcard grant covering every essence.spawnmob.<mob-type> node /spawnmob checks; the mob list is the "
+                + "server's.");
         return parents;
     }
 
