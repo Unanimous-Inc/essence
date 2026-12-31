@@ -56,6 +56,7 @@ public class GeoIPListener implements Listener, IConf {
     private static final List<String> READER_SETTINGS = Arrays.asList("database.show-cities", "enable-locale",
             "database.download-if-missing", "database.update.enable", "database.update.by-every-x-days");
     private volatile boolean reopening;
+    private volatile boolean reopenPending;
     private final Object readerLock = new Object();
     private volatile boolean disabled;
     private DatabaseReader mmreader = null; // initialize maxmind geoip2 reader
@@ -132,18 +133,24 @@ public class GeoIPListener implements Listener, IConf {
      */
     private void reopenReader() {
         if (this.reopening) {
+            // An edit while a rebuild runs has already swapped the tree: rebuild again from it, or the reader would
+            // keep the type the earlier tree chose.
+            this.reopenPending = true;
             return;
         }
         this.reopening = true;
         this.ess.getServer().getScheduler().runTaskAsynchronously(this.ess, () -> {
             try {
-                if (this.disabled) {
-                    return;
-                }
-                this.closeDatabaseReader();
-                if (this.prepareDatabaseFile()) {
-                    this.applyReader();
-                }
+                do {
+                    this.reopenPending = false;
+                    if (this.disabled) {
+                        return;
+                    }
+                    this.closeDatabaseReader();
+                    if (this.prepareDatabaseFile()) {
+                        this.applyReader();
+                    }
+                } while (this.reopenPending && !this.disabled);
             } finally {
                 this.reopening = false;
             }
@@ -449,6 +456,7 @@ public class GeoIPListener implements Listener, IConf {
             final URL downloadUrl = new URL(url);
             final URLConnection conn = downloadUrl.openConnection();
             conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
             conn.connect();
             InputStream input = conn.getInputStream();
             // The database is written beside the target and moved into place only once the copy has finished: a
