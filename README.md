@@ -975,6 +975,10 @@ and the `pvp`, `keep-spawn-loaded` and `enforce-gamemode` switches `true` or
 `false`. All four screens still open while their module is switched off, so a
 server can be configured before it is enabled.
 
+A coverage guard keeps those screens honest: every key in a named module
+section of the shipped `config.yml` is either shown by a module settings screen
+or documented read-only with its reason in `ModuleSettingChecks`.
+
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
