@@ -96,7 +96,7 @@ public class Commandhologram extends EssenceCommand {
             final Location location = requirePlayer(sender, commandLabel);
             final String id = args[1].toLowerCase(Locale.ENGLISH);
             if (!Holograms.isValidId(id)) {
-                throw new TranslatableException("hologramBadId", args[1]);
+                throw new TranslatableException("hologramBadId");
             }
             if (holograms.exists(id)) {
                 throw new TranslatableException("hologramExists", id);

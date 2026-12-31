@@ -730,7 +730,7 @@ public class MetaItemStack {
             final String[] split = splitPattern.split(string, 2);
 
             if (split.length < 2) {
-                throw new TranslatableException("invalidBanner", split[1]);
+                throw new TranslatableException("invalidBanner");
             }
 
             final PatternType patternType = ess.provider(PatternTypeProvider.class).getPatternTypeByIdentifier(split[0]);
@@ -750,7 +750,7 @@ public class MetaItemStack {
             final String[] split = splitPattern.split(string, 2);
 
             if (split.length < 2) {
-                throw new TranslatableException("invalidBanner", split[1]);
+                throw new TranslatableException("invalidBanner");
             }
 
             final PatternType patternType = ess.provider(PatternTypeProvider.class).getPatternTypeByIdentifier(split[0]);

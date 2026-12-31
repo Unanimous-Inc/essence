@@ -78,7 +78,7 @@ public class Commandnick extends EssenceLoopCommand {
         } else if (user != null && user.isAuthorized("essence.nick.changecolors") && !user.isAuthorized("essence.nick.changecolors.bypass") && !FormatUtil.stripFormat(newNick).equals(user.getName()) && !nick.equalsIgnoreCase("off")) {
             throw new TranslatableException("nickNamesOnlyColorChanges");
         } else if (user != null && !user.isAuthorized("essence.nick.blacklist.bypass") && isNickBanned(newNick)) {
-            throw new TranslatableException("nickNameBlacklist", nick);
+            throw new TranslatableException("nickNameBlacklist");
         }
         return newNick;
     }
