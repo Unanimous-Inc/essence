@@ -530,8 +530,6 @@ final class ModuleSettings {
     }
 
     private static boolean belongs(final String moduleId, final String key) {
-    private static boolean belongs(final String moduleId, final String key) {
         return ModuleSettingChecks.lists(moduleId, key);
-    }
     }
 }
