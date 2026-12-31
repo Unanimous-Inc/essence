@@ -20,16 +20,25 @@ package dev.essence.core.config;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
+import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -101,6 +110,62 @@ public class ModuleSettingsCoverageTest {
             assertTrue(entry.getValue() != null && !entry.getValue().trim().isEmpty(),
                     "'" + entry.getKey() + "' is listed read-only without a reason");
         }
+    }
+
+    @Test
+    public void fractionalStackSpeedAndOtherNumericRefusalsNameTheRightRange() {
+        assertEquals("module-bad-whole-percent",
+                ModuleSettingChecks.refusalKey("mobstack", "spawner.stack-speed-percent", "12.5"),
+                "a fractional stack speed percent must be refused as a whole percent");
+        assertNull(ModuleSettingChecks.refusalKey("mobstack", "spawner.stack-speed-percent", "12"),
+                "a whole stack speed percent must be accepted");
+
+        assertEquals("module-bad-count-zero",
+                ModuleSettingChecks.refusalKey("mobstack", "spawner.max-mobs", "-1"),
+                "max-mobs below zero must be refused as a whole number of zero or more");
+        assertEquals("module-bad-price",
+                ModuleSettingChecks.refusalKey("mobstack", "spawner.obtaining.shop.price", "-0.5"),
+                "a negative shop price must be refused as a number of zero or more");
+        assertNull(ModuleSettingChecks.refusalKey("mobstack", "spawner.obtaining.shop.price", "2.5"),
+                "a fractional shop price must be accepted");
+    }
+
+    @Test
+    public void anUntouchedHandEditedValueDoesNotBlockAnUnrelatedSave(@TempDir final Path dir) throws IOException {
+        final String current = "mobstack:\n"
+                + "  spawner:\n"
+                + "    stack-min-interval: 80000\n"
+                + "    stack-speed-percent: 150\n"
+                + "    stack-name-format: ''\n";
+        final String candidate = "mobstack:\n"
+                + "  max-stack: 25\n"
+                + "  spawner:\n"
+                + "    stack-min-interval: 80000\n"
+                + "    stack-speed-percent: 150\n"
+                + "    stack-name-format: ''\n";
+        final List<ConfigProblem> problems = ModuleSettingChecks.problemsIn(
+                nodeFrom(candidate, dir.resolve("candidate")), nodeFrom(current, dir.resolve("current")),
+                new File("config.yml"));
+        assertTrue(problems.isEmpty(),
+                "an untouched hand-edited value blocked an unrelated save: " + problems);
+    }
+
+    @Test
+    public void aChangedOutOfRangeValueIsStillReported(@TempDir final Path dir) throws IOException {
+        final String current = "mobstack:\n  spawner:\n    stack-min-interval: 20\n";
+        final String candidate = "mobstack:\n  spawner:\n    stack-min-interval: 80000\n";
+        final List<ConfigProblem> problems = ModuleSettingChecks.problemsIn(
+                nodeFrom(candidate, dir.resolve("candidate")), nodeFrom(current, dir.resolve("current")),
+                new File("config.yml"));
+        assertEquals(1, problems.size(), "the changed value must be reported: " + problems);
+        assertEquals("mobstack.spawner.stack-min-interval", problems.get(0).key());
+    }
+
+    private static CommentedConfigurationNode nodeFrom(final String yaml, final Path dir) throws IOException {
+        Files.createDirectories(dir);
+        final Path file = dir.resolve("config.yml");
+        Files.write(file, yaml.getBytes(StandardCharsets.UTF_8));
+        return YamlConfigurationLoader.builder().file(file.toFile()).build().load();
     }
 
     private static List<String> leafPaths(final YamlConfiguration shipped, final String section) {
