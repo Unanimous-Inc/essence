@@ -99,7 +99,7 @@ public class ShippedXmppConfigKeyAuditTest {
 
     private static Map<String, Object> shipped() {
         final String[] candidates = {"src/main/resources/config.yml", "EssenceXMPP/src/main/resources/config.yml",
-                "../EssenceXMPP/src/main/resources/config.yml"};
+            "../EssenceXMPP/src/main/resources/config.yml"};
         for (final String candidate : candidates) {
             final Path path = Paths.get(candidate);
             if (Files.isRegularFile(path)) {

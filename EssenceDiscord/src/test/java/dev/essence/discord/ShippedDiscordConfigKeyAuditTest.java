@@ -204,7 +204,7 @@ public class ShippedDiscordConfigKeyAuditTest {
 
     private static Map<String, Object> shipped(final String module, final String name) {
         final String[] candidates = {"src/main/resources/" + name, module + "/src/main/resources/" + name,
-                "../" + module + "/src/main/resources/" + name};
+            "../" + module + "/src/main/resources/" + name};
         for (final String candidate : candidates) {
             final Path path = Paths.get(candidate);
             if (Files.isRegularFile(path)) {
