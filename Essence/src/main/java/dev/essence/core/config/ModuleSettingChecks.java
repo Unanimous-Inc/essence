@@ -406,6 +406,11 @@ public final class ModuleSettingChecks {
         rewards.put("rewards.multipliers.*",
                 "per-group reward multipliers are a map edited in config.yml");
         readOnly.put("rewards", Collections.unmodifiableMap(rewards));
+        final Map<String, String> chat = new LinkedHashMap<>();
+        chat.put("chat.format", "the chat format is edited in config.yml");
+        chat.put("chat.group-formats", "per-group chat formats are a map edited in config.yml");
+        chat.put("chat.world-aliases", "per-world chat aliases are a map edited in config.yml");
+        readOnly.put("chat", Collections.unmodifiableMap(chat));
         return Collections.unmodifiableMap(readOnly);
     }
 
