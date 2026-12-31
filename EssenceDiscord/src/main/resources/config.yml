@@ -235,6 +235,10 @@ discord-role-blacklist:
   - "123456789012345678"
   - "Members"
 
+# When true the list above is read the other way round: only roles named there are considered for the {color} and
+# {role} placeholders.
+invert-discord-role-blacklist: false
+
 # Role aliases allow you to replace the role names with something different in the Discord->MC chat relay format.
 # If you are using role aliases, make sure to remove the '#' at the start to allow the setting to be read.
 discord-roles-aliases:
