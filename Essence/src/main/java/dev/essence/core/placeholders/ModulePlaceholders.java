@@ -559,9 +559,33 @@ final class ModulePlaceholders {
                 }
                 return String.valueOf(count);
             }
+            case "spawners_owned":
+                return String.valueOf(ownedSpawners(spawners, player.getUniqueId()));
+            case "spawners_stack":
+                return String.valueOf(ownedStack(spawners, player.getUniqueId()));
             default:
                 return null;
         }
+    }
+
+    private static int ownedSpawners(final Collection<SpawnerEntry> spawners, final UUID owner) {
+        int count = 0;
+        for (final SpawnerEntry entry : spawners) {
+            if (entry.getOwner().equals(owner.toString())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static int ownedStack(final Collection<SpawnerEntry> spawners, final UUID owner) {
+        int stack = 0;
+        for (final SpawnerEntry entry : spawners) {
+            if (entry.getOwner().equals(owner.toString())) {
+                stack += entry.getStack();
+            }
+        }
+        return stack;
     }
 
     private static String voting(final Essence plugin, final OfflinePlayer player, final String identifier) {
