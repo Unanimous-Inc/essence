@@ -19,6 +19,7 @@ package dev.essence.core.gui;
 
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.config.ConfigProblem;
 import dev.essence.core.metrics.MetricsRegistry;
 import dev.essence.core.metrics.MetricsWrapper;
 import dev.essence.core.modules.CoreModule;
@@ -36,6 +37,8 @@ import org.mockito.Mockito;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.spongepowered.configurate.CommentedConfigurationNode;
+import org.spongepowered.configurate.yaml.YamlConfigurationLoader;
 
 import java.io.File;
 import java.io.IOException;
@@ -312,6 +315,34 @@ public class ModuleSettingsScreensTest {
         this.clickEntry(player, "titles.main");
         final String said = this.messages(player);
         assertTrue(said.contains("read only"), "a gui.yml row must say it is read only here: " + said);
+    }
+
+    @Test
+    public void statusapiRefusesAHostThatIsNotAnAddress() throws Exception {
+        final PlayerMock player = this.editor("HostEditor");
+        this.setModuleOff("statusapi");
+        this.openModuleScreen(player, "statusapi");
+        this.clickEntry(player, "statusapi.host");
+        this.answer(player, "999.999.999.999");
+        final String said = this.messages(player);
+        assertTrue(said.contains("Nothing was changed"), "an impossible address must say nothing changed: " + said);
+        assertFalse(this.readText(this.configFile()).contains("999.999.999.999"),
+                "the impossible host reached config.yml");
+    }
+
+    @Test
+    public void theGeoipCandidateCheckRefusesAnOutOfRangeInterval() throws Exception {
+        assertTrue(this.ess.getConfigReload().canInspect("geoip.yml"),
+                "geoip.yml is offered in the menus without a candidate check");
+        final File candidate = Files.createTempFile("geoip-candidate", ".yml").toFile();
+        Files.write(candidate.toPath(), ("database:\n  update:\n    by-every-x-days: -1\n"
+                + "show-on-login: true\n").getBytes(StandardCharsets.UTF_8));
+        final CommentedConfigurationNode node =
+                YamlConfigurationLoader.builder().file(candidate).build().load();
+        final List<ConfigProblem> problems = this.ess.getConfigReload().inspect("geoip.yml", node);
+        assertEquals(1, problems.size(),
+                "an out-of-range geoip interval must be refused before the write: " + problems);
+        assertEquals("database.update.by-every-x-days", problems.get(0).key());
     }
 
     private void stubMetrics() {
