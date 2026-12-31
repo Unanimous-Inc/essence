@@ -21,6 +21,8 @@ import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.blocklog.BlockEntry;
+import dev.essence.core.crates.CrateDefinition;
+import dev.essence.core.crates.CrateKey;
 import dev.essence.core.punishments.PunishmentType;
 import dev.essence.core.taxing.Taxing;
 import org.bukkit.Location;
@@ -47,7 +49,9 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -558,6 +562,49 @@ public class PlaceholderModuleTest {
             Files.write(file.toPath(), shipped);
             this.ess.reload();
         }
+    }
+
+    @Test
+    public void theNewestModulesExposeACompletePlaceholderSet() {
+        final PlayerMock subject = this.player("ph_coverage");
+        this.ess.getSpawners().place(this.world.getBlockAt(6, 64, 6).getLocation(), EntityType.ZOMBIE, 200,
+                subject.getUniqueId().toString(), 3, 0);
+        final CrateDefinition crate = this.ess.getCrates().all().values().iterator().next();
+        subject.getInventory().addItem(CrateKey.create(this.ess, crate));
+        this.ess.getMarket().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(15), System.currentTimeMillis());
+        this.ess.getAuctionHouse().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(20), System.currentTimeMillis());
+        final Block chest = this.world.getBlockAt(12, 64, 12);
+        chest.setType(Material.CHEST);
+        this.ess.getChestShops().create(subject.getUniqueId(), subject.getName(), chest,
+                new ItemStack(Material.STONE), BigDecimal.valueOf(4));
+
+        final Map<String, List<String>> required = new LinkedHashMap<>();
+        required.put("mobstack", Arrays.asList("spawners_count", "spawners_world", "spawners_owned",
+                "spawners_stack"));
+        required.put("npcs", Arrays.asList("npcs_visible", "npcs_count"));
+        required.put("crates", Arrays.asList("crate_count", "crate_list", "crate_keys_" + crate.getId(),
+                "crate_keys_total"));
+        required.put("quests", Arrays.asList("quests_completed", "quests_total", "quests_progress_mine-stone",
+                "achievements_completed", "achievements_total", "achievements_first-steps",
+                "achievements_progress_first-steps"));
+        required.put("market", Arrays.asList("market_listings", "market_lots", "market_cooldown", "market_total",
+                "market_value"));
+        required.put("auction-house", Arrays.asList("auction_lots", "auction_claims", "auction_total",
+                "auction_max_lots", "auction_expiring", "auction_value"));
+        required.put("chest-shops", Arrays.asList("chestshop_count", "chestshop_total", "chestshop_value"));
+
+        final List<String> unanswered = new ArrayList<>();
+        for (final Map.Entry<String, List<String>> entry : required.entrySet()) {
+            for (final String identifier : entry.getValue()) {
+                if (this.placeholder(subject, identifier) == null) {
+                    unanswered.add(entry.getKey() + ":" + identifier);
+                }
+            }
+        }
+        assertTrue(unanswered.isEmpty(),
+                "these module placeholders are not registered: " + unanswered);
     }
 
     private String placeholder(final OfflinePlayer player, final String identifier) {
