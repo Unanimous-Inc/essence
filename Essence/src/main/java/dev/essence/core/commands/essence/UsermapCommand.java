@@ -19,6 +19,11 @@ import java.util.logging.Level;
 public class UsermapCommand extends EssenceTreeNode {
 
     @Override
+    public String usageArguments() {
+        return "[full|purge|cache|<player>]";
+    }
+
+    @Override
     protected List<String> permissions() {
         return Collections.singletonList("essence.usermap");
     }

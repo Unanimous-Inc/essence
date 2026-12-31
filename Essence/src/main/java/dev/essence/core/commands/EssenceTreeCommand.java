@@ -12,6 +12,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.TreeMap;
 
 public class EssenceTreeCommand extends EssenceCommand {
@@ -59,6 +61,17 @@ public class EssenceTreeCommand extends EssenceCommand {
         for (final EssenceTreeNode node : new HashSet<>(nodes.values())) {
             node.setEssenceModule(module);
         }
+    }
+
+    @Override
+    public Map<String, String> getSubcommands() {
+        final Map<String, String> subcommands = new LinkedHashMap<>();
+        for (final EssenceTreeNode node : new LinkedHashSet<>(this.nodes.values())) {
+            if (!node.hidden() && !node.permissions().isEmpty()) {
+                subcommands.put(node.names()[0], node.usageArguments());
+            }
+        }
+        return subcommands;
     }
 
     public void runDefault(final User user, final String commandLabel) throws Exception {

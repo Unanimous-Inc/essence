@@ -97,7 +97,9 @@ control — under an independent identity and adds features of its own.
   `essence.auctionhouse.sell`/`essence.auctionhouse.admin`. `/ah browse` lists
   every listing to a player holding `essence.auctionhouse.use`; a player
   without that node sees only their own listings and is told which node
-  reveals the rest.
+  reveals the rest, and `/ah info <id>` answers the same way for another
+  player's listing. Every `essence.auctionhouse.*` node also grants the
+  dispatch node `essence.ah`, so one family grant admits the command.
 - **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
   while holding the item to sell, registers it as a shop; `remove`, `info`, `list`
   and `reload` manage it. Right-clicking a shop chest buys one item out of the
@@ -111,7 +113,9 @@ control — under an independent identity and adds features of its own.
   `essence.chestshops.create`/`essence.chestshops.admin`. `/chestshop list`
   shows every shop to a player holding `essence.chestshops.use`; a player
   without that node sees only their own shops and is told which node reveals
-  the rest.
+  the rest, and `/chestshop info` refuses another player's shop the same way.
+  Every `essence.chestshops.*` node also grants the dispatch node
+  `essence.chestshop`, so one family grant admits the command.
 - **Player market** — `/market` opens a browse screen of every listing you may
   see; clicking one opens a confirmation screen that shows the item, its price
   and the seller before the purchase settles. `/market sell <price>` lists the
@@ -143,9 +147,11 @@ control — under an independent identity and adds features of its own.
   print the same view from chat; `/warps category|icon|title <warp> ...` and
   `sign <warp> [x y z]` (admin) write a warp's category, icon and title into its
   warp file and bind a sign to a warp, writing `[Warp]` and the warp name so
-  right-clicking it runs the `[Warp]` sign path. A warp whose
-  `essence.warps.<name>` node a viewer lacks is left out of the listing, and its
-  category is hidden when nothing in it is visible. `%essence_warps%` and
+  right-clicking it runs the `[Warp]` sign path. A warp whose own `permission`
+  node (or, with `per-warp-permission`, whose `essence.warps.<name>` node) a
+  viewer lacks is left out of the listing, the menu and tab completion, and
+  `/warps info <warp>` and `/warpinfo <warp>` treat it as a missing warp, and
+  its category is hidden when nothing in it is visible. `%essence_warps%` and
   `%essence_warp_categories%` list what the player may use through
   PlaceholderAPI. The whole feature sits behind the `warps` module toggle and
   `essence.warps`/`essence.warps.admin`.
@@ -179,6 +185,8 @@ control — under an independent identity and adds features of its own.
   The `/spawner` command is owned by the `mobs` module toggle, while the
   spawner blocks, stacking, upgrades and drops below are owned by `mobstack`;
   the `/spawner set|remove|info|give|upgrade` actions ask for both modules on.
+  `/spawner` lists and completes only the mobs the viewer holds
+  `essence.spawner.<mob-type>` for.
   Custom spawners are spawner blocks registered with `/spawner set <mob>
   [ticks]`, removed with `/spawner remove` and read with `/spawner info` on the
   block you look at, behind `essence.spawner.admin`; they are kept in
@@ -610,11 +618,12 @@ control — under an independent identity and adds features of its own.
 ## Permissions
 
 Every command is gated by its `essence.<command>` permission (the `/r` alias uses
-`essence.msg`). `plugin.yml` declares the fixed nodes; the table below records the
-broader nodes that also grant narrower nodes. `/ah` and `/chestshop` additionally
-check the `essence.auctionhouse.*` and `essence.chestshops.*` nodes named in their
-feature sections, and their dispatch nodes `essence.ah` and `essence.chestshop` are
-not declared in `plugin.yml` (they fall back to op).
+`essence.msg`). `plugin.yml` is the full list, including `essence.ah` for `/ah` and
+`essence.chestshop` for `/chestshop`; the table below records the broader nodes that
+also grant narrower nodes. `/ah` and `/chestshop` additionally check the
+`essence.auctionhouse.*` and `essence.chestshops.*` nodes named in their feature
+sections, and each of those family nodes also grants its command's dispatch node, so
+a grant of either family admits the command.
 
 | Broader node | Also grants |
 | --- | --- |
@@ -628,6 +637,12 @@ not declared in `plugin.yml` (they fall back to op).
 | `essence.exempt` | `essence.invsee.preventmodify`, `essence.ban.exempt`, `essence.kick.exempt`, `essence.mute.exempt`, `essence.chat.ignoreexempt`, `essence.sudo.exempt`, `essence.tempban.exempt`, `essence.warn.exempt`, `essence.exempt.protect`, `essence.editsign.waxed.exempt` |
 | `essence.spawner.admin` | `essence.spawner.place`, `essence.spawner.break`, `essence.spawner.upgrade`, `essence.spawner.limit.bypass` |
 | `essence.exempt.protect` | `essence.protect.alerts.notrigger`, `essence.protect.exemptbreak`, `essence.protect.exemptplacement`, `essence.protect.exemptusage` |
+| `essence.auctionhouse.use` | `essence.ah` |
+| `essence.auctionhouse.sell` | `essence.ah` |
+| `essence.auctionhouse.admin` | `essence.ah` |
+| `essence.chestshops.use` | `essence.chestshop` |
+| `essence.chestshops.create` | `essence.chestshop` |
+| `essence.chestshops.admin` | `essence.chestshop` |
 
 Legacy alias nodes `essence.warp.otherplayers`, `essence.potion.<potion-name>` and
 `essence.give.item-<item-name>` are kept for existing grants and continue to be
@@ -638,7 +653,10 @@ cooldown without editing `config.yml` or `kits.yml`. The highest held
 `essence.homes.limit.<n>` sets that player's home limit directly, taking
 precedence over both `sethome-multiple` rank sets and the default of one;
 `essence.homes.limit.unlimited` (and its alias `essence.homes.limit.bypass`,
-plus the existing `essence.sethome.multiple.unlimited`) removes the cap. For
+plus the existing `essence.sethome.multiple.unlimited`) removes the cap. With
+`world-home-permissions` on, `/home` leaves a home in a world the viewer does
+not hold `essence.worlds.<world>` for out of its listing, tab completion and
+the homes screen, matching the teleport gate. For
 kits, the smallest held `essence.kits.cooldown.<seconds>` replaces every kit's
 configured delay for that player (`0` makes kits immediately reusable), while
 `essence.kits.cooldown.bypass` (and the existing `essence.kit.exemptdelay`)

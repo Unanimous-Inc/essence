@@ -184,6 +184,32 @@ public class ChestShopListVisibilityTest {
         }
     }
 
+    /**
+     * The documented grant is the create node alone: the dispatcher checks {@code essence.chestshop} before the
+     * command body runs, so a chest-shops grant reaches nothing unless the family node resolves that dispatch node.
+     */
+    @Test
+    public void aCreateNodeGrantAloneAdmitsTheChestshopCommand() throws Exception {
+        final PlayerMock owner = addPlayer("shoplist_dispatch_owner");
+        faceChest(owner);
+        owner.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
+        granted(owner, "essence.chestshops.create");
+        placeChest();
+
+        Essence.TESTING = false;
+        try {
+            assertTrue(owner.hasPermission("essence.chestshop"),
+                    "a grant of essence.chestshops.create did not resolve the essence.chestshop dispatch node");
+            dispatch(owner, "chestshop create 100");
+            final String shop = listedId();
+            final String said = drain(owner);
+            assertTrue(said.contains(shop),
+                    "the create node holder was refused at /chestshop dispatch: " + said);
+        } finally {
+            Essence.TESTING = true;
+        }
+    }
+
     private PlayerMock addPlayer(final String name) throws Exception {
         final PlayerMock player = this.server.addPlayer(name);
         final User user = this.ess.getUser(player);

@@ -78,6 +78,25 @@ public class PluginYmlPermissionsTest {
      */
     private static final String[] ASSEMBLED_FAMILY_TEMPLATES = {"essence.time.world.<world-name>", "essence.tpr.location.<location>"};
 
+    /**
+     * The auction-house and chest-shop family nodes paired with the dispatch node the dispatcher checks for their
+     * command. The dispatcher authorizes {@code essence.<command>} before any command body runs, so a holder of only
+     * a documented family node is refused unless that node carries the dispatch node as a child.
+     */
+    private static final String[][] FAMILY_DISPATCH_CHILDREN = {{"essence.auctionhouse.use", "essence.ah"},
+        {"essence.auctionhouse.sell", "essence.ah"},
+        {"essence.auctionhouse.admin", "essence.ah"},
+        {"essence.chestshops.use", "essence.chestshop"},
+        {"essence.chestshops.create", "essence.chestshop"},
+        {"essence.chestshops.admin", "essence.chestshop"}};
+
+    /**
+     * Each dispatch node paired with the family sibling whose default it must match, so the declaration reads as op
+     * like the rest of the family rather than handing the command to every player.
+     */
+    private static final String[][] FAMILY_DISPATCH_DEFAULTS = {{"essence.ah", "essence.auctionhouse.use"},
+        {"essence.chestshop", "essence.chestshops.use"}};
+
     private static final Pattern CHECK = Pattern.compile(
         "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isOfflinePermissionSet|hasPermission)"
             + "\\s*\\(\\s*\"(essence\\.[^\"]*)\"");
@@ -109,6 +128,84 @@ public class PluginYmlPermissionsTest {
         assertTrue(checked.size() > 100, "expected to find the permission checks in " + root + ", found " + checked.size());
         assertTrue(missing.isEmpty(),
             "these permissions are checked in code but not declared in plugin.yml: " + missing);
+    }
+
+    /**
+     * Every command the dispatcher registers is authorized on {@code essence.<command>} (the {@code /r} alias on
+     * {@code essence.msg}). A dispatch node {@code plugin.yml} never declares falls back to op, so an operator can
+     * neither list nor grant it, and a player granted only the documented feature nodes is refused at dispatch. The
+     * auction-house and chest-shop commands were the two in that state.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void everyCommandDispatchNodeIsDeclared() throws IOException {
+        final Map<String, Object> commands = (Map<String, Object>) pluginYmlRoot().get("commands");
+        assertNotNull(commands, "plugin.yml has no commands section");
+        final Set<String> declared = declaredPermissions();
+        final Set<String> undeclared = new TreeSet<>();
+        for (final String command : commands.keySet()) {
+            final String node = "essence." + ("r".equals(command) ? "msg" : command);
+            if (!declared.contains(node)) {
+                undeclared.add(node);
+            }
+        }
+        assertTrue(undeclared.isEmpty(),
+            "these commands dispatch on a permission node plugin.yml does not declare, so only an operator holds "
+                + "it and no permission plugin can grant it: " + undeclared);
+    }
+
+    /**
+     * A grant of a documented auction-house or chest-shop node must admit the command that reads it. The
+     * dispatcher refuses {@code /ah} or {@code /chestshop} on {@code essence.ah} or {@code essence.chestshop}
+     * before the command body runs, so the family node carries the dispatch node as a child, the way
+     * {@code essence.tax} carries {@code essence.tax.admin}.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void auctionHouseAndChestShopFamilyGrantsAdmitTheirCommand() throws IOException {
+        final Map<String, Object> declarations = declaredPermissionDeclarations();
+        final Map<String, String> wrong = new TreeMap<>();
+        for (final String[] pair : FAMILY_DISPATCH_CHILDREN) {
+            final Map<String, Object> declaration = (Map<String, Object>) declarations.get(pair[0]);
+            final Object children = declaration == null ? null : declaration.get("children");
+            final boolean grants = children instanceof Map
+                && Boolean.TRUE.equals(((Map<String, Object>) children).get(pair[1]));
+            if (!grants) {
+                wrong.put(pair[0] + " -> " + pair[1],
+                    declaration == null ? "the family node is not declared" : "the family node names no such child");
+            }
+        }
+        assertTrue(wrong.isEmpty(),
+            "a player granted only the documented auction-house or chest-shop node is refused at dispatch unless "
+                + "that node grants the command's dispatch node: " + wrong);
+    }
+
+    /**
+     * The two dispatch nodes must carry the same default every sibling in their family carries. A missing
+     * {@code default:} is op, so the dispatch node must read as op like {@code essence.auctionhouse.use} and
+     * {@code essence.chestshops.use}, never as {@code default: true}.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    public void theAuctionHouseAndChestShopDispatchNodesCarryTheirFamilysDefault() throws IOException {
+        final Map<String, Object> declarations = declaredPermissionDeclarations();
+        final Map<String, String> wrong = new TreeMap<>();
+        for (final String[] pair : FAMILY_DISPATCH_DEFAULTS) {
+            final Map<String, Object> dispatch = (Map<String, Object>) declarations.get(pair[0]);
+            final Map<String, Object> sibling = (Map<String, Object>) declarations.get(pair[1]);
+            if (dispatch == null) {
+                wrong.put(pair[0], "not declared");
+                continue;
+            }
+            final String dispatchDefault = String.valueOf(dispatch.get("default"));
+            final String siblingDefault = sibling == null ? "null" : String.valueOf(sibling.get("default"));
+            if (!dispatchDefault.equals(siblingDefault)) {
+                wrong.put(pair[0],
+                    "default: " + dispatchDefault + " while " + pair[1] + " declares " + siblingDefault);
+            }
+        }
+        assertTrue(wrong.isEmpty(),
+            "the /ah and /chestshop dispatch nodes must default the way their family nodes do: " + wrong);
     }
 
     /**

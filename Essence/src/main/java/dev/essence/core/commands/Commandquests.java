@@ -28,13 +28,22 @@ import org.bukkit.Server;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Opens the quest progress view, lists a player's quests, or clears a player's progress. */
 public class Commandquests extends EssenceCommand {
 
+    private static final Map<String, String> SUBCOMMANDS = subcommands(
+            "reset", "<player>");
+
     public Commandquests() {
         super("quests");
+    }
+
+    @Override
+    public Map<String, String> getSubcommands() {
+        return SUBCOMMANDS;
     }
 
     @Override

@@ -35,6 +35,11 @@ import java.util.Locale;
 public final class MenuNode extends EssenceTreeNode {
 
     @Override
+    public String usageArguments() {
+        return "[homes|warps|kits|teleport|economy|moderation|info|reload]";
+    }
+
+    @Override
     protected List<String> permissions() {
         return Collections.singletonList("essence.gui.use");
     }

@@ -25,6 +25,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.Kit;
 import dev.essence.core.Warps;
 import dev.essence.core.User;
+import dev.essence.core.warps.WarpCategories;
 import dev.essence.core.Warnings;
 import dev.essence.core.commands.PlayerNotFoundException;
 import dev.essence.core.config.EssenceConfiguration;
@@ -3025,11 +3026,8 @@ public final class MenuManager {
      * grants, even when a menu entry names the target in another case.</p>
      */
     private boolean warpPermitted(final User user, final String warp) {
-        if (!ess.getSettings().getPerWarpPermission()) {
-            return true;
-        }
         final String stored = ess.getWarps().canonicalName(warp);
-        return user != null && stored != null && user.isAuthorized("essence.warps." + stored);
+        return WarpCategories.canUse(ess, user, stored == null ? warp : stored);
     }
 
     private boolean warpAllowed(final Player player, final String warp) {

@@ -56,6 +56,11 @@ import java.util.logging.Level;
 public class ResetDataCommand extends EssenceTreeNode {
 
     @Override
+    public String usageArguments() {
+        return "<player>";
+    }
+
+    @Override
     protected List<String> permissions() {
         return Collections.singletonList("essence.essence.resetdata");
     }

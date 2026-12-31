@@ -10,6 +10,11 @@ import java.util.List;
 public class DebugCommand extends EssenceTreeNode {
 
     @Override
+    public String usageArguments() {
+        return "[on|off]";
+    }
+
+    @Override
     protected List<String> permissions() {
         return Collections.singletonList("essence.essence.debug");
     }

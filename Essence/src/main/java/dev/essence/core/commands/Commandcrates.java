@@ -32,14 +32,25 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Lists crates, previews their loot, issues crate keys and binds the block a player is looking at. */
 public class Commandcrates extends EssenceCommand {
 
+    private static final Map<String, String> SUBCOMMANDS = subcommands(
+            "preview", "<crate>",
+            "give", "<player> <crate> [amount]",
+            "set", "<crate>",
+            "remove", "");
     private static final List<String> AMOUNTS = Arrays.asList("1", "8", "16", "32", "64");
 
     public Commandcrates() {
         super("crates");
+    }
+
+    @Override
+    public Map<String, String> getSubcommands() {
+        return SUBCOMMANDS;
     }
 
     @Override

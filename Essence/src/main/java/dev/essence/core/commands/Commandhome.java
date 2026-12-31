@@ -121,15 +121,26 @@ public class Commandhome extends EssenceCommand {
                         showError(user.getBase(), exception, commandLabel);
                     }
                 } else {
-                    final int count = homes.size();
-                    if (user.isAuthorized("essence.home.bed")) {
-                        if (bed != null) {
-                            homes.add(user.playerTl("bed"));
-                        } else {
-                            homes.add(user.playerTl("bedNull"));
+                    final List<String> shown = new ArrayList<>();
+                    for (final String home : homes) {
+                        if (visibleHome(user, finalPlayer, home)) {
+                            shown.add(home);
                         }
                     }
-                    user.sendTl("homes", AdventureUtil.parsed(StringUtil.joinList(homes)), count, getHomeLimit(finalPlayer));
+                    if (shown.isEmpty()) {
+                        showError(user.getBase(), new TranslatableException("noPerm",
+                                firstHiddenWorldNode(user, finalPlayer, homes)), commandLabel);
+                        return;
+                    }
+                    final int count = shown.size();
+                    if (user.isAuthorized("essence.home.bed")) {
+                        if (bed != null) {
+                            shown.add(user.playerTl("bed"));
+                        } else {
+                            shown.add(user.playerTl("bedNull"));
+                        }
+                    }
+                    user.sendTl("homes", AdventureUtil.parsed(StringUtil.joinList(shown)), count, getHomeLimit(finalPlayer));
                 }
             });
             if (!player.getBase().isOnline() || player.getBase() instanceof OfflinePlayerStub) {
@@ -140,6 +151,34 @@ public class Commandhome extends EssenceCommand {
                     (bed, failure) -> message.complete(failure == null ? bed : null));
         }
         throw new NoChargeException();
+    }
+
+    /**
+     * Whether the viewer may see one of the owner's homes in a listing: the same world node
+     * {@code /home <name>} requires while {@code world-home-permissions} is on.
+     */
+    private boolean visibleHome(final User viewer, final User owner, final String home) {
+        if (!ess.getSettings().isWorldHomePermissions()) {
+            return true;
+        }
+        final Location location = owner.getHome(home);
+        if (location == null || location.getWorld() == null || viewer.getWorld() == location.getWorld()) {
+            return true;
+        }
+        return viewer.isAuthorized("essence.worlds." + location.getWorld().getName());
+    }
+
+    /** The world node a denied home names in the refusal, or the home node when none can be blamed. */
+    private String firstHiddenWorldNode(final User viewer, final User owner, final List<String> homes) {
+        for (final String home : homes) {
+            if (!visibleHome(viewer, owner, home)) {
+                final Location location = owner.getHome(home);
+                if (location != null && location.getWorld() != null) {
+                    return "essence.worlds." + location.getWorld().getName();
+                }
+            }
+        }
+        return "essence.home";
     }
 
     private String getHomeLimit(final User player) {
@@ -208,7 +247,12 @@ public class Commandhome extends EssenceCommand {
         final boolean canVisitOthers = user.isAuthorized("essence.home.others");
         final boolean canVisitBed = user.isAuthorized("essence.home.bed");
         if (args.length == 1) {
-            final List<String> homes = user.getHomes();
+            final List<String> homes = new ArrayList<>();
+            for (final String home : user.getHomes()) {
+                if (visibleHome(user, user, home)) {
+                    homes.add(home);
+                }
+            }
             if (canVisitBed) {
                 homes.add("bed");
             }
@@ -224,7 +268,11 @@ public class Commandhome extends EssenceCommand {
                     } catch (final Exception ex) {
                         return homes;
                     }
-                    otherUser.getHomes().forEach(home -> homes.add(namePart + ":" + home));
+                    for (final String home : otherUser.getHomes()) {
+                        if (visibleHome(user, otherUser, home)) {
+                            homes.add(namePart + ":" + home);
+                        }
+                    }
                     if (canVisitBed) {
                         homes.add(namePart + ":bed");
                     }
