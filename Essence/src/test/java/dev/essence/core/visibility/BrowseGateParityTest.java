@@ -110,6 +110,8 @@ public class BrowseGateParityTest {
         deny(lister, "essence.crates.give");
         final PlayerMock previewer = addPlayer("gate_crates_previewer", "essence.crates",
                 "essence.crates.preview");
+        final PlayerMock previewOnly = addPlayer("gate_crates_preview_only", "essence.crates.preview");
+        deny(previewOnly, "essence.crates");
         final PlayerMock giver = addPlayer("gate_crates_giver", "essence.crates", "essence.crates.give");
 
         Essence.TESTING = false;
@@ -121,6 +123,8 @@ public class BrowseGateParityTest {
                     "the command menu offered the /crates preview row to a viewer who lacks essence.crates.preview");
             assertTrue(menuRows(previewer, "crates").contains("crates"),
                     "the command menu hid the /crates preview row from a holder of essence.crates.preview");
+            assertFalse(menuRows(previewOnly, "crates").contains("crates"),
+                    "the command menu offered the /crates preview row to a viewer whose /crates dispatch is denied");
 
             final List<String> deniedCrates = completions(lister, "crates", "preview");
             assertFalse(deniedCrates.contains("vote"),
@@ -169,6 +173,9 @@ public class BrowseGateParityTest {
                     "tab completion offered /market sell without essence.market.sell: " + denied);
             assertFalse(denied.contains("buy"),
                     "tab completion offered /market buy without essence.market.use: " + denied);
+            assertTrue(denied.contains("cancel") && denied.contains("claim") && denied.contains("mine")
+                            && denied.contains("permission"),
+                    "tab completion hid the market actions essence.market admits: " + denied);
             assertFalse(denied.contains("reload"),
                     "tab completion offered /market reload without essence.market.admin: " + denied);
 
