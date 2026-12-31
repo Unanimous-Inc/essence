@@ -174,6 +174,18 @@ public class ModuleSettingsCoverageTest {
     }
 
     @Test
+    public void theJailScreenKeysKeepTheirTopLevelConfigPaths() {
+        assertEquals("jail-online-time", ModuleSettingChecks.path("jails", "online-time"),
+                "the jail online-time row must edit the top-level jail-online-time key");
+        assertEquals("teleport-when-freed", ModuleSettingChecks.path("jails", "teleport-when-freed"),
+                "the jail release row must edit the top-level teleport-when-freed key");
+        assertTrue(ModuleSettingChecks.lists("jails", "jail-online-time"),
+                "the jail screen must list jail-online-time");
+        assertTrue(ModuleSettingChecks.lists("jails", "teleport-when-freed"),
+                "the jail screen must list teleport-when-freed");
+    }
+
+    @Test
     public void theWidenedModulesDocumentTheirTablesReadOnly() {
         final List<String> tables = Arrays.asList(
                 "rewards.multipliers.default",
