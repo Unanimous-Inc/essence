@@ -672,12 +672,12 @@ lists, chat and any other PlaceholderAPI-compatible plugin once
 [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) is installed. A
 placeholder that belongs to a module stops there while the module is switched
 off: most are left unanswered, while a few answer a neutral value instead —
-`%essence_crate_count%`, `%essence_crate_keys_<crate>%`,
-`%essence_enchant_count%`, `%essence_enchant_level_<enchant>%`,
-`%essence_market_listings%`, `%essence_market_lots%`,
-`%essence_market_cooldown%`, `%essence_votes_total%`,
-`%essence_votes_streak%`, `%essence_tickets_open%` and
-`%essence_command_uses_<command>%` answer `0`, and
+`%essence_crate_count%`, `%essence_crate_key_total%`,
+`%essence_crate_keys_<crate>%`, `%essence_enchant_count%`,
+`%essence_enchant_level_<enchant>%`, `%essence_market_listings%`,
+`%essence_market_lots%`, `%essence_market_cooldown%`, `%essence_market_total%`,
+`%essence_market_value%`, `%essence_votes_total%`, `%essence_votes_streak%`,
+`%essence_tickets_open%` and `%essence_command_uses_<command>%` answer `0`, and
 `%essence_crate_list%`, `%essence_enchant_list%`, `%essence_warps%` and
 `%essence_warp_categories%` answer an empty string. The placeholders that read
 their store without checking the module switch — `%essence_balance%`,
@@ -695,14 +695,14 @@ among them — keep answering while their module is switched off.
 | warnings | `%essence_warn_last_reason%`, `%essence_warn_last_issuer%` |
 | bounties | `%essence_bounty_count%`, `%essence_bounty_top%` (richest pool's holder), `%essence_bounty_top_amount%` |
 | channels | `%essence_channel%` (the player's selected channel) |
-| mobstack | `%essence_spawners_count%`, `%essence_spawners_world%` (spawners in the player's world) |
+| mobstack | `%essence_spawners_count%`, `%essence_spawners_world%` (spawners in the player's world), `%essence_spawners_owned%` (spawners the player placed), `%essence_spawners_stack%` (total stack size of the player's own spawners) |
 | claims | `%essence_claim_count%`, `%essence_claim_blocks%`, `%essence_claim_at%` |
-| crates | `%essence_crate_count%`, `%essence_crate_list%`, `%essence_crate_keys_<crate>%` (keys held in the inventory) |
+| crates | `%essence_crate_count%`, `%essence_crate_list%`, `%essence_crate_keys_<crate>%` (keys of one crate held in the inventory), `%essence_crate_key_total%` (all crate keys held) |
 | enchants | `%essence_enchant_count%`, `%essence_enchant_list%`, `%essence_enchant_level_<enchant>%` (level on the held item) |
-| market | `%essence_market_listings%` (listings the player may see), `%essence_market_lots%` (own listings), `%essence_market_cooldown%` (seconds until the player may buy again) |
+| market | `%essence_market_listings%` (listings the player may see), `%essence_market_lots%` (own listings), `%essence_market_cooldown%` (seconds until the player may buy again), `%essence_market_total%` (all listings), `%essence_market_value%` (total asking price of the player's own listings) |
 | stats | `%essence_stats_kills%`, `%essence_stats_deaths%`, `%essence_stats_kd_ratio%` (two decimals), `%essence_stats_playtime%` (such as `1m 30s`), `%essence_stats_playtime_seconds%`, `%essence_stats_blocks_mined%` |
-| auction house | `%essence_auction_lots%` (own listings), `%essence_auction_claims%` (items waiting to claim), `%essence_auction_total%` (all listings), `%essence_auction_max_lots%`, `%essence_auction_expiring%` (seconds until the player's soonest listing expires) |
-| chest shops | `%essence_chestshop_count%` (shops the player owns), `%essence_chestshop_total%` |
+| auction house | `%essence_auction_lots%` (own listings), `%essence_auction_claims%` (items waiting to claim), `%essence_auction_total%` (all listings), `%essence_auction_max_lots%`, `%essence_auction_expiring%` (seconds until the player's soonest listing expires), `%essence_auction_value%` (total asking price of the player's own lots) |
+| chest shops | `%essence_chestshop_count%` (shops the player owns), `%essence_chestshop_total%`, `%essence_chestshop_value%` (total price of the player's own shops) |
 | punishments | `%essence_punishments_total%`, `%essence_punishments_active%`, `%essence_punishments_last%` (type of the newest entry, or `none`), `%essence_punishments_last_reason%` |
 | reports | `%essence_reports_open%` (queue size), `%essence_reports_mine%` (filed by the player), `%essence_reports_cooldown%` (seconds until the player may report again) |
 | tickets | `%essence_tickets_open%` (the staff queue size), `%essence_tickets_mine%` (the player's own tickets still waiting), `%essence_tickets_cooldown%` (seconds until the player may file again) |
@@ -716,7 +716,7 @@ among them — keep answering while their module is switched off.
 | npcs | `%essence_npcs_visible%` (NPCs this player may see), `%essence_npcs_count%` |
 | block log | `%essence_blocklog_count%` (all entries), `%essence_blocklog_player%` (entries recorded for the player) |
 | per-world spawns | `%essence_world_spawn%` (the player's world spawn coordinates) |
-| quests and achievements | `%essence_quests_completed%`, `%essence_quests_total%`, `%essence_quests_progress_<id>%`, `%essence_achievements_completed%`, `%essence_achievements_total%`, `%essence_achievements_<id>%` |
+| quests and achievements | `%essence_quests_completed%`, `%essence_quests_total%`, `%essence_quests_progress_<id>%`, `%essence_achievements_completed%`, `%essence_achievements_total%`, `%essence_achievements_progress_<id>%`, `%essence_achievements_<id>%` |
 | HUD | `%essence_hud_visible%` (alias `%essence_hud_enabled%`: whether the player sees any HUD section) |
 | PvP | `%essence_pvp_<world>%` (whether PvP is allowed in that world) |
 | command statistics | `%essence_command_uses_<command>%` (the player's own run count) |
