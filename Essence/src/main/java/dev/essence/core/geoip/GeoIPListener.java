@@ -15,6 +15,8 @@ import dev.essence.core.config.EssenceConfiguration;
 import dev.essence.core.config.reload.ChangeCounts;
 import dev.essence.core.config.reload.ConfigDiff;
 import dev.essence.api.v2.events.AsyncUserDataLoadEvent;
+import dev.essence.core.config.ConfigProblem;
+import dev.essence.core.config.ModuleSettingChecks;
 import org.bukkit.entity.Player;
 import org.spongepowered.configurate.CommentedConfigurationNode;
 import org.bukkit.event.EventHandler;
@@ -36,6 +38,7 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.Date;
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.zip.GZIPInputStream;
@@ -49,6 +52,10 @@ public class GeoIPListener implements Listener, IConf {
     private final File dataFolder;
     private final EssenceConfiguration config;
     private final transient Essence ess;
+    /** The settings the reader is built from: a swap that moves one of them needs a new reader. */
+    private static final List<String> READER_SETTINGS = Arrays.asList("database.show-cities", "enable-locale",
+            "database.download-if-missing", "database.update.enable", "database.update.by-every-x-days");
+    private volatile boolean reopening;
     private DatabaseReader mmreader = null; // initialize maxmind geoip2 reader
     private File databaseFile;
     // A missing database is one configuration state, not one event per join.
@@ -80,9 +87,54 @@ public class GeoIPListener implements Listener, IConf {
      * @return how many values the candidate changed
      */
     public ChangeCounts applyCandidate(final CommentedConfigurationNode candidate) {
+        final boolean readerMoved = readerSettingsMoved(this.config.getRootNode(), candidate);
         final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate);
         this.config.swap(candidate);
+        if (readerMoved) {
+            this.reopenReader();
+        }
         return counts;
+    }
+
+    /**
+     * The values a candidate {@code geoip.yml} holds that this module's settings cannot take.
+     *
+     * @param candidate the tree read from a draft
+     * @return one problem per key whose value is not what the key accepts
+     */
+    public List<ConfigProblem> problemsIn(final CommentedConfigurationNode candidate) {
+        return ModuleSettingChecks.problemsIn(candidate, this.config.getRootNode(),
+                new File(this.dataFolder, "geoip.yml"));
+    }
+
+    /** Whether a swap changes a setting the database reader is chosen and built from. */
+    private static boolean readerSettingsMoved(final CommentedConfigurationNode before,
+                                               final CommentedConfigurationNode after) {
+        for (final String key : READER_SETTINGS) {
+            final String[] parts = key.split("\\.");
+            if (!String.valueOf(before.node(parts).getString("")).equals(after.node(parts).getString(""))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Rebuilds the database reader for the configuration now served, off the server thread because choosing a
+     * database may download one.
+     */
+    private void reopenReader() {
+        if (this.reopening) {
+            return;
+        }
+        this.reopening = true;
+        this.ess.getServer().getScheduler().runTaskAsynchronously(this.ess, () -> {
+            try {
+                reloadConfig();
+            } finally {
+                this.reopening = false;
+            }
+        });
     }
 
     public GeoIPListener(final Essence ess, final File dataFolder) {
