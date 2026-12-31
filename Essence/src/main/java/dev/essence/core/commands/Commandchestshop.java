@@ -33,7 +33,6 @@ import org.bukkit.inventory.ItemStack;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -43,7 +42,6 @@ public class Commandchestshop extends EssenceCommand {
     private static final String USE_NODE = "essence.chestshops.use";
     private static final String CREATE_NODE = "essence.chestshops.create";
     private static final String ADMIN_NODE = "essence.chestshops.admin";
-    private static final List<String> ACTIONS = Arrays.asList("create", "remove", "info", "list", "reload");
 
     public Commandchestshop() {
         super("chestshop");
@@ -188,7 +186,17 @@ public class Commandchestshop extends EssenceCommand {
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return ACTIONS;
+            final List<String> options = new ArrayList<>();
+            if (sender.isAuthorized(CREATE_NODE)) {
+                options.add("create");
+            }
+            options.add("remove");
+            options.add("info");
+            options.add("list");
+            if (sender.isAuthorized(ADMIN_NODE)) {
+                options.add("reload");
+            }
+            return options;
         }
         return new ArrayList<>();
     }

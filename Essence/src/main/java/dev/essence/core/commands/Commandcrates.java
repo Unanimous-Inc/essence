@@ -202,14 +202,19 @@ public class Commandcrates extends EssenceCommand {
         final String sub = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2) {
             if ("give".equals(sub)) {
-                return getPlayers(sender);
+                return sender.isAuthorized("essence.crates.give") ? getPlayers(sender) : Collections.emptyList();
             }
-            if ("preview".equals(sub) || "set".equals(sub)) {
-                return new ArrayList<>(crates.all().keySet());
+            if ("preview".equals(sub)) {
+                return sender.isAuthorized("essence.crates.preview")
+                        ? new ArrayList<>(crates.all().keySet()) : Collections.emptyList();
+            }
+            if ("set".equals(sub)) {
+                return sender.isAuthorized("essence.crates.set")
+                        ? new ArrayList<>(crates.all().keySet()) : Collections.emptyList();
             }
             return Collections.emptyList();
         }
-        if ("give".equals(sub)) {
+        if ("give".equals(sub) && sender.isAuthorized("essence.crates.give")) {
             if (args.length == 3) {
                 return new ArrayList<>(crates.all().keySet());
             }

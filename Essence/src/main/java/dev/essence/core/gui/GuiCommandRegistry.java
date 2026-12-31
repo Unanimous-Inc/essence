@@ -72,6 +72,9 @@ public final class GuiCommandRegistry {
         // /chestshop list shows every shop only to the chest-shop use node, so the row gates on it rather than on
         // the dispatch node essence.chestshop.
         "chestshop list|essence.chestshops.use",
+        // The crates row runs /crates preview, which refuses anyone without the preview node even though the
+        // dispatch node essence.crates admits the button.
+        "crates|essence.crates.preview",
         // /pvp refuses anyone without the admin toggle node.
         "pvp|essence.pvp.admin",
         // /tax is an admin view, so it refuses anyone without the admin node.

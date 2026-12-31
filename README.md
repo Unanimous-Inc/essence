@@ -98,7 +98,9 @@ control — under an independent identity and adds features of its own.
   every listing to a player holding `essence.auctionhouse.use`; a player
   without that node sees only their own listings and is told which node
   reveals the rest, and `/ah info <id>` answers the same way for another
-  player's listing. Every `essence.auctionhouse.*` node also grants the
+  player's listing. Tab completion offers only the subcommands the viewer's
+  nodes admit, and listing ids only where the subcommand's permissions and
+  ownership allow it. Every `essence.auctionhouse.*` node also grants the
   dispatch node `essence.ah`, so one family grant admits the command.
 - **Chest shops** — `/chestshop create <price>` on the chest you are looking at,
   while holding the item to sell, registers it as a shop; `remove`, `info`, `list`
@@ -115,8 +117,10 @@ control — under an independent identity and adds features of its own.
   shows every shop to a player holding `essence.chestshops.use`; a player
   without that node sees only their own shops and is told which node reveals
   the rest, and `/chestshop info` refuses another player's shop the same way.
-  Every `essence.chestshops.*` node also grants the dispatch node
-  `essence.chestshop`, so one family grant admits the command.
+  Tab completion offers `create` only to a holder of
+  `essence.chestshops.create` and `reload` only to a holder of
+  `essence.chestshops.admin`. Every `essence.chestshops.*` node also grants the
+  dispatch node `essence.chestshop`, so one family grant admits the command.
 - **Player market** — `/market` opens a browse screen of every listing you may
   see; clicking one opens a confirmation screen that shows the item, its price
   and the seller before the purchase settles. `/market sell <price>` lists the
@@ -139,7 +143,10 @@ control — under an independent identity and adds features of its own.
   `%essence_market_cooldown%` (seconds until you may buy again),
   `%essence_market_total%` (all listings) and `%essence_market_value%` (the
   total asking price of your own listings) expose the same state through
-  PlaceholderAPI. The whole feature sits behind the `market`
+  PlaceholderAPI. Tab completion offers only the subcommands the viewer's nodes
+  admit, hides listing ids whose per-listing permission node bars the viewer
+  from `buy`, and offers `cancel`/`permission` ids only to the listing's owner
+  or an admin. The whole feature sits behind the `market`
   module toggle and `essence.market`/`essence.market.sell`/`essence.market.use`/
   `essence.market.admin`.
 - **Warp menu** — `/warps` opens a paged menu whose first screen is the
@@ -389,8 +396,10 @@ control — under an independent identity and adds features of its own.
   and `crates.max-give-amount` in `config.yml` tune openings. The whole feature
   sits behind the `crates` module toggle and
   `essence.crates`/`essence.crates.open`/`essence.crates.preview`/
-  `essence.crates.give`/`essence.crates.set`. PlaceholderAPI exposes
-  `%essence_crate_count%`, `%essence_crate_list%`,
+  `essence.crates.give`/`essence.crates.set`. The menu's crates row and
+  `/crates preview` require `essence.crates.preview`, and tab completion offers
+  a subcommand's arguments only to a viewer holding that subcommand's node.
+  PlaceholderAPI exposes `%essence_crate_count%`, `%essence_crate_list%`,
   `%essence_crate_keys_<crate>%` and `%essence_crate_key_total%`.
 - **Enchantments** — custom enchantments defined in `enchants.yml` (trigger:
   `hit`, `block-break` or `bow-shot`; percent chance; level range; effects:
@@ -556,9 +565,11 @@ control — under an independent identity and adds features of its own.
   `%essence_quests_completed%`, `%essence_quests_total%`,
   `%essence_quests_progress_<id>%`, `%essence_achievements_completed%`,
   `%essence_achievements_total%`, `%essence_achievements_progress_<id>%` and
-  `%essence_achievements_<id>%`. The whole
-  feature sits behind the `quests` module toggle and
-  `essence.quests`/`essence.achievements`.
+  `%essence_achievements_<id>%`. The menu row and progress screen require
+  `essence.quests`; completion offers `reset` and its player names with
+  `essence.quests.reset`, and player names directly after `/quests` only with
+  `essence.quests.others`. The whole feature sits
+  behind the `quests` module toggle and `essence.quests`/`essence.achievements`.
 
 - **HUD** — `hud.yml` defines per-permission scoreboard sidebars, a boss bar
   (title, progress, colour, duration) and a tab list header/footer, refreshed by

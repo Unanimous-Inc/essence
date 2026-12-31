@@ -56,7 +56,6 @@ public class Commandmarket extends EssenceCommand {
             "mine", "",
             "permission", "<id> <node|none>",
             "reload", "");
-    private static final List<String> ACTIONS = new ArrayList<>(SUBCOMMANDS.keySet());
 
     public Commandmarket() {
         super("market");
@@ -303,12 +302,45 @@ public class Commandmarket extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender,
                                                  final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return ACTIONS;
+            final List<String> options = new ArrayList<>();
+            options.add("browse");
+            if (sender.isAuthorized(SELL_NODE)) {
+                options.add("sell");
+            }
+            if (sender.isAuthorized(BUY_NODE)) {
+                options.add("buy");
+            }
+            if (sender.isAuthorized(USE_NODE)) {
+                options.add("cancel");
+                options.add("claim");
+                options.add("mine");
+                options.add("permission");
+            }
+            if (sender.isAuthorized(ADMIN_NODE)) {
+                options.add("reload");
+            }
+            return options;
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2 && ("buy".equals(action) || "cancel".equals(action) || "permission".equals(action))) {
             final Market market = ((Essence) this.ess).getMarket();
-            return market == null ? new ArrayList<String>() : new ArrayList<>(market.all().keySet());
+            final String required = "buy".equals(action) ? BUY_NODE : USE_NODE;
+            if (market == null || !sender.isAuthorized(required)) {
+                return new ArrayList<>();
+            }
+            final Player viewer = sender.isPlayer() ? sender.getPlayer() : null;
+            final List<String> options = new ArrayList<>();
+            for (final MarketEntry entry : market.all().values()) {
+                if ("buy".equals(action)) {
+                    if (viewer == null || entry.isVisibleTo(viewer)) {
+                        options.add(entry.getId());
+                    }
+                } else if (viewer == null || entry.getSeller().equals(viewer.getUniqueId())
+                        || sender.isAuthorized(ADMIN_NODE)) {
+                    options.add(entry.getId());
+                }
+            }
+            return options;
         }
         if (args.length == 3 && "permission".equals(action)) {
             final List<String> scopes = new ArrayList<>();

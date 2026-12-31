@@ -97,6 +97,11 @@ public class PlaceholderModuleTest {
         for (final PlayerMock player : new ArrayList<>(this.server.getOnlinePlayers())) {
             player.disconnect();
         }
+        if (this.ess.getHolograms() != null) {
+            for (final String id : new ArrayList<>(this.ess.getHolograms().all().keySet())) {
+                this.ess.getHolograms().delete(id);
+            }
+        }
     }
 
     @Test
