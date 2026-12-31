@@ -607,6 +607,10 @@ public final class Quests implements IConf {
             return quest == null || quest.getKind() != Quest.Kind.QUEST ? "0" : String.valueOf(this.progress(id, quest));
         }
         if (key.startsWith("achievements_progress_")) {
+            final Quest exact = this.get(key.substring("achievements_".length()));
+            if (exact != null && exact.getKind() == Quest.Kind.ACHIEVEMENT) {
+                return this.isCompleted(id, exact.getId()) ? "true" : "false";
+            }
             final Quest quest = this.get(key.substring("achievements_progress_".length()));
             return quest == null || quest.getKind() != Quest.Kind.ACHIEVEMENT
                     ? "0" : String.valueOf(this.progress(id, quest));
