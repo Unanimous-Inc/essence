@@ -131,10 +131,20 @@ public final class ModuleSettingChecks {
             } catch (final NumberFormatException notANumber) {
                 return false;
             }
-            if (!this.fraction && number.stripTrailingZeros().scale() > 0) {
+            if (number.compareTo(BigDecimal.valueOf(this.min)) < 0
+                    || number.compareTo(BigDecimal.valueOf(this.max)) > 0) {
                 return false;
             }
-            return number.doubleValue() >= this.min && number.doubleValue() <= this.max;
+            if (!this.fraction) {
+                try {
+                    if (number.stripTrailingZeros().scale() > 0) {
+                        return false;
+                    }
+                } catch (final ArithmeticException overflow) {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 

@@ -119,6 +119,9 @@ public class ModuleSettingsCoverageTest {
                 "a fractional stack speed percent must be refused as a whole percent");
         assertNull(ModuleSettingChecks.refusalKey("mobstack", "spawner.stack-speed-percent", "12"),
                 "a whole stack speed percent must be accepted");
+        assertEquals("module-bad-whole-percent",
+                ModuleSettingChecks.refusalKey("mobstack", "spawner.stack-speed-percent", "100e2147483647"),
+                "an overflowing whole percent must be refused rather than throw");
 
         assertEquals("module-bad-count-zero",
                 ModuleSettingChecks.refusalKey("mobstack", "spawner.max-mobs", "-1"),
