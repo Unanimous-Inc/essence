@@ -887,7 +887,9 @@ and edited in `config.yml`; protect lists every `protect.prevent.*` and
 `protect.disable.*` switch except the AntiBuild ones, plus
 `protect.creeper.max-height` and `protect.enderdragon-fakeexplosions`;
 antibuild lists `protect.disable.build`, `protect.disable.use` and
-`protect.disable.warn-on-build-disallow`. The dispatch limit takes a whole
+`protect.disable.warn-on-build-disallow`. The `protect.alert.*` and
+`protect.blacklist.*` block lists stay read-only and are edited in
+`config.yml`. The dispatch limit takes a whole
 number of 1 or more and the creeper max height a whole number of -1 or more (a
 minus one lets creepers explode at any height); anything else is refused before
 `config.yml` is touched.
