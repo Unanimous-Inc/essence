@@ -79,7 +79,12 @@ public class GeoIPListener implements Listener, IConf {
      * @throws ConfigCandidateException when the file does not parse
      */
     public CommentedConfigurationNode readCandidate() throws ConfigCandidateException {
-        return this.config.readCandidateOrEmpty();
+        final CommentedConfigurationNode candidate = this.config.readCandidateOrEmpty();
+        final List<ConfigProblem> problems = this.problemsIn(candidate);
+        if (!problems.isEmpty()) {
+            throw new ConfigCandidateException(problems);
+        }
+        return candidate;
     }
 
     /**
@@ -422,7 +427,7 @@ public class GeoIPListener implements Listener, IConf {
         }
     }
 
-    private void downloadDatabase() {
+    private synchronized void downloadDatabase() {
         try {
             String url;
             if (this.config.getBoolean("database.show-cities", false)) {
