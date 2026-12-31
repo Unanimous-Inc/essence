@@ -1,6 +1,20 @@
 # Configuration for the random teleport command.
 # Some settings may be defaulted and can be changed using the '/settpr' command in-game.
 default-location: '{world}'
+# How many candidate spots the search checks before giving up on one teleport.
+find-attempts: 10
+# How many found spots are kept between teleports so repeated calls need not search again.
+cache-threshold: 10
+# Whether a named location under 'locations' requires the matching 'essence.tpr.<location>' permission.
+per-location-permission: false
+# Per-location overrides. Each entry is one named location with its own center, min-range and max-range,
+# for example:
+# locations:
+#   nether:
+#     center: {world: world_nether, x: 0, y: 64, z: 0}
+#     min-range: 500
+#     max-range: 5000
+locations: {}
 excluded-biomes:
   - cold_ocean
   - deep_cold_ocean
