@@ -1061,7 +1061,8 @@ public final class MenuManager {
             return;
         }
         final String type = this.configBrowser.type(file, key);
-        if ("LIST".equals(type) || "SECTION".equals(type) || !ess.getConfigReload().ids().contains(file)) {
+        if ("LIST".equals(type) || "SECTION".equals(type) || !ess.getConfigReload().ids().contains(file)
+                || !ess.getConfigEditor().knows(file)) {
             this.sayGui(player, "module-setting-read-only-click", "path", key);
             return;
         }
