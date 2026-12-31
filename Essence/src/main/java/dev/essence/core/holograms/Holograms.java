@@ -261,13 +261,22 @@ public final class Holograms implements IConf {
                     final String key = definition.getId().toLowerCase(Locale.ENGLISH);
                     final String base = "holograms." + key;
                     final Location location = definition.getLocation();
-                    if (!this.snapshot.containsKey(key)) {
+                    final List<String> lines;
+                    if (this.snapshot.containsKey(key)) {
+                        lines = new ArrayList<>(this.snapshot.get(key).getLines());
+                        if (lines.isEmpty()) {
+                            lines.add(definition.getLine());
+                        } else {
+                            lines.set(0, definition.getLine());
+                        }
+                    } else {
                         this.config.setProperty(base + ".world", location.getWorld().getName());
                         this.config.setProperty(base + ".x", location.getX());
                         this.config.setProperty(base + ".y", location.getY());
                         this.config.setProperty(base + ".z", location.getZ());
+                        lines = Collections.singletonList(definition.getLine());
                     }
-                    this.config.setProperty(base + ".lines", Collections.singletonList(definition.getLine()));
+                    this.config.setProperty(base + ".lines", lines);
                     changed = true;
                 }
             }
@@ -616,6 +625,21 @@ public final class Holograms implements IConf {
                     entity.remove();
                 }
             }
+        }
+    }
+
+    /**
+     * Whether the file on disk differs from the definitions the plugin serves, such as an edit that has not been
+     * reloaded or a file that does not parse.
+     *
+     * @return true when a write would overwrite an unloaded change
+     */
+    public boolean hasUnloadedChanges() {
+        try {
+            final CommentedConfigurationNode disk = this.config.readCandidateOrEmpty();
+            return !ConfigDiff.between(this.config.getRootNode(), disk).isEmpty();
+        } catch (final ConfigCandidateException refused) {
+            return true;
         }
     }
 
