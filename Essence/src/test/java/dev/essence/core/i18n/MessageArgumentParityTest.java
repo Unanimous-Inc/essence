@@ -145,9 +145,9 @@ public class MessageArgumentParityTest {
         add(divergences, "messages_de.properties", "mutedUserSpeaks", "sudoExempt");
         add(divergences, "messages_es.properties", "muteNotifyFor", "mutedUserSpeaks", "sudoExempt", "weatherStorm", "weatherSun");
         add(divergences, "messages_et.properties", "antiBuildBreak");
-        add(divergences, "messages_fr.properties", "mailFormat", "pTimeSetFixed");
+        add(divergences, "messages_fr.properties", "pTimeSetFixed");
         add(divergences, "messages_ga_IE.properties", "addedToOthersAccount");
-        add(divergences, "messages_he.properties", "failedToCloseConfig", "failedToWriteConfig", "gameMode", "helpPlugin",
+        add(divergences, "messages_he.properties", "failedToWriteConfig", "gameMode", "helpPlugin",
                 "jailReleased", "kill", "killExempt", "kitGiveTo");
         add(divergences, "messages_it.properties", "mutedUserSpeaks", "sudoExempt");
         add(divergences, "messages_ja.properties", "itemId", "teleportRequestAllCancelled");
