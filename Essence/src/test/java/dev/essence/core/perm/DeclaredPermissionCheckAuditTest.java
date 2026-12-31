@@ -186,6 +186,12 @@ public class DeclaredPermissionCheckAuditTest {
         parents.put("essence.seen.extra",
             "grouping parent for the /seen detail nodes; /seen checks essence.seen.ip, .location, .uuid, "
                 + ".firstlogin and .whitelist one at a time and never the parent.");
+        parents.put("essence.gamemode.*",
+            "wildcard grant covering the modes /gamemode checks individually (essence.gamemode, .others and .all, "
+                + "which the children list names).");
+        parents.put("essence.kits.*",
+            "wildcard grant covering every essence.kits.<kit-name> node /kit checks; the kit list is data-driven, "
+                + "so the wildcard cannot be enumerated as children.");
         return parents;
     }
 
