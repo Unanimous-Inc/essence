@@ -217,7 +217,8 @@ control — under an independent identity and adds features of its own.
   stack of two or more floats a hologram above the block in
   `mobstack.spawner.stack-hologram-format` when `mobstack.spawner.stack-hologram`
   is true (the `holograms` module must also be on for the hologram to render,
-  and switching that module off removes the stack's hologram),
+  and switching that module off removes the stack's hologram until it is
+  switched back on),
   and mining the block drops one spawner item per stack, each named in
   `mobstack.spawner.stack-name-format` with `mobstack.spawner.stack-lore-format`
   and `mobstack.spawner.owner-lore-format` lore and its type and owner on the
