@@ -317,7 +317,27 @@ public class Commandah extends EssenceCommand {
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2 && ("buy".equals(action) || "cancel".equals(action) || "info".equals(action))) {
             final AuctionHouse house = ((Essence) this.ess).getAuctionHouse();
-            return house == null ? new ArrayList<String>() : new ArrayList<>(house.all().keySet());
+            if (house == null) {
+                return new ArrayList<>();
+            }
+            final Player viewer = sender.isPlayer() ? sender.getPlayer() : null;
+            final List<String> options = new ArrayList<>();
+            for (final AuctionEntry entry : house.all().values()) {
+                if ("buy".equals(action)) {
+                    if (sender.isAuthorized(USE_NODE)) {
+                        options.add(entry.getId());
+                    }
+                } else if ("cancel".equals(action)) {
+                    if (sender.isAuthorized(USE_NODE)
+                            && (viewer == null || entry.getSeller().equals(viewer.getUniqueId()))) {
+                        options.add(entry.getId());
+                    }
+                } else if (sender.isAuthorized(USE_NODE) || viewer == null
+                        || entry.getSeller().equals(viewer.getUniqueId())) {
+                    options.add(entry.getId());
+                }
+            }
+            return options;
         }
         return new ArrayList<>();
     }
