@@ -53,7 +53,6 @@ public class Commandah extends EssenceCommand {
             "claim", "",
             "info", "<id>",
             "reload", "");
-    private static final List<String> ACTIONS = new ArrayList<>(SUBCOMMANDS.keySet());
 
     public Commandah() {
         super("ah");
@@ -299,7 +298,21 @@ public class Commandah extends EssenceCommand {
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return ACTIONS;
+            final List<String> options = new ArrayList<>();
+            if (sender.isAuthorized(SELL_NODE)) {
+                options.add("sell");
+            }
+            options.add("browse");
+            if (sender.isAuthorized(USE_NODE)) {
+                options.add("buy");
+                options.add("cancel");
+                options.add("claim");
+            }
+            options.add("info");
+            if (sender.isAuthorized(ADMIN_NODE)) {
+                options.add("reload");
+            }
+            return options;
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2 && ("buy".equals(action) || "cancel".equals(action) || "info".equals(action))) {
