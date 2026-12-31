@@ -190,8 +190,11 @@ public class ModuleSettingsCoverageTest {
         final List<String> tables = Arrays.asList(
                 "rewards.multipliers.default",
                 "chat.format",
+                "chat.format.normal",
                 "chat.group-formats",
+                "chat.group-formats.admins",
                 "chat.world-aliases",
+                "chat.world-aliases.plots",
                 "protect.alert.on-placement",
                 "protect.blacklist.placement");
         for (final String key : tables) {
