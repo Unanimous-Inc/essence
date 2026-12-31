@@ -585,7 +585,7 @@ public class PlaceholderModuleTest {
                 "spawners_stack"));
         required.put("npcs", Arrays.asList("npcs_visible", "npcs_count"));
         required.put("crates", Arrays.asList("crate_count", "crate_list", "crate_keys_" + crate.getId(),
-                "crate_keys_total"));
+                "crate_key_total"));
         required.put("quests", Arrays.asList("quests_completed", "quests_total", "quests_progress_mine-stone",
                 "achievements_completed", "achievements_total", "achievements_first-steps",
                 "achievements_progress_first-steps"));
