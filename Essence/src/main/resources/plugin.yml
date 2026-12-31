@@ -872,13 +872,21 @@ permissions:
     description: Players with this permission will be set to afk after a period of inaction as defined in the config file
   essence.afk.kickexempt:
     description: Players with this permission will not be kicked for being AFK
+  essence.ah:
+    description: Allows access to the /ah command
   essence.auctionhouse.use:
     description: Allows browsing, buying, cancelling and claiming auction-house listings
+    children:
+      essence.ah: true
   essence.auctionhouse.sell:
     description: Allows listing the item in hand in the auction house
+    children:
+      essence.ah: true
   essence.auctionhouse.admin:
     description: Allows reloading the auction house
     default: op
+    children:
+      essence.ah: true
   essence.antioch:
     description: Allows access to the /antioch command
   essence.back:
@@ -2151,13 +2159,21 @@ permissions:
     description: Allows access to the /anvil command
   essence.cartographytable:
     description: Allows access to the /cartographytable command
+  essence.chestshop:
+    description: Allows access to the /chestshop command
   essence.chestshops.use:
     description: Allows buying from chest shops
+    children:
+      essence.chestshop: true
   essence.chestshops.create:
     description: Allows registering a chest as a shop
+    children:
+      essence.chestshop: true
   essence.chestshops.admin:
     description: Allows removing any chest shop and reloading chest-shops.yml
     default: op
+    children:
+      essence.chestshop: true
   essence.market:
     description: Allows opening the /market browse menu and interface
   essence.market.sell:

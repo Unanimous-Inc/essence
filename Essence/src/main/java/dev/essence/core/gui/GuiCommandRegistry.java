@@ -66,9 +66,11 @@ public final class GuiCommandRegistry {
         "unmute|essence.mute",
         "player:unmute|essence.mute",
         "player:exp|essence.exp.give",
-        // /ah browse reads the auction-house use node, so the row must not fall back to the undeclared essence.ah.
+        // /ah browse shows every listing only to the auction-house use node, so the row gates on it rather than on
+        // the dispatch node essence.ah.
         "ah browse|essence.auctionhouse.use",
-        // /chestshop list reads the chest-shop use node; essence.chestshop is not declared in plugin.yml.
+        // /chestshop list shows every shop only to the chest-shop use node, so the row gates on it rather than on
+        // the dispatch node essence.chestshop.
         "chestshop list|essence.chestshops.use",
         // /pvp refuses anyone without the admin toggle node.
         "pvp|essence.pvp.admin",
