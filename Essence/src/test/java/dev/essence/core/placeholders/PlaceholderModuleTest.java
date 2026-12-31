@@ -644,6 +644,48 @@ public class PlaceholderModuleTest {
                 "the chest shop value did not sum the price of the player's own shop");
     }
 
+    @Test
+    public void theNewestModulePlaceholdersRespectTheirModuleSwitches() throws IOException {
+        final PlayerMock subject = this.player("ph_coverage_off");
+        this.ess.getSpawners().place(this.world.getBlockAt(8, 64, 8).getLocation(), EntityType.ZOMBIE, 200,
+                subject.getUniqueId().toString(), 2, 0);
+        this.ess.getMarket().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(5), System.currentTimeMillis());
+        final Block chest = this.world.getBlockAt(14, 64, 14);
+        chest.setType(Material.CHEST);
+        this.ess.getChestShops().create(subject.getUniqueId(), subject.getName(), chest,
+                new ItemStack(Material.STONE), BigDecimal.valueOf(2));
+
+        final String[] modules = {"mobstack", "crates", "quests", "market", "auction-house", "chest-shops"};
+        final File file = new File(this.ess.getDataFolder(), "config.yml");
+        final byte[] shipped = Files.readAllBytes(file.toPath());
+        try {
+            for (final String module : modules) {
+                this.writeModuleEnabled(file, module, false);
+            }
+            this.ess.reload();
+            assertNull(this.placeholder(subject, "spawners_owned"),
+                    "a disabled mobstack module still answered spawners_owned");
+            assertNull(this.placeholder(subject, "spawners_stack"),
+                    "a disabled mobstack module still answered spawners_stack");
+            assertNull(this.placeholder(subject, "achievements_progress_first-steps"),
+                    "a disabled quests module still answered the achievement progress");
+            assertNull(this.placeholder(subject, "auction_value"),
+                    "a disabled auction-house module still answered auction_value");
+            assertNull(this.placeholder(subject, "chestshop_value"),
+                    "a disabled chest-shops module still answered chestshop_value");
+            assertEquals("0", this.placeholder(subject, "crate_key_total"),
+                    "a disabled crates module did not answer zero crate keys");
+            assertEquals("0", this.placeholder(subject, "market_total"),
+                    "a disabled market module did not answer zero listings");
+            assertEquals("0", this.placeholder(subject, "market_value"),
+                    "a disabled market module did not answer zero value");
+        } finally {
+            Files.write(file.toPath(), shipped);
+            this.ess.reload();
+        }
+    }
+
     private String placeholder(final OfflinePlayer player, final String identifier) {
         return PlaceholderSupport.resolve(this.ess, player, identifier);
     }
