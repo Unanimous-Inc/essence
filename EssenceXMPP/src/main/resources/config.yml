@@ -25,7 +25,7 @@ debug: false
 
 # Whether to enable sending the server log over XMPP.
 log-enabled: false
-# Whether to skip forwarding the server's 'Can't keep up!' lag line to XMPP.
+# Whether to skip forwarding the exact legacy 'Can't keep up! Did the system time change, or is the server overloaded?' line to XMPP.
 ignore-lag-messages: true
 # The minimum log level message that should be sent over XMPP.
 # Possible values include: info, warning, severe

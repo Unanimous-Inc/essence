@@ -3,9 +3,9 @@
 default-location: '{world}'
 # How many candidate spots the search checks before giving up on one teleport.
 find-attempts: 10
-# How many found spots are kept between teleports so repeated calls need not search again.
+# Refill the cache when it holds fewer than this many spots; a refill attempts find-attempts candidates.
 cache-threshold: 10
-# Whether a named location under 'locations' requires the matching 'essence.tpr.<location>' permission.
+# Whether a named location under 'locations' requires the matching 'essence.tpr.location.<location>' permission.
 per-location-permission: false
 # Per-location overrides. Each entry is one named location with its own center, min-range and max-range,
 # for example:

@@ -94,7 +94,7 @@ public class ShippedXmppConfigKeyAuditTest {
     public void theLagLineSwitchShipsWithTheCodeDefault() {
         final Map<String, Object> shipped = shipped();
         assertEquals(Boolean.TRUE, value(shipped, "ignore-lag-messages"),
-                "ignore-lag-messages must ship true because the code's fallback skips the lag line");
+                "ignore-lag-messages must ship true because the code's fallback skips the exact legacy lag line");
     }
 
     private static Map<String, Object> shipped() {
