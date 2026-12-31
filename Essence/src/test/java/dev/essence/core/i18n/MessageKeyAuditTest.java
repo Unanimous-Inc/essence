@@ -203,6 +203,39 @@ public class MessageKeyAuditTest {
     }
 
     @Test
+    public void aKeyHeldInALocalVariableIsStillRequiredInEveryPack() {
+        final String source = "class Fixture {\n"
+                + "    void run(final Object sender) {\n"
+                + "        String tlKey = \"localVariableKey\";\n"
+                + "        sender.sendTl(tlKey);\n"
+                + "    }\n"
+                + "}\n";
+        final Map<String, String> base = Collections.singletonMap("keyEveryPackCarries", "text");
+        final Set<String> referenced = referencedKeys(Collections.singletonList(source), base.keySet(),
+                Collections.<String>emptySet(), Collections.<String>emptySet(), Collections.<String>emptySet());
+        final List<String> missing = missingFromPacks(referenced, packMap(base));
+        assertTrue(missing.stream().anyMatch(finding -> finding.contains("localVariableKey")),
+                "the audit did not resolve a literal assigned to a local key variable, so deleting it from every "
+                        + "pack would escape the missing-key check: " + missing);
+    }
+
+    @Test
+    public void aParenthesizedTernaryInTheSenderFreeBroadcastIsReported() {
+        final String source = "class Fixture {\n"
+                + "    void run(boolean flag, Object value) {\n"
+                + "        ess.broadcastTl((flag ? \"parenLeftKey\" : \"parenRightKey\"), value);\n"
+                + "    }\n"
+                + "}\n";
+        final Map<String, String> base = Collections.singletonMap("keyEveryPackCarries", "text");
+        final Set<String> referenced = referencedKeys(Collections.singletonList(source), base.keySet(),
+                Collections.<String>emptySet(), Collections.<String>emptySet(), Collections.<String>emptySet());
+        final List<String> missing = missingFromPacks(referenced, packMap(base));
+        assertTrue(missing.stream().anyMatch(finding -> finding.contains("parenLeftKey"))
+                        && missing.stream().anyMatch(finding -> finding.contains("parenRightKey")),
+                "the audit did not look through the parentheses around a sender-free ternary key: " + missing);
+    }
+
+    @Test
     public void everyMessageKeyLookedUpInSourceResolvesInAllThreePacks() throws IOException {
         final Map<String, Map<String, String>> packs = readAuthoredPacks();
         final List<String> sources = sourceTexts();
@@ -324,8 +357,9 @@ public class MessageKeyAuditTest {
             final Set<String> pluginCommands, final Set<String> commandNames, final Set<String> chatTypes) {
         final Set<String> referenced = new LinkedHashSet<>();
         for (final String source : sources) {
+            final Map<String, Set<String>> assignments = literalAssignments(source);
             for (final String callName : KEY_CALLS) {
-                collectCallLiterals(source, callName, referenced);
+                collectCallLiterals(source, callName, referenced, assignments);
             }
             collectHelperLiterals(source, referenced);
             collectEnumKeyLiterals(source, referenced);
@@ -403,8 +437,10 @@ public class MessageKeyAuditTest {
      * @param source the source text
      * @param callName the method or constructor name
      * @param into the set to add to
+     * @param assignments literal values assigned to local variables in this source
      */
-    private static void collectCallLiterals(final String source, final String callName, final Set<String> into) {
+    private static void collectCallLiterals(final String source, final String callName, final Set<String> into,
+            final Map<String, Set<String>> assignments) {
         final Matcher matcher = Pattern.compile("\\b" + Pattern.quote(callName) + "\\s*\\(").matcher(source);
         while (matcher.find()) {
             final List<String> args = arguments(source, matcher.end());
@@ -422,9 +458,38 @@ public class MessageKeyAuditTest {
                 }
             }
             if (keyIndex < args.size()) {
-                into.addAll(literalKeys(args.get(keyIndex)));
+                final String keyArgument = args.get(keyIndex).trim();
+                final List<String> literals = literalKeys(keyArgument);
+                if (!literals.isEmpty()) {
+                    into.addAll(literals);
+                } else if (assignments.containsKey(keyArgument)) {
+                    into.addAll(assignments.get(keyArgument));
+                }
             }
         }
+    }
+
+    /**
+     * Collects the string literals assigned to local variables, so a key held in a variable and passed to a
+     * translation call is still required.
+     *
+     * @param source the source text
+     * @return each assigned variable's literal values
+     */
+    private static Map<String, Set<String>> literalAssignments(final String source) {
+        final Map<String, Set<String>> assignments = new LinkedHashMap<>();
+        final Matcher matcher = Pattern.compile("\\b(\\w+)\\s*=\\s*\"([^\"\\\\\\n]*)\"\\s*;").matcher(source);
+        while (matcher.find()) {
+            if (matcher.group(2).isEmpty()) {
+                continue;
+            }
+            final String variable = matcher.group(1);
+            if (!assignments.containsKey(variable)) {
+                assignments.put(variable, new LinkedHashSet<>());
+            }
+            assignments.get(variable).add(matcher.group(2));
+        }
+        return assignments;
     }
 
     /**
@@ -489,7 +554,7 @@ public class MessageKeyAuditTest {
      * @return true when the expression itself is a key expression
      */
     private static boolean isKeyExpression(final String expression) {
-        final String trimmed = expression.trim();
+        final String trimmed = stripOuterParentheses(expression);
         if (ONLY_LITERAL.matcher(trimmed).matches()) {
             return true;
         }
@@ -521,6 +586,59 @@ public class MessageKeyAuditTest {
             }
         }
         return question && colon;
+    }
+
+    /**
+     * Strips balanced parentheses wrapping the whole expression.
+     *
+     * @param expression the expression to unwrap
+     * @return the expression without its outer parentheses
+     */
+    private static String stripOuterParentheses(final String expression) {
+        String trimmed = expression.trim();
+        while (trimmed.startsWith("(")) {
+            final int close = matchingParenthesis(trimmed, 0);
+            if (close != trimmed.length() - 1) {
+                break;
+            }
+            trimmed = trimmed.substring(1, close).trim();
+        }
+        return trimmed;
+    }
+
+    /**
+     * Finds the closing parenthesis matching the one at {@code open}, skipping string literals.
+     *
+     * @param text the expression
+     * @param open the index of the opening parenthesis
+     * @return the index of its match, or -1 when none closes it
+     */
+    private static int matchingParenthesis(final String text, final int open) {
+        int depth = 0;
+        boolean inString = false;
+        boolean escaped = false;
+        for (int index = open; index < text.length(); index++) {
+            final char c = text.charAt(index);
+            if (inString) {
+                if (escaped) {
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '"') {
+                    inString = false;
+                }
+            } else if (c == '"') {
+                inString = true;
+            } else if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+                if (depth == 0) {
+                    return index;
+                }
+            }
+        }
+        return -1;
     }
 
     /**
