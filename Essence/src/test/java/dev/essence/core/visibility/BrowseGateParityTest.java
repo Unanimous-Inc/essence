@@ -145,7 +145,7 @@ public class BrowseGateParityTest {
     }
 
     @Test
-    public void marketTabAndBrowseScreenFollowTheMarketNodes() {
+    public void marketTabAndBrowseScreenFollowTheMarketNodes() throws Exception {
         final PlayerMock seller = addPlayer("gate_market_seller", "essence.market", "essence.market.sell",
                 "essence.market.use");
         seller.getInventory().setItemInMainHand(new ItemStack(Material.DIAMOND, 1));
