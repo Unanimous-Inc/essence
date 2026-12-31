@@ -926,7 +926,9 @@ screen from `config.yml`: rewards lists `daily.money-per-day`,
 and `vote.leaderboard-size`; reports lists `cooldown-seconds` and
 `max-reason-length`; banks lists `interest-enabled` and
 `interest-interval-minutes`; stats lists the four `track.*` switches,
-`leaderboard-size` and `playtime-flush-seconds`. Payouts are whole amounts from
+`leaderboard-size` and `playtime-flush-seconds`. The
+`rewards.multipliers.<group>` map stays read-only and is edited in
+`config.yml`. Payouts are whole amounts from
 0, streak and reason-length counts a whole number from 1, hours a number from 0,
 the interval and flush keys whole numbers from 0, and the switches `true` or
 `false`; anything else is refused before the file is written.
