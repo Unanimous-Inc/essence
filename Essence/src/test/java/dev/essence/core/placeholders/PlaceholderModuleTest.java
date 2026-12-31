@@ -607,6 +607,43 @@ public class PlaceholderModuleTest {
                 "these module placeholders are not registered: " + unanswered);
     }
 
+    @Test
+    public void theNewestModulePlaceholdersReportTheValuesTheyName() {
+        final PlayerMock subject = this.player("ph_coverage_values");
+        this.ess.getSpawners().place(this.world.getBlockAt(7, 64, 7).getLocation(), EntityType.ZOMBIE, 200,
+                subject.getUniqueId().toString(), 3, 0);
+        final CrateDefinition crate = this.ess.getCrates().all().values().iterator().next();
+        subject.getInventory().addItem(CrateKey.create(this.ess, crate));
+        this.ess.getMarket().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(15), System.currentTimeMillis());
+        this.ess.getAuctionHouse().create(subject.getUniqueId(), subject.getName(),
+                new ItemStack(Material.DIAMOND), BigDecimal.valueOf(20), System.currentTimeMillis());
+        final Block chest = this.world.getBlockAt(13, 64, 13);
+        chest.setType(Material.CHEST);
+        this.ess.getChestShops().create(subject.getUniqueId(), subject.getName(), chest,
+                new ItemStack(Material.STONE), BigDecimal.valueOf(4));
+
+        assertEquals("1", this.placeholder(subject, "spawners_owned"),
+                "the spawner ownership placeholder did not count the spawner the player placed");
+        assertEquals("3", this.placeholder(subject, "spawners_stack"),
+                "the spawner stack placeholder did not sum the three spawners in the owned stack");
+        assertEquals("1", this.placeholder(subject, "crate_key_total"),
+                "the crate key total did not count the key the player holds");
+        assertEquals("0", this.placeholder(subject, "achievements_progress_first-steps"),
+                "a player who has not broken a block should have no achievement progress");
+        this.ess.getQuests().handleBreak(subject, Material.STONE);
+        assertEquals("1", this.placeholder(subject, "achievements_progress_first-steps"),
+                "the achievement progress placeholder did not report the broken stone block");
+        assertEquals(String.valueOf(this.ess.getMarket().all().size()), this.placeholder(subject, "market_total"),
+                "the market total did not count every listing");
+        assertEquals("15", this.placeholder(subject, "market_value"),
+                "the market value did not sum the asking price of the player's own listing");
+        assertEquals("20", this.placeholder(subject, "auction_value"),
+                "the auction value did not sum the asking price of the player's own lot");
+        assertEquals("4", this.placeholder(subject, "chestshop_value"),
+                "the chest shop value did not sum the price of the player's own shop");
+    }
+
     private String placeholder(final OfflinePlayer player, final String identifier) {
         return PlaceholderSupport.resolve(this.ess, player, identifier);
     }
