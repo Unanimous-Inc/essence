@@ -491,6 +491,15 @@ public final class Holograms implements IConf {
     }
 
     /**
+     * Whether the holograms module is currently rendering and refreshing the stored definitions.
+     *
+     * @return true while the module is active
+     */
+    public boolean isTaskActive() {
+        return this.active;
+    }
+
+    /**
      * Switches the module on or off: spawning the holograms and starting the refresh task, or removing every stand
      * and stopping the task.
      *
