@@ -402,6 +402,10 @@ public final class ModuleSettingChecks {
         mobstack.put("mobstack.spawner.obtaining.shop.per-type.*",
                 "per-mob shop prices are a map edited in config.yml");
         readOnly.put("mobstack", Collections.unmodifiableMap(mobstack));
+        final Map<String, String> rewards = new LinkedHashMap<>();
+        rewards.put("rewards.multipliers.*",
+                "per-group reward multipliers are a map edited in config.yml");
+        readOnly.put("rewards", Collections.unmodifiableMap(rewards));
         return Collections.unmodifiableMap(readOnly);
     }
 
