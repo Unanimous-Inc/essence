@@ -19,14 +19,20 @@ package dev.essence.core.mobstack;
 
 import dev.essence.core.Essence;
 import dev.essence.core.holograms.Hologram;
+import dev.essence.core.holograms.Holograms;
+import dev.essence.core.modules.CoreModule;
 import org.bukkit.Location;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Floats one hologram above a stacked spawner block, through the holograms module on main: created on the first stack,
- * rewritten when the stack moves, removed when the block's spawners are gone or the {@code stack-hologram} switch is
- * off.
+ * rewritten when the stack moves, removed when the block's spawners are gone, the {@code stack-hologram} switch is off
+ * or the holograms module is disabled.
  */
 final class SpawnerHologram {
 
@@ -46,7 +52,8 @@ final class SpawnerHologram {
     }
 
     /**
-     * Shows or rewrites the stack hologram of one spawner, or clears it when the switch is off or the stack is one.
+     * Shows or rewrites the stack hologram of one spawner, or clears it when the switch or the holograms module is off
+     * or the stack is one.
      *
      * @param ess the plugin
      * @param entry the spawner
@@ -54,6 +61,10 @@ final class SpawnerHologram {
     static void sync(final Essence ess, final SpawnerEntry entry) {
         final Location center = entry.center();
         if (center == null) {
+            return;
+        }
+        if (!ess.getModules().isEnabled(CoreModule.HOLOGRAMS)) {
+            clear(ess, center);
             return;
         }
         final SpawnerRules rules = new SpawnerRules(ess);
@@ -70,6 +81,44 @@ final class SpawnerHologram {
             } else if (!existing.getLines().isEmpty() && !line.equals(existing.getLines().get(0))) {
                 ess.getHolograms().setLine(idOf(center), 0, line);
             }
+        } catch (final RuntimeException refused) {
+            ess.getLogger().warning("holograms.yml refused the spawner hologram: " + refused.getMessage());
+        }
+    }
+
+    /**
+     * Shows, rewrites or clears every registered spawner's stack hologram in one batch.
+     *
+     * @param ess the plugin
+     */
+    static void syncAll(final Essence ess) {
+        final Holograms holograms = ess.getHolograms();
+        if (holograms == null) {
+            return;
+        }
+        final SpawnerRules rules = new SpawnerRules(ess);
+        final Map<String, Holograms.Definition> definitions = new LinkedHashMap<>();
+        final List<String> removals = new ArrayList<>();
+        for (final SpawnerEntry entry : ess.getSpawners().all()) {
+            final Location center = entry.center();
+            if (center == null) {
+                continue;
+            }
+            final String id = idOf(center);
+            if (!rules.stackHologram() || entry.getStack() <= 1) {
+                if (holograms.exists(id)) {
+                    removals.add(id);
+                }
+                continue;
+            }
+            final String line = format(rules.hologramFormat(), entry);
+            final Hologram existing = holograms.get(id);
+            if (existing == null || existing.getLines().isEmpty() || !line.equals(existing.getLines().get(0))) {
+                definitions.put(id, new Holograms.Definition(id, center.clone().add(0.0D, HEIGHT, 0.0D), line));
+            }
+        }
+        try {
+            holograms.applyBatch(definitions, removals);
         } catch (final RuntimeException refused) {
             ess.getLogger().warning("holograms.yml refused the spawner hologram: " + refused.getMessage());
         }

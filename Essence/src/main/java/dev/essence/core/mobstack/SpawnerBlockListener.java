@@ -37,6 +37,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockExplodeEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
+import org.bukkit.event.world.WorldLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -239,6 +240,20 @@ public final class SpawnerBlockListener implements Listener {
             SpawnerHologram.clear(this.ess, block.getLocation());
             this.dropAll(entry);
         }
+    }
+
+    /**
+     * Re-renders the stack holograms of spawners in a world that has just loaded, for stacks whose restoration was
+     * skipped while their world was unloaded.
+     *
+     * @param event the world load
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldLoad(final WorldLoadEvent event) {
+        if (!this.ess.getModules().isEnabled(CoreModule.HOLOGRAMS)) {
+            return;
+        }
+        this.ess.getSpawners().syncHolograms();
     }
 
     private void dropAll(final SpawnerEntry entry) {

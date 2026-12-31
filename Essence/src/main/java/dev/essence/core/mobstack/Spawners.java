@@ -129,6 +129,13 @@ public final class Spawners implements IConf {
     }
 
     /**
+     * Re-renders the stack hologram of every registered spawner, for when the holograms module is switched back on.
+     */
+    public void syncHolograms() {
+        SpawnerHologram.syncAll(this.ess);
+    }
+
+    /**
      * The spawner registered on a block.
      *
      * @param location any location inside the block

@@ -42,6 +42,7 @@ import org.spongepowered.configurate.serialize.SerializationException;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -230,6 +231,60 @@ public final class Holograms implements IConf {
             writeOrRestore(stored);
             publish();
             return this.snapshot.get(key);
+        }
+    }
+
+    /**
+     * Applies several definition changes together: writes the file once and renders once.
+     *
+     * @param definitions holograms to create or rewrite, keyed by id
+     * @param removals ids of holograms to remove
+     */
+    public void applyBatch(final Map<String, Definition> definitions, final Collection<String> removals) {
+        if ((definitions == null || definitions.isEmpty()) && (removals == null || removals.isEmpty())) {
+            return;
+        }
+        synchronized (this.writeLock) {
+            final CommentedConfigurationNode stored = storedSection();
+            boolean changed = false;
+            if (removals != null) {
+                for (final String removal : removals) {
+                    final String key = removal.toLowerCase(Locale.ENGLISH);
+                    if (this.snapshot.containsKey(key)) {
+                        removeNode("holograms", key);
+                        changed = true;
+                    }
+                }
+            }
+            if (definitions != null) {
+                for (final Definition definition : definitions.values()) {
+                    final String key = definition.getId().toLowerCase(Locale.ENGLISH);
+                    final String base = "holograms." + key;
+                    final Location location = definition.getLocation();
+                    final List<String> lines;
+                    if (this.snapshot.containsKey(key)) {
+                        lines = new ArrayList<>(this.snapshot.get(key).getLines());
+                        if (lines.isEmpty()) {
+                            lines.add(definition.getLine());
+                        } else {
+                            lines.set(0, definition.getLine());
+                        }
+                    } else {
+                        this.config.setProperty(base + ".world", location.getWorld().getName());
+                        this.config.setProperty(base + ".x", location.getX());
+                        this.config.setProperty(base + ".y", location.getY());
+                        this.config.setProperty(base + ".z", location.getZ());
+                        lines = Collections.singletonList(definition.getLine());
+                    }
+                    this.config.setProperty(base + ".lines", lines);
+                    changed = true;
+                }
+            }
+            if (!changed) {
+                return;
+            }
+            writeOrRestore(stored);
+            publish();
         }
     }
 
@@ -573,6 +628,21 @@ public final class Holograms implements IConf {
         }
     }
 
+    /**
+     * Whether the file on disk differs from the definitions the plugin serves, such as an edit that has not been
+     * reloaded or a file that does not parse.
+     *
+     * @return true when a write would overwrite an unloaded change
+     */
+    public boolean hasUnloadedChanges() {
+        try {
+            final CommentedConfigurationNode disk = this.config.readCandidateOrEmpty();
+            return !ConfigDiff.between(this.config.getRootNode(), disk).isEmpty();
+        } catch (final ConfigCandidateException refused) {
+            return true;
+        }
+    }
+
     /** Removes every rendered stand and spawns the enabled definitions again. */
     public void respawnAll() {
         removeAll();
@@ -659,6 +729,39 @@ public final class Holograms implements IConf {
         }
         for (final Player player : world.getPlayers()) {
             applyVisibility(player);
+        }
+    }
+
+    /** One hologram a batch creates or rewrites. */
+    public static final class Definition {
+
+        private final String id;
+        private final Location location;
+        private final String line;
+
+        /**
+         * Builds one definition change.
+         *
+         * @param id the hologram id
+         * @param location where the top line floats
+         * @param line the line text
+         */
+        public Definition(final String id, final Location location, final String line) {
+            this.id = id;
+            this.location = location;
+            this.line = line;
+        }
+
+        public String getId() {
+            return this.id;
+        }
+
+        public Location getLocation() {
+            return this.location;
+        }
+
+        public String getLine() {
+            return this.line;
         }
     }
 

@@ -538,6 +538,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
             execTimer.mark("Init(BossBars)");
 
             configReload = new dev.essence.core.config.reload.ConfigReloadService(this);
+            configReload.afterApply(this::restoreSpawnerHolograms);
             homesReload = new dev.essence.core.config.reload.HomesReload(this);
             registerReloadTargets();
             configEditor = new dev.essence.core.config.edit.ConfigEditor(this, configReload);
@@ -1227,6 +1228,7 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         }
 
         this.applyModuleState();
+        this.restoreSpawnerHolograms(java.util.Collections.emptyList());
 
         // The watch list is one of the settings a reload applies, so the watcher is rebuilt from it rather than left
         // as it was: a file added to the list starts being watched, a file taken out stops, and the start replaces the
@@ -1326,6 +1328,30 @@ public class Essence extends JavaPlugin implements dev.essence.legacy.api.IEssen
         if (this.holograms != null) {
             this.holograms.applySettingsReload();
         }
+    }
+
+    /**
+     * Re-renders the stack holograms of registered spawners after every accepted file a reload touched is in force.
+     *
+     * @param results what the reload did for each file it was asked for
+     */
+    private void restoreSpawnerHolograms(final List<dev.essence.core.config.reload.ReloadResult> results) {
+        if (this.holograms == null || this.spawners == null) {
+            return;
+        }
+        if (!this.modules.isEnabled(dev.essence.core.modules.CoreModule.HOLOGRAMS)
+                || !this.modules.isEnabled(dev.essence.core.modules.CoreModule.MOBSTACK)) {
+            return;
+        }
+        for (final dev.essence.core.config.reload.ReloadResult result : results) {
+            if (dev.essence.core.holograms.Holograms.FILE_NAME.equals(result.id()) && result.isRefused()) {
+                return;
+            }
+        }
+        if (this.holograms.hasUnloadedChanges()) {
+            return;
+        }
+        this.spawners.syncHolograms();
     }
 
     /**

@@ -26,6 +26,7 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Item;
@@ -53,6 +54,7 @@ import java.util.Collection;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -206,6 +208,105 @@ public class SpawnerStackTest {
         this.place(offBlock, player, "owner-five");
         assertEquals(null, this.hologramAbove(offBlock),
                 "the stack-hologram switch being off still left a hologram above the block: " + this.holograms());
+    }
+
+    @Test
+    public void theHologramsModuleSwitchOffLeavesTheStackWithoutAHologram() {
+        writeConfig("modules.holograms.enabled", Boolean.FALSE);
+        this.ess.reload();
+        final Block block = this.spawnerBlock(540, 64, 540);
+        final PlayerMock player = this.server.addPlayer("stack_holo_off");
+        this.place(block, player, "owner-eight");
+        this.place(block, player, "owner-eight");
+
+        assertEquals(2, this.storedStack(block),
+                "switching the holograms module off changed the stack count: " + this.storeText());
+        assertNull(this.hologramAbove(block),
+                "with the holograms module switched off, the stack still wrote a hologram: " + this.holograms());
+        assertTrue(this.ess.getHolograms().all().isEmpty(),
+                "with the holograms module switched off, a spawner hologram was still kept: " + this.holograms());
+    }
+
+    @Test
+    public void theHologramsModuleSwitchOnCreatesTheStackHologram() {
+        writeConfig("modules.holograms.enabled", Boolean.TRUE);
+        this.ess.reload();
+        final Block block = this.spawnerBlock(600, 64, 600);
+        final PlayerMock player = this.server.addPlayer("stack_holo_on");
+        this.place(block, player, "owner-nine");
+        this.place(block, player, "owner-nine");
+
+        final Hologram shown = this.hologramAbove(block);
+        assertNotNull(shown,
+                "with the holograms module switched on, the stack left no hologram: " + this.holograms());
+        assertTrue(String.valueOf(shown.getLines()).contains("x2"),
+                "the hologram above the stack does not carry the stack count: " + shown.getLines());
+        assertEquals(2, this.storedStack(block),
+                "the on case did not stack two spawners: " + this.storeText());
+        assertEquals(1, this.world.getEntitiesByClass(ArmorStand.class).size(),
+                "with the holograms module switched on, the stack hologram was stored but not rendered");
+    }
+
+    @Test
+    public void switchingTheHologramsModuleOffRemovesAnExistingStackHologram() {
+        final Block block = this.spawnerBlock(660, 64, 660);
+        final PlayerMock player = this.server.addPlayer("stack_holo_clear");
+        this.place(block, player, "owner-ten");
+        this.place(block, player, "owner-ten");
+        assertNotNull(this.hologramAbove(block),
+                "the fixture did not float a hologram above the stacked block: " + this.holograms());
+
+        writeConfig("modules.holograms.enabled", Boolean.FALSE);
+        this.ess.reload();
+        this.place(block, player, "owner-ten");
+
+        assertNull(this.hologramAbove(block),
+                "the stack kept its hologram after the holograms module was switched off: " + this.holograms());
+        assertEquals(3, this.storedStack(block),
+                "switching the holograms module off changed the stack count: " + this.storeText());
+    }
+
+    @Test
+    public void reEnablingTheHologramsModuleRestoresAnEligibleStackHologram() {
+        writeConfig("modules.holograms.enabled", Boolean.FALSE);
+        this.ess.reload();
+        final Block block = this.spawnerBlock(720, 64, 720);
+        final PlayerMock player = this.server.addPlayer("stack_holo_reenable");
+        this.place(block, player, "owner-eleven");
+        this.place(block, player, "owner-eleven");
+        assertNull(this.hologramAbove(block),
+                "the fixture still had a hologram while the holograms module was off: " + this.holograms());
+
+        writeConfig("modules.holograms.enabled", Boolean.TRUE);
+        this.ess.reload();
+
+        final Hologram shown = this.hologramAbove(block);
+        assertNotNull(shown,
+                "re-enabling the holograms module did not restore the stack hologram: " + this.holograms());
+        assertTrue(String.valueOf(shown.getLines()).contains("x2"),
+                "the restored hologram does not carry the stack count: " + shown.getLines());
+        assertEquals(2, this.storedStack(block),
+                "re-enabling the holograms module changed the stack count: " + this.storeText());
+    }
+
+    @Test
+    public void aReloadRestoresAMissingStackHologramWhileTheHologramsModuleStaysOn() {
+        final Block block = this.spawnerBlock(780, 64, 780);
+        final PlayerMock player = this.server.addPlayer("stack_holo_reload");
+        this.place(block, player, "owner-twelve");
+        this.place(block, player, "owner-twelve");
+        final Hologram shown = this.hologramAbove(block);
+        assertNotNull(shown, "the fixture did not float a hologram above the stacked block: " + this.holograms());
+
+        this.ess.getHolograms().delete(shown.getId());
+        assertNull(this.hologramAbove(block),
+                "the fixture did not remove the stack hologram before the reload: " + this.holograms());
+
+        this.ess.reload();
+
+        assertNotNull(this.hologramAbove(block),
+                "a reload with the holograms module still on did not restore the stack hologram: "
+                        + this.holograms());
     }
 
     @Test
