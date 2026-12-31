@@ -833,7 +833,10 @@ lists `auto-afk`, `auto-afk-timeout`, its cancel, freeze and sleep switches,
 Durations accept a whole number of seconds from 1 or `-1` for no limit, the
 chat radius and reply timeout accept zero or more whole seconds, and switches
 accept `true` or `false`. List settings such as `mute-commands` and `afk-timeout-commands`
-are shown read-only and say they are edited in `config.yml`.
+are shown read-only and say they are edited in `config.yml`. The
+`chat.format`, `chat.group-formats` and `chat.world-aliases` tables stay
+read-only and are edited in `config.yml`; the `chat.channels.*` keys are edited
+on the **channels** screen.
 
 The same key screen opens **auction-house**, **chest-shops** and **market**
 from `config.yml`: auction house lists `max-lots-per-player`,
