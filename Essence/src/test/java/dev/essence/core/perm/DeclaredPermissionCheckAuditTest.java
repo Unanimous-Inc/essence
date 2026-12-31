@@ -108,6 +108,71 @@ public class DeclaredPermissionCheckAuditTest {
                 + unreferenced);
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    public void everyDocumentedParentNodeIsAnUncheckedGrantDeclaration() throws IOException {
+        final Map<String, Object> declarations = declaredPermissionDeclarations();
+        final CheckScan scan = scan();
+        final Map<String, String> wrong = new TreeMap<>();
+        for (final Map.Entry<String, String> entry : PARENT_NODES.entrySet()) {
+            final String node = entry.getKey();
+            final Object raw = declarations.get(node);
+            if (raw == null) {
+                wrong.put(node, "not declared in plugin.yml");
+                continue;
+            }
+            if (entry.getValue() == null || entry.getValue().trim().isEmpty()) {
+                wrong.put(node, "no reason recorded");
+                continue;
+            }
+            if (scan.isChecked(node)) {
+                wrong.put(node, "the code checks it, so it no longer belongs in the parent-node list");
+                continue;
+            }
+            final Map<String, Object> declaration = (Map<String, Object>) raw;
+            if (!(declaration.get("children") instanceof Map) && !node.endsWith(".*")) {
+                wrong.put(node, "neither a wildcard grant nor a grouping parent carrying children");
+            }
+        }
+        assertTrue(wrong.isEmpty(),
+            "the documented parent-node list must name only declared, unchecked grant nodes with a reason: " + wrong);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    public void everyDeclaredChildNodeIsDeclaredItself() throws IOException {
+        final Map<String, Object> declarations = declaredPermissionDeclarations();
+        final Map<String, String> missing = new TreeMap<>();
+        for (final Map.Entry<String, Object> entry : declarations.entrySet()) {
+            final Object raw = entry.getValue();
+            final Object children = raw instanceof Map ? ((Map<String, Object>) raw).get("children") : null;
+            if (!(children instanceof Map)) {
+                continue;
+            }
+            for (final String child : ((Map<String, Object>) children).keySet()) {
+                if (!declarations.containsKey(child)) {
+                    missing.put(entry.getKey() + " -> " + child, "the child node is not declared");
+                }
+            }
+        }
+        assertTrue(missing.isEmpty(),
+            "these declared parent nodes grant children plugin.yml never declares, so the child cannot be listed or "
+                + "granted by name: " + missing);
+    }
+
+    @Test
+    public void theCheckScanCoversLiteralConstantAndDispatchGates() throws IOException {
+        final CheckScan scan = scan();
+        for (final String node : new String[]{"essence.pvp.bypass", "essence.claim.bypass", "essence.essence",
+            "essence.msg"}) {
+            assertTrue(scan.isChecked(node), "the check scan missed the gate on " + node);
+        }
+        assertTrue(scan.prefixes.contains("essence.kits."),
+            "the check scan missed the assembled family prefix essence.kits., found " + scan.prefixes);
+        assertTrue(scan.formatBases.contains("essence.signs"),
+            "the check scan missed the format base essence.signs, found " + scan.formatBases);
+    }
+
     private static Map<String, String> parentNodes() {
         final Map<String, String> parents = new LinkedHashMap<>();
         return parents;
