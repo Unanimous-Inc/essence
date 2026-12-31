@@ -109,6 +109,19 @@ public class DeclaredPermissionCheckAuditTest {
     }
 
     @Test
+    public void everyWildcardGrantIsDocumentedAsAParentNode() throws IOException {
+        final Set<String> missing = new TreeSet<>();
+        for (final String node : declaredPermissionDeclarations().keySet()) {
+            if (isWildcard(node) && !PARENT_NODES.containsKey(node)) {
+                missing.add(node);
+            }
+        }
+        assertTrue(missing.isEmpty(),
+            "plugin.yml declares these wildcard grants, but no code checks a wildcard and they are not in the "
+                + "documented parent-node list: " + missing);
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     public void everyDocumentedParentNodeIsAnUncheckedGrantDeclaration() throws IOException {
         final Map<String, Object> declarations = declaredPermissionDeclarations();
