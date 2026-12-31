@@ -290,6 +290,26 @@ public class SpawnerStackTest {
     }
 
     @Test
+    public void aReloadRestoresAMissingStackHologramWhileTheHologramsModuleStaysOn() {
+        final Block block = this.spawnerBlock(780, 64, 780);
+        final PlayerMock player = this.server.addPlayer("stack_holo_reload");
+        this.place(block, player, "owner-twelve");
+        this.place(block, player, "owner-twelve");
+        final Hologram shown = this.hologramAbove(block);
+        assertNotNull(shown, "the fixture did not float a hologram above the stacked block: " + this.holograms());
+
+        this.ess.getHolograms().delete(shown.getId());
+        assertNull(this.hologramAbove(block),
+                "the fixture did not remove the stack hologram before the reload: " + this.holograms());
+
+        this.ess.reload();
+
+        assertNotNull(this.hologramAbove(block),
+                "a reload with the holograms module still on did not restore the stack hologram: "
+                        + this.holograms());
+    }
+
+    @Test
     public void aSwitchedOffModuleLeavesTheStackAndTheDropsAlone() {
         final Block block = this.spawnerBlock(420, 64, 420);
         final PlayerMock player = this.server.addPlayer("stack_off");
