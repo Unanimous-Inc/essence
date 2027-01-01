@@ -33,6 +33,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -158,6 +159,53 @@ public class GuiRowClickAuditTest {
             viewer.disconnect();
         }
         assertTrue(broken.isEmpty(), "Settings rows offered to a holder of the row's node, then refused: " + broken);
+    }
+
+    /**
+     * The experience screen's own rows follow the same rule: each row it offers a holder of the row's node has to
+     * run. The screen is opened for the viewer, the way the main menu's exp entry opens it.
+     */
+    @Test
+    public void everyExpScreenRowTheScreenOffersItsHolderRuns() {
+        final List<String> broken = new ArrayList<>();
+        for (final GuiCommand row : GuiCommandRegistry.forScreen("exp")) {
+            final PlayerMock viewer = this.rowHolder(row);
+            this.menus.open(viewer, MenuHolder.Type.EXP, 0, viewer.getName(), null, MenuHolder.Type.MAIN);
+            final MenuHolder holder = this.holder(viewer);
+            assertNotNull(holder, "the experience screen did not open for a holder of " + visibilityNode(row));
+            if (holder.getEntries().contains(row.getId())) {
+                final String offence = refusal(this.click(viewer, row));
+                if (offence != null) {
+                    broken.add("exp:" + row.getId() + " (/" + row.getCommand() + "): " + offence);
+                }
+            }
+            viewer.disconnect();
+        }
+        assertTrue(broken.isEmpty(), "Experience rows offered to a holder of the row's node, then refused: " + broken);
+    }
+
+    /**
+     * The other side of the gate: a row that states the node its command reads is still offered to a holder of that
+     * node, so the narrowed gate hides the row from the viewers the command refuses and nobody else.
+     */
+    @Test
+    public void aRowGatedOnTheNodeItsCommandReadsIsStillOfferedToAHolderOfIt() {
+        final List<String> narrowed = Arrays.asList("punishments menu", "reports", "ticket", "blocklog lookup",
+                "blocklog rollback", "customenchants", "enderchest", "tpo", "fireball");
+        for (final String id : narrowed) {
+            final GuiCommand row = GuiCommandRegistry.get(id);
+            assertNotNull(row, "the catalogue keeps the row " + id);
+            assertNotNull(row.getPermissionNode(), "the row " + id + " states the node its command reads");
+            final PlayerMock viewer = this.rowHolder(row);
+            this.menus.open(viewer, MenuHolder.Type.COMMANDS, 0, null, row.getCategory(),
+                    MenuHolder.Type.CATEGORIES);
+            final MenuHolder holder = this.holder(viewer);
+            assertNotNull(holder, "the " + row.getCategory() + " category did not open for a holder of "
+                    + visibilityNode(row));
+            assertTrue(holder.getEntries().contains(id),
+                    "a holder of " + visibilityNode(row) + " was not offered the row " + id);
+            viewer.disconnect();
+        }
     }
 
     /**
