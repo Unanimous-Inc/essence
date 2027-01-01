@@ -3963,7 +3963,7 @@ public final class MenuManager {
         final String itemKey;
         switch (type) {
             case MAIN:
-                display = colorize("&6&l" + titleCase(entry));
+                display = this.label(player, "main", entry, "&6&l" + titleCase(entry));
                 lore = colorizeFor(player, message(player, "menu-" + entry));
                 itemKey = "main-" + entry;
                 break;
