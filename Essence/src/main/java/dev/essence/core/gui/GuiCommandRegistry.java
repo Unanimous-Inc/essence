@@ -78,7 +78,24 @@ public final class GuiCommandRegistry {
         // /pvp refuses anyone without the admin toggle node.
         "pvp|essence.pvp.admin",
         // /tax is an admin view, so it refuses anyone without the admin node.
-        "tax|essence.tax.admin"
+        "tax|essence.tax.admin",
+        // /reports only lists the queue for the list node; the dispatch node alone answers with its refusal.
+        "reports|essence.reports.list",
+        // /ticket create opens a ticket only under the create node.
+        "ticket|essence.tickets.create",
+        // /blocklog lookup and rollback each check a node of their own after the dispatch node.
+        "blocklog lookup|essence.blocklog.lookup",
+        "blocklog rollback|essence.blocklog.rollback",
+        // /customenchants give hands out an enchanted book only under the enchants give node.
+        "customenchants|essence.enchants.give",
+        // /punishments reads a viewer's own history only under a view node, so the menu row needs one too.
+        "punishments menu|essence.punishments.view",
+        // /enderchest names a player, and refuses the name without the others node.
+        "enderchest|essence.enderchest.others",
+        // /tpo moves another player, which the command gates on the tp others node.
+        "tpo|essence.tp.others",
+        // /fireball with no type shoots a fireball, which the command gates on the fireball type node.
+        "fireball|essence.fireball.fireball"
     };
 
     /**
