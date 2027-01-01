@@ -243,9 +243,9 @@ public final class ModuleSettingChecks {
 
     /** The chat module's settings in config.yml. */
     private static final Set<String> CHAT_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "chat.radius", "chat.shout-default", "chat.persist-shout", "chat.question-enabled",
-            "chat.paper-chat-events", "last-message-reply-recipient", "last-message-reply-recipient-timeout",
-            "last-message-reply-vanished")));
+            "chat.radius", "chat.shout", "chat.question", "chat.shout-default", "chat.persist-shout",
+            "chat.question-enabled", "chat.paper-chat-events", "last-message-reply-recipient",
+            "last-message-reply-recipient-timeout", "last-message-reply-vanished")));
 
     /** The afk module's settings in config.yml. */
     private static final Set<String> AFK_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -358,6 +358,8 @@ public final class ModuleSettingChecks {
         kinds.put("auto-afk", Kind.TIMEOUT);
         kinds.put("auto-afk-timeout", Kind.TIMEOUT);
         kinds.put("chat.radius", Kind.COUNT_FROM_ZERO);
+        kinds.put("chat.shout", Kind.TEXT);
+        kinds.put("chat.question", Kind.TEXT);
         kinds.put("last-message-reply-recipient-timeout", Kind.SECONDS);
         kinds.put("warnings.notify-staff", Kind.FLAG);
         kinds.put("socialspy-listen-muted-players", Kind.FLAG);
