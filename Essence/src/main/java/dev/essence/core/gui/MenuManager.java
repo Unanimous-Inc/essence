@@ -1472,8 +1472,12 @@ public final class MenuManager {
             return npc.getPermission().isEmpty() ? "-" : npc.getPermission();
         }
         if ("cooldown".equals(entry)) {
-            return npc.getCooldownMs() < 0 ? "default (" + ess.getNpcs().cooldownMs(npc) + " ms)"
-                    : npc.getCooldownMs() + " ms";
+            if (npc.getCooldownMs() < 0) {
+                return configMessage("messages.npc-cooldown-default", "default ({ms} ms)")
+                        .replace("{ms}", String.valueOf(ess.getNpcs().cooldownMs(npc)));
+            }
+            return configMessage("messages.npc-cooldown-ms", "{value} ms")
+                    .replace("{value}", String.valueOf(npc.getCooldownMs()));
         }
         return "";
     }

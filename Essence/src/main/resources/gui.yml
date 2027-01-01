@@ -673,3 +673,5 @@ messages:
   reloaded: '&aEssence menu configuration reloaded.'
   config-new-entry-suffix: ' (new entry)'
   config-condensed-suffix: ' (+{count} chars)'
+  npc-cooldown-default: 'default ({ms} ms)'
+  npc-cooldown-ms: '{value} ms'
