@@ -60,8 +60,12 @@ control — under an independent identity and adds features of its own.
   placeholders, re-rendered by a refresh task. Definitions live in
   `holograms.yml` (world, x/y/z, lines, optional per-hologram `permission`),
   survive restarts and are re-read by `/essence reload holograms.yml`; a player
-  without a hologram's permission does not see it. The whole feature sits behind
-  the `holograms` module toggle and `essence.hologram`/`essence.hologram.admin`.
+  without a hologram's permission does not see it. Tab completion offers the
+  admin words, a hologram's id on an admin word and line numbers on `setline`
+  and `removeline` only to a holder of `essence.hologram.admin`; `list` and
+  `info` are offered to any holder of `essence.hologram`. The whole feature sits
+  behind the `holograms` module toggle and
+  `essence.hologram`/`essence.hologram.admin`.
   `%essence_holograms_visible%` counts the holograms the player may see and
   `%essence_holograms_count%` all of them.
 - **NPCs** — `/npc create <id> <name...>` places a right-clickable NPC where
@@ -79,9 +83,12 @@ control — under an independent identity and adds features of its own.
   texture yourself as `skin-value` with `skin-signature` beside it.
   Definitions live in `npcs.yml` (world, x/y/z, name, `type`, optional
   `command`, `permission` and skin), survive restarts and are re-read by
-  `/essence reload npcs.yml`. The whole feature sits behind the `npcs` module
-  toggle and `essence.npc`/`essence.npc.admin`. `%essence_npcs_visible%` counts
-  the NPCs the player may see and `%essence_npcs_count%` all of them.
+  `/essence reload npcs.yml`. Tab completion offers the admin words and an NPC's
+  id on an admin word only to a holder of `essence.npc.admin`; `list` and `info`
+  are offered to any holder of `essence.npc`. The whole feature sits behind the
+  `npcs` module toggle and `essence.npc`/`essence.npc.admin`.
+  `%essence_npcs_visible%` counts the NPCs the player may see and
+  `%essence_npcs_count%` all of them.
 - **Auction house** — `/ah sell <price>` lists the item in your hand; `/ah
   browse`, `buy <id>`, `cancel <id>`, `claim`, `info <id>` and `reload` work the
   listings in game. A sale pays the seller through the user economy and hands
@@ -163,7 +170,9 @@ control — under an independent identity and adds features of its own.
   `/warps info <warp>` and `/warpinfo <warp>` treat it as a missing warp, and
   its category is hidden when nothing in it is visible. `%essence_warps%` and
   `%essence_warp_categories%` list what the player may use through
-  PlaceholderAPI. The whole feature sits behind the `warps` module toggle and
+  PlaceholderAPI. Completion offers the admin actions (`category`, `icon`,
+  `title`, `sign`, `reload`) only to a holder of `essence.warps.admin`. The
+  whole feature sits behind the `warps` module toggle and
   `essence.warps`/`essence.warps.admin`.
 - **Punishment history** — every ban, tempban, kick, mute, warning and jail
   records one entry in `punishments.yml` (staff, target, reason, when issued,
@@ -196,7 +205,9 @@ control — under an independent identity and adds features of its own.
   spawner blocks, stacking, upgrades and drops below are owned by `mobstack`;
   the `/spawner set|remove|info|give|upgrade` actions ask for both modules on.
   `/spawner` lists and completes only the mobs the viewer holds
-  `essence.spawner.<mob-type>` for.
+  `essence.spawner.<mob-type>` for; `upgrade` completes for a holder of
+  `essence.spawner.upgrade`, and the admin actions (`set`, `remove`, `info`,
+  `give`) and their arguments only for `essence.spawner.admin`.
   Custom spawners are spawner blocks registered with `/spawner set <mob>
   [ticks]`, removed with `/spawner remove` and read with `/spawner info` on the
   block you look at, behind `essence.spawner.admin`; they are kept in
@@ -470,10 +481,13 @@ control — under an independent identity and adds features of its own.
   `essence.tickets.view.<status>`) decides which tickets are visible, and
   `essence.tickets.claim`, `essence.tickets.reply` and `essence.tickets.close`
   move one along. A ticket whose status the sender holds no node for is refused
-  like an id that matches nothing by `info`, `claim`, `reply` and `close` alike,
-  and tab completion offers only the ids the sender may see. Each ticket is written to `tickets.yml` before staff are shown
-  it, and a refused write puts the queue back and tells the player it was not
-  saved. The whole feature sits behind the `tickets` module toggle, `/essence
+  like an id that matches nothing by `info`, `claim`, `reply` and `close` alike.
+  Completion offers each subcommand only to a holder of its own node
+  (`essence.tickets.create`; a view node for `list` and `info`;
+  `essence.tickets.claim`, `.reply` and `.close`) and a ticket id only on the
+  subcommands the sender's node admits. Each ticket is written to `tickets.yml`
+  before staff are shown it, and a refused write puts the queue back and tells
+  the player it was not saved. The whole feature sits behind the `tickets` module toggle, `/essence
   menu` has a **Tickets** screen listing the queue with claim and close buttons,
   and `%essence_tickets_open%`, `%essence_tickets_mine%` and
   `%essence_tickets_cooldown%` expose the queue size, the player's own waiting
@@ -694,6 +708,17 @@ configured delay for that player (`0` makes kits immediately reusable), while
 skips cooldowns altogether. A one-time kit with a negative delay stays
 one-time under a cooldown override. Both overrides are reflected in the
 refusal the player reads and in `%essence_kit_cooldown_<kit>%`.
+
+Tab completion compares each family's words and arguments against the node
+their own run checks, across kits, jail, warps, homes, holograms, NPCs,
+spawners, tickets, mail and reports (`CompletionGateParityTest`). `/kit` offers
+a kit only to a holder of `essence.kits.<kit>` and player names only with
+`essence.kit.others`; `/home` offers `bed` only with `essence.home.bed` and
+another player's homes only with `essence.home.others`, and `/delhome` and
+`/renamehome` follow their `.others` nodes; `/mail` offers each word only with
+its node; `/reports` offers a status, an id and its actions only with the nodes
+its queue checks; and `/togglejail` and `/deljail` complete only what those
+commands accept.
 
 ## Placeholders
 
