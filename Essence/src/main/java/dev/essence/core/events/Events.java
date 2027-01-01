@@ -100,11 +100,13 @@ public final class Events implements IConf {
      */
     public ChangeCounts applyCandidate(final Candidate candidate) {
         final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
+        final int scheduled = this.intervalSeconds;
         this.config.swap(candidate.root);
         applySnapshot(candidate.snapshot);
-        // The roll was handed its period when it started, so a reloaded interval reaches it only by restarting it:
-        // without this an operator who edits interval-seconds keeps the cadence the task was started with.
-        if (this.active) {
+        // The roll was handed its period when it started, so a reloaded interval reaches it only by restarting it.
+        // A reload that left the interval alone leaves the pending roll where it is: the task waits a full interval
+        // before its first run, so restarting it on any other edit would keep pushing the next roll back.
+        if (this.active && scheduled != this.intervalSeconds) {
             stopTask();
             startTask();
         }
