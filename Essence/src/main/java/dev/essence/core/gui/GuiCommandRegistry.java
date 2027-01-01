@@ -85,7 +85,9 @@ public final class GuiCommandRegistry {
         "ticket|essence.tickets.create",
         // /blocklog lookup and rollback each check a node of their own after the dispatch node.
         "blocklog lookup|essence.blocklog.lookup",
-        "blocklog rollback|essence.blocklog.rollback"
+        "blocklog rollback|essence.blocklog.rollback",
+        // /customenchants give hands out an enchanted book only under the enchants give node.
+        "customenchants|essence.enchants.give"
     };
 
     /**
