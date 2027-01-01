@@ -522,9 +522,9 @@ Verified in code. Read before editing the area.
     expanded, so two selectors run once per combination of targets, capped by
     `selectors.max-dispatches`; `selectors.deny` and `selectors.other-plugins` decide which
     commands take part.
-15. **CI runs on pull requests to `main` and on pushes to `main`.** `build-master.yml` still
-    gates on `2.x` / `dev/*` and never runs here, so its javadoc, Maven and Netlify steps
-    are dead code on this repository.
+15. **CI runs on pull requests (all bases) and on `main` pushes via `release.yml`.**
+    `build-pr.yml` builds PRs and `pr/*` / `mc/*` pushes but ignores `**/*.md` and `docs/**`
+    paths, so a docs-only PR gets no build run; the repository has no `build-master.yml`.
 16. **Docs drift that remains.** `upload-plugin-data.yml` uses JDK 17 while indra wants
     toolchain 25; most core files still carry no GPL header; `mc-update` SKILL.md §1.2
     references a non-existent `ItemDbGenerator` (`items.json` is only read at runtime, by
