@@ -27,6 +27,7 @@ import org.bukkit.Server;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.UUID;
 import java.util.List;
 import java.util.Locale;
 
@@ -262,8 +263,11 @@ public class Commandticket extends EssenceCommand {
             if (sender.isAuthorized(CREATE_NODE)) {
                 actions.add("create");
             }
-            if (!visibleStatuses(sender).isEmpty()) {
+            final boolean viewer = !visibleStatuses(sender).isEmpty();
+            if (viewer) {
                 actions.add("list");
+            }
+            if (viewer || !ownTicketIds(sender).isEmpty()) {
                 actions.add("info");
             }
             if (sender.isAuthorized(CLAIM_NODE)) {
@@ -283,9 +287,34 @@ public class Commandticket extends EssenceCommand {
             for (final Tickets.Ticket ticket : tickets.visible(visibleStatuses(sender))) {
                 ids.add(String.valueOf(ticket.getId()));
             }
+            if ("info".equalsIgnoreCase(args[0])) {
+                for (final String id : ownTicketIds(sender)) {
+                    if (!ids.contains(id)) {
+                        ids.add(id);
+                    }
+                }
+            }
             return ids;
         }
         return Collections.emptyList();
+    }
+
+    /**
+     * The ids of the tickets the sender filed, which {@code /ticket info} lets its creator read even without a view
+     * node, so completion offers them to that creator as well as to staff.
+     */
+    private List<String> ownTicketIds(final CommandSource sender) {
+        final List<String> owned = new ArrayList<>();
+        if (!sender.isPlayer() || sender.getPlayer() == null) {
+            return owned;
+        }
+        final UUID viewer = sender.getPlayer().getUniqueId();
+        for (final Tickets.Ticket ticket : ((Essence) this.ess).getTickets().all()) {
+            if (ticket.getCreator().equals(viewer)) {
+                owned.add(String.valueOf(ticket.getId()));
+            }
+        }
+        return owned;
     }
 
     /**
