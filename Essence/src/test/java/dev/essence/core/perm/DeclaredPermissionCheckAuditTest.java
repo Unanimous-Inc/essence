@@ -42,6 +42,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,8 +69,9 @@ public class DeclaredPermissionCheckAuditTest {
 
     /** The calls that gate a permission - a sender check, a recipient check or a meta gate. */
     private static final Pattern GATE_CALL = Pattern.compile(
-        "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isOfflinePermissionSet"
-            + "|hasPermission|hasMetaPermission|broadcastTl|broadcast)\\s*\\(");
+        "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isPermissionSetExact"
+            + "|isOfflinePermissionSet|hasPermission|hasPermissionCached|hasMetaPermission|requireAuth"
+            + "|broadcastTl|broadcast)\\s*\\(");
 
     /** A toggle command declares its "for other players" node in the constructor. */
     private static final Pattern TOGGLE_GATE = Pattern.compile(
@@ -85,6 +87,20 @@ public class DeclaredPermissionCheckAuditTest {
 
     private static final Set<String> FORMAT_SLOTS = new LinkedHashSet<>(
         Arrays.asList("color", "format", "magic", "rgb", "url"));
+
+    /**
+     * Assembled families whose suffix is bounded by the code that builds them. A generic prefix match
+     * would let any unused {@code essence.warn.<anything>} pass as checked, so these families accept
+     * only the suffixes the callers can actually pass. Everything not named here has a data-driven
+     * suffix (world, warp, kit, mob, material, potion and so on).
+     */
+    private static final Map<String, Set<String>> BOUNDED_FAMILIES = boundedFamilies();
+
+    /** Assignments of a string variable or constant, resolved so a gate argument can name one. */
+    private static final Pattern STRING_ASSIGNMENT = Pattern.compile(
+        "(?:final\\s+)?String\\s+([A-Za-z0-9_]+)\\s*=\\s*([^;]+);");
+
+    private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
     @Test
     public void everyDeclaredPermissionIsCheckedOrADocumentedParentNode() throws IOException {
@@ -106,6 +122,32 @@ public class DeclaredPermissionCheckAuditTest {
             "plugin.yml declares these permissions, but no code gate, command dispatch, dynamic family, format base or "
                 + "shipped config permission reaches them, and they are not in the documented parent-node list: "
                 + unreferenced);
+    }
+
+    @Test
+    public void theScanIgnoresLiteralsInArgumentsAndUnusedConstants() {
+        final CheckScan calls = new CheckScan();
+        final String parenCode = "sender.isAuthorized(\"essence.live\", \"text (\"); log.info(\"essence.dead\");";
+        scanGateCalls(parenCode, calls, resolveAssignments(parenCode));
+        assertTrue(calls.checked.contains("essence.live"),
+            "the gate argument was not recorded: " + calls.checked);
+        assertFalse(calls.checked.contains("essence.dead"),
+            "a parenthesis inside a message literal let the scan read past the gate and record essence.dead");
+
+        final CheckScan constants = new CheckScan();
+        final String constantCode = "final String USED_NODE = \"essence.used\";"
+            + " final String UNUSED_NODE = \"essence.unused\"; sender.isAuthorized(USED_NODE);";
+        scanGateCalls(constantCode, constants, resolveAssignments(constantCode));
+        assertTrue(constants.checked.contains("essence.used"),
+            "the constant a gate names was not resolved: " + constants.checked);
+        assertFalse(constants.checked.contains("essence.unused"),
+            "an unused constant was counted as a checked node: " + constants.checked);
+
+        final CheckScan bounded = new CheckScan();
+        bounded.prefixes.add("essence.warn.");
+        assertTrue(bounded.isChecked("essence.warn.list"), "a bounded suffix the caller can pass was rejected");
+        assertFalse(bounded.isChecked("essence.warn.retired"),
+            "a suffix no caller can pass was accepted through the bounded family prefix");
     }
 
     @Test
@@ -237,10 +279,10 @@ public class DeclaredPermissionCheckAuditTest {
         }
         for (final Path source : sources) {
             final String code = stripComments(new String(Files.readAllBytes(source), StandardCharsets.UTF_8));
-            scanGateCalls(code, scan);
+            final Map<String, String> assignments = resolveAssignments(code);
+            scanGateCalls(code, scan, assignments);
             scanToggleGates(code, scan);
             scanFormatBases(code, scan);
-            scanStringAssignments(code, scan);
             scanPrefixLiterals(code, scan);
         }
         final Map<String, Object> root = pluginYmlRoot();
@@ -265,21 +307,139 @@ public class DeclaredPermissionCheckAuditTest {
         return Collections.emptySet();
     }
 
-    private static void scanGateCalls(final String code, final CheckScan scan) {
+    private static void scanGateCalls(final String code, final CheckScan scan,
+        final Map<String, String> assignments) {
         final Matcher matcher = GATE_CALL.matcher(code);
         while (matcher.find()) {
-            int index = matcher.end();
-            int depth = 1;
-            while (index < code.length() && depth > 0) {
-                if (code.charAt(index) == '(') {
-                    depth++;
-                } else if (code.charAt(index) == ')') {
-                    depth--;
-                }
-                index++;
-            }
-            addLiterals(code.substring(matcher.end(), index), scan);
+            final int end = closeParen(code, matcher.end());
+            final String snippet = code.substring(matcher.end(), end);
+            addLiterals(snippet, scan);
+            resolveIdentifiers(snippet, assignments, scan);
         }
+    }
+
+    /** Finds the parenthesis closing a call that opened just before {@code start}, skipping literal text. */
+    private static int closeParen(final String code, final int start) {
+        int index = start;
+        int depth = 1;
+        while (index < code.length() && depth > 0) {
+            final char c = code.charAt(index);
+            if (c == '"' || c == '\'') {
+                index = skipLiteral(code, index);
+                continue;
+            }
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            }
+            index++;
+        }
+        return index;
+    }
+
+    private static int skipLiteral(final String code, final int start) {
+        final char quote = code.charAt(start);
+        int index = start + 1;
+        while (index < code.length()) {
+            final char c = code.charAt(index);
+            if (c == '\\') {
+                index += 2;
+                continue;
+            }
+            if (c == quote) {
+                return index + 1;
+            }
+            index++;
+        }
+        return index;
+    }
+
+    private static void resolveIdentifiers(final String snippet, final Map<String, String> assignments,
+        final CheckScan scan) {
+        final Matcher matcher = IDENTIFIER.matcher(snippet);
+        while (matcher.find()) {
+            final String value = assignments.get(matcher.group());
+            if (value != null) {
+                addNode(value, scan);
+            }
+        }
+    }
+
+    /**
+     * Resolves {@code String NAME = <literal or concatenation of literals and earlier names>;} so a
+     * gate passing a constant resolves to the node it names rather than a literal scan counting every
+     * assignment in the tree.
+     */
+    private static Map<String, String> resolveAssignments(final String code) {
+        final Map<String, String> resolved = new LinkedHashMap<>();
+        boolean changed = true;
+        while (changed) {
+            changed = false;
+            final Matcher matcher = STRING_ASSIGNMENT.matcher(code);
+            while (matcher.find()) {
+                final String name = matcher.group(1);
+                if (resolved.containsKey(name)) {
+                    continue;
+                }
+                final String value = evaluateExpression(matcher.group(2), resolved);
+                if (value != null) {
+                    resolved.put(name, value);
+                    changed = true;
+                }
+            }
+        }
+        return resolved;
+    }
+
+    private static String evaluateExpression(final String expression, final Map<String, String> resolved) {
+        final StringBuilder value = new StringBuilder();
+        int index = 0;
+        boolean expectTerm = true;
+        while (index < expression.length()) {
+            final char c = expression.charAt(index);
+            if (Character.isWhitespace(c)) {
+                index++;
+                continue;
+            }
+            if (c == '+') {
+                if (expectTerm) {
+                    return null;
+                }
+                expectTerm = true;
+                index++;
+                continue;
+            }
+            if (!expectTerm) {
+                return null;
+            }
+            if (c == '"') {
+                final int end = skipLiteral(expression, index);
+                if (end > expression.length() || expression.charAt(end - 1) != '"') {
+                    return null;
+                }
+                value.append(expression, index + 1, end - 1);
+                index = end;
+                expectTerm = false;
+            } else if (Character.isJavaIdentifierStart(c)) {
+                int end = index;
+                while (end < expression.length() && Character.isJavaIdentifierPart(expression.charAt(end))) {
+                    end++;
+                }
+                final String name = expression.substring(index, end);
+                final String assigned = resolved.get(name);
+                if (assigned == null) {
+                    return null;
+                }
+                value.append(assigned);
+                index = end;
+                expectTerm = false;
+            } else {
+                return null;
+            }
+        }
+        final String result = value.toString();
+        return result.startsWith("essence.") ? result : null;
     }
 
     private static void scanToggleGates(final String code, final CheckScan scan) {
@@ -296,11 +456,20 @@ public class DeclaredPermissionCheckAuditTest {
         }
     }
 
-    private static void scanStringAssignments(final String code, final CheckScan scan) {
-        final Matcher matcher = Pattern.compile("String\\s+[A-Za-z0-9_]+\\s*=\\s*\"(essence\\.[^\"]*)\"").matcher(code);
-        while (matcher.find()) {
-            addNode(matcher.group(1), scan);
-        }
+    private static Map<String, Set<String>> boundedFamilies() {
+        final Map<String, Set<String>> families = new LinkedHashMap<>();
+        families.put("essence.warn.", slots("list", "clear"));
+        families.put("essence.exp.", slots("set", "set.others", "give", "give.others", "take", "take.others",
+            "reset", "reset.others"));
+        families.put("essence.punishments.view.", slots("others", "all", "active", "expired", "permanent"));
+        families.put("essence.reports.view.", slots("open", "claimed", "closed", "dismissed"));
+        families.put("essence.tickets.view.", slots("open", "claimed", "closed"));
+        families.put("essence.gamemode.", slots("survival", "creative", "adventure", "spectator", "others", "all"));
+        return Collections.unmodifiableMap(families);
+    }
+
+    private static Set<String> slots(final String... suffixes) {
+        return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(suffixes)));
     }
 
     private static void scanPrefixLiterals(final String code, final CheckScan scan) {
@@ -378,11 +547,16 @@ public class DeclaredPermissionCheckAuditTest {
         private final Set<String> formatBases = new LinkedHashSet<>();
 
         private boolean isChecked(final String node) {
+            if (this.checked.contains(node)) {
+                return true;
+            }
             if (isWildcard(node)) {
                 return false;
             }
-            if (this.checked.contains(node)) {
-                return true;
+            for (final Map.Entry<String, Set<String>> family : BOUNDED_FAMILIES.entrySet()) {
+                if (node.startsWith(family.getKey())) {
+                    return family.getValue().contains(node.substring(family.getKey().length()));
+                }
             }
             for (final String prefix : this.prefixes) {
                 if (node.startsWith(prefix)) {
