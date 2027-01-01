@@ -462,8 +462,8 @@ The addon config templates (`EssenceDiscord/config.yml`, `discordlink.yml`, `Ess
 audited by `ShippedDiscordConfigKeyAuditTest` and `ShippedXmppConfigKeyAuditTest`, which fail when a key the
 addon reads is absent from the template or appears only in the documented exclusion list without a reason.
 
-**Uncovered:** both addon modules (`EssenceDiscord`, `EssenceXMPP`) and all 5 `providers/`
-modules; all but a handful of the commands in `plugin.yml`; signs, items/crafting,
+**Uncovered:** all 5 `providers/` modules (the addons carry their own suites under
+`EssenceDiscord/src/test` and `EssenceXMPP/src/test`); all but a handful of the commands in `plugin.yml`; signs, items/crafting,
 placeholders, geoip lookups, teleport warmups and the legacy API events; and every legacy
 server version (1.8.8, 1.12.2). Permission gates are testable, but only by clearing
 `Essence.TESTING` around the case: while it is set, `User.isAuthorized` answers false for
