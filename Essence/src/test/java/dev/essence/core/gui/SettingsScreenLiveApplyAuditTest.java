@@ -127,6 +127,21 @@ public class SettingsScreenLiveApplyAuditTest {
     }
 
 
+    @Test
+    public void aRowTheScreenCannotWriteLiveSaysItIsReadOnlyAndChangesNothing() {
+        final PlayerMock player = this.editor();
+        assertTrue(this.openKeyScreen(player, "gui"),
+                "the modules screen did not open the gui settings screen");
+        final ConfigBrowser browser = new ConfigBrowser(this.ess);
+        final String entry = ModuleSettings.keys(browser, "gui").get(0);
+        final String before = browser.value("gui.yml", ModuleSettings.configKey(entry));
+        this.clickEntry(player, entry);
+        final String said = this.messages(player);
+        assertTrue(said.contains("read only"),
+                "a gui.yml row has to say it is read only here, said: " + said);
+        assertTrue(before.equals(browser.value("gui.yml", ModuleSettings.configKey(entry))),
+                "the refused gui.yml row still changed the value the plugin serves");
+    }
 
     /** Edits one representative scalar row of a module and reports why the edit did not take, or null when it did. */
     private String sweep(final String module) {
