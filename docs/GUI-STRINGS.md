@@ -2,7 +2,7 @@
 
 `gui.yml` owns the text of the built-in menus. Titles live under `titles:`, item materials under
 `items:`, and every row label, button label, hint and refusal under `labels:` or `messages:`.
-Changing a value in `gui.yml` and running `/essence reload` (or opening the menu again) changes
+Changing a value in `gui.yml` and running `/essence reload` (or restarting the server) changes
 what players read; no code edit is needed.
 
 ## What moved into `gui.yml`
@@ -60,8 +60,9 @@ These are deliberately not in `gui.yml`:
 - **Sign editor layout.** `SignInputSupport` keeps the `? ` question prefix and the `Enter ` word
   because they are part of the fixed 15-character sign line and the listener uses the prefix to
   ignore the question lines when an answer arrives. Only the refusal line is configurable.
-- **Code fallbacks.** `MenuManager` still carries the default `input-prompt`, `sign-prompt`,
-  `input-cancelled` and `input-timeout` lines as last-resort fallbacks when a key is missing. The
-  shipped values live in `gui.yml`, so an owner changes them there.
+- **Code fallbacks.** `MenuManager` still carries the default `input-prompt`, `input-cancelled`
+  and `input-timeout` lines as last-resort fallbacks when a key is missing. The shipped values live
+  in `gui.yml`, so an owner changes them there. `sign-prompt` is historical: the sign editor shows
+  its own question lines from `SignInputSupport`, not that key.
 - **Internal diagnostics.** Exceptions, debug log lines and the `GuiCommandRegistry` table-shape
   errors are for operators reading logs, not for players reading menus.

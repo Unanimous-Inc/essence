@@ -1978,7 +1978,8 @@ public final class MenuManager {
         final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
         final boolean useSign = SignInputSupport.isAvailable();
         final String label = index == ADD_ENTRY
-                ? path + colorizeFor(player, message(player, "config-new-entry-suffix")) : path;
+                ? path + colorizeFor(player, configMessage("messages.config-new-entry-suffix", " (new entry)"))
+                : path;
         final PendingInput input = new PendingInput(null, documentId, null, prompts, new ArrayList<String>(),
                 System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
                 colorizeFor(player, message(player, "input-prompt")).replace("{value}", label),
@@ -2924,8 +2925,9 @@ public final class MenuManager {
                         ess.getLogger().info("[Essence] Opening sign input for " + player.getName()
                                 + " (" + name + ")");
                     }
-                    SignInputSupport.open(player, name, command, input.signLocation,
-                            colorizeFor(player, message(player, "sign-unavailable")));
+                    SignInputSupport.open(player, name, command, input.signLocation, colorizeFor(player,
+                            configMessage("messages.sign-unavailable",
+                                    "&cSign editor unavailable — type the answer in chat instead.")));
                 } else {
                     player.sendMessage(text);
                 }
