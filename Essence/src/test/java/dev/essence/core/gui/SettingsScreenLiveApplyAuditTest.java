@@ -109,6 +109,16 @@ public class SettingsScreenLiveApplyAuditTest {
         this.server.getScheduler().performTicks(3L);
     }
 
+    @Test
+    public void everyModuleWithASettingsScreenIsCoveredByThisAudit() {
+        for (final String module : ModuleSettingChecks.modules()) {
+            if (BESPOKE_SCREENS.contains(module)) {
+                continue;
+            }
+            assertNotNull(ModuleSettings.file(module),
+                    "the settings screen of " + module + " has no file this audit can sweep");
+        }
+    }
 
     @Test
     public void everySettingsScreenEditReachesTheValueThePluginServes() {
