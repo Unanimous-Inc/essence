@@ -224,6 +224,16 @@ items:
   filler: GRAY_STAINED_GLASS_PANE
   fallback: STONE
 
+labels:
+  nav-previous: '&f&l« Previous'
+  nav-next: '&f&lNext »'
+  nav-back: '&c&lBack'
+  nav-close: '&7&lClose'
+  button-search: '&b&lSearch'
+  button-search-again: '&b&lSearch Again'
+  button-economy-commands: '&6&lEconomy Commands'
+  button-config-add-entry: '&a&l+ Add entry'
+
 messages:
   menu-homes: '&7Teleport to or delete your homes.'
   menu-warps: '&7Travel to server warps.'

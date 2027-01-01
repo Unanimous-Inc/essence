@@ -3857,10 +3857,12 @@ public final class MenuManager {
             inventory.setItem(i, entryItem(holder, player, entry));
         }
         if (holder.getPage() > 0) {
-            inventory.setItem(MenuHolder.SLOT_PREVIOUS, item("previous", colorize("&f&l« Previous"), null));
+            inventory.setItem(MenuHolder.SLOT_PREVIOUS, item("previous",
+                    this.label(player, "nav", "previous", "&f&l« Previous"), null));
         }
         if ((holder.getPage() + 1) * MenuHolder.PAGE_SIZE < entries.size()) {
-            inventory.setItem(MenuHolder.SLOT_NEXT, item("next", colorize("&f&lNext »"), null));
+            inventory.setItem(MenuHolder.SLOT_NEXT, item("next",
+                    this.label(player, "nav", "next", "&f&lNext »"), null));
         }
         if (holder.getType() == MenuHolder.Type.COMMANDS && GuiCommandRegistry.MODERATION.equals(holder.getCategory())) {
             final User tabUser = ess.getUser(player);
@@ -3908,15 +3910,18 @@ public final class MenuManager {
         }
         if (holder.getType() == MenuHolder.Type.PLAYERS) {
             if (PURPOSE_ECONOMY.equals(holder.getCategory())) {
-                inventory.setItem(MenuHolder.SLOT_ACTION, item("economy-commands", colorize("&6&lEconomy Commands"),
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("economy-commands",
+                        this.label(player, "button", "economy-commands", "&6&lEconomy Commands"),
                         colorizeFor(player, message(player, "economy-commands-hint"))));
             } else {
-                inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch"),
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search",
+                        this.label(player, "button", "search", "&b&lSearch"),
                         colorizeFor(player, message(player, "search-open-hint"))));
             }
         }
         if (holder.getType() == MenuHolder.Type.SEARCH) {
-            inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch Again"),
+            inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search",
+                    this.label(player, "button", "search-again", "&b&lSearch Again"),
                     colorizeFor(player, message(player, "search-again-hint"))));
         }
         if (holder.getType() == MenuHolder.Type.WORLDS) {
@@ -3943,10 +3948,11 @@ public final class MenuManager {
                         colorizeFor(player, message(player, "permission-view-only-hint"))));
             }
         }
-        inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
-        inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
+        inventory.setItem(MenuHolder.SLOT_BACK, item("back", this.label(player, "nav", "back", "&c&lBack"), null));
+        inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", this.label(player, "nav", "close", "&7&lClose"), null));
         if (holder.getType() == MenuHolder.Type.CONFIG_LIST) {
-            inventory.setItem(SLOT_ADD_ENTRY, item("config-add", colorize("&a&l+ Add entry"), null));
+            inventory.setItem(SLOT_ADD_ENTRY,
+                    item("config-add", this.label(player, "button", "config-add-entry", "&a&l+ Add entry"), null));
         }
     }
 
@@ -4625,6 +4631,12 @@ public final class MenuManager {
         }
         raw = raw.replace("{file}", target == null ? "" : target);
         return colorizeFor(player, raw);
+    }
+
+    private String label(final Player player, final String prefix, final String entry, final String fallback) {
+        final String key = "labels." + prefix + "-" + entry.replace(' ', '-');
+        final String configured = configMessage(key, "");
+        return colorizeFor(player, configured.isEmpty() ? fallback : configured);
     }
 
     private String message(final Player player, final String key) {
