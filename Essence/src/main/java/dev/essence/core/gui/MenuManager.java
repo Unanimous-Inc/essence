@@ -3968,7 +3968,7 @@ public final class MenuManager {
                 itemKey = "main-" + entry;
                 break;
             case CATEGORIES:
-                display = colorize("&6&l" + titleCase(entry));
+                display = this.label(player, "category", entry, "&6&l" + titleCase(entry));
                 lore = colorizeFor(player, message(player, "category-" + entry));
                 itemKey = "category-" + entry;
                 break;

@@ -225,6 +225,15 @@ items:
   fallback: STONE
 
 labels:
+  category-economy: '&6&lEconomy'
+  category-moderation: '&6&lModeration'
+  category-teleport: '&6&lTeleport'
+  category-items: '&6&lItems'
+  category-chat: '&6&lChat'
+  category-utilities: '&6&lUtilities'
+  category-world: '&6&lWorld'
+  category-fun: '&6&lFun'
+  category-admin: '&6&lAdmin'
   main-homes: '&6&lHomes'
   main-warps: '&6&lWarps'
   main-kits: '&6&lKits'
