@@ -669,9 +669,9 @@ events it listens to.
 ```
 
 A break here is the same break the core pin exists for, and the fix is the same: restore the member as
-a deprecated delegate, or make a maintainer decision and record it. There are no behaviour tests in
-this module — those would need a live JDA connection, and a test that pretends to have one would prove
-less than the pin does.
+a deprecated delegate, or make a maintainer decision and record it. The module also carries behaviour
+tests under `EssenceDiscord/src/test` (settings parsing, account linking, role sync, interaction
+dispatch and webhook relay) with JDA mocked, so the pin runs alongside them.
 
 ## Deprecation policy
 
