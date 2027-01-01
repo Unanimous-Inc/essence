@@ -27,6 +27,54 @@ Base `messages.properties` has **2770 keys**; the table was counted at `f962a161
 base keys the pack defines, "missing" is the rest (which fall back to the base sentence), and "stale" is keys the pack
 carries that the base no longer defines.
 
+| locale | carried | missing | stale |
+| --- | ---: | ---: | ---: |
+| `bg` | 830 | 1940 | 21 |
+| `bs` | 211 | 2559 | 6 |
+| `cs` | 1608 | 1162 | 25 |
+| `da` | 634 | 2136 | 21 |
+| `de` | 1604 | 1166 | 25 |
+| `el` | 444 | 2326 | 16 |
+| `es` | 1546 | 1224 | 25 |
+| `et` | 1276 | 1494 | 24 |
+| `eu` | 347 | 2423 | 13 |
+| `fi` | 937 | 1833 | 22 |
+| `fil_PH` | 588 | 2182 | 16 |
+| `fr` | 1604 | 1166 | 25 |
+| `ga_IE` | 1 | 2769 | 0 |
+| `gv_IM` | 0 | 2770 | 0 |
+| `he` | 813 | 1957 | 16 |
+| `hi_IN` | 26 | 2744 | 0 |
+| `hr` | 427 | 2343 | 17 |
+| `hu` | 1608 | 1162 | 25 |
+| `is_IS` | 0 | 2770 | 0 |
+| `it` | 1604 | 1166 | 25 |
+| `ja` | 1384 | 1386 | 24 |
+| `ko` | 1604 | 1166 | 25 |
+| `lol_US` | 759 | 2011 | 19 |
+| `lt` | 1084 | 1686 | 18 |
+| `lv_LV` | 904 | 1866 | 22 |
+| `mn_MN` | 1 | 2769 | 0 |
+| `nl` | 1198 | 1572 | 23 |
+| `no` | 1065 | 1705 | 22 |
+| `pl` | 1604 | 1166 | 25 |
+| `pt` | 1363 | 1407 | 23 |
+| `pt_BR` | 1595 | 1175 | 25 |
+| `ro` | 823 | 1947 | 20 |
+| `ru` | 1608 | 1162 | 25 |
+| `si_LK` | 14 | 2756 | 0 |
+| `sk` | 1608 | 1162 | 25 |
+| `sr` | 12 | 2758 | 0 |
+| `sr_CS` | 704 | 2066 | 21 |
+| `sv` | 1086 | 1684 | 22 |
+| `th` | 562 | 2208 | 20 |
+| `tr` | 1246 | 1524 | 23 |
+| `uk` | 1604 | 1166 | 25 |
+| `vi` | 1318 | 1452 | 24 |
+| `zh` | 1608 | 1162 | 25 |
+| `zh_HK` | 1271 | 1499 | 23 |
+| `zh_TW` | 1604 | 1166 | 25 |
+
 Some packs hold almost nothing: `gv_IM` and `is_IS` carry 0 base keys, `ga_IE` and `mn_MN` carry 1, `sr` 12 and
 `si_LK` 14. `lol_US` is deliberately English by nature.
 
