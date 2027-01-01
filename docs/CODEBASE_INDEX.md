@@ -436,7 +436,7 @@ What is durable is the shape of the coverage: which area each subpackage tests.
 | `metrics/` | `MetricsRegistryTest`, `BucketsTest`, `MetricsChartsTest`, `PrivacyTest` | concurrent increments not lost, immutable snapshots, a throwing gauge never escaping, bucket boundaries and order, the chart catalog on empty and hostile state, and a snapshot that carries only numbers and closed-vocabulary strings |
 | `bossbar/` | `BossBarTextTest`, `BossBarsTest`, `BossBarPlayersTest` | gradient and colour parsing, bars found by any casing and surviving a reload, viewers added once on join, removal clearing every screen |
 | `trade/` | `TradeManagerTest` | request / accept / deny / cancel, row ownership, two confirmations, item swap on both, abort returning items |
-| `perm/` | `PluginYmlPermissionsTest` | every permission the code checks is declared in `plugin.yml`, selector nodes defaulting to op |
+| `perm/` | `PluginYmlPermissionsTest`, `DeclaredPermissionCheckAuditTest` | every permission the code checks is declared in `plugin.yml`, selector nodes defaulting to op, and every declared node is reached by a code gate or listed as a documented parent grant |
 | `spawn/` | `SpawnLocationsTest`, `SpawnListenerTest` | group warp winning over the spawn warp, fallback to the world spawn, respawn resolution, a failed random-spawn lookup logged and reported to the player |
 | `config/` | `UnparseableConfigTest`, `WarpDeleteRaceTest` | an unparseable config set aside with defaults loaded, a delete racing a queued warp write without resurrecting it |
 | `updatecheck/` | `UpdateCheckerDevFetchTest`, `UpdateCheckerReleaseFetchTest` | a failed release or dev fetch still completing the future without poisoning the next call |

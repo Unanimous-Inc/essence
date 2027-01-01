@@ -669,6 +669,16 @@ Legacy alias nodes `essence.warp.otherplayers`, `essence.potion.<potion-name>` a
 `essence.give.item-<item-name>` are kept for existing grants and continue to be
 checked alongside their newer counterparts.
 
+Some declared nodes are grant-only: no command checks them because they exist to hand
+over a whole family at once. `essence.*` is the operator root, and
+`essence.gamemode.*`, `essence.kits.*`, `essence.spawner.*`,
+`essence.spawnerconvert.*`, `essence.spawnmob.*` and `essence.warp.overwrite.*` are
+wildcard grants over data-driven families. `essence.exempt`, `essence.exempt.protect`
+and `essence.seen.extra` are grouping parents whose children carry the actual checks.
+`DeclaredPermissionCheckAuditTest` scans the permission gates the code runs and fails
+when a declared node is neither checked nor listed there with its reason, so a stale
+declaration cannot sit quietly in `plugin.yml`.
+
 Two per-player overrides let a permission grant replace a configured limit or
 cooldown without editing `config.yml` or `kits.yml`. The highest held
 `essence.homes.limit.<n>` sets that player's home limit directly, taking
