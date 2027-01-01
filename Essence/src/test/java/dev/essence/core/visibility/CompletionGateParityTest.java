@@ -133,12 +133,17 @@ public class CompletionGateParityTest {
             final List<String> reporterOffer = completions(reporter, "ticket", "");
             assertTrue(reporterOffer.contains("create"),
                     "tab completion hid /ticket create from a holder of essence.tickets.create: " + reporterOffer);
+            assertTrue(reporterOffer.contains("info"),
+                    "tab completion hid /ticket info from a ticket's creator without a view node: " + reporterOffer);
             assertFalse(reporterOffer.contains("claim"),
                     "tab completion offered /ticket claim without essence.tickets.claim: " + reporterOffer);
             assertFalse(reporterOffer.contains("close"),
                     "tab completion offered /ticket close without essence.tickets.close: " + reporterOffer);
             assertFalse(reporterOffer.contains("list"),
                     "tab completion offered /ticket list without a ticket view node: " + reporterOffer);
+            assertTrue(completions(reporter, "ticket", "info", "").contains(id),
+                    "tab completion hid the creator's own ticket id on /ticket info: "
+                            + completions(reporter, "ticket", "info", ""));
 
             final List<String> staffOffer = completions(staff, "ticket", "");
             assertTrue(staffOffer.contains("list"),
