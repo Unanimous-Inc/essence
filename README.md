@@ -175,13 +175,13 @@ control — under an independent identity and adds features of its own.
   hidden entries is named. Rows are also filtered by status: `essence.punishments.view`
   covers every status, while `essence.punishments.view.active`, `.expired` and
   `.permanent` cover one each — an entry still in force, one whose end has passed,
-  and one issued without an end — and the command opens for a holder of any of
-  them. `/punishments template list|add|remove` keeps named
+  and one issued without an end — and the command and its row in `/essence menu`
+  open for a holder of any of them. `/punishments template list|add|remove` keeps named
   templates in the same file and `/punishments template apply <name> <player>
   confirm` applies one, refusing without the confirming word while
   `punishments.confirm-apply` is on. Nodes: `essence.punishments`,
-  `essence.punishments.view` (the command checks it or a status node for your own
-  history), `essence.punishments.view.others`, `essence.punishments.view.all`,
+  `essence.punishments.view` (the command and its menu row check it or a status
+  node for your own history), `essence.punishments.view.others`, `essence.punishments.view.all`,
   `essence.punishments.view.active`, `essence.punishments.view.expired`,
   `essence.punishments.view.permanent`, `essence.punishments.admin`; PlaceholderAPI exposes
   `%essence_punishments_total%`, `%essence_punishments_active%`,
