@@ -44,8 +44,7 @@ Two API generations coexist:
 |---|---|---|
 | `core` | Plugin singleton + domain services | `Essence`, `User`, `UserData`, `Settings`, `I18n`, `EssenceUpgrade`, `Warnings`, `Warps`, `Worth`, `Kits`, `Jails`, `Worlds`, `ProviderFactory`, `EssenceTimer`, `Backup` |
 | `core.commands` | One `Command<name>` class per Bukkit command | `EssenceCommand` (base), `EssenceLoopCommand`, `EssenceTreeCommand`, `EssenceTreeNode`, `Commandsudo`, `Commandwarn`, `Commandessence` |
-| `core.commands.essentials` | `/essence` subcommand tree | `ReloadCommand`, `VersionCommand`, `DebugCommand`, `DumpCommand` |
-| `core.commands.essence` | `/essence` tree nodes the GUI and metrics need | `MenuNode`, `MetricsCommand`, `ResetDataCommand` |
+| `core.commands.essence` | `/essence` subcommand tree and the nodes the GUI and metrics need | `ReloadCommand`, `VersionCommand`, `DebugCommand`, `DumpCommand`, `MenuNode`, `MetricsCommand`, `ResetDataCommand` |
 | `core.gui` | **Essence-specific** command GUI | `MenuManager`, `GuiCommandRegistry`, `GuiCommand`, `MenuHolder`, `MenuListener`, `MenuInputListener`, `GuiSignListener`, `SignInputSupport` |
 | `core.selectors` | **Essence-specific** native `@a/@p/@r/@s` | `NativeSelectors` |
 | `api.v2.services` | Public services registered for plugins | `IWorlds`, `WorldEntry`, `WorldSettings`, `WorldSpawn`, `BalanceTop` |
