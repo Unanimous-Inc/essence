@@ -120,7 +120,7 @@ each id, and the README lists them.
 ### Bootstrap sequence
 
 Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
-(`Essence/src/main/java/dev/essence/core/Essence.java:160`).
+(`Essence/src/main/java/dev/essence/core/Essence.java:164`).
 
 1. `onLoad` — registers the Vault `Economy` service at `ServicePriority.Normal`.
 2. `onEnable` — Adventure facet → `ExecuteTimer` → `EssenceUpgrade.upgradeLang()` → `I18n`
@@ -130,7 +130,7 @@ Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
    `providerFactory.registerProvider(...)` calls → `finalizeRegistration()` → `reload()`.
 3. Every reloadable component implements `core/IConf.java` and is appended to `confList`;
    `reload()` calls `reloadConfig()` on each and re-reads command descriptions/usage from i18n.
-4. `registerListeners(pm)` (`Essence.java:507`) does `HandlerList.unregisterAll(this)` and
+4. `registerListeners(pm)` (`Essence.java:725`) does `HandlerList.unregisterAll(this)` and
    re-registers all plugin/player/block/entity/world/server listeners, the three upstream
    sign listeners, `NativeSelectors`, and the GUI listeners.
 5. Commands are loaded reflectively by name: `loadCommand` does
@@ -494,7 +494,7 @@ Verified in code. Read before editing the area.
    crash leaves signs behind.
 5. **Config writes are async and non-durable.** `EssenceConfiguration` saves on a
    single-thread executor and `save()` returns before the write lands — use `blockingSave()`.
-   `Essence.saveConfig()` is a deliberate no-op (`Essence.java:502`).
+   `Essence.saveConfig()` is a deliberate no-op (`Essence.java:721`).
 6. **Provider selection is not version-aware.** A provider with no `@ProviderTest` always
    passes, so a weight-0 legacy provider wins on modern servers whenever the weight-1
    alternative's test fails.
