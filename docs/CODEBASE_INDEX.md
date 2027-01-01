@@ -235,6 +235,16 @@ per combination of targets, and a line above the cap is refused.
   stored message with its sender, date and read state; a row opens that message's page, which
   carries the text and offers `/mail read`, a confirming `/mail clear <n>` for that one message
   and a confirming `/mail clear` for the whole inbox, each dispatched as the command itself.
+- Module settings screens: right-clicking a module on `MODULES` opens `MODULE_SETTINGS`, whose
+  rows are that module's keys read from the live tree (`ModuleSettings.keys`). A saved row goes
+  through `ConfigDocument.save` and the reload service, so the store is serving the new value
+  before the screen is drawn again; a list or section row, and a file the reload does not
+  know (`gui.yml`), refuse in `module-setting-read-only-click` and change nothing.
+  `SettingsScreenLiveApplyAuditTest` sweeps every module screen for the served value and checks
+  every cadence row against the period its repeating task is ticking at, because the scheduler
+  is handed a period once: a store whose cadence setting is reloaded must restart its task
+  (`Events`, `AuctionHouse`, `Market`, `Banks`, `Hud`, `Taxing`, `CmdStats`, `Stats`,
+  `StatusApi`, `Backup`, `Anticheat`, `Holograms`).
 - A confirming entry records the click and runs the command on the second click within
   `CONFIRM_WINDOW_MS`; commands needing arguments create a `PendingInput` and call
   `prompt()`.

@@ -67,6 +67,7 @@ public final class Events implements IConf {
     private volatile int chancePercent = DEFAULT_CHANCE_PERCENT;
     private volatile String worldName = "";
     private transient BukkitTask schedule;
+    private transient int scheduledSeconds;
     private transient boolean active;
 
     public Events(final Essence ess) {
@@ -114,6 +115,14 @@ public final class Events implements IConf {
         this.intervalSeconds = snapshot.intervalSeconds;
         this.chancePercent = snapshot.chancePercent;
         this.worldName = snapshot.world;
+        // The roll was handed its period when it started, so a reloaded interval reaches it only by restarting it.
+        // The comparison is against the period the running task was given, not the field a reload just wrote, and a
+        // reload that left the interval alone leaves the pending roll where it is: the task waits a full interval
+        // before its first run, so restarting it on any other edit would keep pushing the next roll back.
+        if (this.active && this.scheduledSeconds != this.intervalSeconds) {
+            stopTask();
+            startTask();
+        }
     }
 
     private Snapshot build(final CommentedConfigurationNode root) {
@@ -321,6 +330,7 @@ public final class Events implements IConf {
         if (this.schedule != null) {
             return;
         }
+        this.scheduledSeconds = this.intervalSeconds;
         this.schedule = this.ess.getServer().getScheduler().runTaskTimer(this.ess,
                 () -> rollAuto(new Random()), this.intervalSeconds * 20L, this.intervalSeconds * 20L);
     }
@@ -330,6 +340,7 @@ public final class Events implements IConf {
             this.schedule.cancel();
             this.schedule = null;
         }
+        this.scheduledSeconds = 0;
     }
 
     private World pickWorld() {

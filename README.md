@@ -989,6 +989,12 @@ A coverage guard keeps those screens honest: every key in a named module
 section of the shipped `config.yml` is either shown by a module settings screen
 or documented read-only with its reason in `ModuleSettingChecks`.
 
+Every saved row takes effect in the running plugin; no restart is needed for a
+settings screen edit. A row that sets the interval of a repeating task — the
+`events` roll, the `auction-house` and `market` expiry checks, the `banks`
+interest payout, the `hud` refresh and the rest — also reschedules the task
+that is already ticking, so the new period is the one the server runs on.
+
 The shipped `config.yml` lists each module with its id and what it owns:
 `homes`, `warps`, `spawn`, `kits`, `teleport`, `random-teleport`, `economy`,
 `auction-house`, `chest-shops`, `market`, `worth`, `bounties`, `trade`, `bossbar`, `jails`, `warnings`, `moderation`,
