@@ -292,6 +292,26 @@ public class MessageBundleParityTest {
         }
     }
 
+    /** The numbered usage lines one bundle gives {@code /essence}, counted the way {@code EssenceCommand} counts them. */
+    private static Set<Integer> essenceUsageChain(final Map<String, String> bundle) {
+        final Set<Integer> indices = new TreeSet<>();
+        for (final String key : bundle.keySet()) {
+            final Matcher matcher = NUMBERED_USAGE.matcher(key);
+            if (matcher.matches() && ESSENCE_COMMAND.equals(matcher.group(1))) {
+                indices.add(Integer.valueOf(matcher.group(2)));
+            }
+        }
+        return indices;
+    }
+
+    private static List<String> essenceUsageKeys(final Set<Integer> indices) {
+        final List<String> keys = new ArrayList<>();
+        for (final Integer index : indices) {
+            keys.add(ESSENCE_COMMAND + "CommandUsage" + index);
+        }
+        return keys;
+    }
+
     /**
      * A fixture pack carrying a key the base never defined is reported by the same helper the live guard uses.
      */
