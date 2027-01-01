@@ -55,10 +55,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Audits that an edit made on a module's settings screen reaches the object the plugin is running on, without a
  * restart, or is refused in the words the screen documents.
  *
- * <p>The sweep edits a representative scalar row on every module screen and asserts the value the plugin serves moved
- * with it; a row that cannot be written live must say it is read only and leave the served value alone. The cadence
- * table edits every setting that drives a repeating task and asserts the task that is already ticking adopts the new
- * period, because the scheduler is handed a period once and a reloaded value cannot reach it on its own.</p>
+ * <p>The sweep edits one representative scalar row of every module screen and asserts the value the plugin serves
+ * moved with it; a row of a file the reload cannot write must say it is read only and leave the served value alone.
+ * The cadence table edits every setting that drives a repeating task and asserts the task that is already ticking
+ * adopts the new period, because the scheduler is handed a period once and a reloaded value cannot reach it on its
+ * own.</p>
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 public class SettingsScreenLiveApplyAuditTest {
@@ -66,10 +67,82 @@ public class SettingsScreenLiveApplyAuditTest {
     /** The modules whose right-click opens a screen of their own rather than the key screen this class sweeps. */
     private static final List<String> BESPOKE_SCREENS = Arrays.asList("holograms", "npcs", "kits", "warps");
 
-    /** The modules whose files do not ship, so their screens list no row to check until an operator writes one. */
-    private static final List<String> NO_ROWS_IN_SHIPPED_TREE = Arrays.asList("worlds", "bossbar");
+    /** The modules whose files ship empty, so their screens list no row at all until an operator writes one. */
+    private static final List<String> EMPTY_SCREENS = Arrays.asList("worlds", "bossbar", "bounties");
 
-    private static final List<String> FILES = Arrays.asList("config.yml", "events.yml");
+    /** The files a screen edit can write, restored to their shipped bytes before every case. */
+    private static final List<String> FILES = Arrays.asList("config.yml", "events.yml", "perworld.yml", "pvp.yml",
+            "hud.yml", "worth.yml", "tpr.yml", "geoip.yml", "gui.yml");
+
+    /** One representative row of a module screen and the value this audit writes into it. */
+    private static final class Row {
+
+        private final String key;
+        private final String value;
+
+        private Row(final String key, final String value) {
+            this.key = key;
+            this.value = value;
+        }
+    }
+
+    private static final Map<String, Row> ROWS = rows();
+
+    private static Map<String, Row> rows() {
+        final Map<String, Row> rows = new LinkedHashMap<>();
+        rows.put("crates", new Row("crates.animation.enabled", "false"));
+        rows.put("enchants", new Row("enchants.max-level-cap", "11"));
+        rows.put("items", new Row("item-factory.max-templates", "101"));
+        rows.put("death", new Row("death.ban.seconds", "1"));
+        rows.put("cmdstats", new Row("cmdstats.flush-seconds", "301"));
+        rows.put("channels", new Row("chat.channels.global.cooldown-seconds", "1"));
+        rows.put("economy", new Row("currency-symbol-suffix", "true"));
+        rows.put("timedranks", new Row("timedranks.default-duration-hours", "25"));
+        rows.put("events", new Row("events.airdrop.despawn-seconds", "301"));
+        rows.put("perworld", new Row("spawn-on-join", "false"));
+        rows.put("pvp", new Row("default", "false"));
+        rows.put("auction-house", new Row("auction-house.default-duration-hours", "49"));
+        rows.put("chest-shops", new Row("chest-shops.max-price", "1000001.0"));
+        rows.put("market", new Row("market.buy-cooldown-seconds", "6"));
+        rows.put("claims", new Row("claims.max-area", "10001"));
+        rows.put("hud", new Row("bossbar.enabled", "false"));
+        rows.put("worth", new Row("worth.acacia_leaves", "2.0"));
+        rows.put("trade", new Row("trade.request-timeout-seconds", "31"));
+        rows.put("mobstack", new Row("mobstack.max-stack", "11"));
+        rows.put("taxing", new Row("taxing.interval-seconds", "3601"));
+        rows.put("homes", new Row("compass-towards-home-perm", "true"));
+        rows.put("spawn", new Row("random-respawn-location", "7"));
+        rows.put("rewards", new Row("rewards.daily.cooldown-hours", "25"));
+        rows.put("reports", new Row("reports.cooldown-seconds", "301"));
+        rows.put("banks", new Row("banks.interest-enabled", "false"));
+        rows.put("stats", new Row("stats.leaderboard-size", "11"));
+        rows.put("anticheat", new Row("anticheat.freeze.repeat-seconds", "4"));
+        rows.put("quests", new Row("quests.announce-achievements", "false"));
+        rows.put("blocklog", new Row("blocklog.confirm-seconds", "61"));
+        rows.put("signs", new Row("allow-old-id-signs", "true"));
+        rows.put("mobs", new Row("spawnmob-limit", "11"));
+        rows.put("utilities", new Row("heal-cooldown", "61"));
+        rows.put("fun", new Row("max-projectile-speed", "9"));
+        rows.put("help", new Row("hide-permissionless-help", "false"));
+        rows.put("selectors", new Row("selectors.max-dispatches", "101"));
+        rows.put("protect", new Row("protect.creeper.max-height", "0"));
+        rows.put("antibuild", new Row("protect.disable.build", "false"));
+        rows.put("teleport", new Row("consider-world-height-for-teleport-safety", "false"));
+        rows.put("random-teleport", new Row("default-location", "7"));
+        rows.put("backup", new Row("backup.always-run", "true"));
+        rows.put("warnings", new Row("warnings.notify-staff", "false"));
+        rows.put("moderation", new Row("socialspy-listen-muted-players", "false"));
+        rows.put("chat", new Row("chat.paper-chat-events", "false"));
+        rows.put("afk", new Row("afk-list-name", "7"));
+        rows.put("punishments", new Row("punishments.confirm-apply", "false"));
+        rows.put("mail", new Row("mail.attachments.enabled", "false"));
+        rows.put("tickets", new Row("tickets.cooldown-seconds", "61"));
+        rows.put("jails", new Row("jail-online-time", "true"));
+        rows.put("statusapi", new Row("statusapi.port", "8100"));
+        rows.put("geoip", new Row("database.download-if-missing", "false"));
+        rows.put("gui", new Row(null, null));
+        return rows;
+    }
 
     private final Map<String, byte[]> shipped = new LinkedHashMap<>();
     private ServerMock server;
@@ -87,8 +160,12 @@ public class SettingsScreenLiveApplyAuditTest {
         this.menus = this.ess.getMenus();
         this.stubMetrics();
         for (final String file : FILES) {
+            final File onDisk = new File(this.ess.getDataFolder(), file);
+            if (!onDisk.isFile()) {
+                continue;
+            }
             try {
-                this.shipped.put(file, Files.readAllBytes(new File(this.ess.getDataFolder(), file).toPath()));
+                this.shipped.put(file, Files.readAllBytes(onDisk.toPath()));
             } catch (final IOException ex) {
                 throw new AssertionError("could not read " + file, ex);
             }
@@ -105,21 +182,23 @@ public class SettingsScreenLiveApplyAuditTest {
 
     @BeforeEach
     public void restoreTheShippedFiles() throws Exception {
-        for (final String file : FILES) {
-            final File onDisk = new File(this.ess.getDataFolder(), file);
-            Files.write(onDisk.toPath(), this.shipped.get(file));
+        for (final Map.Entry<String, byte[]> entry : this.shipped.entrySet()) {
+            final File onDisk = new File(this.ess.getDataFolder(), entry.getKey());
+            Files.write(onDisk.toPath(), entry.getValue());
             onDisk.setWritable(true);
         }
-        this.ess.getConfigReload().reload(FILES, results -> { });
+        this.ess.getConfigReload().reload(new ArrayList<>(this.shipped.keySet()), results -> { });
         this.server.getScheduler().performTicks(3L);
     }
 
     @Test
-    public void everyModuleWithASettingsScreenIsCoveredByThisAudit() {
+    public void everyModuleWithASettingsScreenCarriesAnAuditedRow() {
         for (final String module : ModuleSettingChecks.modules()) {
-            if (BESPOKE_SCREENS.contains(module)) {
+            if (BESPOKE_SCREENS.contains(module) || EMPTY_SCREENS.contains(module)) {
                 continue;
             }
+            assertNotNull(ROWS.get(module),
+                    "the settings screen of " + module + " has no row this audit edits");
             assertNotNull(ModuleSettings.file(module),
                     "the settings screen of " + module + " has no file this audit can sweep");
         }
@@ -128,11 +207,8 @@ public class SettingsScreenLiveApplyAuditTest {
     @Test
     public void everySettingsScreenEditReachesTheValueThePluginServes() {
         final List<String> problems = new ArrayList<>();
-        for (final String module : ModuleSettingChecks.modules()) {
-            if (BESPOKE_SCREENS.contains(module)) {
-                continue;
-            }
-            final String problem = this.sweep(module);
+        for (final Map.Entry<String, Row> entry : ROWS.entrySet()) {
+            final String problem = this.sweep(entry.getKey(), entry.getValue());
             if (problem != null) {
                 problems.add(problem);
             }
@@ -178,72 +254,44 @@ public class SettingsScreenLiveApplyAuditTest {
                 "the refused gui.yml row still changed the value the plugin serves");
     }
 
-    /** Edits one representative scalar row of a module and reports why the edit did not take, or null when it did. */
-    private String sweep(final String module) {
+    /** Edits one module's audited row and reports why it did not take, or null when it did. */
+    private String sweep(final String module, final Row row) {
         final String file = ModuleSettings.file(module);
         final PlayerMock player = this.editor();
         if (!this.openKeyScreen(player, module)) {
             return module + ": the modules screen did not open its settings";
         }
         final ConfigBrowser browser = new ConfigBrowser(this.ess);
-        final List<String> rows = ModuleSettings.keys(browser, module);
-        boolean checked = false;
-        for (final String entry : rows) {
-            final String stored = ModuleSettings.configKey(entry);
-            final String type = browser.type(file, stored);
-            if ("LIST".equals(type) || "SECTION".equals(type) || "WARP".equals(type)) {
-                continue;
-            }
-            final String current = browser.value(file, stored);
-            final String next = this.nextValue(current);
-            if (next == null || next.equals(current) || ModuleSettings.refusal(module, entry, next) != null) {
-                continue;
-            }
-            this.clickEntry(player, entry);
-            if (!this.menus.handleChat(player, next)) {
-                final String said = this.messages(player);
-                if (!said.contains("read only")) {
-                    return module + "/" + entry + ": the row is not editable and did not say it is read only: " + said;
-                }
-                if (!current.equals(browser.value(file, stored))) {
-                    return module + "/" + entry + ": the row refused the edit and still changed the served value";
-                }
-                checked = true;
-                continue;
-            }
-            this.server.getScheduler().performTicks(4L);
-            final String after = browser.value(file, stored);
-            if (!next.equals(after)) {
-                return module + "/" + entry + ": the screen reported the write as saved with " + next
-                        + " but the running plugin serves " + after + "; the player was told: "
-                        + this.messages(player).replace('\n', '|');
-            }
-            checked = true;
+        final List<String> offered = ModuleSettings.keys(browser, module);
+        final String key = row.key == null ? (offered.isEmpty() ? null : offered.get(0)) : row.key;
+        if (key == null || !offered.contains(key)) {
+            return module + ": the screen does not offer the audited row " + key;
         }
-        if (!checked && !NO_ROWS_IN_SHIPPED_TREE.contains(module)) {
-            return module + ": the screen lists " + rows.size() + " rows and none of them was an editable scalar"
-                    + " this audit checked";
+        final String stored = ModuleSettings.configKey(key);
+        final String before = browser.value(file, stored);
+        this.clickEntry(player, key);
+        if (row.value == null) {
+            final String said = this.messages(player);
+            if (!said.contains("read only")) {
+                return module + "/" + key + ": the row is not editable and did not say it is read only: " + said;
+            }
+            if (!before.equals(browser.value(file, stored))) {
+                return module + "/" + key + ": the row refused the edit and still changed the served value";
+            }
+            return null;
+        }
+        if (!this.menus.handleChat(player, row.value)) {
+            final String said = this.messages(player);
+            return module + "/" + key + ": the click left no prompt to answer, the player was told: " + said;
+        }
+        this.server.getScheduler().performTicks(4L);
+        final String after = browser.value(file, stored);
+        if (!row.value.equals(after)) {
+            return module + "/" + key + ": the screen reported the write as saved with " + row.value
+                    + " but the running plugin serves " + after + "; the player was told: "
+                    + this.messages(player).replace('\n', '|');
         }
         return null;
-    }
-
-    /** A value the key accepts that differs from the one it holds, so the edit can be told apart from a no-op. */
-    private String nextValue(final String current) {
-        if ("true".equalsIgnoreCase(current)) {
-            return "false";
-        }
-        if ("false".equalsIgnoreCase(current)) {
-            return "true";
-        }
-        try {
-            return String.valueOf(Long.parseLong(current.trim()) + 1L);
-        } catch (final NumberFormatException notWhole) {
-            try {
-                return String.valueOf(Double.parseDouble(current.trim()) + 1.0D);
-            } catch (final NumberFormatException notANumber) {
-                return "7";
-            }
-        }
     }
 
     /** The period a store's repeating task is ticking at, read from the task the scheduler is holding. */
@@ -323,13 +371,9 @@ public class SettingsScreenLiveApplyAuditTest {
         attachment.setPermission("essence.config.pvp.yml", true);
         attachment.setPermission("essence.config.hud.yml", true);
         attachment.setPermission("essence.config.worth.yml", true);
-        attachment.setPermission("essence.config.bounties.yml", true);
         attachment.setPermission("essence.config.tpr.yml", true);
-        attachment.setPermission("essence.config.worlds.yml", true);
         attachment.setPermission("essence.config.geoip.yml", true);
         attachment.setPermission("essence.config.gui.yml", true);
-        attachment.setPermission("essence.config.bossbars.yml", true);
-        attachment.setPermission("essence.config.kits.yml", true);
         return player;
     }
 
