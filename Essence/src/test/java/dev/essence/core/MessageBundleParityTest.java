@@ -213,6 +213,36 @@ public class MessageBundleParityTest {
     }
 
     /**
+     * A non-English pack is a partial translation on purpose: it may be missing base keys, which fall back through the
+     * {@code ResourceBundle} parent chain, but every key it does carry has to be one the base defines (or one the base
+     * dropped earlier, recorded in {@link #KNOWN_BASE_DROPPED_KEYS}). A mistyped or invented key in a translation file
+     * is invisible to key completeness and to the player, who will never see the line, and this is the only check that
+     * names it.
+     */
+    @Test
+    public void everyNonEnglishBundleCarriesNoKeyTheBaseDoesNot() throws IOException {
+        final Map<String, String> base = readBundle(BASE_BUNDLE);
+        final Map<String, URL> bundles = findBundles();
+        assertTrue(bundles.size() > 1, "no language packs were found next to " + BASE_BUNDLE + ": " + bundles.keySet());
+
+        final List<String> foreign = new ArrayList<>();
+        for (final Map.Entry<String, URL> entry : bundles.entrySet()) {
+            final String bundle = entry.getKey();
+            if (BASE_BUNDLE.equals(bundle) || MIRRORED_BUNDLES.contains(bundle) || KEY_COMPLETE_BUNDLES.contains(bundle)) {
+                continue;
+            }
+            final List<String> unknown = foreignKeysFrom(base, readBundle(bundle), KNOWN_BASE_DROPPED_KEYS);
+            if (!unknown.isEmpty()) {
+                foreign.add(bundle + " carries " + unknown.size() + " key(s) " + BASE_BUNDLE + " does not define: "
+                        + unknown);
+            }
+        }
+        assertTrue(foreign.isEmpty(), "these non-English packs carry keys the base bundle does not define, so each is"
+                + " a typo or a dropped key that no player can ever reach; fix the key or record a base-dropped name in"
+                + " KNOWN_BASE_DROPPED_KEYS: " + foreign);
+    }
+
+    /**
      * Compares values rather than only keys, which is the shape of drift the key check cannot see:
      * the 26.4 update changed the text of {@code treeCommandUsage} without adding a key.
      *
