@@ -3988,7 +3988,7 @@ public final class MenuManager {
                 if (action == null) {
                     return item("fallback", colorize("&e" + entry), null);
                 }
-                display = colorize("&c&l" + titleCase(entry));
+                display = this.label(player, "action", entry, "&c&l" + titleCase(entry));
                 lore = colorizeFor(player, message(player, "action-hint").replace("{player}", holder.getTarget())
                         .replace("{command}", "/" + action.getCommand()));
                 itemKey = "action-" + entry;
