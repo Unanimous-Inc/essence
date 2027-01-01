@@ -78,7 +78,11 @@ public final class GuiCommandRegistry {
         // /pvp refuses anyone without the admin toggle node.
         "pvp|essence.pvp.admin",
         // /tax is an admin view, so it refuses anyone without the admin node.
-        "tax|essence.tax.admin"
+        "tax|essence.tax.admin",
+        // /reports only lists the queue for the list node; the dispatch node alone answers with its refusal.
+        "reports|essence.reports.list",
+        // /ticket create opens a ticket only under the create node.
+        "ticket|essence.tickets.create"
     };
 
     /**
