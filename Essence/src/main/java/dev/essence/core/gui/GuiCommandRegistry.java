@@ -87,7 +87,9 @@ public final class GuiCommandRegistry {
         "blocklog lookup|essence.blocklog.lookup",
         "blocklog rollback|essence.blocklog.rollback",
         // /customenchants give hands out an enchanted book only under the enchants give node.
-        "customenchants|essence.enchants.give"
+        "customenchants|essence.enchants.give",
+        // /punishments reads a viewer's own history only under a view node, so the menu row needs one too.
+        "punishments menu|essence.punishments.view"
     };
 
     /**
