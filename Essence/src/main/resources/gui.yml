@@ -225,6 +225,9 @@ items:
   fallback: STONE
 
 labels:
+  economy-give: '&a&lGive'
+  economy-take: '&a&lTake'
+  economy-set: '&a&lSet'
   action-whois: '&c&lWhois'
   action-seen: '&c&lSeen'
   action-playtime: '&c&lPlaytime'

@@ -4181,7 +4181,7 @@ public final class MenuManager {
                 if (action == null) {
                     return item("fallback", colorize("&e" + entry), null);
                 }
-                display = colorize("&a&l" + titleCase(entry));
+                display = this.label(player, "economy", entry, "&a&l" + titleCase(entry));
                 lore = colorizeFor(player, message(player, "economy-" + entry + "-hint")
                         .replace("{player}", holder.getTarget() == null ? "" : holder.getTarget()));
                 itemKey = "economy-" + entry;
