@@ -308,10 +308,18 @@ public class SettingsScreenLiveApplyAuditTest {
         attachment.setPermission("essence.essence", true);
         attachment.setPermission("essence.gui.use", true);
         attachment.setPermission("essence.config.config.yml", true);
-        for (final String file : new String[]{"events.yml", "perworld.yml", "pvp.yml", "hud.yml", "worth.yml",
-                "bounties.yml", "tpr.yml", "worlds.yml", "geoip.yml", "gui.yml", "bossbars.yml", "kits.yml"}) {
-            attachment.setPermission("essence.config." + file, true);
-        }
+        attachment.setPermission("essence.config.events.yml", true);
+        attachment.setPermission("essence.config.perworld.yml", true);
+        attachment.setPermission("essence.config.pvp.yml", true);
+        attachment.setPermission("essence.config.hud.yml", true);
+        attachment.setPermission("essence.config.worth.yml", true);
+        attachment.setPermission("essence.config.bounties.yml", true);
+        attachment.setPermission("essence.config.tpr.yml", true);
+        attachment.setPermission("essence.config.worlds.yml", true);
+        attachment.setPermission("essence.config.geoip.yml", true);
+        attachment.setPermission("essence.config.gui.yml", true);
+        attachment.setPermission("essence.config.bossbars.yml", true);
+        attachment.setPermission("essence.config.kits.yml", true);
         return player;
     }
 
