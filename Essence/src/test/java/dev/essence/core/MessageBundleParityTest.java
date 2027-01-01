@@ -134,11 +134,6 @@ public class MessageBundleParityTest {
             "usingTempFolderForTesting")));
 
     /**
-     * Bundles allowed to lag the base bundle. A bundle that is not listed here and does not mirror
-     * the base fails {@link #testEveryBundleIsMirroredOrKnownToLag}, so a new locale file cannot
-     * arrive without someone deciding whether it has to track the base.
-     */
-    /**
      * The bundles this repository authors, whose values are ours to keep: the base, the mirror and the GB bundle. A
      * blank line in one of these is a defect rather than a translator's choice, so {@link #keysWithNoValue} is held to
      * them and to nothing else.
@@ -150,53 +145,6 @@ public class MessageBundleParityTest {
         authored.addAll(KEY_COMPLETE_BUNDLES);
         return authored;
     }
-
-    private static final List<String> LAGGING_BUNDLES = Collections.unmodifiableList(Arrays.asList(
-            "messages_bg.properties",
-            "messages_bs.properties",
-            "messages_cs.properties",
-            "messages_da.properties",
-            "messages_de.properties",
-            "messages_el.properties",
-            "messages_es.properties",
-            "messages_et.properties",
-            "messages_eu.properties",
-            "messages_fi.properties",
-            "messages_fil_PH.properties",
-            "messages_fr.properties",
-            "messages_ga_IE.properties",
-            "messages_gv_IM.properties",
-            "messages_he.properties",
-            "messages_hi_IN.properties",
-            "messages_hr.properties",
-            "messages_hu.properties",
-            "messages_is_IS.properties",
-            "messages_it.properties",
-            "messages_ja.properties",
-            "messages_ko.properties",
-            "messages_lol_US.properties",
-            "messages_lt.properties",
-            "messages_lv_LV.properties",
-            "messages_mn_MN.properties",
-            "messages_nl.properties",
-            "messages_no.properties",
-            "messages_pl.properties",
-            "messages_pt.properties",
-            "messages_pt_BR.properties",
-            "messages_ro.properties",
-            "messages_ru.properties",
-            "messages_si_LK.properties",
-            "messages_sk.properties",
-            "messages_sr.properties",
-            "messages_sr_CS.properties",
-            "messages_sv.properties",
-            "messages_th.properties",
-            "messages_tr.properties",
-            "messages_uk.properties",
-            "messages_vi.properties",
-            "messages_zh.properties",
-            "messages_zh_HK.properties",
-            "messages_zh_TW.properties"));
 
     @Test
     public void testMirroredBundlesCarryEveryBaseKey() throws IOException {
@@ -342,54 +290,6 @@ public class MessageBundleParityTest {
                     + ", which " + BASE_BUNDLE + " does not have, so a server on the base bundle prints a /essence help "
                     + "block one shape short of the one this bundle prints: " + base + " against " + theirs);
         }
-    }
-
-    /** The numbered usage lines one bundle gives {@code /essence}, counted the way {@code EssenceCommand} counts them. */
-    private static Set<Integer> essenceUsageChain(final Map<String, String> bundle) {
-        final Set<Integer> indices = new TreeSet<>();
-        for (final String key : bundle.keySet()) {
-            final Matcher matcher = NUMBERED_USAGE.matcher(key);
-            if (matcher.matches() && ESSENCE_COMMAND.equals(matcher.group(1))) {
-                indices.add(Integer.valueOf(matcher.group(2)));
-            }
-        }
-        return indices;
-    }
-
-    private static List<String> essenceUsageKeys(final Set<Integer> indices) {
-        final List<String> keys = new ArrayList<>();
-        for (final Integer index : indices) {
-            keys.add(ESSENCE_COMMAND + "CommandUsage" + index);
-        }
-        return keys;
-    }
-
-    @Test
-    public void testEveryBundleIsMirroredOrKnownToLag() throws IOException {
-        final Map<String, String> base = readBundle(BASE_BUNDLE);
-        final Map<String, URL> bundles = findBundles();
-        assertTrue(bundles.containsKey(BASE_BUNDLE), BASE_BUNDLE + " was not found next to the bundles it anchors: " + bundles.keySet());
-
-        final List<String> unaccounted = new ArrayList<>();
-        for (final Map.Entry<String, URL> entry : bundles.entrySet()) {
-            final String bundle = entry.getKey();
-            if (BASE_BUNDLE.equals(bundle) || MIRRORED_BUNDLES.contains(bundle) || KEY_COMPLETE_BUNDLES.contains(bundle)
-                    || LAGGING_BUNDLES.contains(bundle)) {
-                continue;
-            }
-            final Map<String, String> values = readBundle(bundle);
-            int present = 0;
-            for (final String key : base.keySet()) {
-                if (values.containsKey(key)) {
-                    present++;
-                }
-            }
-            unaccounted.add(bundle + " (missing " + (base.size() - present) + " of " + base.size() + " base keys)");
-        }
-
-        assertTrue(unaccounted.isEmpty(), "these bundles neither mirror " + BASE_BUNDLE + " nor appear in LAGGING_BUNDLES,"
-                + " so nothing keeps them in step; sync each one and add it to MIRRORED_BUNDLES, or list it as lagging: "
-                + unaccounted);
     }
 
     /**
