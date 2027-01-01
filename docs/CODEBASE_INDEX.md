@@ -201,7 +201,10 @@ per combination of targets, and a line above the cap is refused.
   command, so that gate never hides it. An entry that states its own node (the registry's `NODES`
   table, for a row whose command reads a sub-command node such as `essence.exp.give`) is checked
   against that node, and on the player page against its `.others` sibling as well, so players only
-  see what they may run. A screen that lists
+  see what they may run. A row whose command's module is switched off is hidden on the same rule:
+  the module registry is what the dispatcher reads, so the click would answer with its disabled
+  line. `GuiRowClickAuditTest` walks every category and opens each menu as a player holding only
+  the row's node, then runs the row the way the click does. A screen that lists
   gated data (`HOMES`, `HOME_DETAIL`, `WARPS`, `WARP_DETAIL`, `KITS`, `KIT_DETAIL` on
   `essence.kit`, `TELEPORT` on `essence.tpa`, `REQUESTS` on `essence.tpaccept`, `EXP` on
   `essence.exp`, `JAILS`/`JAIL_DETAIL` on `essence.jails`, `JAILED_PLAYERS` on
