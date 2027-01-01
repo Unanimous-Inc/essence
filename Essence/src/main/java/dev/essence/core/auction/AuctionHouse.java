@@ -63,6 +63,7 @@ public final class AuctionHouse implements IConf {
     private volatile Map<String, AuctionEntry> snapshot = Collections.emptyMap();
     private final Object writeLock = new Object();
     private transient BukkitTask expiryTask;
+    private transient int scheduledSeconds;
     private transient boolean active;
 
     /**
@@ -342,6 +343,9 @@ public final class AuctionHouse implements IConf {
      */
     public void setTaskActive(final boolean enabled) {
         if (this.active == enabled) {
+            if (enabled) {
+                restartTaskIfIntervalChanged();
+            }
             return;
         }
         this.active = enabled;
@@ -349,6 +353,21 @@ public final class AuctionHouse implements IConf {
             startTask();
         } else {
             stopTask();
+        }
+    }
+
+    /**
+     * Restarts the expiry check when a reload changed its cadence. The scheduler was handed the old period when the
+     * task started, so a reloaded {@code expire-check-seconds} cannot reach the running task any other way.
+     */
+    private void restartTaskIfIntervalChanged() {
+        final int seconds = expireCheckSeconds();
+        if (this.expiryTask != null && this.scheduledSeconds == seconds) {
+            return;
+        }
+        stopTask();
+        if (seconds > 0) {
+            startTask();
         }
     }
 
@@ -364,6 +383,7 @@ public final class AuctionHouse implements IConf {
             return;
         }
         final long ticks = seconds * 20L;
+        this.scheduledSeconds = seconds;
         this.expiryTask = this.ess.getServer().getScheduler().runTaskTimer(this.ess, new Runnable() {
             @Override
             public void run() {
