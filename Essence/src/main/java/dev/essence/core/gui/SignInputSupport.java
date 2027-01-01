@@ -54,6 +54,21 @@ public final class SignInputSupport {
     }
 
     public static void open(final Player player, final String label, final String command, final Location location) {
+        open(player, label, command, location,
+                "§cSign editor unavailable — type the answer in chat instead.");
+    }
+
+    /**
+     * Opens the prompt sign with the wording shown when the server cannot open a sign editor.
+     *
+     * @param player the player answering the prompt
+     * @param label the question prompt
+     * @param command the command the answer belongs to
+     * @param location where the temporary sign stands
+     * @param unavailable what to tell the player when the editor cannot open
+     */
+    public static void open(final Player player, final String label, final String command, final Location location,
+                            final String unavailable) {
         if (location == null) {
             return;
         }
@@ -75,7 +90,7 @@ public final class SignInputSupport {
             // Force the new lines to the client; otherwise the previous
             // editor's text can linger when a later prompt opens a sign.
             sign.update(true, false);
-            openEditor(player, sign);
+            openEditor(player, sign, unavailable);
         } else {
             restore(player);
         }
@@ -85,7 +100,7 @@ public final class SignInputSupport {
         return value.length() <= 15 ? value : value.substring(0, 15);
     }
 
-    private static void openEditor(final Player player, final Sign sign) {
+    private static void openEditor(final Player player, final Sign sign, final String unavailable) {
         try {
             final Method method = Player.class.getMethod("openSign", Sign.class, Side.class);
             method.invoke(player, sign, Side.FRONT);
@@ -95,7 +110,7 @@ public final class SignInputSupport {
                 final Method method = Player.class.getMethod("openSign", Sign.class);
                 method.invoke(player, sign);
             } catch (final Throwable e) {
-                player.sendMessage("§cSign editor unavailable — type the answer in chat instead.");
+                player.sendMessage(unavailable);
             }
         }
     }

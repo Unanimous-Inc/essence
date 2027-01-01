@@ -2924,7 +2924,8 @@ public final class MenuManager {
                         ess.getLogger().info("[Essence] Opening sign input for " + player.getName()
                                 + " (" + name + ")");
                     }
-                    SignInputSupport.open(player, name, command, input.signLocation);
+                    SignInputSupport.open(player, name, command, input.signLocation,
+                            colorizeFor(player, message(player, "sign-unavailable")));
                 } else {
                     player.sendMessage(text);
                 }

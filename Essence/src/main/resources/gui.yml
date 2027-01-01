@@ -675,3 +675,4 @@ messages:
   config-condensed-suffix: ' (+{count} chars)'
   npc-cooldown-default: 'default ({ms} ms)'
   npc-cooldown-ms: '{value} ms'
+  sign-unavailable: '&cSign editor unavailable — type the answer in chat instead.'
