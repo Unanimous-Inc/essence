@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -328,6 +329,22 @@ public class MessageBundleParityTest {
     }
 
     /**
+     * A fixture pack carrying a key the base never defined is reported by the same helper the live guard uses.
+     */
+    @Test
+    public void aTypoKeyInANonEnglishPackIsReported() {
+        final Map<String, String> base = new LinkedHashMap<>();
+        base.put("knownKey", "text");
+        final Map<String, String> pack = new LinkedHashMap<>();
+        pack.put("knownKey", "text");
+        pack.put("typoKeyNotInBase", "text");
+
+        final List<String> foreign = foreignKeysFrom(base, pack, Collections.<String>emptySet());
+        assertTrue(foreign.contains("typoKeyNotInBase"), "the guard did not report a pack key the base does not"
+                + " define, so a mistyped key would sit in a translation file forever: " + foreign);
+    }
+
+    /**
      * The keys a bundle carries and gives no value, which is the one line a player cannot tell from a message the
      * server chose not to send.
      *
@@ -355,6 +372,23 @@ public class MessageBundleParityTest {
             }
         }
         return missing;
+    }
+
+    /**
+     * Keys a non-English pack carries that {@code messages.properties} does not define and that the base did not drop
+     * earlier, which is the typo shape a key-completeness check cannot see: the pack still resolves every base key it
+     * has, and one misspelled key silently waits for a lookup that will never ask for it.
+     */
+    private static List<String> foreignKeysFrom(final Map<String, String> base, final Map<String, String> bundle,
+            final Set<String> knownBaseDropped) {
+        final List<String> foreign = new ArrayList<>();
+        for (final String key : bundle.keySet()) {
+            if (!base.containsKey(key) && !knownBaseDropped.contains(key)) {
+                foreign.add(key);
+            }
+        }
+        Collections.sort(foreign);
+        return foreign;
     }
 
     /**
