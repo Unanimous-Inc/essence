@@ -89,7 +89,13 @@ public final class GuiCommandRegistry {
         // /customenchants give hands out an enchanted book only under the enchants give node.
         "customenchants|essence.enchants.give",
         // /punishments reads a viewer's own history only under a view node, so the menu row needs one too.
-        "punishments menu|essence.punishments.view"
+        "punishments menu|essence.punishments.view",
+        // /enderchest names a player, and refuses the name without the others node.
+        "enderchest|essence.enderchest.others",
+        // /tpo moves another player, which the command gates on the tp others node.
+        "tpo|essence.tp.others",
+        // /fireball with no type shoots a fireball, which the command gates on the fireball type node.
+        "fireball|essence.fireball.fireball"
     };
 
     /**
