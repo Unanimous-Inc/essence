@@ -93,6 +93,82 @@ public class MenuManagerTest {
     /** What players said, recorded from the synchronous chat event {@code Player#chat} fires. */
     private final List<String> chats = new ArrayList<>();
     private int serial;
+    /** Every user-facing menu label this unit moved into gui.yml, with the text an unchanged server keeps. */
+    private static final String[][] MOVED_LABEL_DEFAULTS = {{"labels.main-homes", "&6&lHomes"},
+        {"labels.main-warps", "&6&lWarps"},
+        {"labels.main-kits", "&6&lKits"},
+        {"labels.main-teleport", "&6&lTeleport"},
+        {"labels.main-economy", "&6&lEconomy"},
+        {"labels.main-moderation", "&6&lModeration"},
+        {"labels.main-worlds", "&6&lWorlds"},
+        {"labels.main-info", "&6&lInfo"},
+        {"labels.main-exp", "&6&lExp"},
+        {"labels.main-commands", "&6&lCommands"},
+        {"labels.main-warnings", "&6&lWarnings"},
+        {"labels.main-mail", "&6&lMail"},
+        {"labels.main-settings", "&6&lSettings"},
+        {"labels.main-quests", "&6&lQuests"},
+        {"labels.main-modules", "&6&lModules"},
+        {"labels.main-rewards", "&6&lRewards"},
+        {"labels.main-reports", "&6&lReports"},
+        {"labels.main-tickets", "&6&lTickets"},
+        {"labels.main-staff", "&6&lStaff"},
+        {"labels.category-economy", "&6&lEconomy"},
+        {"labels.category-moderation", "&6&lModeration"},
+        {"labels.category-teleport", "&6&lTeleport"},
+        {"labels.category-items", "&6&lItems"},
+        {"labels.category-chat", "&6&lChat"},
+        {"labels.category-utilities", "&6&lUtilities"},
+        {"labels.category-world", "&6&lWorld"},
+        {"labels.category-fun", "&6&lFun"},
+        {"labels.category-admin", "&6&lAdmin"},
+        {"labels.action-whois", "&c&lWhois"},
+        {"labels.action-seen", "&c&lSeen"},
+        {"labels.action-playtime", "&c&lPlaytime"},
+        {"labels.action-getpos", "&c&lGetpos"},
+        {"labels.action-balance", "&c&lBalance"},
+        {"labels.action-pay", "&c&lPay"},
+        {"labels.action-eco-give", "&c&lEco give"},
+        {"labels.action-eco-take", "&c&lEco take"},
+        {"labels.action-invsee", "&c&lInvsee"},
+        {"labels.action-enderchest", "&c&lEnderchest"},
+        {"labels.action-clearinventory", "&c&lClearinventory"},
+        {"labels.action-tphere", "&c&lTphere"},
+        {"labels.action-tp", "&c&lTp"},
+        {"labels.action-gamemode", "&c&lGamemode"},
+        {"labels.action-heal", "&c&lHeal"},
+        {"labels.action-feed", "&c&lFeed"},
+        {"labels.action-exp", "&c&lExp"},
+        {"labels.action-warn", "&c&lWarn"},
+        {"labels.action-mute", "&c&lMute"},
+        {"labels.action-unmute", "&c&lUnmute"},
+        {"labels.action-togglejail", "&c&lTogglejail"},
+        {"labels.action-jail", "&c&lJail"},
+        {"labels.action-kick", "&c&lKick"},
+        {"labels.action-ban", "&c&lBan"},
+        {"labels.action-tempban", "&c&lTempban"},
+        {"labels.action-kill", "&c&lKill"},
+        {"labels.action-sudo", "&c&lSudo"},
+        {"labels.action-sudo-chat", "&c&lSudo chat"},
+        {"labels.action-sudo-silent", "&c&lSudo silent"},
+        {"labels.action-mail-send", "&c&lMail send"},
+        {"labels.economy-give", "&a&lGive"},
+        {"labels.economy-take", "&a&lTake"},
+        {"labels.economy-set", "&a&lSet"},
+        {"labels.nav-previous", "&f&l« Previous"},
+        {"labels.nav-next", "&f&lNext »"},
+        {"labels.nav-back", "&c&lBack"},
+        {"labels.nav-close", "&7&lClose"},
+        {"labels.button-search", "&b&lSearch"},
+        {"labels.button-search-again", "&b&lSearch Again"},
+        {"labels.button-economy-commands", "&6&lEconomy Commands"},
+        {"labels.button-config-add-entry", "&a&l+ Add entry"},
+        {"messages.config-new-entry-suffix", " (new entry)"},
+        {"messages.config-condensed-suffix", " (+{count} chars)"},
+        {"messages.npc-cooldown-default", "default ({ms} ms)"},
+        {"messages.npc-cooldown-ms", "{value} ms"},
+        {"messages.sign-unavailable", "&cSign editor unavailable — type the answer in chat instead."},
+    };
 
     @BeforeAll
     public void loadServerAndPlugin() {
@@ -2324,6 +2400,118 @@ public class MenuManagerTest {
         } catch (final ReflectiveOperationException ex) {
             throw new AssertionError("Settings no longer holds its configuration in a config field", ex);
         }
+    }
+
+    @Test
+    public void everyMenuLabelIsShippedInGuiYmlWithTodaysText() {
+        for (final String[] entry : MOVED_LABEL_DEFAULTS) {
+            assertEquals(entry[1], this.ess.getGuiConfig().getConfig().getString(entry[0], null),
+                    entry[0] + " must ship with the text a server reads today");
+        }
+    }
+
+    @Test
+    public void mainAndCategoryLabelsFollowGuiYml() {
+        final PlayerMock player = this.player("Labeler");
+        player.setOp(true);
+        try {
+            this.setGuiValue("labels.main-homes", "&aMy Bases");
+            this.setGuiValue("labels.category-economy", "&dCoins");
+            this.menus.openMain(player);
+            final MenuHolder main = this.holder(player);
+            final int homes = main.getEntries().indexOf("homes");
+            assertTrue(homes >= 0, "the main menu lists homes");
+            assertEquals(this.colored("&aMy Bases"), this.name(main.getInventory().getItem(homes)),
+                    "the main menu's homes row says what gui.yml says");
+            this.menus.open(player, MenuHolder.Type.CATEGORIES, 0);
+            final MenuHolder categories = this.holder(player);
+            final int economy = categories.getEntries().indexOf(GuiCommandRegistry.ECONOMY);
+            assertTrue(economy >= 0, "the category screen lists economy");
+            assertEquals(this.colored("&dCoins"), this.name(categories.getInventory().getItem(economy)),
+                    "a category row says what gui.yml says");
+        } finally {
+            this.ess.getGuiConfig().reloadConfig();
+        }
+    }
+
+    @Test
+    public void playerAndEconomyActionLabelsFollowGuiYml() {
+        final PlayerMock viewer = this.player("Actionlabeler");
+        viewer.setOp(true);
+        final PlayerMock target = this.player("Actiontarget");
+        try {
+            this.setGuiValue("labels.action-whois", "&aAbout them");
+            this.setGuiValue("labels.economy-give", "&bHand money");
+            this.menus.openPlayerDetail(viewer, target.getName(), MenuHolder.Type.MAIN);
+            final MenuHolder detail = this.holder(viewer);
+            final int whois = detail.getEntries().indexOf("whois");
+            assertTrue(whois >= 0, "the player page lists whois");
+            assertEquals(this.colored("&aAbout them"), this.name(detail.getInventory().getItem(whois)),
+                    "a player action label says what gui.yml says");
+            this.menus.open(viewer, MenuHolder.Type.ECONOMY_PLAYER, 0, target.getName(), null,
+                    MenuHolder.Type.PLAYERS);
+            final MenuHolder economy = this.holder(viewer);
+            final int give = economy.getEntries().indexOf("give");
+            assertTrue(give >= 0, "the economy page lists give");
+            assertEquals(this.colored("&bHand money"), this.name(economy.getInventory().getItem(give)),
+                    "an economy action label says what gui.yml says");
+        } finally {
+            this.ess.getGuiConfig().reloadConfig();
+        }
+    }
+
+    @Test
+    public void navigationAndButtonLabelsFollowGuiYml() {
+        final PlayerMock player = this.player("Buttonlabeller");
+        player.setOp(true);
+        player.addAttachment(this.ess, "essence.home", true);
+        final User user = this.ess.getUser(player);
+        for (int i = 0; i < 50; i++) {
+            user.setHome(this.homeName(i), new Location(this.world, i, 64, i));
+        }
+        try {
+            this.setGuiValue("labels.nav-next", "&aMore");
+            this.setGuiValue("labels.nav-previous", "&bBack one");
+            this.setGuiValue("labels.nav-back", "&cUp");
+            this.setGuiValue("labels.nav-close", "&7Bye");
+            this.setGuiValue("labels.button-search", "&bFind");
+            this.setGuiValue("labels.button-search-again", "&bFind again");
+            this.setGuiValue("labels.button-economy-commands", "&6All economy commands");
+            this.menus.open(player, MenuHolder.Type.HOMES, 0);
+            final MenuHolder first = this.holder(player);
+            assertEquals(this.colored("&aMore"), this.name(first.getInventory().getItem(MenuHolder.SLOT_NEXT)),
+                    "the Next button says what gui.yml says");
+            this.menus.open(player, MenuHolder.Type.HOMES, 1);
+            final MenuHolder second = this.holder(player);
+            assertEquals(this.colored("&bBack one"),
+                    this.name(second.getInventory().getItem(MenuHolder.SLOT_PREVIOUS)),
+                    "the Previous button says what gui.yml says");
+            this.menus.openMain(player);
+            final MenuHolder main = this.holder(player);
+            assertEquals(this.colored("&cUp"), this.name(main.getInventory().getItem(MenuHolder.SLOT_BACK)),
+                    "the Back button says what gui.yml says");
+            assertEquals(this.colored("&7Bye"), this.name(main.getInventory().getItem(MenuHolder.SLOT_CLOSE)),
+                    "the Close button says what gui.yml says");
+            this.menus.open(player, MenuHolder.Type.PLAYERS, 0);
+            final MenuHolder players = this.holder(player);
+            assertEquals(this.colored("&bFind"), this.name(players.getInventory().getItem(MenuHolder.SLOT_ACTION)),
+                    "the player search button says what gui.yml says");
+            this.menus.open(player, MenuHolder.Type.PLAYERS, 0, null, "economy", MenuHolder.Type.MAIN);
+            final MenuHolder economy = this.holder(player);
+            assertEquals(this.colored("&6All economy commands"),
+                    this.name(economy.getInventory().getItem(MenuHolder.SLOT_ACTION)),
+                    "the economy commands button says what gui.yml says");
+            this.menus.open(player, MenuHolder.Type.SEARCH, 0, "steve", null, MenuHolder.Type.MAIN);
+            final MenuHolder search = this.holder(player);
+            assertEquals(this.colored("&bFind again"), this.name(search.getInventory().getItem(MenuHolder.SLOT_ACTION)),
+                    "the search again button says what gui.yml says");
+        } finally {
+            this.ess.getGuiConfig().reloadConfig();
+        }
+    }
+
+    private void setGuiValue(final String path, final String value) {
+        this.ess.getGuiConfig().getConfig().setProperty(path, value);
     }
 
     private String name(final ItemStack stack) {

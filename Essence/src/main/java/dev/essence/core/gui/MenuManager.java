@@ -1473,8 +1473,12 @@ public final class MenuManager {
             return npc.getPermission().isEmpty() ? "-" : npc.getPermission();
         }
         if ("cooldown".equals(entry)) {
-            return npc.getCooldownMs() < 0 ? "default (" + ess.getNpcs().cooldownMs(npc) + " ms)"
-                    : npc.getCooldownMs() + " ms";
+            if (npc.getCooldownMs() < 0) {
+                return configMessage("messages.npc-cooldown-default", "default ({ms} ms)")
+                        .replace("{ms}", String.valueOf(ess.getNpcs().cooldownMs(npc)));
+            }
+            return configMessage("messages.npc-cooldown-ms", "{value} ms")
+                    .replace("{value}", String.valueOf(npc.getCooldownMs()));
         }
         return "";
     }
@@ -1972,12 +1976,14 @@ public final class MenuManager {
             return;
         }
         // The shared prompt, given a callback: a draft edit is an answer like a catalogue search is.
-        final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
         final boolean useSign = SignInputSupport.isAvailable();
-        final String label = index == ADD_ENTRY ? path + " (new entry)" : path;
+        final String label = index == ADD_ENTRY
+                ? path + colorizeFor(player, configMessage("messages.config-new-entry-suffix", " (new entry)"))
+                : path;
+        final String token = "<" + label + ">";
+        final List<String> prompts = Collections.singletonList(token);
         final PendingInput input = new PendingInput(null, documentId, null, prompts, new ArrayList<String>(),
-                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
-                colorizeFor(player, message(player, "input-prompt")).replace("{value}", label),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0), label,
                 new PromptAnswer() {
                     @Override
                     public void accept(final Player editor, final List<String> answers) {
@@ -1985,7 +1991,13 @@ public final class MenuManager {
                     }
                 });
         pendingInputs.put(player.getUniqueId(), input);
-        prompt(player, input, prompts.get(0));
+        if (useSign) {
+            // The sign editor cuts every line to 15 characters, so the full path and any new-entry suffix go in chat.
+            this.scheduleMessage(player, colorizeFor(player,
+                    configMessage("messages.input-prompt", "&eType {value} &8(or &ccancel&8)&e:"))
+                    .replace("{value}", label).replace("{command}", label));
+        }
+        prompt(player, input, token);
     }
 
     /**
@@ -2193,7 +2205,8 @@ public final class MenuManager {
         final String head = value.substring(0, limit);
         final int space = head.lastIndexOf(' ');
         final String shown = space > limit / 2 ? head.substring(0, space) : head;
-        return shown + " (+" + (value.length() - shown.length()) + " chars)";
+        return shown + configMessage("messages.config-condensed-suffix", " (+{count} chars)")
+                .replace("{count}", String.valueOf(value.length() - shown.length()));
     }
 
     private void goBack(final Player player, final MenuHolder holder) {
@@ -2919,7 +2932,9 @@ public final class MenuManager {
                         ess.getLogger().info("[Essence] Opening sign input for " + player.getName()
                                 + " (" + name + ")");
                     }
-                    SignInputSupport.open(player, name, command, input.signLocation);
+                    SignInputSupport.open(player, name, command, input.signLocation, colorizeFor(player,
+                            configMessage("messages.sign-unavailable",
+                                    "&cSign editor unavailable — type the answer in chat instead.")));
                 } else {
                     player.sendMessage(text);
                 }
@@ -3870,10 +3885,12 @@ public final class MenuManager {
             inventory.setItem(i, entryItem(holder, player, entry));
         }
         if (holder.getPage() > 0) {
-            inventory.setItem(MenuHolder.SLOT_PREVIOUS, item("previous", colorize("&f&l« Previous"), null));
+            inventory.setItem(MenuHolder.SLOT_PREVIOUS, item("previous",
+                    this.label(player, "nav", "previous", "&f&l« Previous"), null));
         }
         if ((holder.getPage() + 1) * MenuHolder.PAGE_SIZE < entries.size()) {
-            inventory.setItem(MenuHolder.SLOT_NEXT, item("next", colorize("&f&lNext »"), null));
+            inventory.setItem(MenuHolder.SLOT_NEXT, item("next",
+                    this.label(player, "nav", "next", "&f&lNext »"), null));
         }
         if (holder.getType() == MenuHolder.Type.COMMANDS && GuiCommandRegistry.MODERATION.equals(holder.getCategory())) {
             final User tabUser = ess.getUser(player);
@@ -3921,15 +3938,18 @@ public final class MenuManager {
         }
         if (holder.getType() == MenuHolder.Type.PLAYERS) {
             if (PURPOSE_ECONOMY.equals(holder.getCategory())) {
-                inventory.setItem(MenuHolder.SLOT_ACTION, item("economy-commands", colorize("&6&lEconomy Commands"),
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("economy-commands",
+                        this.label(player, "button", "economy-commands", "&6&lEconomy Commands"),
                         colorizeFor(player, message(player, "economy-commands-hint"))));
             } else {
-                inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch"),
+                inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search",
+                        this.label(player, "button", "search", "&b&lSearch"),
                         colorizeFor(player, message(player, "search-open-hint"))));
             }
         }
         if (holder.getType() == MenuHolder.Type.SEARCH) {
-            inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search", colorize("&b&lSearch Again"),
+            inventory.setItem(MenuHolder.SLOT_ACTION, item("players-search",
+                    this.label(player, "button", "search-again", "&b&lSearch Again"),
                     colorizeFor(player, message(player, "search-again-hint"))));
         }
         if (holder.getType() == MenuHolder.Type.WORLDS) {
@@ -3956,10 +3976,11 @@ public final class MenuManager {
                         colorizeFor(player, message(player, "permission-view-only-hint"))));
             }
         }
-        inventory.setItem(MenuHolder.SLOT_BACK, item("back", colorize("&c&lBack"), null));
-        inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", colorize("&7&lClose"), null));
+        inventory.setItem(MenuHolder.SLOT_BACK, item("back", this.label(player, "nav", "back", "&c&lBack"), null));
+        inventory.setItem(MenuHolder.SLOT_CLOSE, item("close", this.label(player, "nav", "close", "&7&lClose"), null));
         if (holder.getType() == MenuHolder.Type.CONFIG_LIST) {
-            inventory.setItem(SLOT_ADD_ENTRY, item("config-add", colorize("&a&l+ Add entry"), null));
+            inventory.setItem(SLOT_ADD_ENTRY,
+                    item("config-add", this.label(player, "button", "config-add-entry", "&a&l+ Add entry"), null));
         }
     }
 
@@ -3970,12 +3991,12 @@ public final class MenuManager {
         final String itemKey;
         switch (type) {
             case MAIN:
-                display = colorize("&6&l" + titleCase(entry));
+                display = this.label(player, "main", entry, "&6&l" + titleCase(entry));
                 lore = colorizeFor(player, message(player, "menu-" + entry));
                 itemKey = "main-" + entry;
                 break;
             case CATEGORIES:
-                display = colorize("&6&l" + titleCase(entry));
+                display = this.label(player, "category", entry, "&6&l" + titleCase(entry));
                 lore = colorizeFor(player, message(player, "category-" + entry));
                 itemKey = "category-" + entry;
                 break;
@@ -3995,7 +4016,7 @@ public final class MenuManager {
                 if (action == null) {
                     return item("fallback", colorize("&e" + entry), null);
                 }
-                display = colorize("&c&l" + titleCase(entry));
+                display = this.label(player, "action", entry, "&c&l" + titleCase(entry));
                 lore = colorizeFor(player, message(player, "action-hint").replace("{player}", holder.getTarget())
                         .replace("{command}", "/" + action.getCommand()));
                 itemKey = "action-" + entry;
@@ -4188,7 +4209,7 @@ public final class MenuManager {
                 if (action == null) {
                     return item("fallback", colorize("&e" + entry), null);
                 }
-                display = colorize("&a&l" + titleCase(entry));
+                display = this.label(player, "economy", entry, "&a&l" + titleCase(entry));
                 lore = colorizeFor(player, message(player, "economy-" + entry + "-hint")
                         .replace("{player}", holder.getTarget() == null ? "" : holder.getTarget()));
                 itemKey = "economy-" + entry;
@@ -4638,6 +4659,12 @@ public final class MenuManager {
         }
         raw = raw.replace("{file}", target == null ? "" : target);
         return colorizeFor(player, raw);
+    }
+
+    private String label(final Player player, final String prefix, final String entry, final String fallback) {
+        final String key = "labels." + prefix + "-" + entry.replace(' ', '-');
+        final String configured = configMessage(key, "");
+        return colorizeFor(player, configured.isEmpty() ? fallback : configured);
     }
 
     private String message(final Player player, final String key) {
