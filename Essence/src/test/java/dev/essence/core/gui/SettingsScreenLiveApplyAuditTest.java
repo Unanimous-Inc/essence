@@ -371,5 +371,6 @@ public class SettingsScreenLiveApplyAuditTest {
             new Cadence("banks", "banks.interest-interval-minutes", 37, 1200, Essence::getBanks, "interestTask"),
             new Cadence("stats", "stats.playtime-flush-seconds", 97, 20, Essence::getStats, "playtimeTask"),
             new Cadence("cmdstats", "cmdstats.flush-seconds", 113, 20, Essence::getCmdStats, "flushTask"),
-            new Cadence("taxing", "taxing.interval-seconds", 601, 20, Essence::getTaxing, "task"));
+            new Cadence("taxing", "taxing.interval-seconds", 601, 20, Essence::getTaxing, "task"),
+            new Cadence("hud", "refresh-seconds", 149, 20, Essence::getHud, "task"));
 }
