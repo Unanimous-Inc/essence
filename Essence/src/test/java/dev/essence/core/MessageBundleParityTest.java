@@ -63,12 +63,14 @@ import static org.junit.jupiter.api.Assertions.fail;
  * update. Both bundles are read through the classpath, as the plugin itself reads them, so the
  * test travels with the resources into CI instead of depending on a workspace path.</p>
  *
- * <p>Only key presence is enforced one way (base key present in its bundle): a bundle may carry
- * keys the base has dropped, and removing a translation is the owner's call rather than this
- * test's. For the English bundle the values are compared too, after the escaping that the
- * Crowdin export applies is normalised away - see {@link #testMirroredBundlesMirrorBaseValues}.
- * {@code messages_en_GB} carries every base key but its own British spellings, so it is held to the
- * key check alone and not listed as lagging any more.</p>
+ * <p>Key completeness is enforced for the three English-serving bundles this repository authors: the
+ * base itself, {@code messages_en} and {@code messages_en_GB}. Every other locale is a partial
+ * translation that falls back to the base text through the ResourceBundle parent chain, so missing
+ * keys are expected there; what is not allowed is a key the base does not define, unless it is one
+ * of the names the base dropped earlier and a translation still retains - see
+ * {@link #everyNonEnglishBundleCarriesNoKeyTheBaseDoesNot}. For the English bundle the values are
+ * compared too, after the escaping that the Crowdin export applies is normalised away - see
+ * {@link #testMirroredBundlesMirrorBaseValues}.</p>
  */
 public class MessageBundleParityTest {
 
@@ -85,10 +87,8 @@ public class MessageBundleParityTest {
     private static final Pattern NUMBERED_USAGE = Pattern.compile("(.+)CommandUsage(\\d+)");
 
     /**
-     * Bundles kept as an exact mirror of the base bundle. Every other {@code messages_*.properties}
-     * is a Crowdin export that lags the base by 85 to 1718 keys, so enforcing those today would
-     * only pin this suite red; syncing one is a decision for the owner, and adding it here is the
-     * one-line step that starts enforcing it from then on.
+     * Bundles kept as an exact mirror of the base bundle, values included. The other non-English
+     * packs are partial translations and are held to the unknown-key rule instead.
      */
     private static final List<String> MIRRORED_BUNDLES = Collections.singletonList("messages_en.properties");
 
