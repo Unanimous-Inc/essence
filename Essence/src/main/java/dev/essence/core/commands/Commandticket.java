@@ -34,6 +34,10 @@ import java.util.Locale;
 public class Commandticket extends EssenceCommand {
 
     private static final String VIEW_ALL = "essence.tickets.view";
+    private static final String CREATE_NODE = "essence.tickets.create";
+    private static final String CLAIM_NODE = "essence.tickets.claim";
+    private static final String REPLY_NODE = "essence.tickets.reply";
+    private static final String CLOSE_NODE = "essence.tickets.close";
 
     public Commandticket() {
         super("ticket");
@@ -65,8 +69,8 @@ public class Commandticket extends EssenceCommand {
     }
 
     private void create(final CommandSource sender, final Tickets tickets, final String[] args) throws Exception {
-        if (!sender.isAuthorized("essence.tickets.create")) {
-            throw new TranslatableException("noPerm", "essence.tickets.create");
+        if (!sender.isAuthorized(CREATE_NODE)) {
+            throw new TranslatableException("noPerm", CREATE_NODE);
         }
         if (!sender.isPlayer()) {
             throw new TranslatableException("consoleCannotUseCommand");
@@ -134,8 +138,8 @@ public class Commandticket extends EssenceCommand {
     }
 
     private void claim(final CommandSource sender, final Tickets tickets, final String[] args) throws Exception {
-        if (!sender.isAuthorized("essence.tickets.claim")) {
-            throw new TranslatableException("noPerm", "essence.tickets.claim");
+        if (!sender.isAuthorized(CLAIM_NODE)) {
+            throw new TranslatableException("noPerm", CLAIM_NODE);
         }
         final Tickets.Ticket ticket = visibleTicket(tickets, sender, args);
         if (ticket.getStatus() == Tickets.Status.CLOSED) {
@@ -157,8 +161,8 @@ public class Commandticket extends EssenceCommand {
     }
 
     private void reply(final CommandSource sender, final Tickets tickets, final String[] args) throws Exception {
-        if (!sender.isAuthorized("essence.tickets.reply")) {
-            throw new TranslatableException("noPerm", "essence.tickets.reply");
+        if (!sender.isAuthorized(REPLY_NODE)) {
+            throw new TranslatableException("noPerm", REPLY_NODE);
         }
         if (args.length < 3) {
             throw new NotEnoughArgumentsException();
@@ -184,8 +188,8 @@ public class Commandticket extends EssenceCommand {
     }
 
     private void close(final CommandSource sender, final Tickets tickets, final String[] args) throws Exception {
-        if (!sender.isAuthorized("essence.tickets.close")) {
-            throw new TranslatableException("noPerm", "essence.tickets.close");
+        if (!sender.isAuthorized(CLOSE_NODE)) {
+            throw new TranslatableException("noPerm", CLOSE_NODE);
         }
         final Tickets.Ticket ticket = visibleTicket(tickets, sender, args);
         if (ticket.getStatus() == Tickets.Status.CLOSED) {
@@ -255,20 +259,20 @@ public class Commandticket extends EssenceCommand {
                                                  final String commandLabel, final String[] args) {
         if (args.length == 1) {
             final List<String> actions = new ArrayList<>();
-            if (sender.isAuthorized("essence.tickets.create")) {
+            if (sender.isAuthorized(CREATE_NODE)) {
                 actions.add("create");
             }
             if (!visibleStatuses(sender).isEmpty()) {
                 actions.add("list");
                 actions.add("info");
             }
-            if (sender.isAuthorized("essence.tickets.claim")) {
+            if (sender.isAuthorized(CLAIM_NODE)) {
                 actions.add("claim");
             }
-            if (sender.isAuthorized("essence.tickets.reply")) {
+            if (sender.isAuthorized(REPLY_NODE)) {
                 actions.add("reply");
             }
-            if (sender.isAuthorized("essence.tickets.close")) {
+            if (sender.isAuthorized(CLOSE_NODE)) {
                 actions.add("close");
             }
             return actions;
@@ -293,11 +297,11 @@ public class Commandticket extends EssenceCommand {
             return true;
         }
         if ("claim".equalsIgnoreCase(action)) {
-            return sender.isAuthorized("essence.tickets.claim");
+            return sender.isAuthorized(CLAIM_NODE);
         }
         if ("reply".equalsIgnoreCase(action)) {
-            return sender.isAuthorized("essence.tickets.reply");
+            return sender.isAuthorized(REPLY_NODE);
         }
-        return "close".equalsIgnoreCase(action) && sender.isAuthorized("essence.tickets.close");
+        return "close".equalsIgnoreCase(action) && sender.isAuthorized(CLOSE_NODE);
     }
 }
