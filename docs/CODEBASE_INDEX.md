@@ -193,7 +193,7 @@ per combination of targets, and a line above the cap is refused.
   the node its command checks. `{target}` in an action is the home or warp the screen was
   opened for, and `{entry}` is the row the screen was opened on, which an inbox's per-message
   delete hands to `/mail clear <n>`.
-- `MenuManager` owns four maps (`openMenus`, `pendingDeletes`, `pendingConfirms`,
+- `MenuManager` owns three maps (`openMenus`, `pendingConfirms`,
   `pendingInputs`) and renders 54-slot inventories via `MenuHolder`
   (`PAGE_SIZE = 45`; back/prev/next/close at slots 49/45/53/50).
 - `canUse()` requires `essence.<cmd>`, and a row that names another player also needs
@@ -488,7 +488,7 @@ Verified in code. Read before editing the area.
 3. **Off-main-thread GUI state.** `MenuInputListener.onChat` runs at `HIGHEST` on
    `AsyncPlayerChatEvent`; `MenuManager.handleChat` mutates state and touches Bukkit there,
    scheduling only the final command. Only `pendingInputs` is a `ConcurrentHashMap`;
-   `openMenus`, `pendingConfirms`, `pendingDeletes` are plain `HashMap`.
+   `openMenus` and `pendingConfirms` are plain `HashMap`.
 4. **World mutation for sign input.** `SignInputSupport.open` places a real sign in the
    world and restores only if the block is still `OAK_SIGN`; there is no persistence, so a
    crash leaves signs behind.
