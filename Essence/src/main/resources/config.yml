@@ -1509,6 +1509,11 @@ chat:
   # You can add command costs for shout/question by adding 'chat-shout' and 'chat-question' to the 'command-costs' section above.
   radius: 0
 
+  # The first character a message must start with to be sent as a shout or a question. A player holding
+  # 'essence.chat.shout' or 'essence.chat.question' may use these prefixes in any channel.
+  shout: '!'
+  question: '?'
+
   # Chat formatting can be configured in two ways:
   #  - A standard format for all chat ('format' section)
   #  - Group-specific chat formats for extra variation ('group-formats' section)

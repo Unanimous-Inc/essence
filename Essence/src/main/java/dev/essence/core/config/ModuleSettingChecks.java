@@ -89,6 +89,12 @@ public final class ModuleSettingChecks {
             }
         },
         TEXT("a value from the list the config documents", 0, 0, false),
+        CHARACTER("a single character", 0, 0, false) {
+            @Override
+            public boolean accepts(final Object raw) {
+                return raw != null && String.valueOf(raw).length() == 1;
+            }
+        },
         PORT("a TCP port from 1 to 65535", 1, 65535, false),
         HOST("a host name or address this machine can bind", 0, 0, false),
         CAPACITY("a series length from 1 to 1024", 1, 1024, false);
@@ -243,9 +249,9 @@ public final class ModuleSettingChecks {
 
     /** The chat module's settings in config.yml. */
     private static final Set<String> CHAT_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "chat.radius", "chat.shout-default", "chat.persist-shout", "chat.question-enabled",
-            "chat.paper-chat-events", "last-message-reply-recipient", "last-message-reply-recipient-timeout",
-            "last-message-reply-vanished")));
+            "chat.radius", "chat.shout", "chat.question", "chat.shout-default", "chat.persist-shout",
+            "chat.question-enabled", "chat.paper-chat-events", "last-message-reply-recipient",
+            "last-message-reply-recipient-timeout", "last-message-reply-vanished")));
 
     /** The afk module's settings in config.yml. */
     private static final Set<String> AFK_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
@@ -318,6 +324,8 @@ public final class ModuleSettingChecks {
         config.put("statusapi.port", Kind.PORT);
         config.put("statusapi.sample-seconds", Kind.COUNT);
         config.put("statusapi.sparkline-capacity", Kind.CAPACITY);
+        config.put("chat.shout", Kind.CHARACTER);
+        config.put("chat.question", Kind.CHARACTER);
         files.put("config.yml", Collections.unmodifiableMap(config));
         final Map<String, Kind> geoip = new LinkedHashMap<>();
         geoip.put("database.show-cities", Kind.FLAG);
@@ -358,6 +366,8 @@ public final class ModuleSettingChecks {
         kinds.put("auto-afk", Kind.TIMEOUT);
         kinds.put("auto-afk-timeout", Kind.TIMEOUT);
         kinds.put("chat.radius", Kind.COUNT_FROM_ZERO);
+        kinds.put("chat.shout", Kind.CHARACTER);
+        kinds.put("chat.question", Kind.CHARACTER);
         kinds.put("last-message-reply-recipient-timeout", Kind.SECONDS);
         kinds.put("warnings.notify-staff", Kind.FLAG);
         kinds.put("socialspy-listen-muted-players", Kind.FLAG);
