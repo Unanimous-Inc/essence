@@ -3302,6 +3302,11 @@ public final class MenuManager {
         if (required != null && !ess.getServer().getPluginManager().isPluginEnabled(required)) {
             return false;
         }
+        // A module that is switched off answers its commands with the dispatcher's disabled line, so a row that
+        // would run one cannot work: the module registry is the same answer the dispatcher reads.
+        if (!((Essence) ess).getModules().isCommandEnabled(baseName(command))) {
+            return false;
+        }
         final String stated = command.getPermissionNode();
         if (stated != null) {
             if (!user.isAuthorized(stated)) {
