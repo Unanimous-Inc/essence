@@ -616,7 +616,7 @@ same promise:
 | `Essence/src/test/resources/api-surface/official-api.txt` | Every public and protected member of the declared API, recorded from tag `v1.0.4` | **Nothing may be removed or changed.** Adding is fine, except a new abstract method on a type a plugin implements |
 | `Essence/src/test/resources/api-surface/official-accepted-breaks.txt` | A declared change to the declared API, one line per member with the reason the release notes must carry | Only a maintainer decision writes a line here, and the entry fails the build once it stops describing a difference |
 | `Essence/src/test/resources/api-surface/official-api-reachable-types.txt` | The types the declared API names in a signature | Must stay resolvable and public |
-| `Essence/src/test/resources/api-surface/incidental-api.txt` | The five public-in-practice utilities above | Changes are allowed, but must be declared with a reason in `incidental-accepted-breaks.txt` |
+| `Essence/src/test/resources/api-surface/incidental-api.txt` | The public-in-practice types above | Changes are allowed, but must be declared with a reason in `incidental-accepted-breaks.txt` |
 
 The cover is not exhaustive, and it is not meant to be: a method on a class nobody can obtain is not
 part of any contract. What it does cover is every member a plugin can name, plus the shape of the
@@ -669,9 +669,9 @@ events it listens to.
 ```
 
 A break here is the same break the core pin exists for, and the fix is the same: restore the member as
-a deprecated delegate, or make a maintainer decision and record it. There are no behaviour tests in
-this module — those would need a live JDA connection, and a test that pretends to have one would prove
-less than the pin does.
+a deprecated delegate, or make a maintainer decision and record it. The module also carries behaviour
+tests under `EssenceDiscord/src/test` (settings parsing, account linking, role sync, interaction
+dispatch and webhook relay) with JDA mocked, so the pin runs alongside them.
 
 ## Deprecation policy
 

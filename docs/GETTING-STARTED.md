@@ -80,10 +80,6 @@ them is read again at startup.
 | `kits.yml` | Kits: items, cooldowns and kit-granted commands. |
 | `gui.yml` | Titles, icon materials, row and button labels, hints and messages for the built-in menus (`/essence menu`). See [GUI-STRINGS.md](GUI-STRINGS.md). |
 | `tpr.yml` | Limits for `/tpr`, the random teleport. |
-| `jail.yml` | Jail locations, written by `/setjail` and `/deljail`. |
-| `warn.yml` | Warnings written by `/warn`. |
-| `bounties.yml` | Bounties written by `/bounty`. |
-| `bossbars.yml` | Boss bar definitions managed with `/bossbar`. |
 | `custom_items.yml` | Extra item aliases for custom or plugin-provided items. |
 | `geoip.yml` | GeoIP settings. Filling in a MaxMind licence key lets Essence download the database that backs the location lines on login and in `/whois`; with no key, no database is fetched. |
 | `hud.yml` | HUD layouts for the scoreboard sidebar, boss bar and tab list header/footer, plus each player's `/hud` toggle. |
@@ -95,16 +91,21 @@ them is read again at startup.
 | `perworld.yml` | Per-world spawn points written by `/worldspawn`. |
 | `timedranks.yml` | Timed rank definitions and the grants with their expiry. |
 | `deaths.yml` | Stored death corpses claimed with `/death claim`. |
+| `cmdstats.yml` | Command usage counts for `/cmdstats`, written on the flush schedule. |
+| `pvp.yml` | The default PvP state and per-world overrides, managed with `/pvp`. |
+| `taxing.yml` | The record of the last scheduled tax and payout run. |
+| `tickets.yml` | The staff help queue opened with `/ticket`. |
 | `worlds.yml` | The default world and the per-world settings Essence applies (see [UPGRADING.md](UPGRADING.md)). |
 | `warps/` | One file per warp. Empty until you create the first one. |
 | `userdata/` | One file per player, created when that player first joins. Holds homes, balances, mail and the rest of their per-player state. |
 | `messages/` | Empty. Drop `messages_<locale>.properties` in here to override any line the jar ships; the defaults live inside the jar. |
 
-Other modules create their file the first time one of their commands stores something:
-`holograms.yml`, `npcs.yml`, `claims.yml`, `market.yml`, `auction-house.yml`,
-`chest-shops.yml`, `reports.yml`, `rewards.yml`, `stats.yml`, `blocklog.yml`,
-`punishments.yml`, `tickets.yml`, `banks.yml`, `pvp.yml`, `spawners.yml` and
-`cmdstats.yml`. The status API has no file of its own: it reads the `statusapi` section of
+Other modules create their file the first time they have something to store (a command,
+a listener, a quit or a flush):
+`jail.yml`, `warn.yml`, `bounties.yml`, `bossbars.yml`, `holograms.yml`, `npcs.yml`,
+`claims.yml`, `market.yml`, `auction-house.yml`, `chest-shops.yml`, `reports.yml`,
+`rewards.yml`, `stats.yml`, `blocklog.yml`, `punishments.yml`, `banks.yml` and
+`spawners.yml`. The status API has no file of its own: it reads the `statusapi` section of
 `config.yml`.
 
 You do not have to edit any of these files to finish the walkthrough; the commands below
@@ -163,9 +164,10 @@ Put the items you want in your inventory, then run:
 /createkit starter 0
 ```
 
-The arguments are the kit name and its cooldown in seconds (`0` for no cooldown, `-1` for
-a one-time kit). The command copies your inventory into `plugins/Essence/kits.yml` and
-answers `Created kit starter with <n> entries and delay 0`.
+The arguments are the kit name and its cooldown in seconds (`0` for no cooldown). The
+delay must be zero or more; the command refuses a negative delay. A one-time kit is set
+with `delay: -1` on the kit in `plugins/Essence/kits.yml`. The command copies your
+inventory into `kits.yml` and answers `Created kit starter with <n> entries and delay 0`.
 
 Give yourself the kit to check it:
 
