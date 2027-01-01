@@ -1149,6 +1149,14 @@ nothing to a working install and then lists what a new administrator usually get
 Writing a plugin against Essence? [docs/API.md](docs/API.md) lists what it publishes, the
 events it fires, and a working example of each hook.
 
+Other references: [docs/UPGRADING.md](docs/UPGRADING.md) for changes existing servers notice
+and the EssentialsX import, [docs/WORTH.md](docs/WORTH.md) for the `worth.yml` rules,
+[docs/GUI-STRINGS.md](docs/GUI-STRINGS.md) for the `gui.yml` keys,
+[docs/MESSAGE-BUNDLES.md](docs/MESSAGE-BUNDLES.md) for message bundle coverage and parity,
+[docs/USERDATA_WRITES.md](docs/USERDATA_WRITES.md) for the `UserData` write classes,
+[docs/ANALYTICS.md](docs/ANALYTICS.md) for the bStats charts and opt-outs, and
+[docs/CODEBASE_INDEX.md](docs/CODEBASE_INDEX.md) for the package and test map.
+
 ## Downloading
 
 You do not have to build Essence to run it. Every release on the
