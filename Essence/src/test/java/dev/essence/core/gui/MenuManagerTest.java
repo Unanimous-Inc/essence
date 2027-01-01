@@ -94,8 +94,7 @@ public class MenuManagerTest {
     private final List<String> chats = new ArrayList<>();
     private int serial;
     /** Every user-facing menu label this unit moved into gui.yml, with the text an unchanged server keeps. */
-    private static final String[][] MOVED_LABEL_DEFAULTS = {
-        {"labels.main-homes", "&6&lHomes"},
+    private static final String[][] MOVED_LABEL_DEFAULTS = {{"labels.main-homes", "&6&lHomes"},
         {"labels.main-warps", "&6&lWarps"},
         {"labels.main-kits", "&6&lKits"},
         {"labels.main-teleport", "&6&lTeleport"},
@@ -170,7 +169,6 @@ public class MenuManagerTest {
         {"messages.npc-cooldown-ms", "{value} ms"},
         {"messages.sign-unavailable", "&cSign editor unavailable — type the answer in chat instead."},
     };
-
 
     @BeforeAll
     public void loadServerAndPlugin() {
