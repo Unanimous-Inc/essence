@@ -499,6 +499,14 @@ public class ShippedConfigKeyAuditTest {
                 "per-location-permission must ship false so named locations are open by default");
     }
 
+    @Test
+    public void theChatPrefixesAcceptOnlyOneCharacter() {
+        assertTrue(ModuleSettingChecks.Kind.CHARACTER.accepts("!"));
+        assertFalse(ModuleSettingChecks.Kind.CHARACTER.accepts("!!"));
+        assertFalse(ModuleSettingChecks.Kind.CHARACTER.accepts("01"));
+        assertFalse(ModuleSettingChecks.Kind.CHARACTER.accepts(""));
+    }
+
     private static void assertShipped(final String resource, final List<String> keys) {
         final Map<String, Object> shipped = shipped(resource);
         final List<String> missing = new ArrayList<>();
