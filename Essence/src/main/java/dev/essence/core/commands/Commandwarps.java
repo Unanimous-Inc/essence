@@ -46,6 +46,8 @@ public class Commandwarps extends EssenceCommand {
     private static final String ADMIN_NODE = "essence.warps.admin";
     private static final List<String> ACTIONS = Arrays.asList(
             "browse", "list", "categories", "info", "category", "icon", "title", "sign", "reload");
+    private static final List<String> ADMIN_ACTIONS = Arrays.asList(
+            "category", "icon", "title", "sign", "reload");
 
     public Commandwarps() {
         super("warps");
@@ -261,7 +263,7 @@ public class Commandwarps extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender,
                                                  final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return ACTIONS;
+            return permittedActions(sender, ACTIONS, ADMIN_ACTIONS, ADMIN_NODE);
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2 && ("info".equals(action) || "category".equals(action) || "icon".equals(action)

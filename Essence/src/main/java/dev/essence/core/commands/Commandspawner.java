@@ -35,6 +35,7 @@ public class Commandspawner extends EssenceCommand {
 
     private static final Material MOB_SPAWNER = EnumUtil.getMaterial("SPAWNER", "MOB_SPAWNER");
     private static final String SPAWNER_ADMIN_NODE = "essence.spawner.admin";
+    private static final String SPAWNER_UPGRADE_NODE = "essence.spawner.upgrade";
     private static final int MIN_INTERVAL_TICKS = 20;
     private static final int MAX_INTERVAL_TICKS = 72000;
     private static final Map<String, String> SUBCOMMANDS = subcommands(
@@ -122,8 +123,8 @@ public class Commandspawner extends EssenceCommand {
         if (!ess.getModules().isEnabled(CoreModule.MOBSTACK)) {
             throw new TranslatableException("mobstackSpawnerOff");
         }
-        if (!user.isAuthorized("essence.spawner.upgrade")) {
-            throw new TranslatableException("noPerm", "essence.spawner.upgrade");
+        if (!user.isAuthorized(SPAWNER_UPGRADE_NODE)) {
+            throw new TranslatableException("noPerm", SPAWNER_UPGRADE_NODE);
         }
         final Location target = LocationUtil.getTarget(user.getBase());
         if (target.getBlock().getType() != MOB_SPAWNER) {
@@ -254,16 +255,26 @@ public class Commandspawner extends EssenceCommand {
         if (args.length == 1) {
             final List<String> options = new ArrayList<>(permittedMobs(sender));
             if (sender.isAuthorized(SPAWNER_ADMIN_NODE)) {
-                options.addAll(Arrays.asList("set", "remove", "info", "give", "upgrade"));
+                options.addAll(Arrays.asList("set", "remove", "info", "give"));
+            }
+            if (sender.isAuthorized(SPAWNER_UPGRADE_NODE)) {
+                options.add("upgrade");
             }
             return options;
         }
         if (args.length == 2) {
-            return "give".equalsIgnoreCase(args[0]) ? getPlayers(sender) : permittedMobs(sender);
+            if ("give".equalsIgnoreCase(args[0])) {
+                return sender.isAuthorized(SPAWNER_ADMIN_NODE) ? getPlayers(sender) : Collections.emptyList();
+            }
+            if ("set".equalsIgnoreCase(args[0]) || "remove".equalsIgnoreCase(args[0])
+                    || "info".equalsIgnoreCase(args[0])) {
+                return sender.isAuthorized(SPAWNER_ADMIN_NODE) ? permittedMobs(sender) : Collections.emptyList();
+            }
+            return permittedMobs(sender);
         }
         if (args.length == 3 && "give".equalsIgnoreCase(args[0])) {
             return sender.isAuthorized(SPAWNER_ADMIN_NODE)
-                    ? new ArrayList<>(Mob.getMobList()) : permittedMobs(sender);
+                    ? new ArrayList<>(Mob.getMobList()) : Collections.emptyList();
         }
         if (args.length == 4 && "give".equalsIgnoreCase(args[0])) {
             return Collections.singletonList("1");

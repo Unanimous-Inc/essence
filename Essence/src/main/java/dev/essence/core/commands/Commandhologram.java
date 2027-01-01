@@ -37,6 +37,8 @@ public class Commandhologram extends EssenceCommand {
     private static final String ADMIN_NODE = "essence.hologram.admin";
     private static final List<String> ACTIONS = Arrays.asList(
             "create", "delete", "move", "addline", "setline", "removeline", "permission", "list", "info", "reload");
+    private static final List<String> ADMIN_ACTIONS = Arrays.asList(
+            "create", "delete", "move", "addline", "setline", "removeline", "permission", "reload");
 
     public Commandhologram() {
         super("hologram");
@@ -238,18 +240,22 @@ public class Commandhologram extends EssenceCommand {
 
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+        final boolean admin = sender.isAuthorized(ADMIN_NODE);
         if (args.length == 1) {
-            return ACTIONS;
+            return permittedActions(sender, ACTIONS, ADMIN_ACTIONS, ADMIN_NODE);
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2) {
             if ("create".equals(action)) {
                 return Collections.emptyList();
             }
+            if (!admin && ADMIN_ACTIONS.contains(action)) {
+                return Collections.emptyList();
+            }
             return hologramIds();
         }
         if (args.length == 3 && ("setline".equals(action) || "removeline".equals(action))) {
-            return lineNumbers(args[1]);
+            return admin ? lineNumbers(args[1]) : Collections.emptyList();
         }
         return Collections.emptyList();
     }

@@ -96,6 +96,22 @@ public abstract class EssenceCommand implements IEssenceCommand {
     }
 
     /**
+     * The subcommand words a sender may be offered: every word, minus the admin-only ones unless the sender holds the
+     * admin node those words' run checks.
+     */
+    protected static List<String> permittedActions(final CommandSource sender, final List<String> actions,
+                                                   final List<String> adminActions, final String adminNode) {
+        final boolean admin = sender.isAuthorized(adminNode);
+        final List<String> options = new ArrayList<>();
+        for (final String action : actions) {
+            if (admin || !adminActions.contains(action)) {
+                options.add(action);
+            }
+        }
+        return options;
+    }
+
+    /**
      * The date argument of {@code /tempban}, {@code /tempbanip} and {@code /togglejail} carries the reason with it,
      * and a bare number of seconds cannot be told apart from prose ({@code 60 griefing} reads exactly like
      * {@code 5 apples}), so {@link dev.essence.core.utils.DateUtil#parseDateDiff} rejects both. Retrying on the first

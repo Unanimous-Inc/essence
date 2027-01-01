@@ -26,8 +26,8 @@ import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
+import java.util.UUID;
 import java.util.List;
 import java.util.Locale;
 
@@ -35,6 +35,10 @@ import java.util.Locale;
 public class Commandticket extends EssenceCommand {
 
     private static final String VIEW_ALL = "essence.tickets.view";
+    private static final String CREATE_NODE = "essence.tickets.create";
+    private static final String CLAIM_NODE = "essence.tickets.claim";
+    private static final String REPLY_NODE = "essence.tickets.reply";
+    private static final String CLOSE_NODE = "essence.tickets.close";
 
     public Commandticket() {
         super("ticket");
@@ -66,8 +70,8 @@ public class Commandticket extends EssenceCommand {
     }
 
     private void create(final CommandSource sender, final Tickets tickets, final String[] args) throws Exception {
-        if (!sender.isAuthorized("essence.tickets.create")) {
-            throw new TranslatableException("noPerm", "essence.tickets.create");
+        if (!sender.isAuthorized(CREATE_NODE)) {
+            throw new TranslatableException("noPerm", CREATE_NODE);
         }
         if (!sender.isPlayer()) {
             throw new TranslatableException("consoleCannotUseCommand");
@@ -135,8 +139,8 @@ public class Commandticket extends EssenceCommand {
     }
 
     private void claim(final CommandSource sender, final Tickets tickets, final String[] args) throws Exception {
-        if (!sender.isAuthorized("essence.tickets.claim")) {
-            throw new TranslatableException("noPerm", "essence.tickets.claim");
+        if (!sender.isAuthorized(CLAIM_NODE)) {
+            throw new TranslatableException("noPerm", CLAIM_NODE);
         }
         final Tickets.Ticket ticket = visibleTicket(tickets, sender, args);
         if (ticket.getStatus() == Tickets.Status.CLOSED) {
@@ -158,8 +162,8 @@ public class Commandticket extends EssenceCommand {
     }
 
     private void reply(final CommandSource sender, final Tickets tickets, final String[] args) throws Exception {
-        if (!sender.isAuthorized("essence.tickets.reply")) {
-            throw new TranslatableException("noPerm", "essence.tickets.reply");
+        if (!sender.isAuthorized(REPLY_NODE)) {
+            throw new TranslatableException("noPerm", REPLY_NODE);
         }
         if (args.length < 3) {
             throw new NotEnoughArgumentsException();
@@ -185,8 +189,8 @@ public class Commandticket extends EssenceCommand {
     }
 
     private void close(final CommandSource sender, final Tickets tickets, final String[] args) throws Exception {
-        if (!sender.isAuthorized("essence.tickets.close")) {
-            throw new TranslatableException("noPerm", "essence.tickets.close");
+        if (!sender.isAuthorized(CLOSE_NODE)) {
+            throw new TranslatableException("noPerm", CLOSE_NODE);
         }
         final Tickets.Ticket ticket = visibleTicket(tickets, sender, args);
         if (ticket.getStatus() == Tickets.Status.CLOSED) {
@@ -255,16 +259,78 @@ public class Commandticket extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender,
                                                  final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return Arrays.asList("create", "list", "info", "claim", "reply", "close");
+            final List<String> actions = new ArrayList<>();
+            if (sender.isAuthorized(CREATE_NODE)) {
+                actions.add("create");
+            }
+            final boolean viewer = !visibleStatuses(sender).isEmpty();
+            if (viewer) {
+                actions.add("list");
+            }
+            if (viewer || !ownTicketIds(sender).isEmpty()) {
+                actions.add("info");
+            }
+            if (sender.isAuthorized(CLAIM_NODE)) {
+                actions.add("claim");
+            }
+            if (sender.isAuthorized(REPLY_NODE)) {
+                actions.add("reply");
+            }
+            if (sender.isAuthorized(CLOSE_NODE)) {
+                actions.add("close");
+            }
+            return actions;
         }
-        if (args.length == 2 && !"create".equalsIgnoreCase(args[0])) {
+        if (args.length == 2 && mayListTicketIds(sender, args[0])) {
             final Tickets tickets = ((Essence) this.ess).getTickets();
             final List<String> ids = new ArrayList<>();
             for (final Tickets.Ticket ticket : tickets.visible(visibleStatuses(sender))) {
                 ids.add(String.valueOf(ticket.getId()));
             }
+            if ("info".equalsIgnoreCase(args[0])) {
+                for (final String id : ownTicketIds(sender)) {
+                    if (!ids.contains(id)) {
+                        ids.add(id);
+                    }
+                }
+            }
             return ids;
         }
         return Collections.emptyList();
+    }
+
+    /**
+     * The ids of the tickets the sender filed, which {@code /ticket info} lets its creator read even without a view
+     * node, so completion offers them to that creator as well as to staff.
+     */
+    private List<String> ownTicketIds(final CommandSource sender) {
+        final List<String> owned = new ArrayList<>();
+        if (!sender.isPlayer() || sender.getPlayer() == null) {
+            return owned;
+        }
+        final UUID viewer = sender.getPlayer().getUniqueId();
+        for (final Tickets.Ticket ticket : ((Essence) this.ess).getTickets().all()) {
+            if (ticket.getCreator().equals(viewer)) {
+                owned.add(String.valueOf(ticket.getId()));
+            }
+        }
+        return owned;
+    }
+
+    /**
+     * Whether the sender's node admits the id-taking subcommand, so a ticket id is offered only where its run accepts
+     * one rather than to a viewer the subcommand would refuse.
+     */
+    private static boolean mayListTicketIds(final CommandSource sender, final String action) {
+        if ("info".equalsIgnoreCase(action)) {
+            return true;
+        }
+        if ("claim".equalsIgnoreCase(action)) {
+            return sender.isAuthorized(CLAIM_NODE);
+        }
+        if ("reply".equalsIgnoreCase(action)) {
+            return sender.isAuthorized(REPLY_NODE);
+        }
+        return "close".equalsIgnoreCase(action) && sender.isAuthorized(CLOSE_NODE);
     }
 }
