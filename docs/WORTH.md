@@ -87,11 +87,12 @@ the server's own material list and anything that can never match is logged once,
 through the plugin logger (`Worth.java:290-339`):
 
 ```
-worth.yml: 3 entries name no material on this server and never price an item: log, wool, rawfish, ... (3 total)
+worth.yml: 3 entries name no material on this server and never price an item: log, wool, rawfish
 ```
 
-Up to five keys are listed, then the total count; a second line names keys that repeat an
-earlier spelling of the same item and are ignored. Config keys are operator-authored, so they
+Up to five keys are listed. With more than five the list is cut after five and ends with the
+total, for example `log, wool, rawfish, sapling, redrose, ... (7 total)`; a second line names
+keys that repeat an earlier spelling of the same item and are ignored. Config keys are operator-authored, so they
 are printed as written. A file that only uses real material names logs nothing.
 
 The report is about entries that are inert, not about prices that are merely unused: the
