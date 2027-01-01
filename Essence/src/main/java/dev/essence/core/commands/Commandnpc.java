@@ -26,6 +26,7 @@ import org.bukkit.Location;
 import org.bukkit.Server;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -47,6 +48,8 @@ public class Commandnpc extends EssenceCommand {
             "info", "<id>",
             "reload", "");
     private static final List<String> ACTIONS = new ArrayList<>(SUBCOMMANDS.keySet());
+    private static final List<String> ADMIN_ACTIONS = Arrays.asList(
+            "create", "delete", "move", "rename", "command", "permission", "skin", "reload");
 
     public Commandnpc() {
         super("npc");
@@ -246,12 +249,22 @@ public class Commandnpc extends EssenceCommand {
 
     @Override
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender, final String commandLabel, final String[] args) {
+        final boolean admin = sender.isAuthorized(ADMIN_NODE);
         if (args.length == 1) {
-            return ACTIONS;
+            final List<String> options = new ArrayList<>();
+            for (final String action : ACTIONS) {
+                if (admin || !ADMIN_ACTIONS.contains(action)) {
+                    options.add(action);
+                }
+            }
+            return options;
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2) {
             if ("create".equals(action)) {
+                return Collections.emptyList();
+            }
+            if (!admin && ADMIN_ACTIONS.contains(action)) {
                 return Collections.emptyList();
             }
             return npcIds();
