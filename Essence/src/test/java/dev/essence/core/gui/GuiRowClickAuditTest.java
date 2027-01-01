@@ -19,6 +19,7 @@ package dev.essence.core.gui;
 
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.punishments.PunishmentMenu;
 import dev.essence.core.punishments.PunishmentStatus;
 import dev.essence.core.punishments.PunishmentVisibility;
 import org.bukkit.World;
@@ -246,6 +247,29 @@ public class GuiRowClickAuditTest {
                     "a holder of " + statusNode + " alone was not offered the punishments menu row");
             viewer.disconnect();
         }
+    }
+
+    /**
+     * The punishments row a per-status holder is shown is the one /punishments answers: running it opens the
+     * history screen instead of a refusal.
+     */
+    @Test
+    public void thePunishmentsMenuRowOfferedToAPerStatusHolderRuns() {
+        final GuiCommand row = GuiCommandRegistry.get("punishments menu");
+        assertNotNull(row, "the catalogue keeps the punishments menu row");
+        final PlayerMock viewer = this.viewerWith("essence.punishments", "essence.punishments.view.expired");
+        this.menus.open(viewer, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ECONOMY,
+                MenuHolder.Type.CATEGORIES);
+        final MenuHolder holder = this.holder(viewer);
+        assertNotNull(holder, "the economy category did not open for a holder of essence.punishments.view.expired");
+        assertTrue(holder.getEntries().contains(row.getId()),
+                "a holder of essence.punishments.view.expired was not offered the punishments menu row");
+        final String said = this.click(viewer, row);
+        assertFalse(said.contains(REFUSED) || said.contains(NO_ACCESS),
+                "the punishments row offered to a per-status holder was refused: " + said);
+        assertTrue(viewer.getOpenInventory() != null
+                        && viewer.getOpenInventory().getTopInventory().getHolder() instanceof PunishmentMenu,
+                "clicking the punishments row did not open the history screen: " + said);
     }
 
     /**
