@@ -66,6 +66,9 @@ public class SettingsScreenLiveApplyAuditTest {
     /** The modules whose right-click opens a screen of their own rather than the key screen this class sweeps. */
     private static final List<String> BESPOKE_SCREENS = Arrays.asList("holograms", "npcs", "kits", "warps");
 
+    /** The modules whose files do not ship, so their screens list no row to check until an operator writes one. */
+    private static final List<String> NO_ROWS_IN_SHIPPED_TREE = Arrays.asList("worlds", "bossbar");
+
     private static final List<String> FILES = Arrays.asList("config.yml", "events.yml");
 
     private final Map<String, byte[]> shipped = new LinkedHashMap<>();
@@ -183,7 +186,9 @@ public class SettingsScreenLiveApplyAuditTest {
             return module + ": the modules screen did not open its settings";
         }
         final ConfigBrowser browser = new ConfigBrowser(this.ess);
-        for (final String entry : ModuleSettings.keys(browser, module)) {
+        final List<String> rows = ModuleSettings.keys(browser, module);
+        boolean checked = false;
+        for (final String entry : rows) {
             final String stored = ModuleSettings.configKey(entry);
             final String type = browser.type(file, stored);
             if ("LIST".equals(type) || "SECTION".equals(type) || "WARP".equals(type)) {
@@ -203,6 +208,7 @@ public class SettingsScreenLiveApplyAuditTest {
                 if (!current.equals(browser.value(file, stored))) {
                     return module + "/" + entry + ": the row refused the edit and still changed the served value";
                 }
+                checked = true;
                 continue;
             }
             this.server.getScheduler().performTicks(4L);
@@ -212,7 +218,11 @@ public class SettingsScreenLiveApplyAuditTest {
                         + " but the running plugin serves " + after + "; the player was told: "
                         + this.messages(player).replace('\n', '|');
             }
-            return null;
+            checked = true;
+        }
+        if (!checked && !NO_ROWS_IN_SHIPPED_TREE.contains(module)) {
+            return module + ": the screen lists " + rows.size() + " rows and none of them was an editable scalar"
+                    + " this audit checked";
         }
         return null;
     }
