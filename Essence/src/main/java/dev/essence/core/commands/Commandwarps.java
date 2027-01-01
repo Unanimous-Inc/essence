@@ -263,14 +263,7 @@ public class Commandwarps extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender,
                                                  final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            final boolean admin = sender.isAuthorized(ADMIN_NODE);
-            final List<String> options = new ArrayList<>();
-            for (final String action : ACTIONS) {
-                if (admin || !ADMIN_ACTIONS.contains(action)) {
-                    options.add(action);
-                }
-            }
-            return options;
+            return permittedActions(sender, ACTIONS, ADMIN_ACTIONS, ADMIN_NODE);
         }
         final String action = args[0].toLowerCase(Locale.ENGLISH);
         if (args.length == 2 && ("info".equals(action) || "category".equals(action) || "icon".equals(action)
