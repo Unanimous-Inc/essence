@@ -152,8 +152,9 @@ Main class `dev.essence.core.Essence extends JavaPlugin implements IEssence`
   material names, and config keys are read case- and underscore-insensitively; the lookup
   rules, the startup report for keys that name no material, and the default file are
   documented in [`WORTH.md`](WORTH.md).
-- `messages.properties` (2603 lines, 2602 keys) + 47 bundles beside it — `messages_en`,
-  `messages_en_GB` and 45 locale bundles; Crowdin source is this file.
+- `messages.properties` (2771 lines, 2770 keys) + 47 bundles beside it — `messages_en`,
+  `messages_en_GB` and 45 locale bundles; Crowdin source is this file. The per-pack
+  coverage and the parity guards are documented in [`MESSAGE-BUNDLES.md`](MESSAGE-BUNDLES.md).
 - Bundled data: `items.csv` (8979 lines), `items.json` (53.5k lines), `motd.txt`,
   `rules.txt`, `info.txt`, `book.txt`, `custom.txt`, `release`.
 
