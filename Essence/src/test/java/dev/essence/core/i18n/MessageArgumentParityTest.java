@@ -140,7 +140,7 @@ public class MessageArgumentParityTest {
 
     private static Map<String, Set<String>> divergences() {
         final Map<String, Set<String>> divergences = new LinkedHashMap<>();
-        add(divergences, "messages_bg.properties", "versionMismatchAll", "whoisSpeed");
+        add(divergences, "messages_bg.properties", "whoisSpeed");
         add(divergences, "messages_da.properties", "mutedUserSpeaks", "sudoExempt");
         add(divergences, "messages_de.properties", "mutedUserSpeaks", "sudoExempt");
         add(divergences, "messages_es.properties", "muteNotifyFor", "mutedUserSpeaks", "sudoExempt", "weatherStorm", "weatherSun");
