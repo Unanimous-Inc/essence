@@ -483,9 +483,10 @@ control — under an independent identity and adds features of its own.
   move one along. A ticket whose status the sender holds no node for is refused
   like an id that matches nothing by `info`, `claim`, `reply` and `close` alike.
   Completion offers each subcommand only to a holder of its own node
-  (`essence.tickets.create`; a view node for `list` and `info`;
-  `essence.tickets.claim`, `.reply` and `.close`) and a ticket id only on the
-  subcommands the sender's node admits. Each ticket is written to `tickets.yml`
+  (`essence.tickets.create`; a view node for `list`; a view node or a ticket
+  the sender filed for `info`; `essence.tickets.claim`, `.reply` and `.close`)
+  and a ticket id only on the subcommands the sender's node admits, including
+  the creator's own ticket on `info`. Each ticket is written to `tickets.yml`
   before staff are shown it, and a refused write puts the queue back and tells
   the player it was not saved. The whole feature sits behind the `tickets` module toggle, `/essence
   menu` has a **Tickets** screen listing the queue with claim and close buttons,
