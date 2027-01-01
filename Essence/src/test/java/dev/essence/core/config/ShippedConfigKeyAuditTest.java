@@ -34,6 +34,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -505,6 +506,9 @@ public class ShippedConfigKeyAuditTest {
         assertFalse(ModuleSettingChecks.Kind.CHARACTER.accepts("!!"));
         assertFalse(ModuleSettingChecks.Kind.CHARACTER.accepts("01"));
         assertFalse(ModuleSettingChecks.Kind.CHARACTER.accepts(""));
+        assertNull(ModuleSettingChecks.fileRefusalKey("config.yml", "chat.shout", "!"));
+        assertNotNull(ModuleSettingChecks.fileRefusalKey("config.yml", "chat.shout", "01"));
+        assertNotNull(ModuleSettingChecks.fileRefusalKey("config.yml", "chat.question", "??"));
     }
 
     private static void assertShipped(final String resource, final List<String> keys) {

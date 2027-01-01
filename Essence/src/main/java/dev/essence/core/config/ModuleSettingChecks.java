@@ -324,6 +324,8 @@ public final class ModuleSettingChecks {
         config.put("statusapi.port", Kind.PORT);
         config.put("statusapi.sample-seconds", Kind.COUNT);
         config.put("statusapi.sparkline-capacity", Kind.CAPACITY);
+        config.put("chat.shout", Kind.CHARACTER);
+        config.put("chat.question", Kind.CHARACTER);
         files.put("config.yml", Collections.unmodifiableMap(config));
         final Map<String, Kind> geoip = new LinkedHashMap<>();
         geoip.put("database.show-cities", Kind.FLAG);
