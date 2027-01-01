@@ -102,6 +102,12 @@ public final class Events implements IConf {
         final ChangeCounts counts = ConfigDiff.between(this.config.getRootNode(), candidate.root);
         this.config.swap(candidate.root);
         applySnapshot(candidate.snapshot);
+        // The roll was handed its period when it started, so a reloaded interval reaches it only by restarting it:
+        // without this an operator who edits interval-seconds keeps the cadence the task was started with.
+        if (this.active) {
+            stopTask();
+            startTask();
+        }
         return counts;
     }
 
