@@ -671,3 +671,5 @@ messages:
   config-state-failed: '&cThe reload failed'
   config-state-detail: '&8{detail}'
   reloaded: '&aEssence menu configuration reloaded.'
+  config-new-entry-suffix: ' (new entry)'
+  config-condensed-suffix: ' (+{count} chars)'

@@ -1973,7 +1973,8 @@ public final class MenuManager {
         // The shared prompt, given a callback: a draft edit is an answer like a catalogue search is.
         final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
         final boolean useSign = SignInputSupport.isAvailable();
-        final String label = index == ADD_ENTRY ? path + " (new entry)" : path;
+        final String label = index == ADD_ENTRY
+                ? path + colorizeFor(player, message(player, "config-new-entry-suffix")) : path;
         final PendingInput input = new PendingInput(null, documentId, null, prompts, new ArrayList<String>(),
                 System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
                 colorizeFor(player, message(player, "input-prompt")).replace("{value}", label),
@@ -2192,7 +2193,8 @@ public final class MenuManager {
         final String head = value.substring(0, limit);
         final int space = head.lastIndexOf(' ');
         final String shown = space > limit / 2 ? head.substring(0, space) : head;
-        return shown + " (+" + (value.length() - shown.length()) + " chars)";
+        return shown + configMessage("messages.config-condensed-suffix", " (+{count} chars)")
+                .replace("{count}", String.valueOf(value.length() - shown.length()));
     }
 
     private void goBack(final Player player, final MenuHolder holder) {
