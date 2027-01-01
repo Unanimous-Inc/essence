@@ -17,14 +17,14 @@ Privacy and analytics: [`docs/ANALYTICS.md`](ANALYTICS.md) — every bStats char
 | Module | Plugin? | Role | Notable dependency |
 |---|---|---|---|
 | `Essence/` | yes | Core plugin: commands, users, economy, storage, GUI, selectors | paper-api `26.4.build.66-alpha` (compile), `1.21.8` (test) |
-| `EssenceDiscord/` | yes | Discord bot + relay (JDA 6.0.0, emoji-java, discord-webhooks) | shadow + 20 relocations |
+| `EssenceDiscord/` | yes | Discord bot + relay (JDA 6.0.0, emoji-java, discord-webhooks) | shadow + 14 relocations |
 | `EssenceXMPP/` | yes | XMPP bridge (`/xmpp`, `/setxmpp`, `/xmppspy`) | Smack 3.2.1 |
 | `providers/BaseProviders` | no | Provider interfaces + `Modern*`/`Base*`/`Bukkit*` impls | spigot-api 1.21.5 |
 | `providers/PaperProvider` | no | Paper-only impls; adventure relocated to `dev.essence.temp.adventure` | paper-api `26.4.build.66-alpha` (compileOnly) |
 | `providers/NMSReflectionProvider` | no | `Refl*` impls over `ReflUtil` | bukkit 1.12.2 |
 | `providers/1_8Provider` | no | 1.8.8-only impls | spigot-api 1.8.8 |
 | `providers/1_12Provider` | no | 1.9–1.12 impls | via NMSReflectionProvider |
-| `build-logic/` | no | Kotlin DSL convention plugins + `CommandDataTask`, `VersionDataTask`, `GitUtil` | indra 3.2.0, shadow 9.1.0, run-task 3.0.0 |
+| `build-logic/` | no | Kotlin DSL convention plugins + `CommandDataTask`, `VersionDataTask`, `GitUtil` | indra 3.2.0, shadow 9.6.1, run-task 3.0.0 |
 
 All five provider modules are shaded into the core jar (`Essence/build.gradle`) — they are
 compile-time modules, not runtime jars. `Essence`, `EssenceDiscord` and `EssenceXMPP` use
