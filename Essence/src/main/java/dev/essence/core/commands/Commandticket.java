@@ -26,7 +26,6 @@ import dev.essence.legacy.api.TranslatableException;
 import org.bukkit.Server;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -255,9 +254,26 @@ public class Commandticket extends EssenceCommand {
     protected List<String> getTabCompleteOptions(final Server server, final CommandSource sender,
                                                  final String commandLabel, final String[] args) {
         if (args.length == 1) {
-            return Arrays.asList("create", "list", "info", "claim", "reply", "close");
+            final List<String> actions = new ArrayList<>();
+            if (sender.isAuthorized("essence.tickets.create")) {
+                actions.add("create");
+            }
+            if (!visibleStatuses(sender).isEmpty()) {
+                actions.add("list");
+                actions.add("info");
+            }
+            if (sender.isAuthorized("essence.tickets.claim")) {
+                actions.add("claim");
+            }
+            if (sender.isAuthorized("essence.tickets.reply")) {
+                actions.add("reply");
+            }
+            if (sender.isAuthorized("essence.tickets.close")) {
+                actions.add("close");
+            }
+            return actions;
         }
-        if (args.length == 2 && !"create".equalsIgnoreCase(args[0])) {
+        if (args.length == 2 && mayListTicketIds(sender, args[0])) {
             final Tickets tickets = ((Essence) this.ess).getTickets();
             final List<String> ids = new ArrayList<>();
             for (final Tickets.Ticket ticket : tickets.visible(visibleStatuses(sender))) {
@@ -266,5 +282,22 @@ public class Commandticket extends EssenceCommand {
             return ids;
         }
         return Collections.emptyList();
+    }
+
+    /**
+     * Whether the sender's node admits the id-taking subcommand, so a ticket id is offered only where its run accepts
+     * one rather than to a viewer the subcommand would refuse.
+     */
+    private static boolean mayListTicketIds(final CommandSource sender, final String action) {
+        if ("info".equalsIgnoreCase(action)) {
+            return true;
+        }
+        if ("claim".equalsIgnoreCase(action)) {
+            return sender.isAuthorized("essence.tickets.claim");
+        }
+        if ("reply".equalsIgnoreCase(action)) {
+            return sender.isAuthorized("essence.tickets.reply");
+        }
+        return "close".equalsIgnoreCase(action) && sender.isAuthorized("essence.tickets.close");
     }
 }
