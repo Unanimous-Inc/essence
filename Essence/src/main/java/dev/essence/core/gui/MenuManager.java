@@ -41,6 +41,7 @@ import dev.essence.core.modules.FeatureModule;
 import dev.essence.core.quests.Quest;
 import dev.essence.core.config.reload.ReloadReport;
 import dev.essence.core.placeholders.PlaceholderSupport;
+import dev.essence.core.punishments.PunishmentVisibility;
 import dev.essence.core.reports.Reports;
 import dev.essence.core.tickets.Tickets;
 import dev.essence.core.utils.NumberUtil;
@@ -3309,7 +3310,7 @@ public final class MenuManager {
         }
         final String stated = command.getPermissionNode();
         if (stated != null) {
-            if (!user.isAuthorized(stated)) {
+            if (!statedGateAllows(user, stated)) {
                 return false;
             }
             // The dispatcher still checks the command's own node before the narrowed one, so a row that names
@@ -3347,6 +3348,18 @@ public final class MenuManager {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Whether the viewer holds a row's stated node. The punishments row states the history family's base node and
+     * {@code /punishments} admits a holder of any per-status slot of that family, so the row asks the same family
+     * decision the command makes rather than the base node alone.
+     */
+    private static boolean statedGateAllows(final User user, final String stated) {
+        if (PunishmentVisibility.VIEW_NODE.equals(stated)) {
+            return PunishmentVisibility.mayView(user::isAuthorized);
+        }
+        return user.isAuthorized(stated);
     }
 
     /** True when the named player is online and holds the exemption {@code /sudo} stands down for. */

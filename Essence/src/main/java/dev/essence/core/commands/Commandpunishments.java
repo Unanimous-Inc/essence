@@ -54,7 +54,7 @@ public class Commandpunishments extends EssenceCommand {
     protected void run(final Server server, final CommandSource sender, final String commandLabel,
                        final String[] args) throws Exception {
         final Essence ess = (Essence) this.ess;
-        if (PunishmentVisibility.statuses(sender).isEmpty()) {
+        if (!PunishmentVisibility.mayView(sender)) {
             throw new TranslatableException("noPerm", PunishmentVisibility.VIEW_NODE);
         }
         if (args.length >= 1 && "template".equalsIgnoreCase(args[0])) {

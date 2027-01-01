@@ -19,6 +19,9 @@ package dev.essence.core.gui;
 
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
+import dev.essence.core.punishments.PunishmentMenu;
+import dev.essence.core.punishments.PunishmentStatus;
+import dev.essence.core.punishments.PunishmentVisibility;
 import org.bukkit.World;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionAttachment;
@@ -227,6 +230,64 @@ public class GuiRowClickAuditTest {
                 "the chat category offered the vote row while the voting module is switched off");
     }
 
+    /**
+     * The punishments row gates on the history family, not only its base node: /punishments answers a viewer
+     * holding any per-status view node, so the economy category must offer the row to the same viewer.
+     */
+    @Test
+    public void thePunishmentsMenuRowIsOfferedToAHolderOfAnyPerStatusViewNode() {
+        for (final PunishmentStatus status : PunishmentStatus.values()) {
+            final String statusNode = PunishmentVisibility.STATUS_PREFIX + status.id();
+            final PlayerMock viewer = this.viewerWith("essence.punishments", statusNode);
+            this.menus.open(viewer, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ECONOMY,
+                    MenuHolder.Type.CATEGORIES);
+            final MenuHolder holder = this.holder(viewer);
+            assertNotNull(holder, "the economy category did not open for a holder of " + statusNode);
+            assertTrue(holder.getEntries().contains("punishments menu"),
+                    "a holder of " + statusNode + " alone was not offered the punishments menu row");
+            viewer.disconnect();
+        }
+    }
+
+    /**
+     * The punishments row a per-status holder is shown is the one /punishments answers: running it opens the
+     * history screen instead of a refusal.
+     */
+    @Test
+    public void thePunishmentsMenuRowOfferedToAPerStatusHolderRuns() {
+        final GuiCommand row = GuiCommandRegistry.get("punishments menu");
+        assertNotNull(row, "the catalogue keeps the punishments menu row");
+        final PlayerMock viewer = this.viewerWith("essence.punishments", "essence.punishments.view.expired");
+        this.menus.open(viewer, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ECONOMY,
+                MenuHolder.Type.CATEGORIES);
+        final MenuHolder holder = this.holder(viewer);
+        assertNotNull(holder, "the economy category did not open for a holder of essence.punishments.view.expired");
+        assertTrue(holder.getEntries().contains(row.getId()),
+                "a holder of essence.punishments.view.expired was not offered the punishments menu row");
+        final String said = this.click(viewer, row);
+        assertFalse(said.contains(REFUSED) || said.contains(NO_ACCESS),
+                "the punishments row offered to a per-status holder was refused: " + said);
+        assertTrue(viewer.getOpenInventory() != null
+                        && viewer.getOpenInventory().getTopInventory().getHolder() instanceof PunishmentMenu,
+                "clicking the punishments row did not open the history screen: " + said);
+    }
+
+    /**
+     * The other side of the family gate: a viewer who holds the dispatch node but no view node opens no
+     * punishment history, so the economy category must not offer the row.
+     */
+    @Test
+    public void thePunishmentsMenuRowIsNotOfferedWithoutAViewNode() {
+        final PlayerMock viewer = this.viewerWith("essence.punishments");
+        this.menus.open(viewer, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ECONOMY,
+                MenuHolder.Type.CATEGORIES);
+        final MenuHolder holder = this.holder(viewer);
+        assertNotNull(holder, "the economy category did not open for a holder of essence.punishments");
+        assertFalse(holder.getEntries().contains("punishments menu"),
+                "the punishments menu row was offered to a viewer who holds no punishment view node");
+        viewer.disconnect();
+    }
+
     /** The sentence a refusal is, or null when the reply carries none. */
     private static String refusal(final String said) {
         if (said.contains(REFUSED) || said.contains(NO_ACCESS) || said.contains(DISABLED)) {
@@ -251,6 +312,14 @@ public class GuiRowClickAuditTest {
 
     /** A fresh viewer holding the row's node and nothing else; every free node is denied first. */
     private PlayerMock rowHolder(final GuiCommand row) {
+        final String dispatch = "essence." + dispatchWord(row);
+        return dispatch.equals(visibilityNode(row))
+                ? this.viewerWith(visibilityNode(row))
+                : this.viewerWith(visibilityNode(row), dispatch);
+    }
+
+    /** A fresh viewer holding only the named nodes; every free node is denied first. */
+    private PlayerMock viewerWith(final String... nodes) {
         final PlayerMock viewer = this.server.addPlayer("Rowaudit" + (++this.serial));
         this.ess.getUser(viewer);
         for (final Permission permission : this.ess.getDescription().getPermissions()) {
@@ -259,10 +328,8 @@ public class GuiRowClickAuditTest {
                 this.attach(viewer, permission.getName(), false);
             }
         }
-        this.attach(viewer, visibilityNode(row), true);
-        final String dispatch = "essence." + dispatchWord(row);
-        if (!dispatch.equals(visibilityNode(row))) {
-            this.attach(viewer, dispatch, true);
+        for (final String node : nodes) {
+            this.attach(viewer, node, true);
         }
         return viewer;
     }

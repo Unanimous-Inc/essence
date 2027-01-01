@@ -74,7 +74,7 @@ Two API generations coexist:
 | `core.npcs` | NPC definitions and their entities | `Npcs`, `Npc`, `NpcListener` |
 | `core.perworld` | Per-world spawns and game rules | `WorldSpawns`, `GameRules`, `PerWorldListener` |
 | `core.pvp` | Per-world PvP state | `Pvp`, `PvpListener` |
-| `core.punishments` | Punishment history and templates in `punishments.yml` | `Punishments`, `PunishmentEntry`, `PunishmentMenu`, `PunishmentMenuListener`, `PunishmentRecorder`, `PunishmentTemplate`, `PunishmentType` |
+| `core.punishments` | Punishment history and templates in `punishments.yml` | `Punishments`, `PunishmentEntry`, `PunishmentMenu`, `PunishmentMenuListener`, `PunishmentRecorder`, `PunishmentTemplate`, `PunishmentType`, `PunishmentStatus`, `PunishmentVisibility` |
 | `core.quests` | Quests and achievements | `Quests`, `Quest`, `QuestsListener` |
 | `core.reports` | Player report queue | `Reports` |
 | `core.rewards` | Daily-login streaks and vote counts | `Rewards` |
@@ -201,7 +201,10 @@ per combination of targets, and a line above the cap is refused.
   command, so that gate never hides it. An entry that states its own node (the registry's `NODES`
   table, for a row whose command reads a sub-command node such as `essence.exp.give`) is checked
   against that node, and on the player page against its `.others` sibling as well, so players only
-  see what they may run. A row whose command's module is switched off is hidden on the same rule:
+  see what they may run. A row whose command admits a family of nodes is checked through the same
+  family decision: the punishments row states `essence.punishments.view` and asks
+  `PunishmentVisibility#mayView`, so a holder of only a per-status view node keeps the row. A row
+  whose command's module is switched off is hidden on the same rule:
   the module registry is what the dispatcher reads, so the click would answer with its disabled
   line. `GuiRowClickAuditTest` walks every category and opens each menu as a player holding only
   the row's node, then runs the row the way the click does. A screen that lists

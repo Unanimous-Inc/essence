@@ -22,6 +22,7 @@ import dev.essence.core.CommandSource;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * Which punishment history rows a viewer may read: the ones whose author they are or hold the all-history node for,
@@ -53,19 +54,59 @@ public final class PunishmentVisibility {
      * @return the allowed statuses, in the enum's order
      */
     public static List<PunishmentStatus> statuses(final CommandSource sender) {
+        return statuses(sender::isAuthorized);
+    }
+
+    /**
+     * The statuses a viewer may read, judged by the given authorization test.
+     *
+     * @param authorized whether the viewer holds a node
+     * @return the allowed statuses, in the enum's order
+     */
+    private static List<PunishmentStatus> statuses(final Predicate<String> authorized) {
         final List<PunishmentStatus> allowed = new ArrayList<>();
-        if (sender.isAuthorized(VIEW_NODE)) {
+        if (authorized.test(VIEW_NODE)) {
             for (final PunishmentStatus status : PunishmentStatus.values()) {
                 allowed.add(status);
             }
             return allowed;
         }
         for (final PunishmentStatus status : PunishmentStatus.values()) {
-            if (sender.isAuthorized(STATUS_PREFIX + status.id())) {
+            if (authorized.test(STATUS_PREFIX + status.id())) {
                 allowed.add(status);
             }
         }
         return allowed;
+    }
+
+    /**
+     * Whether a viewer may see any punishment history at all: the view node or one of the per-status view nodes.
+     * The command and the menu row ask this same question, so a holder of only a status node opens the history
+     * and keeps the row.
+     *
+     * @param authorized whether the viewer holds a node
+     * @return true when at least one status is readable
+     */
+    public static boolean mayView(final Predicate<String> authorized) {
+        if (authorized.test(VIEW_NODE)) {
+            return true;
+        }
+        for (final PunishmentStatus status : PunishmentStatus.values()) {
+            if (authorized.test(STATUS_PREFIX + status.id())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether a viewer may see any punishment history at all.
+     *
+     * @param sender the viewer
+     * @return true when {@link #statuses(CommandSource)} names at least one status
+     */
+    public static boolean mayView(final CommandSource sender) {
+        return mayView(sender::isAuthorized);
     }
 
     /**

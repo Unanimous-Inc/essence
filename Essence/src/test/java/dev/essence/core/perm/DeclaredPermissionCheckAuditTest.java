@@ -71,7 +71,10 @@ public class DeclaredPermissionCheckAuditTest {
     private static final Pattern GATE_CALL = Pattern.compile(
         "(?:isAuthorized|isAuthorizedCached|isAuthorizedExact|isPermissionSet|isPermissionSetExact"
             + "|isOfflinePermissionSet|hasPermission|hasPermissionCached|hasMetaPermission|requireAuth"
-            + "|broadcastTl|broadcast)\\s*\\(");
+            + "|broadcastTl|broadcast)\\s*\\("
+            // A visibility helper can take the node check as a predicate; only a receiver named for authorization
+            // counts, so an unrelated list.test(...) cannot pass as a permission gate.
+            + "|[A-Za-z0-9_]*(?:[Aa]uthoriz|[Pp]ermission)[A-Za-z0-9_]*\\s*\\.test\\s*\\(");
 
     /** A toggle command declares its "for other players" node in the constructor. */
     private static final Pattern TOGGLE_GATE = Pattern.compile(
@@ -199,6 +202,19 @@ public class DeclaredPermissionCheckAuditTest {
             Collections.emptyMap());
         assertTrue(thisField.checked.contains("essence.live"),
             "a this-qualified field constant was not resolved: " + thisField.checked);
+    }
+
+    @Test
+    public void theScanRecognisesAuthorizationPredicateGates() {
+        final CheckScan predicate = new CheckScan();
+        final String code = "final String NODE = \"essence.predicate.live\";"
+            + " authorized.test(NODE);"
+            + " final String OTHER = \"essence.predicate.dead\"; list.test(OTHER);";
+        scanGateCalls(code, predicate, resolveAssignments(code), Collections.emptyMap(), Collections.emptyMap());
+        assertTrue(predicate.checked.contains("essence.predicate.live"),
+            "an authorization predicate gate was not recorded: " + predicate.checked);
+        assertFalse(predicate.checked.contains("essence.predicate.dead"),
+            "an unrelated predicate was counted as a permission gate: " + predicate.checked);
     }
 
     @Test

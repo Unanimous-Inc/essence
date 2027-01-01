@@ -22,6 +22,7 @@ import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
 import dev.essence.core.config.EssenceConfiguration;
+import dev.essence.core.gui.GuiCommandRegistry;
 import dev.essence.core.gui.MenuHolder;
 import dev.essence.core.market.MarketMenu;
 import dev.essence.core.punishments.PunishmentEntry;
@@ -138,6 +139,13 @@ public class PerPermissionVisibilityAuditTest {
                     "the expired row the viewer holds the node for was not listed: " + out);
             assertFalse(out.contains("audit-permanent-row"),
                     "the command listed a permanent row the viewer holds no view node for: " + out);
+
+            this.ess.getMenus().open(staff, MenuHolder.Type.COMMANDS, 0, null, GuiCommandRegistry.ECONOMY,
+                    MenuHolder.Type.CATEGORIES);
+            final List<String> entries = openedMenu(staff).getEntries();
+            assertTrue(entries.contains("punishments menu"),
+                    "the economy menu hid the punishments row from a holder of essence.punishments.view.expired: "
+                            + entries);
 
             this.server.dispatchCommand(staff, "punishments menu " + target.getName());
             final PunishmentMenu menu = openHolder(staff, PunishmentMenu.class);
