@@ -78,7 +78,7 @@ them is read again at startup.
 | `config.yml` | The main settings: economy, chat formatting, teleport timers, per-command costs and options, command overrides. |
 | `worth.yml` | Sell prices for `/sell` and `/worth`, one entry per item. Rules are in [WORTH.md](WORTH.md). |
 | `kits.yml` | Kits: items, cooldowns and kit-granted commands. |
-| `gui.yml` | Text, icons and messages for the built-in menus (`/essence menu`). |
+| `gui.yml` | Titles, icon materials, row and button labels, hints and messages for the built-in menus (`/essence menu`). See [GUI-STRINGS.md](GUI-STRINGS.md). |
 | `tpr.yml` | Limits for `/tpr`, the random teleport. |
 | `jail.yml` | Jail locations, written by `/setjail` and `/deljail`. |
 | `warn.yml` | Warnings written by `/warn`. |
