@@ -17,6 +17,7 @@
  */
 package dev.essence.core.visibility;
 
+import dev.essence.core.CommandSource;
 import dev.essence.core.Essence;
 import dev.essence.core.TestTeardown;
 import dev.essence.core.User;
@@ -428,6 +429,25 @@ public class CompletionGateParityTest {
         }
     }
 
+    @Test
+    public void consoleCompletionsStillOfferTheAdminWords() {
+        final List<String> warps = consoleCompletions("warps", "");
+        assertTrue(warps.contains("reload"),
+                "the console was not offered /warps reload: " + warps);
+        final List<String> hologram = consoleCompletions("hologram", "");
+        assertTrue(hologram.contains("delete"),
+                "the console was not offered /hologram delete: " + hologram);
+        final List<String> npc = consoleCompletions("npc", "");
+        assertTrue(npc.contains("create"),
+                "the console was not offered /npc create: " + npc);
+        final List<String> ticket = consoleCompletions("ticket", "");
+        assertTrue(ticket.contains("claim"),
+                "the console was not offered /ticket claim: " + ticket);
+        final List<String> spawner = consoleCompletions("spawner", "");
+        assertTrue(spawner.contains("give"),
+                "the console was not offered /spawner give: " + spawner);
+    }
+
     private PlayerMock addPlayer(final String name, final String... nodes) {
         final PlayerMock player = this.server.addPlayer(name);
         this.ess.getUser(player);
@@ -449,6 +469,12 @@ public class CompletionGateParityTest {
         final User user = this.ess.getUser(player);
         final EssenceCommand command = command(commandName);
         return command.tabComplete(this.server, user, commandName, null, args);
+    }
+
+    private List<String> consoleCompletions(final String commandName, final String... args) {
+        final CommandSource console = new CommandSource(this.ess, this.server.getConsoleSender());
+        final EssenceCommand command = command(commandName);
+        return command.tabComplete(this.server, console, commandName, null, args);
     }
 
     private EssenceCommand command(final String name) {
