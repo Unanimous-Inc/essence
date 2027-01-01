@@ -313,6 +313,23 @@ public class MessageBundleParityTest {
     }
 
     /**
+     * A fixture pack that is short one base key is reported by the same helper the live completeness check uses, so
+     * a reporter that always answered an empty list could not leave the English packs unguarded unnoticed.
+     */
+    @Test
+    public void aPackMissingABaseKeyIsReported() {
+        final Map<String, String> base = new LinkedHashMap<>();
+        base.put("presentKey", "text");
+        base.put("absentKey", "text");
+        final Map<String, String> pack = new LinkedHashMap<>();
+        pack.put("presentKey", "text");
+
+        final List<String> missing = missingFrom(base, pack);
+        assertTrue(missing.contains("absentKey"), "the parity helper did not report a pack missing a key the base"
+                + " carries, so the English completeness check could pass while looking at nothing: " + missing);
+    }
+
+    /**
      * A fixture pack carrying a key the base never defined is reported by the same helper the live guard uses.
      */
     @Test
