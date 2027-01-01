@@ -11,8 +11,8 @@ This page describes the rules the loader actually implements
 ## How a key is matched to an item
 
 A key is normalised before it is compared with a material: lowercased, trimmed, with every
-underscore removed (`Worth.java:243`). Every top-level entry under `worth:` is indexed under
-that form when the file is loaded (`Worth.java:192`), so all of these spellings address the
+underscore removed (`Worth.java:354`). Every top-level entry under `worth:` is indexed under
+that form when the file is loaded (`Worth.java:290`), so all of these spellings address the
 same item:
 
 | Key in the file | Item it prices |
@@ -24,7 +24,7 @@ same item:
 
 The file is never rewritten, so an operator's spelling stays exactly as they wrote it.
 `/setworth` updates the key the file already uses for that item and only writes the
-normalised spelling when the item has no entry yet (`Worth.java:166-181`).
+normalised spelling when the item has no entry yet (`Worth.java:230-253`).
 
 If two keys normalise to the same item (`oak_log` and also `OAKLOG`), the first one in the
 file wins and the duplicate is named in the load-time report below.
@@ -34,18 +34,18 @@ file wins and the duplicate is named in the load-time report below.
 Each candidate is tried in order; the first one that yields a non-negative number wins.
 
 1. `worth.<name>.<durability>` — data value of the stack, **pre-1.13 servers only**
-   (`Worth.java:67-70`; the gate is `VersionUtil.PRE_FLATTENING` at
+   (`Worth.java:70-73`; the gate is `VersionUtil.PRE_FLATTENING` at
    `Essence/src/main/java/dev/essence/core/utils/VersionUtil.java:57`).
 2. `worth.<name>.0` — but only when `worth.<name>` is a section holding exactly one key
-   (`Worth.java:73-75`).
-3. `worth.<name>.*` — the wildcard of a section (`Worth.java:78-80`).
-4. A scalar `worth.<name>` (`Worth.java:81-84`).
-5. Otherwise there is no price and `getPrice` returns `null` (`Worth.java:86-88`).
+   (`Worth.java:75-78`).
+3. `worth.<name>.*` — the wildcard of a section (`Worth.java:80-83`).
+4. A scalar `worth.<name>` (`Worth.java:84-87`).
+5. Otherwise there is no price and `getPrice` returns `null` (`Worth.java:89-91`).
 
 Two further rules:
 
 - **A negative value means "unset".** The lookup starts at `-1` and treats any negative
-  result as a miss (`Worth.java:64,73,78,86`). `-1` is not a price of minus one; it is
+  result as a miss (`Worth.java:67,76,81,89`). `-1` is not a price of minus one; it is
   "this item cannot be sold". `0` is a real price — items sell for free.
 - **The price is per item.** `getPrice` never looks at the stack amount; `/sell` multiplies
   by the amount sold (`Commandsell.java:110`) and by the server's sell multiplier
@@ -84,7 +84,7 @@ worth:
 
 When the file is loaded — at startup and on `/essence reload` — every key is checked against
 the server's own material list and anything that can never match is logged once, at WARNING,
-through the plugin logger (`Worth.java:192-228`):
+through the plugin logger (`Worth.java:290-339`):
 
 ```
 worth.yml: 3 entries name no material on this server and never price an item: log, wool, rawfish, ... (3 total)
