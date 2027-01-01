@@ -616,7 +616,7 @@ same promise:
 | `Essence/src/test/resources/api-surface/official-api.txt` | Every public and protected member of the declared API, recorded from tag `v1.0.4` | **Nothing may be removed or changed.** Adding is fine, except a new abstract method on a type a plugin implements |
 | `Essence/src/test/resources/api-surface/official-accepted-breaks.txt` | A declared change to the declared API, one line per member with the reason the release notes must carry | Only a maintainer decision writes a line here, and the entry fails the build once it stops describing a difference |
 | `Essence/src/test/resources/api-surface/official-api-reachable-types.txt` | The types the declared API names in a signature | Must stay resolvable and public |
-| `Essence/src/test/resources/api-surface/incidental-api.txt` | The five public-in-practice utilities above | Changes are allowed, but must be declared with a reason in `incidental-accepted-breaks.txt` |
+| `Essence/src/test/resources/api-surface/incidental-api.txt` | The public-in-practice types above | Changes are allowed, but must be declared with a reason in `incidental-accepted-breaks.txt` |
 
 The cover is not exhaustive, and it is not meant to be: a method on a class nobody can obtain is not
 part of any contract. What it does cover is every member a plugin can name, plus the shape of the
