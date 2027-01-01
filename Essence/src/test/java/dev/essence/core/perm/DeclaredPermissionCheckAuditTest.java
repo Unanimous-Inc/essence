@@ -186,6 +186,19 @@ public class DeclaredPermissionCheckAuditTest {
         assertTrue(bounded.isChecked("essence.warn.list"), "a bounded suffix the caller can pass was rejected");
         assertFalse(bounded.isChecked("essence.warn.retired"),
             "a suffix no caller can pass was accepted through the bounded family prefix");
+
+        final CheckScan quotedCall = new CheckScan();
+        scanGateCalls("log.info(\"hasPermission(\"); log.info(\"essence.audit.dead\");", quotedCall,
+            Collections.emptyMap(), Collections.emptyMap(), Collections.emptyMap());
+        assertFalse(quotedCall.checked.contains("essence.audit.dead"),
+            "a gate name inside a message literal started a scan that recorded essence.audit.dead");
+
+        final CheckScan thisField = new CheckScan();
+        final String fieldCode = "final String NODE = \"essence.live\"; player.hasPermission(this.NODE);";
+        scanGateCalls(fieldCode, thisField, resolveAssignments(fieldCode), Collections.emptyMap(),
+            Collections.emptyMap());
+        assertTrue(thisField.checked.contains("essence.live"),
+            "a this-qualified field constant was not resolved: " + thisField.checked);
     }
 
     @Test
@@ -367,7 +380,7 @@ public class DeclaredPermissionCheckAuditTest {
     private static void scanGateCalls(final String code, final CheckScan scan,
         final Map<String, String> assignments, final Map<String, Set<String>> sharedConstants,
         final Map<String, String> imports) {
-        final Matcher matcher = GATE_CALL.matcher(code);
+        final Matcher matcher = GATE_CALL.matcher(maskLiterals(code));
         while (matcher.find()) {
             final int end = closeParen(code, matcher.end());
             final String snippet = code.substring(matcher.end(), end);
@@ -444,6 +457,13 @@ public class DeclaredPermissionCheckAuditTest {
                 continue;
             }
             final String[] parts = reference.split("\\.");
+            if (parts.length == 2 && "this".equals(parts[0])) {
+                final String value = assignments.get(parts[1]);
+                if (value != null) {
+                    addNode(value, scan);
+                }
+                continue;
+            }
             final String qualified = parts[parts.length - 2] + "." + parts[parts.length - 1];
             addShared(qualified, sharedConstants, scan);
         }
