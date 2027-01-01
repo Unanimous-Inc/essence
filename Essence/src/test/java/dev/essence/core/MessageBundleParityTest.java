@@ -37,6 +37,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -61,12 +63,14 @@ import static org.junit.jupiter.api.Assertions.fail;
  * update. Both bundles are read through the classpath, as the plugin itself reads them, so the
  * test travels with the resources into CI instead of depending on a workspace path.</p>
  *
- * <p>Only key presence is enforced one way (base key present in its bundle): a bundle may carry
- * keys the base has dropped, and removing a translation is the owner's call rather than this
- * test's. For the English bundle the values are compared too, after the escaping that the
- * Crowdin export applies is normalised away - see {@link #testMirroredBundlesMirrorBaseValues}.
- * {@code messages_en_GB} carries every base key but its own British spellings, so it is held to the
- * key check alone and not listed as lagging any more.</p>
+ * <p>Key completeness is enforced for the three English-serving bundles this repository authors: the
+ * base itself, {@code messages_en} and {@code messages_en_GB}. Every other locale is a partial
+ * translation that falls back to the base text through the ResourceBundle parent chain, so missing
+ * keys are expected there; what is not allowed is a key the base does not define, unless it is one
+ * of the names the base dropped earlier and a translation still retains - see
+ * {@link #everyNonEnglishBundleCarriesNoKeyTheBaseDoesNot}. For the English bundle the values are
+ * compared too, after the escaping that the Crowdin export applies is normalised away - see
+ * {@link #testMirroredBundlesMirrorBaseValues}.</p>
  */
 public class MessageBundleParityTest {
 
@@ -83,10 +87,8 @@ public class MessageBundleParityTest {
     private static final Pattern NUMBERED_USAGE = Pattern.compile("(.+)CommandUsage(\\d+)");
 
     /**
-     * Bundles kept as an exact mirror of the base bundle. Every other {@code messages_*.properties}
-     * is a Crowdin export that lags the base by 85 to 1718 keys, so enforcing those today would
-     * only pin this suite red; syncing one is a decision for the owner, and adding it here is the
-     * one-line step that starts enforcing it from then on.
+     * Bundles kept as an exact mirror of the base bundle, values included. The other non-English
+     * packs are partial translations and are held to the unknown-key rule instead.
      */
     private static final List<String> MIRRORED_BUNDLES = Collections.singletonList("messages_en.properties");
 
@@ -99,10 +101,38 @@ public class MessageBundleParityTest {
     private static final List<String> KEY_COMPLETE_BUNDLES = Collections.singletonList("messages_en_GB.properties");
 
     /**
-     * Bundles allowed to lag the base bundle. A bundle that is not listed here and does not mirror
-     * the base fails {@link #testEveryBundleIsMirroredOrKnownToLag}, so a new locale file cannot
-     * arrive without someone deciding whether it has to track the base.
+     * Keys the base bundle dropped in an earlier message cleanup while one or more translation files kept the line.
+     * The packs are translations rather than code, and removing stale lines from them is a translator-facing cleanup;
+     * the guard tolerates these exact names so a genuinely mistyped key still fails while the packs keep the
+     * translations they have. A key fixed or removed from every pack may stay here.
      */
+    private static final Set<String> KNOWN_BASE_DROPPED_KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
+            "couldNotFindTemplate",
+            "creatingEmptyConfig",
+            "deleteFileError",
+            "deletingHomes",
+            "deletingHomesWorld",
+            "essChatNoSecureMsg",
+            "essenceHelp1",
+            "essenceHelp2",
+            "failedToCloseConfig",
+            "godDisabledFor",
+            "godEnabledFor",
+            "insufficientFunds",
+            "is",
+            "kickedAll",
+            "mailDelay",
+            "mailFormat",
+            "minimumBalanceError",
+            "nickDisplayName",
+            "requestTimedOut",
+            "resetBal",
+            "resetBalAll",
+            "spawnSet",
+            "teleportNewPlayerError",
+            "tptoggleCommandUsageDescription",
+            "usingTempFolderForTesting")));
+
     /**
      * The bundles this repository authors, whose values are ours to keep: the base, the mirror and the GB bundle. A
      * blank line in one of these is a defect rather than a translator's choice, so {@link #keysWithNoValue} is held to
@@ -116,53 +146,6 @@ public class MessageBundleParityTest {
         return authored;
     }
 
-    private static final List<String> LAGGING_BUNDLES = Collections.unmodifiableList(Arrays.asList(
-            "messages_bg.properties",
-            "messages_bs.properties",
-            "messages_cs.properties",
-            "messages_da.properties",
-            "messages_de.properties",
-            "messages_el.properties",
-            "messages_es.properties",
-            "messages_et.properties",
-            "messages_eu.properties",
-            "messages_fi.properties",
-            "messages_fil_PH.properties",
-            "messages_fr.properties",
-            "messages_ga_IE.properties",
-            "messages_gv_IM.properties",
-            "messages_he.properties",
-            "messages_hi_IN.properties",
-            "messages_hr.properties",
-            "messages_hu.properties",
-            "messages_is_IS.properties",
-            "messages_it.properties",
-            "messages_ja.properties",
-            "messages_ko.properties",
-            "messages_lol_US.properties",
-            "messages_lt.properties",
-            "messages_lv_LV.properties",
-            "messages_mn_MN.properties",
-            "messages_nl.properties",
-            "messages_no.properties",
-            "messages_pl.properties",
-            "messages_pt.properties",
-            "messages_pt_BR.properties",
-            "messages_ro.properties",
-            "messages_ru.properties",
-            "messages_si_LK.properties",
-            "messages_sk.properties",
-            "messages_sr.properties",
-            "messages_sr_CS.properties",
-            "messages_sv.properties",
-            "messages_th.properties",
-            "messages_tr.properties",
-            "messages_uk.properties",
-            "messages_vi.properties",
-            "messages_zh.properties",
-            "messages_zh_HK.properties",
-            "messages_zh_TW.properties"));
-
     @Test
     public void testMirroredBundlesCarryEveryBaseKey() throws IOException {
         final Map<String, String> base = readBundle(BASE_BUNDLE);
@@ -175,6 +158,36 @@ public class MessageBundleParityTest {
                     + " key(s) that " + BASE_BUNDLE + " has, so an English user sees the base text instead of this file's"
                     + " (sync the bundle): " + missing);
         }
+    }
+
+    /**
+     * A non-English pack is a partial translation on purpose: it may be missing base keys, which fall back through the
+     * {@code ResourceBundle} parent chain, but every key it does carry has to be one the base defines (or one the base
+     * dropped earlier, recorded in {@link #KNOWN_BASE_DROPPED_KEYS}). A mistyped or invented key in a translation file
+     * is invisible to key completeness and to the player, who will never see the line, and this is the only check that
+     * names it.
+     */
+    @Test
+    public void everyNonEnglishBundleCarriesNoKeyTheBaseDoesNot() throws IOException {
+        final Map<String, String> base = readBundle(BASE_BUNDLE);
+        final Map<String, URL> bundles = findBundles();
+        assertTrue(bundles.size() > 1, "no language packs were found next to " + BASE_BUNDLE + ": " + bundles.keySet());
+
+        final List<String> foreign = new ArrayList<>();
+        for (final Map.Entry<String, URL> entry : bundles.entrySet()) {
+            final String bundle = entry.getKey();
+            if (BASE_BUNDLE.equals(bundle) || MIRRORED_BUNDLES.contains(bundle) || KEY_COMPLETE_BUNDLES.contains(bundle)) {
+                continue;
+            }
+            final List<String> unknown = foreignKeysFrom(base, readBundle(bundle), KNOWN_BASE_DROPPED_KEYS);
+            if (!unknown.isEmpty()) {
+                foreign.add(bundle + " carries " + unknown.size() + " key(s) " + BASE_BUNDLE + " does not define: "
+                        + unknown);
+            }
+        }
+        assertTrue(foreign.isEmpty(), "these non-English packs carry keys the base bundle does not define, so each is"
+                + " a typo or a dropped key that no player can ever reach; fix the key or record a base-dropped name in"
+                + " KNOWN_BASE_DROPPED_KEYS: " + foreign);
     }
 
     /**
@@ -299,32 +312,54 @@ public class MessageBundleParityTest {
         return keys;
     }
 
+    /**
+     * A fixture pack that is short one base key is reported by the same helper the live completeness check uses, so
+     * a reporter that always answered an empty list could not leave the English packs unguarded unnoticed.
+     */
     @Test
-    public void testEveryBundleIsMirroredOrKnownToLag() throws IOException {
-        final Map<String, String> base = readBundle(BASE_BUNDLE);
-        final Map<String, URL> bundles = findBundles();
-        assertTrue(bundles.containsKey(BASE_BUNDLE), BASE_BUNDLE + " was not found next to the bundles it anchors: " + bundles.keySet());
+    public void aPackMissingABaseKeyIsReported() {
+        final Map<String, String> base = new LinkedHashMap<>();
+        base.put("presentKey", "text");
+        base.put("absentKey", "text");
+        final Map<String, String> pack = new LinkedHashMap<>();
+        pack.put("presentKey", "text");
 
-        final List<String> unaccounted = new ArrayList<>();
-        for (final Map.Entry<String, URL> entry : bundles.entrySet()) {
-            final String bundle = entry.getKey();
-            if (BASE_BUNDLE.equals(bundle) || MIRRORED_BUNDLES.contains(bundle) || KEY_COMPLETE_BUNDLES.contains(bundle)
-                    || LAGGING_BUNDLES.contains(bundle)) {
-                continue;
-            }
-            final Map<String, String> values = readBundle(bundle);
-            int present = 0;
-            for (final String key : base.keySet()) {
-                if (values.containsKey(key)) {
-                    present++;
-                }
-            }
-            unaccounted.add(bundle + " (missing " + (base.size() - present) + " of " + base.size() + " base keys)");
-        }
+        final List<String> missing = missingFrom(base, pack);
+        assertTrue(missing.contains("absentKey"), "the parity helper did not report a pack missing a key the base"
+                + " carries, so the English completeness check could pass while looking at nothing: " + missing);
+    }
 
-        assertTrue(unaccounted.isEmpty(), "these bundles neither mirror " + BASE_BUNDLE + " nor appear in LAGGING_BUNDLES,"
-                + " so nothing keeps them in step; sync each one and add it to MIRRORED_BUNDLES, or list it as lagging: "
-                + unaccounted);
+    /**
+     * A fixture pack carrying a key the base never defined is reported by the same helper the live guard uses.
+     */
+    @Test
+    public void aTypoKeyInANonEnglishPackIsReported() {
+        final Map<String, String> base = new LinkedHashMap<>();
+        base.put("knownKey", "text");
+        final Map<String, String> pack = new LinkedHashMap<>();
+        pack.put("knownKey", "text");
+        pack.put("typoKeyNotInBase", "text");
+
+        final List<String> foreign = foreignKeysFrom(base, pack, Collections.<String>emptySet());
+        assertTrue(foreign.contains("typoKeyNotInBase"), "the guard did not report a pack key the base does not"
+                + " define, so a mistyped key would sit in a translation file forever: " + foreign);
+    }
+
+    /**
+     * A fixture pack carrying one of the base-dropped names is tolerated, so the typo guard is not the reason a
+     * translation file cannot keep an old line.
+     */
+    @Test
+    public void aKeyTheBaseDroppedIsNotReportedAsATypo() {
+        final Map<String, String> base = new LinkedHashMap<>();
+        base.put("knownKey", "text");
+        final Map<String, String> pack = new LinkedHashMap<>();
+        pack.put("knownKey", "text");
+        pack.put("essenceHelp1", "text");
+
+        final List<String> foreign = foreignKeysFrom(base, pack, KNOWN_BASE_DROPPED_KEYS);
+        assertTrue(foreign.isEmpty(), "the guard treated a key the base dropped, and that a translation still carries,"
+                + " as a typo: " + foreign);
     }
 
     /**
@@ -355,6 +390,23 @@ public class MessageBundleParityTest {
             }
         }
         return missing;
+    }
+
+    /**
+     * Keys a non-English pack carries that {@code messages.properties} does not define and that the base did not drop
+     * earlier, which is the typo shape a key-completeness check cannot see: the pack still resolves every base key it
+     * has, and one misspelled key silently waits for a lookup that will never ask for it.
+     */
+    private static List<String> foreignKeysFrom(final Map<String, String> base, final Map<String, String> bundle,
+            final Set<String> knownBaseDropped) {
+        final List<String> foreign = new ArrayList<>();
+        for (final String key : bundle.keySet()) {
+            if (!base.containsKey(key) && !knownBaseDropped.contains(key)) {
+                foreign.add(key);
+            }
+        }
+        Collections.sort(foreign);
+        return foreign;
     }
 
     /**
