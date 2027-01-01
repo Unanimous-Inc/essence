@@ -35,6 +35,7 @@ import org.mockito.Mockito;
 import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+import org.mockbukkit.mockbukkit.scheduler.RepeatingTask;
 
 import java.io.File;
 import java.io.IOException;
@@ -45,6 +46,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -136,6 +138,26 @@ public class SettingsScreenLiveApplyAuditTest {
                 "settings screen edits that did not reach the running plugin: " + problems);
     }
 
+    @Test
+    public void everyCadenceEditReschedulesTheRunningTask() throws Exception {
+        final List<String> stale = new ArrayList<>();
+        for (final Cadence cadence : CADENCES) {
+            this.restoreTheShippedFiles();
+            final PlayerMock player = this.editor();
+            assertTrue(this.openKeyScreen(player, cadence.module),
+                    "the modules screen did not open the settings screen of " + cadence.module);
+            this.clickEntry(player, cadence.key);
+            this.answer(player, String.valueOf(cadence.seconds));
+            final long scheduled = this.scheduledPeriod(cadence.store.apply(this.ess), cadence.taskField);
+            if (scheduled != cadence.ticks()) {
+                stale.add(cadence.module + " '" + cadence.key + "' set to " + cadence.seconds + " seconds: the task"
+                        + " runs every " + scheduled + " ticks, expected " + cadence.ticks()
+                        + "; the player was told: " + this.messages(player).replace('\n', '|'));
+            }
+        }
+        assertTrue(stale.isEmpty(),
+                "a cadence edited on a settings screen left the running task on its old period: " + stale);
+    }
 
     @Test
     public void aRowTheScreenCannotWriteLiveSaysItIsReadOnlyAndChangesNothing() {
@@ -214,6 +236,16 @@ public class SettingsScreenLiveApplyAuditTest {
         }
     }
 
+    /** The period a store's repeating task is ticking at, read from the task the scheduler is holding. */
+    private long scheduledPeriod(final Object store, final String taskField) throws Exception {
+        final Field field = store.getClass().getDeclaredField(taskField);
+        field.setAccessible(true);
+        final Object task = field.get(store);
+        if (task == null) {
+            return 0L;
+        }
+        return ((RepeatingTask) task).getPeriod();
+    }
 
     private boolean openKeyScreen(final PlayerMock player, final String moduleId) {
         this.menus.open(player, MenuHolder.Type.MAIN, 0);
@@ -306,4 +338,38 @@ public class SettingsScreenLiveApplyAuditTest {
         return String.join("\n", this.drain(player));
     }
 
+    /** One settings row that drives a repeating task, with the period that task has to be ticking at afterwards. */
+    private static final class Cadence {
+
+        private final String module;
+        private final String key;
+        private final int seconds;
+        private final int tickSeconds;
+        private final Function<Essence, Object> store;
+        private final String taskField;
+
+        private Cadence(final String module, final String key, final int seconds, final int tickSeconds,
+                        final Function<Essence, Object> store, final String taskField) {
+            this.module = module;
+            this.key = key;
+            this.seconds = seconds;
+            this.tickSeconds = tickSeconds;
+            this.store = store;
+            this.taskField = taskField;
+        }
+
+        private long ticks() {
+            return (long) this.seconds * (long) this.tickSeconds;
+        }
+    }
+
+    private static final List<Cadence> CADENCES = Arrays.asList(
+            new Cadence("events", "settings.interval-seconds", 137, 20, Essence::getEvents, "schedule"),
+            new Cadence("auction-house", "auction-house.expire-check-seconds", 173, 20,
+                    Essence::getAuctionHouse, "expiryTask"),
+            new Cadence("market", "market.expire-check-seconds", 211, 20, Essence::getMarket, "expiryTask"),
+            new Cadence("banks", "banks.interest-interval-minutes", 37, 1200, Essence::getBanks, "interestTask"),
+            new Cadence("stats", "stats.playtime-flush-seconds", 97, 20, Essence::getStats, "playtimeTask"),
+            new Cadence("cmdstats", "cmdstats.flush-seconds", 113, 20, Essence::getCmdStats, "flushTask"),
+            new Cadence("taxing", "taxing.interval-seconds", 601, 20, Essence::getTaxing, "task"));
 }
