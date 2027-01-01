@@ -95,6 +95,10 @@ them is read again at startup.
 | `perworld.yml` | Per-world spawn points written by `/worldspawn`. |
 | `timedranks.yml` | Timed rank definitions and the grants with their expiry. |
 | `deaths.yml` | Stored death corpses claimed with `/death claim`. |
+| `cmdstats.yml` | Command usage counts for `/cmdstats`, written on the flush schedule. |
+| `pvp.yml` | The default PvP state and per-world overrides, managed with `/pvp`. |
+| `taxing.yml` | The record of the last scheduled tax and payout run. |
+| `tickets.yml` | The staff help queue opened with `/ticket`. |
 | `worlds.yml` | The default world and the per-world settings Essence applies (see [UPGRADING.md](UPGRADING.md)). |
 | `warps/` | One file per warp. Empty until you create the first one. |
 | `userdata/` | One file per player, created when that player first joins. Holds homes, balances, mail and the rest of their per-player state. |
