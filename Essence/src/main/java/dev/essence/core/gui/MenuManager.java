@@ -1975,14 +1975,14 @@ public final class MenuManager {
             return;
         }
         // The shared prompt, given a callback: a draft edit is an answer like a catalogue search is.
-        final List<String> prompts = Collections.singletonList(SEARCH_TOKEN);
         final boolean useSign = SignInputSupport.isAvailable();
         final String label = index == ADD_ENTRY
                 ? path + colorizeFor(player, configMessage("messages.config-new-entry-suffix", " (new entry)"))
                 : path;
+        final String token = "<" + label + ">";
+        final List<String> prompts = Collections.singletonList(token);
         final PendingInput input = new PendingInput(null, documentId, null, prompts, new ArrayList<String>(),
-                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0),
-                colorizeFor(player, message(player, "input-prompt")).replace("{value}", label),
+                System.currentTimeMillis() + INPUT_TIMEOUT_MS, useSign, signLocation(player, 0), label,
                 new PromptAnswer() {
                     @Override
                     public void accept(final Player editor, final List<String> answers) {
@@ -1990,7 +1990,13 @@ public final class MenuManager {
                     }
                 });
         pendingInputs.put(player.getUniqueId(), input);
-        prompt(player, input, prompts.get(0));
+        if (useSign) {
+            // The sign editor cuts every line to 15 characters, so the full path and any new-entry suffix go in chat.
+            this.scheduleMessage(player, colorizeFor(player,
+                    configMessage("messages.input-prompt", "&eType {value} &8(or &ccancel&8)&e:"))
+                    .replace("{value}", label).replace("{command}", label));
+        }
+        prompt(player, input, token);
     }
 
     /**
