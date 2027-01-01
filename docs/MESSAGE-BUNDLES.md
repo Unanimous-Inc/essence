@@ -119,4 +119,6 @@ each one and fails on a new one, so the list is a record rather than a growing s
 ```
 
 The parity test holds `en` to the base value by value, `en_GB` key by key, and every other pack to the unknown-key
-rule. The argument and shape tests hold the rest.
+rule: a pack key the base never defined is reported, while a missing translation is left to fall back to the base
+sentence. Fixture cases beside those guards fail if the reporter itself stops naming a missing English key or a typo
+key. The argument and shape tests hold the rest.
