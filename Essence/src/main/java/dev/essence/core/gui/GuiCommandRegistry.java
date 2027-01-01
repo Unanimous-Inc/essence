@@ -82,7 +82,10 @@ public final class GuiCommandRegistry {
         // /reports only lists the queue for the list node; the dispatch node alone answers with its refusal.
         "reports|essence.reports.list",
         // /ticket create opens a ticket only under the create node.
-        "ticket|essence.tickets.create"
+        "ticket|essence.tickets.create",
+        // /blocklog lookup and rollback each check a node of their own after the dispatch node.
+        "blocklog lookup|essence.blocklog.lookup",
+        "blocklog rollback|essence.blocklog.rollback"
     };
 
     /**
