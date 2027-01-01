@@ -164,9 +164,10 @@ Put the items you want in your inventory, then run:
 /createkit starter 0
 ```
 
-The arguments are the kit name and its cooldown in seconds (`0` for no cooldown, `-1` for
-a one-time kit). The command copies your inventory into `plugins/Essence/kits.yml` and
-answers `Created kit starter with <n> entries and delay 0`.
+The arguments are the kit name and its cooldown in seconds (`0` for no cooldown). The
+delay must be zero or more; the command refuses a negative delay. A one-time kit is set
+with `delay: -1` on the kit in `plugins/Essence/kits.yml`. The command copies your
+inventory into `kits.yml` and answers `Created kit starter with <n> entries and delay 0`.
 
 Give yourself the kit to check it:
 
