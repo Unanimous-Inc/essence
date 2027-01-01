@@ -292,13 +292,16 @@ public class MenuManagerTest {
 
     /**
      * The category's entries as this server offers them: neither addon is installed here, so the
-     * seven addon commands are not among what can be clicked. That omission is pinned by
-     * {@link #addonEntriesAreHiddenWhileTheirAddonIsMissing}.
+     * seven addon commands are not among what can be clicked, and the voting module ships off, so
+     * its two rows are not offered either. Both omissions are pinned by
+     * {@link #addonEntriesAreHiddenWhileTheirAddonIsMissing} and by
+     * {@link GuiRowClickAuditTest}.
      */
     private List<String> catalogue(final String category) {
         final List<String> ids = new ArrayList<>();
         for (final GuiCommand command : GuiCommandRegistry.forCategory(category)) {
-            if (!isAddonCommand(command)) {
+            final String word = command.getCommand().split(" ")[0];
+            if (!isAddonCommand(command) && this.ess.getModules().isCommandEnabled(word)) {
                 ids.add(command.getId());
             }
         }
