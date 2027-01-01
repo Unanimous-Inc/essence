@@ -100,11 +100,16 @@ public class DeclaredPermissionCheckAuditTest {
     private static final Pattern STRING_ASSIGNMENT = Pattern.compile(
         "(?:final\\s+)?String\\s+([A-Za-z0-9_]+)\\s*=\\s*([^;]+);");
 
-    private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
+    private static final Pattern IDENTIFIER = Pattern.compile(
+        "[A-Za-z_][A-Za-z0-9_]*(?:\\.[A-Za-z_][A-Za-z0-9_]*)*");
 
     /** A shared constant declaration, collected source-wide so a gate in another class can resolve it. */
     private static final Pattern STATIC_FINAL_ASSIGNMENT = Pattern.compile(
         "(?:static\\s+final|final\\s+static)\\s+String\\s+([A-Za-z0-9_]+)\\s*=");
+
+    /** A static import that can bring a shared node constant into a class unqualified. */
+    private static final Pattern STATIC_IMPORT = Pattern.compile(
+        "import\\s+static\\s+([A-Za-z0-9_.]+)\\.([A-Za-z0-9_]+)\\s*;");
 
     @Test
     public void everyDeclaredPermissionIsCheckedOrADocumentedParentNode() throws IOException {
@@ -132,7 +137,8 @@ public class DeclaredPermissionCheckAuditTest {
     public void theScanIgnoresLiteralsInArgumentsAndUnusedConstants() {
         final CheckScan calls = new CheckScan();
         final String parenCode = "sender.isAuthorized(\"essence.live\", \"text (\"); log.info(\"essence.dead\");";
-        scanGateCalls(parenCode, calls, resolveAssignments(parenCode), Collections.emptyMap());
+        scanGateCalls(parenCode, calls, resolveAssignments(parenCode), Collections.emptyMap(),
+            Collections.emptyMap());
         assertTrue(calls.checked.contains("essence.live"),
             "the gate argument was not recorded: " + calls.checked);
         assertFalse(calls.checked.contains("essence.dead"),
@@ -141,7 +147,8 @@ public class DeclaredPermissionCheckAuditTest {
         final CheckScan constants = new CheckScan();
         final String constantCode = "final String USED_NODE = \"essence.used\";"
             + " final String UNUSED_NODE = \"essence.unused\"; sender.isAuthorized(USED_NODE);";
-        scanGateCalls(constantCode, constants, resolveAssignments(constantCode), Collections.emptyMap());
+        scanGateCalls(constantCode, constants, resolveAssignments(constantCode), Collections.emptyMap(),
+            Collections.emptyMap());
         assertTrue(constants.checked.contains("essence.used"),
             "the constant a gate names was not resolved: " + constants.checked);
         assertFalse(constants.checked.contains("essence.unused"),
@@ -149,10 +156,28 @@ public class DeclaredPermissionCheckAuditTest {
 
         final CheckScan shared = new CheckScan();
         final Map<String, Set<String>> sharedConstants = new LinkedHashMap<>();
-        sharedConstants.put("SHARED_NODE", new LinkedHashSet<>(Arrays.asList("essence.shared")));
-        scanGateCalls("player.hasPermission(Nodes.SHARED_NODE);", shared, Collections.emptyMap(), sharedConstants);
+        sharedConstants.put("Nodes.SHARED_NODE", new LinkedHashSet<>(Arrays.asList("essence.shared")));
+        sharedConstants.put("Other.SHARED_NODE", new LinkedHashSet<>(Arrays.asList("essence.other")));
+        scanGateCalls("player.hasPermission(Nodes.SHARED_NODE);", shared, Collections.emptyMap(), sharedConstants,
+            Collections.emptyMap());
         assertTrue(shared.checked.contains("essence.shared"),
             "a shared constant referenced through its class was not resolved: " + shared.checked);
+        assertFalse(shared.checked.contains("essence.other"),
+            "a same-named constant from another class was recorded for a qualified reference: " + shared.checked);
+
+        final CheckScan quoted = new CheckScan();
+        scanGateCalls("player.hasPermission(\"SHARED_NODE\");", quoted, Collections.emptyMap(), sharedConstants,
+            Collections.emptyMap());
+        assertFalse(quoted.checked.contains("essence.shared"),
+            "an identifier inside a string literal was resolved as a constant: " + quoted.checked);
+
+        final CheckScan imported = new CheckScan();
+        final Map<String, String> imports = new LinkedHashMap<>();
+        imports.put("SHARED_NODE", "Nodes.SHARED_NODE");
+        scanGateCalls("player.hasPermission(SHARED_NODE);", imported, Collections.emptyMap(), sharedConstants,
+            imports);
+        assertTrue(imported.checked.contains("essence.shared"),
+            "a statically imported constant was not resolved: " + imported.checked);
 
         final CheckScan bounded = new CheckScan();
         assertFalse(bounded.isChecked("essence.warn.list"),
@@ -292,23 +317,27 @@ public class DeclaredPermissionCheckAuditTest {
         }
         final Map<Path, String> codes = new LinkedHashMap<>();
         final Map<Path, Map<String, String>> assignmentsByFile = new LinkedHashMap<>();
+        final Map<Path, Map<String, String>> importsByFile = new LinkedHashMap<>();
         final Map<String, Set<String>> sharedConstants = new LinkedHashMap<>();
         for (final Path source : sources) {
             final String code = stripComments(new String(Files.readAllBytes(source), StandardCharsets.UTF_8));
             final Map<String, String> assignments = resolveAssignments(code);
             codes.put(source, code);
             assignmentsByFile.put(source, assignments);
+            importsByFile.put(source, staticImports(code));
+            final String className = source.getFileName().toString().replace(".java", "");
             final Matcher names = STATIC_FINAL_ASSIGNMENT.matcher(code);
             while (names.find()) {
                 final String value = assignments.get(names.group(1));
                 if (value != null) {
-                    sharedConstants.computeIfAbsent(names.group(1), key -> new LinkedHashSet<>()).add(value);
+                    sharedConstants.computeIfAbsent(className + "." + names.group(1), key -> new LinkedHashSet<>())
+                        .add(value);
                 }
             }
         }
         for (final Path source : sources) {
             final String code = codes.get(source);
-            scanGateCalls(code, scan, assignmentsByFile.get(source), sharedConstants);
+            scanGateCalls(code, scan, assignmentsByFile.get(source), sharedConstants, importsByFile.get(source));
             scanToggleGates(code, scan);
             scanFormatBases(code, scan);
             scanPrefixLiterals(code, scan);
@@ -336,14 +365,27 @@ public class DeclaredPermissionCheckAuditTest {
     }
 
     private static void scanGateCalls(final String code, final CheckScan scan,
-        final Map<String, String> assignments, final Map<String, Set<String>> sharedConstants) {
+        final Map<String, String> assignments, final Map<String, Set<String>> sharedConstants,
+        final Map<String, String> imports) {
         final Matcher matcher = GATE_CALL.matcher(code);
         while (matcher.find()) {
             final int end = closeParen(code, matcher.end());
             final String snippet = code.substring(matcher.end(), end);
             addLiterals(snippet, scan);
-            resolveIdentifiers(snippet, assignments, sharedConstants, scan);
+            resolveIdentifiers(snippet, assignments, sharedConstants, imports, scan);
         }
+    }
+
+    /** Maps each class brought in by a static import to the {@code Class.NAME} keys it provides. */
+    private static Map<String, String> staticImports(final String code) {
+        final Map<String, String> imports = new LinkedHashMap<>();
+        final Matcher matcher = STATIC_IMPORT.matcher(code);
+        while (matcher.find()) {
+            final String classPath = matcher.group(1);
+            final String className = classPath.substring(classPath.lastIndexOf('.') + 1);
+            imports.put(matcher.group(2), className + "." + matcher.group(2));
+        }
+        return imports;
     }
 
     /** Finds the parenthesis closing a call that opened just before {@code start}, skipping literal text. */
@@ -384,22 +426,58 @@ public class DeclaredPermissionCheckAuditTest {
     }
 
     private static void resolveIdentifiers(final String snippet, final Map<String, String> assignments,
-        final Map<String, Set<String>> sharedConstants, final CheckScan scan) {
-        final Matcher matcher = IDENTIFIER.matcher(snippet);
+        final Map<String, Set<String>> sharedConstants, final Map<String, String> imports, final CheckScan scan) {
+        final String unquoted = maskLiterals(snippet);
+        final Matcher matcher = IDENTIFIER.matcher(unquoted);
         while (matcher.find()) {
-            final String identifier = matcher.group();
-            final String value = assignments.get(identifier);
-            if (value != null) {
-                addNode(value, scan);
+            final String reference = matcher.group();
+            if (reference.indexOf('.') < 0) {
+                final String value = assignments.get(reference);
+                if (value != null) {
+                    addNode(value, scan);
+                    continue;
+                }
+                final String imported = imports.get(reference);
+                if (imported != null) {
+                    addShared(imported, sharedConstants, scan);
+                }
                 continue;
             }
-            final Set<String> shared = sharedConstants.get(identifier);
-            if (shared != null) {
-                for (final String sharedValue : shared) {
-                    addNode(sharedValue, scan);
+            final String[] parts = reference.split("\\.");
+            final String qualified = parts[parts.length - 2] + "." + parts[parts.length - 1];
+            addShared(qualified, sharedConstants, scan);
+        }
+    }
+
+    private static void addShared(final String qualified, final Map<String, Set<String>> sharedConstants,
+        final CheckScan scan) {
+        final Set<String> shared = sharedConstants.get(qualified);
+        if (shared == null) {
+            return;
+        }
+        for (final String sharedValue : shared) {
+            addNode(sharedValue, scan);
+        }
+    }
+
+    /** Replaces quoted string and character literals with spaces so their contents cannot look like code. */
+    private static String maskLiterals(final String code) {
+        final StringBuilder out = new StringBuilder(code.length());
+        int index = 0;
+        while (index < code.length()) {
+            final char c = code.charAt(index);
+            if (c == '"' || c == '\'') {
+                final int end = skipLiteral(code, index);
+                for (int blank = index; blank < end && blank < code.length(); blank++) {
+                    out.append(' ');
                 }
+                index = end;
+            } else {
+                out.append(c);
+                index++;
             }
         }
+        return out.toString();
     }
 
     /**
