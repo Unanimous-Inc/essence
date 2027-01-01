@@ -38,6 +38,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -98,6 +99,39 @@ public class MessageBundleParityTest {
      * silently going missing in it again.
      */
     private static final List<String> KEY_COMPLETE_BUNDLES = Collections.singletonList("messages_en_GB.properties");
+
+    /**
+     * Keys the base bundle dropped in an earlier message cleanup while one or more translation files kept the line.
+     * The packs are translations rather than code, and removing stale lines from them is a translator-facing cleanup;
+     * the guard tolerates these exact names so a genuinely mistyped key still fails while the packs keep the
+     * translations they have. A key fixed or removed from every pack may stay here.
+     */
+    private static final Set<String> KNOWN_BASE_DROPPED_KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(
+            "couldNotFindTemplate",
+            "creatingEmptyConfig",
+            "deleteFileError",
+            "deletingHomes",
+            "deletingHomesWorld",
+            "essChatNoSecureMsg",
+            "essenceHelp1",
+            "essenceHelp2",
+            "failedToCloseConfig",
+            "godDisabledFor",
+            "godEnabledFor",
+            "insufficientFunds",
+            "is",
+            "kickedAll",
+            "mailDelay",
+            "mailFormat",
+            "minimumBalanceError",
+            "nickDisplayName",
+            "requestTimedOut",
+            "resetBal",
+            "resetBalAll",
+            "spawnSet",
+            "teleportNewPlayerError",
+            "tptoggleCommandUsageDescription",
+            "usingTempFolderForTesting")));
 
     /**
      * Bundles allowed to lag the base bundle. A bundle that is not listed here and does not mirror
@@ -342,6 +376,23 @@ public class MessageBundleParityTest {
         final List<String> foreign = foreignKeysFrom(base, pack, Collections.<String>emptySet());
         assertTrue(foreign.contains("typoKeyNotInBase"), "the guard did not report a pack key the base does not"
                 + " define, so a mistyped key would sit in a translation file forever: " + foreign);
+    }
+
+    /**
+     * A fixture pack carrying one of the base-dropped names is tolerated, so the typo guard is not the reason a
+     * translation file cannot keep an old line.
+     */
+    @Test
+    public void aKeyTheBaseDroppedIsNotReportedAsATypo() {
+        final Map<String, String> base = new LinkedHashMap<>();
+        base.put("knownKey", "text");
+        final Map<String, String> pack = new LinkedHashMap<>();
+        pack.put("knownKey", "text");
+        pack.put("essenceHelp1", "text");
+
+        final List<String> foreign = foreignKeysFrom(base, pack, KNOWN_BASE_DROPPED_KEYS);
+        assertTrue(foreign.isEmpty(), "the guard treated a key the base dropped, and that a translation still carries,"
+                + " as a typo: " + foreign);
     }
 
     /**
