@@ -65,6 +65,7 @@ public final class Banks implements IConf {
     /** Serialises the copy-on-write updates, so two deposits at once cannot lose one another. */
     private final Object writeLock = new Object();
     private BukkitTask interestTask;
+    private int scheduledMinutes;
     private boolean active;
 
     /**
@@ -339,6 +340,9 @@ public final class Banks implements IConf {
      */
     public void setTaskActive(final boolean enabled) {
         if (this.active == enabled) {
+            if (enabled) {
+                restartTaskIfIntervalChanged();
+            }
             return;
         }
         this.active = enabled;
@@ -346,6 +350,21 @@ public final class Banks implements IConf {
             startTask();
         } else {
             stopTask();
+        }
+    }
+
+    /**
+     * Restarts the interest payout when a reload changed its cadence. The scheduler was handed the old period when
+     * the task started, so a reloaded {@code interest-interval-minutes} cannot reach the running task any other way.
+     */
+    private void restartTaskIfIntervalChanged() {
+        final int minutes = interestIntervalMinutes();
+        if (this.interestTask != null && this.scheduledMinutes == minutes) {
+            return;
+        }
+        stopTask();
+        if (minutes > 0) {
+            startTask();
         }
     }
 
@@ -361,6 +380,7 @@ public final class Banks implements IConf {
             return;
         }
         final long ticks = minutes * 60L * 20L;
+        this.scheduledMinutes = minutes;
         this.interestTask = this.ess.getServer().getScheduler().runTaskTimer(this.ess, new Runnable() {
             @Override
             public void run() {
