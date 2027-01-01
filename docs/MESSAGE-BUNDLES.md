@@ -78,6 +78,14 @@ carries that the base no longer defines.
 Some packs hold almost nothing: `gv_IM` and `is_IS` carry 0 base keys, `ga_IE` and `mn_MN` carry 1, `sr` 12 and
 `si_LK` 14. `lol_US` is deliberately English by nature.
 
+## Keys the base dropped
+
+These 25 names are defined in some translation files but no longer in `messages.properties`. They are recorded in
+`KNOWN_BASE_DROPPED_KEYS` so the typo guard tolerates the translations that still carry them; any other key a pack
+carries that the base does not define fails the build.
+
+`couldNotFindTemplate`, `creatingEmptyConfig`, `deleteFileError`, `deletingHomes`, `deletingHomesWorld`, `essChatNoSecureMsg`, `essenceHelp1`, `essenceHelp2`, `failedToCloseConfig`, `godDisabledFor`, `godEnabledFor`, `insufficientFunds`, `is`, `kickedAll`, `mailDelay`, `mailFormat`, `minimumBalanceError`, `nickDisplayName`, `requestTimedOut`, `resetBal`, `resetBalAll`, `spawnSet`, `teleportNewPlayerError`, `tptoggleCommandUsageDescription`, `usingTempFolderForTesting`
+
 ## Repaired here
 
 - **Retired the lagging-bundle allowance.** `MessageBundleParityTest` used to list every non-English pack in
