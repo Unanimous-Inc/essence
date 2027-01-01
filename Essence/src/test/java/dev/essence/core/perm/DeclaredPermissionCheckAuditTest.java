@@ -102,6 +102,10 @@ public class DeclaredPermissionCheckAuditTest {
 
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
+    /** A shared constant declaration, collected source-wide so a gate in another class can resolve it. */
+    private static final Pattern STATIC_FINAL_ASSIGNMENT = Pattern.compile(
+        "(?:static\\s+final|final\\s+static)\\s+String\\s+([A-Za-z0-9_]+)\\s*=");
+
     @Test
     public void everyDeclaredPermissionIsCheckedOrADocumentedParentNode() throws IOException {
         final Map<String, Object> declarations = declaredPermissionDeclarations();
@@ -128,7 +132,7 @@ public class DeclaredPermissionCheckAuditTest {
     public void theScanIgnoresLiteralsInArgumentsAndUnusedConstants() {
         final CheckScan calls = new CheckScan();
         final String parenCode = "sender.isAuthorized(\"essence.live\", \"text (\"); log.info(\"essence.dead\");";
-        scanGateCalls(parenCode, calls, resolveAssignments(parenCode));
+        scanGateCalls(parenCode, calls, resolveAssignments(parenCode), Collections.emptyMap());
         assertTrue(calls.checked.contains("essence.live"),
             "the gate argument was not recorded: " + calls.checked);
         assertFalse(calls.checked.contains("essence.dead"),
@@ -137,13 +141,22 @@ public class DeclaredPermissionCheckAuditTest {
         final CheckScan constants = new CheckScan();
         final String constantCode = "final String USED_NODE = \"essence.used\";"
             + " final String UNUSED_NODE = \"essence.unused\"; sender.isAuthorized(USED_NODE);";
-        scanGateCalls(constantCode, constants, resolveAssignments(constantCode));
+        scanGateCalls(constantCode, constants, resolveAssignments(constantCode), Collections.emptyMap());
         assertTrue(constants.checked.contains("essence.used"),
             "the constant a gate names was not resolved: " + constants.checked);
         assertFalse(constants.checked.contains("essence.unused"),
             "an unused constant was counted as a checked node: " + constants.checked);
 
+        final CheckScan shared = new CheckScan();
+        final Map<String, Set<String>> sharedConstants = new LinkedHashMap<>();
+        sharedConstants.put("SHARED_NODE", new LinkedHashSet<>(Arrays.asList("essence.shared")));
+        scanGateCalls("player.hasPermission(Nodes.SHARED_NODE);", shared, Collections.emptyMap(), sharedConstants);
+        assertTrue(shared.checked.contains("essence.shared"),
+            "a shared constant referenced through its class was not resolved: " + shared.checked);
+
         final CheckScan bounded = new CheckScan();
+        assertFalse(bounded.isChecked("essence.warn.list"),
+            "a bounded suffix counted before any family prefix was discovered");
         bounded.prefixes.add("essence.warn.");
         assertTrue(bounded.isChecked("essence.warn.list"), "a bounded suffix the caller can pass was rejected");
         assertFalse(bounded.isChecked("essence.warn.retired"),
@@ -277,10 +290,25 @@ public class DeclaredPermissionCheckAuditTest {
             sources = walk.filter(path -> path.getFileName().toString().endsWith(".java"))
                 .collect(Collectors.toList());
         }
+        final Map<Path, String> codes = new LinkedHashMap<>();
+        final Map<Path, Map<String, String>> assignmentsByFile = new LinkedHashMap<>();
+        final Map<String, Set<String>> sharedConstants = new LinkedHashMap<>();
         for (final Path source : sources) {
             final String code = stripComments(new String(Files.readAllBytes(source), StandardCharsets.UTF_8));
             final Map<String, String> assignments = resolveAssignments(code);
-            scanGateCalls(code, scan, assignments);
+            codes.put(source, code);
+            assignmentsByFile.put(source, assignments);
+            final Matcher names = STATIC_FINAL_ASSIGNMENT.matcher(code);
+            while (names.find()) {
+                final String value = assignments.get(names.group(1));
+                if (value != null) {
+                    sharedConstants.computeIfAbsent(names.group(1), key -> new LinkedHashSet<>()).add(value);
+                }
+            }
+        }
+        for (final Path source : sources) {
+            final String code = codes.get(source);
+            scanGateCalls(code, scan, assignmentsByFile.get(source), sharedConstants);
             scanToggleGates(code, scan);
             scanFormatBases(code, scan);
             scanPrefixLiterals(code, scan);
@@ -308,13 +336,13 @@ public class DeclaredPermissionCheckAuditTest {
     }
 
     private static void scanGateCalls(final String code, final CheckScan scan,
-        final Map<String, String> assignments) {
+        final Map<String, String> assignments, final Map<String, Set<String>> sharedConstants) {
         final Matcher matcher = GATE_CALL.matcher(code);
         while (matcher.find()) {
             final int end = closeParen(code, matcher.end());
             final String snippet = code.substring(matcher.end(), end);
             addLiterals(snippet, scan);
-            resolveIdentifiers(snippet, assignments, scan);
+            resolveIdentifiers(snippet, assignments, sharedConstants, scan);
         }
     }
 
@@ -356,12 +384,20 @@ public class DeclaredPermissionCheckAuditTest {
     }
 
     private static void resolveIdentifiers(final String snippet, final Map<String, String> assignments,
-        final CheckScan scan) {
+        final Map<String, Set<String>> sharedConstants, final CheckScan scan) {
         final Matcher matcher = IDENTIFIER.matcher(snippet);
         while (matcher.find()) {
-            final String value = assignments.get(matcher.group());
+            final String identifier = matcher.group();
+            final String value = assignments.get(identifier);
             if (value != null) {
                 addNode(value, scan);
+                continue;
+            }
+            final Set<String> shared = sharedConstants.get(identifier);
+            if (shared != null) {
+                for (final String sharedValue : shared) {
+                    addNode(sharedValue, scan);
+                }
             }
         }
     }
@@ -555,7 +591,8 @@ public class DeclaredPermissionCheckAuditTest {
             }
             for (final Map.Entry<String, Set<String>> family : BOUNDED_FAMILIES.entrySet()) {
                 if (node.startsWith(family.getKey())) {
-                    return family.getValue().contains(node.substring(family.getKey().length()));
+                    return this.prefixes.contains(family.getKey())
+                        && family.getValue().contains(node.substring(family.getKey().length()));
                 }
             }
             for (final String prefix : this.prefixes) {
